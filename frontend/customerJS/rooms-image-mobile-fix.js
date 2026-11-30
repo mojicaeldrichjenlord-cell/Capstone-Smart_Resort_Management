@@ -265,6 +265,10 @@
 
   function configureResilientImage(img, rawPath) {
     if (!img) return;
+    if (window.ArvicAccommodationImages) {
+      window.ArvicAccommodationImages.load(img, rawPath);
+      return;
+    }
 
     const candidates = buildImageCandidates(rawPath);
 
@@ -358,6 +362,7 @@
   // ==========================================================
 
   window.resolveImagePath = function (value) {
+    if (window.ArvicAccommodationImages) return window.ArvicAccommodationImages.resolve(value);
     const candidates = buildImageCandidates(value);
 
     return candidates.length

@@ -695,6 +695,7 @@ function renderRooms(rooms) {
   }
 
   container.innerHTML = rooms.map(renderAdminRoomPreview).join("");
+  window.ArvicAccommodationImages.enhance(container);
 }
 function renderAdminRoomPreview(room) {
   const id=Number(room.id);
@@ -703,7 +704,7 @@ function renderAdminRoomPreview(room) {
   const status=String(room.status||"available").toLowerCase();
   const prices=[room.day_price,room.overnight_price,room.extended_price].map(Number).filter(n=>Number.isFinite(n)&&n>0);
   return `<article class="room-admin-card admin-catalog-preview">
-    <button class="admin-preview-photo" type="button" data-details-id="${id}" aria-label="View details for ${name}"><img src="${escapeHtml(resolveImagePath(room.image||"images/no-image.jpg"))}" alt="${name}" loading="lazy" onerror="this.onerror=null;this.src='../images/no-image.jpg'" /></button>
+    <button class="admin-preview-photo" type="button" data-details-id="${id}" aria-label="View details for ${name}"><img data-accommodation-src="${escapeHtml(room.image||"")}" alt="${name}" loading="lazy" /></button>
     <div class="room-admin-content"><h3>${name}</h3><p>${escapeHtml(room.category_name||"N/A")} · Up to ${Number(room.max_capacity)||0} pax</p><p><strong>Starts at:</strong> ${prices.length?"₱"+formatMoney(Math.min(...prices)):"Rate not listed"}</p><span class="room-status-badge status-${escapeHtml(status)}">${escapeHtml(capitalize(status))}</span>
     <button type="button" class="admin-view-details" data-details-id="${id}">View Details</button>
     <div class="room-admin-actions"><button class="btn-edit" onclick="editRoom(${id})">Edit Accommodation</button><button class="btn-delete" onclick="deleteRoom(${id})">Delete / Hide</button></div></div></article>`;
@@ -718,6 +719,7 @@ function setupAdminRoomDetails() {
     if(!room) return;
     content.innerHTML=renderAdminFullRoom(room);
     dialog.showModal();
+    window.ArvicAccommodationImages.enhance(content);
   });
   document.getElementById("adminRoomDetailsClose")?.addEventListener("click",()=>dialog.close());
   content.addEventListener("click",event=>{if(event.target.closest(".btn-edit,.btn-delete")) dialog.close();},true);
@@ -730,7 +732,7 @@ function renderAdminFullRoom(room) {
         ? room.gallery_images
         : [];
 
-      const coverImage = resolveImagePath(room.image || "images/no-image.jpg");
+      const coverImage = room.image || "";
 
       const galleryStrip = galleryImages.length
         ? `
@@ -738,13 +740,12 @@ function renderAdminFullRoom(room) {
             ${galleryImages
               .slice(0, 8)
               .map((img) => {
-                const imagePath = resolveImagePath(img);
+                const imagePath = img;
 
                 return `
                   <img
-                    src="${escapeHtml(imagePath)}"
+                    data-accommodation-src="${escapeHtml(imagePath)}"
                     alt="${escapeHtml(room.name || "Gallery image")}"
-                    onerror="this.src='../images/no-image.jpg'"
                   />
                 `;
               })
@@ -756,9 +757,8 @@ function renderAdminFullRoom(room) {
       return `
         <div class="room-admin-card">
           <img
-            src="${escapeHtml(coverImage)}"
+            data-accommodation-src="${escapeHtml(coverImage)}"
             alt="${escapeHtml(room.name || "Accommodation")}"
-            onerror="this.src='../images/no-image.jpg'"
           />
 
           ${galleryStrip}
@@ -1038,14 +1038,13 @@ function updateImagePreview() {
   const removeButton = document.getElementById("removeCoverPhotoBtn");
   if (coverPreviewObjectUrl) URL.revokeObjectURL(coverPreviewObjectUrl);
   coverPreviewObjectUrl = file ? URL.createObjectURL(file) : null;
-  const photo = coverPreviewObjectUrl || (previous ? resolveImagePath(previous) : "");
+  const photo = coverPreviewObjectUrl || previous;
   preview.style.display = photo ? "block" : "none";
-  if (photo) preview.src = photo;
-  else preview.removeAttribute("src");
-  preview.onerror = () => {
-    preview.onerror = null;
-    preview.src = "../images/no-image.jpg";
-  };
+  if (photo) window.ArvicAccommodationImages.load(preview, photo);
+  else {
+    window.ArvicAccommodationImages.cancel(preview);
+    preview.removeAttribute("src");
+  }
   text.textContent = file ? `New photo: ${file.name}`
     : (previous ? "Current cover photo (choose another to replace)." : "No image selected.");
   removeButton.hidden = !file && !previous;
@@ -1060,7 +1059,7 @@ function updateGalleryPreview() {
   galleryPreviewObjectUrls = selectedGalleryFiles.map(file => URL.createObjectURL(file));
   const rows = [
     ...stored.map((path, index) => ({
-      src: resolveImagePath(path), label: "Saved photo",
+      src: path, label: "Saved photo",
       kind: "saved", index
     })),
     ...selectedGalleryFiles.map((file, index) => ({
@@ -1074,13 +1073,14 @@ function updateGalleryPreview() {
   // Escaping paths and labels prevents saved filenames from injecting markup.
   preview.innerHTML = rows.map(row => `
     <div class="gallery-preview-item">
-      <img src="${escapeHtml(row.src)}" alt="Gallery photo preview" />
+      <img data-accommodation-src="${escapeHtml(row.src)}" alt="Gallery photo preview" />
       <span>${escapeHtml(row.label)}</span>
       <button type="button" data-photo-kind="${row.kind}"
         data-photo-index="${row.index}"
         aria-label="Remove gallery photo">Remove</button>
     </div>
   `).join("");
+  window.ArvicAccommodationImages.enhance(preview);
 }
 
 // SECTION 20: A hidden text input stores existing URLs and uploaded paths.
@@ -1104,24 +1104,7 @@ function getGalleryImagesFromInput() {
 
 // SECTION 21: Existing project photos continue resolving as before.
 function resolveImagePath(value) {
-  const imagePath = String(value || "").trim();
-  if (!imagePath) return "../images/no-image.jpg";
-  // Newly uploaded photos are served by the Node backend (MySQL-backed).
-  if (/^\/api\/rooms\/media\/[1-9]\d*$/.test(imagePath)) {
-    return API_BASE.replace(/\/api\/?$/, "") + imagePath;
-  }
-  if (/^https?:\/\//.test(imagePath) ||
-      imagePath.startsWith("data:") || imagePath.startsWith("blob:")) {
-    return imagePath;
-  }
-  if (imagePath.startsWith("../")) return imagePath;
-  if (imagePath.startsWith("/uploads/")) {
-    return API_BASE.replace(/\/api\/?$/, "") + imagePath;
-  }
-  if (imagePath.startsWith("uploads/")) {
-    return API_BASE.replace(/\/api\/?$/, "") + "/" + imagePath;
-  }
-  return "../" + imagePath.replace(/^\/+/, "");
+  return window.ArvicAccommodationImages.resolve(value);
 }
 
 // ============================================================

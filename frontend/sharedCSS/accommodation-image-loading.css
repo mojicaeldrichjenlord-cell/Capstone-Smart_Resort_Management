@@ -1,0 +1,20 @@
+/* UI-134B: per-photo indicator; existing dimensions and click targets stay intact. */
+img[data-accommodation-loading="true"] {
+  background-color: #e7efef !important;
+  background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%2218%22%20r%3D%2215%22%20fill%3D%22none%22%20stroke%3D%22%239aaeb2%22%20stroke-width%3D%223%22%20opacity%3D%22.55%22%2F%3E%3Cpath%20d%3D%22M18%203a15%2015%200%200%201%2015%2015%22%20fill%3D%22none%22%20stroke%3D%22%230d9488%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%3E%3CanimateTransform%20attributeName%3D%22transform%22%20type%3D%22rotate%22%20from%3D%220%2018%2018%22%20to%3D%22360%2018%2018%22%20dur%3D%22.75s%22%20repeatCount%3D%22indefinite%22%2F%3E%3C%2Fpath%3E%3C%2Fsvg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: center !important;
+  background-size: 32px 32px !important;
+  color: transparent !important;
+}
+html[data-customer-theme="dark"] img[data-accommodation-loading="true"],
+html[data-admin-theme="dark"] img[data-accommodation-loading="true"],
+body.dark-mode img[data-accommodation-loading="true"] {
+  background-color: #263847 !important;
+}
+#imagePreview[data-accommodation-loading="true"], #imageViewerImg[data-accommodation-loading="true"] { min-height: 100px; }
+@media (prefers-reduced-motion: reduce) {
+  img[data-accommodation-loading="true"] {
+    background-image: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%3E%3Ccircle%20cx%3D%2218%22%20cy%3D%2218%22%20r%3D%2215%22%20fill%3D%22none%22%20stroke%3D%22%239aaeb2%22%20stroke-width%3D%223%22%20opacity%3D%22.55%22%2F%3E%3Cpath%20d%3D%22M18%203a15%2015%200%200%201%2015%2015%22%20fill%3D%22none%22%20stroke%3D%22%230d9488%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%3E%3C%2Fpath%3E%3C%2Fsvg%3E") !important;
+  }
+}
