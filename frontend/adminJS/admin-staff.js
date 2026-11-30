@@ -69,15 +69,17 @@
     });
   }
   async function loadStaff() {
+    const release=window.ArvicAdminLoading.begin("staff-read",{button:$("refreshStaff"),controls:[$("staffSearch"),$("staffRoleFilter")],regions:[$("staffList")],label:"Refreshing Staff..."});
+    if(!release)return;
+    $("staffListStatus").textContent="Loading staff accounts...";
     try {
-      $("refreshStaff").disabled=true;
       const result=await api("/");
       staff=Array.isArray(result.staff) ? result.staff : [];
       drawDirectory();
       if (selectedId && !selectedStaff()) clearForm();
       else if (selectedStaff()) updateSelectedActions();
-    } catch(e) { show(e.message,true); }
-    finally { $("refreshStaff").disabled=false; }
+    } catch(e) { $("staffListStatus").textContent="Unable to refresh staff accounts.";show(e.message,true); }
+    finally { release(); }
   }
   function updateSelectedActions() {
     const user=selectedStaff();
@@ -124,6 +126,7 @@
   }
   async function saveProfile(event) {
     event.preventDefault();
+    if(window.ArvicAdminLoading.isBusy("staff-write")||window.ArvicAdminLoading.isBusy("staff-read"))return;
     const payload={
       fullname:$("staffFullname").value.trim(),email:$("staffEmail").value.trim(),
       phone:$("staffPhone").value.trim(),address:$("staffAddress").value.trim()
@@ -134,21 +137,24 @@
       payload.password=$("staffInitialPassword").value;
       if(!strong(payload.password)) return show("Use a strong initial password of 12–72 characters.",true);
     }
-    const button=$("saveStaff");button.disabled=true;
+    const release=window.ArvicAdminLoading.begin("staff-write",{button:$("saveStaff"),forms:[$("staffForm"),$("staffResetForm")],controls:[$("staffStatusAction"),$("refreshStaff"),$("staffSearch"),$("staffRoleFilter")],regions:[$("staffList")],label:selectedId?"Saving Profile...":"Creating Account..."});
+    if(!release)return;
+    let saved=false;
     try {
       const result=await api(selectedId?"/"+selectedId:"",{
         method:selectedId?"PUT":"POST",body:JSON.stringify(payload)
       });
       show(result.message || "Staff saved.");
-      clearForm(); await loadStaff();
+      saved=true;clearForm(); await loadStaff();
     } catch(e){show(e.message,true);}
-    finally {button.disabled=false;}
+    finally {release({keepLabel:saved});}
   }
   function strong(p) {
     return p.length>=12 && p.length<=72 && /[A-Z]/.test(p) && /[a-z]/.test(p) &&
       /[0-9]/.test(p) && /[^A-Za-z0-9\s]/.test(p);
   }
   async function changeStatus() {
+    if(window.ArvicAdminLoading.isBusy("staff-write")||window.ArvicAdminLoading.isBusy("staff-read"))return;
     const s=selectedStaff();if(!s)return;
     const target=s.account_status==="disabled"?"active":"disabled";
     await window.ArvicConfirm.run({
@@ -165,6 +171,7 @@
   }
   async function resetPassword(event) {
     event.preventDefault();
+    if(window.ArvicAdminLoading.isBusy("staff-write")||window.ArvicAdminLoading.isBusy("staff-read"))return;
     const s=selectedStaff();if(!s)return;
     const newPassword=$("resetStaffPassword").value,
       confirmPassword=$("confirmStaffPassword").value,

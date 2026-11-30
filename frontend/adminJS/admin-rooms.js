@@ -375,7 +375,12 @@ async function loadCategories() {
 // Adds a new accommodation category.
 // ============================================================
 
+function inventoryLock(button,label,extra=[]) {
+  const loading=window.ArvicAdminLoading;
+  return loading.begin("inventory-write",{button,label,forms:[document.getElementById("roomForm")],controls:loading.byIds(["categoryName","categoryDescription","addCategoryBtn","seedDefaultsBtn",...extra]),regions:[document.getElementById("adminRoomsContainer")]});
+}
 async function createCategory() {
+  if(window.ArvicAdminLoading.isBusy("inventory-write"))return;
   const name = document.getElementById("categoryName").value.trim();
 
   const description = document
@@ -387,6 +392,8 @@ async function createCategory() {
     return;
   }
 
+  const release=inventoryLock(document.getElementById("addCategoryBtn"),"Adding Category...");
+  if(!release)return;
   try {
     const response = await fetch(`${API_BASE}/rooms/categories`, {
       method: "POST",
@@ -409,7 +416,7 @@ async function createCategory() {
   } catch (error) {
     console.error("createCategory error:", error);
     showMessage(error.message || "Failed to add category.", "error");
-  }
+  } finally {release();}
 }
 
 // ============================================================
@@ -418,6 +425,7 @@ async function createCategory() {
 // ============================================================
 
 async function seedDefaults() {
+  if(window.ArvicAdminLoading.isBusy("inventory-write"))return;
   // Only seed during intentional setup. Existing inventory may already represent
   // real resort accommodations, so never write example rows with one accidental tap.
   await window.ArvicConfirm.run({
@@ -464,6 +472,7 @@ async function seedDefaults() {
 
 async function handleRoomSubmit(e) {
   e.preventDefault();
+  if(window.ArvicAdminLoading.isBusy("inventory-write"))return;
 
   const roomId = document.getElementById("roomId").value.trim();
 
@@ -520,16 +529,12 @@ async function handleRoomSubmit(e) {
   }
 
   const saveBtn = document.getElementById("saveRoomBtn");
-  const originalBtnText = saveBtn ? saveBtn.textContent : "Save Accommodation";
-
+  const release=inventoryLock(saveBtn,roomId?"Updating Accommodation...":"Saving Accommodation...");
+  if(!release)return;
+  const photoStatus=document.getElementById("photoUploadStatus");
+  photoStatus.classList.add("action-loading-status");
+  photoStatus.setAttribute("aria-busy","true");
   try {
-    if (saveBtn) {
-      saveBtn.disabled = true;
-      saveBtn.textContent = roomId ? "Updating..." : "Saving...";
-      saveBtn.style.opacity = "0.75";
-      saveBtn.style.cursor = "not-allowed";
-    }
-
     // Upload only newly selected photos; existing images remain unchanged.
     // If an upload fails, stop before modifying the accommodation record.
     await uploadSelectedPhotos(payload);
@@ -559,22 +564,16 @@ async function handleRoomSubmit(e) {
     showMessage(data.message || "Accommodation saved successfully.", "success");
 
     clearForm();
-    loadRooms();
+    await loadRooms();
   } catch (error) {
     console.error("handleRoomSubmit error:", error);
     document.getElementById("photoUploadStatus").textContent =
       "Save was not completed. Uploaded photos will be retained on this form for retry.";
     showMessage(error.message || "Failed to save accommodation.", "error");
   } finally {
-    if (saveBtn) {
-      saveBtn.disabled = false;
-      // After a successful edit, clearForm switches back to Add New.
-      // Avoid restoring the old "Update Accommodation" label.
-      saveBtn.textContent = document.getElementById("roomId").value
-        ? "Update Accommodation" : "Save Accommodation";
-      saveBtn.style.opacity = "1";
-      saveBtn.style.cursor = "pointer";
-    }
+    photoStatus.removeAttribute("aria-busy");
+    release({keepLabel:true});
+    if(saveBtn)saveBtn.textContent=document.getElementById("roomId").value?"Update Accommodation":"Save Accommodation";
   }
 }
 
@@ -586,12 +585,14 @@ async function handleRoomSubmit(e) {
 async function loadRooms() {
   const container = document.getElementById("adminRoomsContainer");
   if (!container) return;
-
+  const loading=window.ArvicAdminLoading;
+  const release=loading.begin("inventory-read",{controls:loading.byIds(["adminRoomSearch","clearRoomSearchBtn","adminCategoryFilter","adminPaxFilter","adminStatusFilter"]),regions:[container]});
+  if(!release)return;
   try {
     container.innerHTML = renderRoomsMessage(
       "Loading accommodation inventory...",
       "#475569",
-      "#dbe7ef"
+      "#dbe7ef",true
     );
 
     updateRoomsCount(0, 0);
@@ -618,7 +619,7 @@ async function loadRooms() {
 
     updateRoomsCount(0, 0);
     updateSearchResultText("Failed to load accommodations.");
-  }
+  } finally {release();}
 }
 
 // ============================================================
@@ -869,9 +870,9 @@ function normalizeSearch(value) {
 // Shows loading, empty, or error state.
 // ============================================================
 
-function renderRoomsMessage(message, textColor, borderColor) {
+function renderRoomsMessage(message, textColor, borderColor, busy=false) {
   return `
-    <div style="grid-column: 1 / -1;">
+    <div class="action-loading-status" role="status" aria-busy="${busy}" style="grid-column: 1 / -1;">
       <div style="
         background: rgba(255,255,255,0.96);
         border: 1px solid ${borderColor};
@@ -894,6 +895,9 @@ function renderRoomsMessage(message, textColor, borderColor) {
 // ============================================================
 
 async function editRoom(roomId) {
+  const release=inventoryLock(document.getElementById("saveRoomBtn"),"Loading Accommodation...");
+  if(!release)return;
+  let loaded=false;
   try {
     const response = await fetch(`${API_BASE}/rooms/${roomId}`);
     const data = await response.json();
@@ -959,11 +963,12 @@ async function editRoom(roomId) {
     updateImagePreview();
     updateGalleryPreview();
 
+    loaded=true;
     window.scrollTo({ top: 0, behavior: "smooth" });
   } catch (error) {
     console.error("editRoom error:", error);
     showMessage(error.message || "Failed to load accommodation data.", "error");
-  }
+  } finally {release({keepLabel:loaded});}
 }
 
 // ============================================================
@@ -972,6 +977,7 @@ async function editRoom(roomId) {
 // ============================================================
 
 async function deleteRoom(roomId) {
+  if(window.ArvicAdminLoading.isBusy("inventory-write"))return;
   await window.ArvicConfirm.run({
     title: "Delete this accommodation?",
     message: "If it already has reservation history, it may only be set to unavailable.",

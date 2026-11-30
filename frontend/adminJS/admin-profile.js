@@ -87,6 +87,9 @@ function setupLogout() {
 // ============================================================
 
 async function loadProfile(userId) {
+  const status=document.getElementById("profileFullname");
+  status?.classList.add("action-loading-status");
+  status?.setAttribute("aria-busy","true");
   try {
     const token = sessionStorage.getItem("adminToken");
     if (!token) throw new Error("Your profile session has expired. Please log in again.");
@@ -114,8 +117,9 @@ async function loadProfile(userId) {
       user.address || "N/A";
   } catch (error) {
     console.error("loadProfile error:", error);
+    for(const id of ["profileFullname","profileEmail","profilePhone","profileAddress"])document.getElementById(id).textContent="Unavailable";
     showMessage(error.message || "Failed to load profile.", "error");
-  }
+  } finally {status?.removeAttribute("aria-busy");}
 }
 
 // ============================================================
@@ -194,18 +198,10 @@ function setupPasswordForm(userId) {
     }
 
     const submitBtn = changePasswordForm.querySelector('button[type="submit"]');
-    const originalBtnText = submitBtn
-      ? submitBtn.textContent
-      : "Change Password";
-
+    const release=window.ArvicAdminLoading.begin("admin-password",{button:submitBtn,forms:[changePasswordForm],controls:[document.getElementById("changePasswordToggle")],label:"Updating Password..."});
+    if(!release)return;
+    let success=false;
     try {
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.textContent = "Updating Password...";
-        submitBtn.style.opacity = "0.75";
-        submitBtn.style.cursor = "not-allowed";
-      }
-
       const token = sessionStorage.getItem("adminToken");
       if (!token) throw new Error("Your profile session has expired. Please log in again.");
       const response = await fetch(`${API_BASE}/auth/change-password/${userId}`, {
@@ -227,17 +223,13 @@ function setupPasswordForm(userId) {
       }
 
       showMessage(data.message || "Password changed successfully.", "success");
-      setPasswordFormOpen(false);
+      success=true;
     } catch (error) {
       console.error("changePassword error:", error);
       showMessage(error.message || "Failed to change password.", "error");
     } finally {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = originalBtnText;
-        submitBtn.style.opacity = "1";
-        submitBtn.style.cursor = "pointer";
-      }
+      release();
+      if(success)setPasswordFormOpen(false);
     }
   });
 }
@@ -267,6 +259,8 @@ function setupResortPricingSettings() {
   async function loadRate() {
     input.disabled = true;
     saveBtn.disabled = true;
+    status?.classList.add("action-loading-status");
+    status?.setAttribute("aria-busy","true");
     setStatus("Loading current resort pricing...");
     try {
       const response = await fetch(`${API_BASE}/guest-rate/admin`, {
@@ -286,11 +280,12 @@ function setupResortPricingSettings() {
     } catch (error) {
       setStatus("Rate unavailable. Saving disabled.");
       showMessage(error.message || "Unable to load resort pricing.", "error");
-    }
+    } finally {status?.removeAttribute("aria-busy");}
   }
 
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if(latestSavedRate===null||window.ArvicAdminLoading.isBusy("admin-rate"))return;
     const newRate = Number(input.value);
     if (!input.value.trim() || !Number.isFinite(newRate) ||
         newRate < 0 || newRate > 100000 ||
@@ -302,8 +297,8 @@ function setupResortPricingSettings() {
       showMessage("Extra guest rate is already up to date.", "success");
       return;
     }
-    saveBtn.disabled = true;
-    input.disabled = true;
+    const release=window.ArvicAdminLoading.begin("admin-rate",{button:saveBtn,forms:[form],label:"Saving Rate..."});
+    if(!release)return;
     setStatus("Saving rate...");
     try {
       const response = await fetch(`${API_BASE}/guest-rate/admin`, {
@@ -323,10 +318,7 @@ function setupResortPricingSettings() {
     } catch (error) {
       showMessage(error.message || "Unable to save resort pricing.", "error");
       setStatus("Rate not saved. Check resort pricing storage and try again.");
-    } finally {
-      input.disabled = false;
-      saveBtn.disabled = false;
-    }
+    } finally {release();}
   });
   void loadRate();
 }

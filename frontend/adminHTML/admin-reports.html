@@ -36,6 +36,7 @@
     <link rel="stylesheet" href="../adminCSS/admin-manager-tone.css?v=20261119-ui21" />
   <link rel="stylesheet" href="../adminCSS/admin-compact-ui143b.css?v=20261130-ui143b" />
   <link rel="stylesheet" href="../adminCSS/admin-donuts-ui145.css?v=20261130-ui145" />
+  <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
 </head>
 
   <body class="has-fixed-navbar reports-minimal-page admin-manager-tone admin-compact-ui143b">
@@ -174,6 +175,7 @@
          REPORT CHARTS
       ======================================================= -->
       <!-- Show one concise state instead of nine oversized empty graphs. -->
+      <p id="adminReportLoading" class="action-loading-status" role="status" aria-live="polite" hidden>Loading report data...</p>
       <p id="reportEmptyOverview" class="report-empty-overview" role="status" hidden></p>
 
       <section class="chart-grid">
@@ -331,7 +333,8 @@
     <script src="../sharedJS/toast.js"></script>
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../js/active-nav.js"></script>
-    <script src="../adminJS/admin-reports.js?v=20261130-ui145"></script>
+    <script src="../sharedJS/admin-action-loading-ui134e.js?v=20261130-ui134e"></script>
+    <script src="../adminJS/admin-reports.js?v=20261130-ui134e"></script>
     <script src="../adminJS/admin-reports-presentation.js?v=20261130-ui145"></script>
     <script src="../adminJS/admin-mobile-nav.js"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>

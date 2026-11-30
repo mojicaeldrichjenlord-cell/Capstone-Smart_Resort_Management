@@ -277,9 +277,12 @@ function setReservationsContent(html) {
 // ============================================================
 
 async function loadBookings() {
+  const loading=window.ArvicAdminLoading;
+  const release=loading.begin("reservations-read",{button:document.getElementById("refreshBtn"),controls:loading.byIds(["searchInput","statusFilter","paymentStatusFilter","paymentMethodFilter"]),label:"Refreshing..."});
+  if(!release)return;
   try {
     setReservationsContent(`
-      <div class="reservation-state-box">
+      <div class="reservation-state-box action-loading-status" role="status" aria-busy="true">
         Loading reservation records...
       </div>
     `);
@@ -325,7 +328,7 @@ async function loadBookings() {
         "Failed to load reservation records.",
       "error",
     );
-  }
+  } finally { release(); }
 }
 
 // ============================================================
@@ -1339,6 +1342,7 @@ async function runAdminAction(
   try {
     if (button) {
       button.disabled = true;
+      button.setAttribute("aria-busy","true");
       button.textContent =
         loadingText;
       button.style.opacity =
@@ -1367,6 +1371,7 @@ async function runAdminAction(
       document.body.contains(button)
     ) {
       button.disabled = false;
+      button.removeAttribute("aria-busy");
       button.textContent =
         originalButtonText;
       button.style.opacity = "1";

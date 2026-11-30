@@ -180,6 +180,7 @@ function setupReportEvents() {
 
   if (clearBtn) {
     clearBtn.addEventListener("click", () => {
+      if(window.ArvicAdminLoading.isBusy("report-read"))return;
       setDateInputsToToday();
       loadTodayReports();
     });
@@ -187,6 +188,7 @@ function setupReportEvents() {
 
   if (printBtn) {
     printBtn.addEventListener("click", () => {
+      if(window.ArvicAdminLoading.isBusy("report-read"))return;
       updatePrintReportMeta();
       // Prepare text tables for printing; chart canvases are screen-only.
       window.ArvicReportPresentation?.preparePrint();
@@ -210,6 +212,7 @@ function setupReportEvents() {
 
 // Display report data for the currently selected today-only view.
 async function loadTodayReports() {
+  if(window.ArvicAdminLoading.isBusy("report-read"))return;
   activeReportMode = "today";
   activeStartDate = getTodayDateString();
   activeEndDate = getTodayDateString();
@@ -219,6 +222,7 @@ async function loadTodayReports() {
 
 // Build a custom date-range query and request matching reservation data.
 async function loadFilteredReports(startDate, endDate) {
+  if(window.ArvicAdminLoading.isBusy("report-read"))return;
   activeReportMode = "custom";
   activeStartDate = startDate;
   activeEndDate = endDate;
@@ -234,6 +238,9 @@ async function loadFilteredReports(startDate, endDate) {
 // Fetch reporting inputs using the signed Admin token, then refresh all report components.
 // A failed request displays an error rather than outdated report figures.
 async function fetchReports(url) {
+  const loading=window.ArvicAdminLoading;
+  const release=loading.begin("report-read",{button:document.getElementById("applyReportFilterBtn"),controls:loading.byIds(["reportStartDate","reportEndDate","clearReportFilterBtn","printReportBtn","reportAccommodationMetric","reportActivityMetric"]),status:document.getElementById("adminReportLoading"),label:"Loading Reports..."});
+  if(!release)return;
   try {
     hideReportError();
 
@@ -282,7 +289,7 @@ async function fetchReports(url) {
     paidChargesLoaded = false;
     renderReports([]);
     updatePrintReportMeta();
-  }
+  } finally {release();}
 }
 
 // ============================================================
@@ -292,6 +299,7 @@ async function fetchReports(url) {
 
 // Normalize the start/end dates and stop requests with an invalid backwards date range.
 function applyReportFilters() {
+  if(window.ArvicAdminLoading.isBusy("report-read"))return;
   let startDate = document.getElementById("reportStartDate")?.value || "";
   let endDate = document.getElementById("reportEndDate")?.value || "";
 
