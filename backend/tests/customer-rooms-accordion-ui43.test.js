@@ -11,10 +11,10 @@ const images=read("frontend/customerJS/rooms-image-mobile-fix.js");
 const room={id:97,name:"Double Room 1",category_name:"Room",image:"cover.jpg",description:"For 3-7 pax",status:"available",max_capacity:7,amenities:"Private CR",day_price:4000,overnight_price:4000,extended_price:7000,gallery_images:["other.jpg"]};
 const other={...room,id:98,name:"Nipa Hut 2",category_name:"Cottage",max_capacity:3};
 function page(isDetail=false,search="",mobile=true) {
- const container={innerHTML:""},title={},back={},calls=[],listeners={};
+ const container={innerHTML:"",setAttribute(){},removeAttribute(){}},title={},back={},calls=[],listeners={};
  const loc={search,hostname:"localhost",pathname:"/frontend/customerHTML/rooms.html",replace:v=>calls.push(["redirect",v])};
  const document={body:{classList:{contains:n=>n==="catalog-detail-page"&&isDetail}},addEventListener:(e,f)=>listeners[e]=f,querySelectorAll:()=>[],getElementById:id=>({roomsContainer:container,catalogDetailTitle:title,catalogBack:back}[id]||null)};
- const window={location:loc,matchMedia:()=>({matches:mobile}),askAiAboutAccommodation:r=>calls.push(["ask",r.id,r.name])};
+ const window={ArvicLoading:{requestJson:async()=>({response:{ok:true},data:[room,other]})},location:loc,matchMedia:()=>({matches:mobile}),askAiAboutAccommodation:r=>calls.push(["ask",r.id,r.name])};
  const context={document,window,location:loc,URLSearchParams,API_BASE:"http://localhost:5000/api",localStorage:{getItem:()=>JSON.stringify({role:"customer"})},fetch:async()=>({ok:true,json:async()=>[room,other]}),console};
  const api=vm.runInNewContext(js+"\n({renderRooms,loadRooms,getFilteredRooms,catalogUrl,openAiForRoom,set:(rows,category,pax)=>{allRooms=rows;currentFilter=category;currentPax=pax;}})",context);
  api.set([room,other],"all","");
@@ -23,7 +23,7 @@ function page(isDetail=false,search="",mobile=true) {
 test("UI-95 catalog and details load their shared valid scripts and responsive CSS",()=>{
  assert.doesNotThrow(()=>new vm.Script(js));
  for(const markup of [html,detail]){
-  assert.match(markup,/customerJS\/rooms\.js\?v=20261126-ui97/);
+  assert.match(markup,/customerJS\/rooms\.js\?v=20261130-ui134d/);
   assert.match(markup,/catalog-ui95\.css\?v=20261126-ui97/);
  }
  assert.match(detail,/catalog-detail-page/);
