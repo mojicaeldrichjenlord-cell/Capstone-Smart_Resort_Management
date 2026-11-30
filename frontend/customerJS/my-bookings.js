@@ -13,6 +13,7 @@
 let currentUser = null;
 let cancellationTimer = null;
 const cancellingReservations = new Set();
+let selectedCancellationId = null;
 
 const BACKEND_ORIGIN =
   typeof API_BASE !== "undefined"
@@ -38,6 +39,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   setupLogout();
+  setupCancellationDialog();
   loadMyBookings(currentUser.id);
 });
 
@@ -282,63 +284,75 @@ function renderBookingCard(booking) {
 
 // Ask for confirmation before requesting Customer cancellation of an eligible reservation.
 // The server must check ownership and cancellation timing even if the UI displays a Cancel button.
-async function cancelBooking(bookingId) {
-  if (!currentUser) {
-    alert("Please login first.");
-    window.location.href = "../authHTML/login.html";
-    return;
-  }
+function setupCancellationDialog() {
+  const dialog = document.getElementById("customerCancelDialog");
+  const keep = document.getElementById("keepCustomerBooking");
+  const confirm = document.getElementById("confirmCustomerCancellation");
+  keep.addEventListener("click", () => { if (!confirm.disabled) dialog.close(); });
+  dialog.addEventListener("cancel", event => { if (confirm.disabled) event.preventDefault(); });
+  dialog.addEventListener("close", () => { selectedCancellationId = null; });
+  confirm.addEventListener("click", submitCustomerCancellation);
+}
 
-  // Only the real signed Customer session authorizes cancellation.
-  // A user object in localStorage is NOT an authentication credential.
+function cancelBooking(bookingId) {
+  const dialog = document.getElementById("customerCancelDialog");
+  const source = document.querySelector(`button[onclick="cancelBooking(${bookingId})"]`);
+  if (!source || source.disabled || !Number.isSafeInteger(bookingId) ||
+      Date.now() >= Number(source.dataset.cancelUntil) || dialog.open ||
+      cancellingReservations.size) return;
+  selectedCancellationId = bookingId;
+  const error = document.getElementById("customerCancelError");
+  error.hidden = true;
+  error.textContent = "";
+  dialog.showModal();
+  document.getElementById("keepCustomerBooking").focus();
+}
+
+async function submitCustomerCancellation() {
+  const bookingId = selectedCancellationId;
+  const dialog = document.getElementById("customerCancelDialog");
+  const confirm = document.getElementById("confirmCustomerCancellation");
+  const keep = document.getElementById("keepCustomerBooking");
+  const error = document.getElementById("customerCancelError");
+  const source = document.querySelector(`button[onclick="cancelBooking(${bookingId})"]`);
+  if (!dialog.open || !Number.isSafeInteger(bookingId) || cancellingReservations.size) return;
   const customerToken = sessionStorage.getItem("customerToken");
-  if (!customerToken) {
-    alert("Your Customer session needs to be refreshed. Please log in again.");
-    window.location.href = "../authHTML/login.html";
+  if (!currentUser || !customerToken) {
+    error.textContent = "Your session has expired. Please log in again.";
+    error.hidden = false;
     return;
   }
-
-  if (cancellingReservations.has(bookingId)) return;
-  const confirmed = confirm("Cancel this reservation? Refunds are not automatic. Contact the resort to request a refund.");
-  if (!confirmed) return;
+  if (!source || Date.now() >= Number(source.dataset.cancelUntil)) {
+    error.textContent = "The cancellation window has closed. Your reservation has not been cancelled.";
+    error.hidden = false;
+    return;
+  }
   cancellingReservations.add(bookingId);
-  const button = document.querySelector(`button[onclick="cancelBooking(${bookingId})"]`);
-  if (button) { button.disabled = true; button.textContent = "Cancelling..."; button.setAttribute("aria-busy", "true"); }
-
+  confirm.disabled = keep.disabled = source.disabled = true;
+  confirm.textContent = "Cancelling...";
+  confirm.setAttribute("aria-busy", "true");
+  error.hidden = true;
   try {
     const response = await fetch(`${API_BASE}/bookings/${bookingId}/cancel`, {
       method: "PUT",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + customerToken,
-      },
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + customerToken },
     });
-
     const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "Failed to cancel reservation.");
-    }
-
-    if (typeof showToast === "function") {
-      showToast(data.message || "Reservation cancelled successfully.", "success");
-    } else {
-      alert(data.message || "Reservation cancelled successfully.");
-    }
-
-    loadMyBookings(currentUser.id);
-  } catch (error) {
-    console.error("cancelBooking error:", error);
-
-    if (typeof showToast === "function") {
-      showToast(error.message || "Failed to cancel reservation.", "error");
-    } else {
-      alert(error.message || "Failed to cancel reservation.");
-    }
-    if (button) { button.disabled = false; button.textContent = "Cancel Reservation"; button.removeAttribute("aria-busy"); }
-    refreshCancellationButtons();
+    if (!response.ok) throw new Error(data.message || "Failed to cancel reservation.");
+    dialog.close();
+    if (typeof showToast === "function") showToast(data.message || "Reservation cancelled successfully.", "success");
+    await loadMyBookings(currentUser.id);
+  } catch (err) {
+    console.error("cancelBooking error:", err);
+    error.textContent = err.message || "Unable to confirm cancellation. Refresh My Bookings to check your reservation status.";
+    error.hidden = false;
   } finally {
     cancellingReservations.delete(bookingId);
+    confirm.disabled = keep.disabled = false;
+    source.disabled = false;
+    confirm.textContent = "Yes, Cancel Reservation";
+    confirm.removeAttribute("aria-busy");
+    refreshCancellationButtons();
   }
 }
 

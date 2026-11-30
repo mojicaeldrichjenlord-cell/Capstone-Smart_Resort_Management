@@ -31,3 +31,19 @@ test("UI-139 read and atomic write share cutoff; existing financial fields not m
  assert.match(cancel,/UPDATE reservations SET reservation_status = 'cancelled'/);
  assert.doesNotMatch(cancel,/SET (?:paid_amount|remaining_balance|payment_status)/);
 });
+
+
+test("UI-140 Customer cancellation requires explicit modal confirmation",()=>{
+ const html=read("frontend/customerHTML/my-bookings.html"),js=read("frontend/customerJS/my-bookings.js");
+ assert.match(html,/id="customerCancelTitle">Are you sure you want to cancel\?/);
+ assert.match(html,/id="keepCustomerBooking"[^>]*autofocus/);
+ assert.match(html,/Refunds are not processed automatically/);
+ assert.match(html,/official Facebook page/);
+ const open=js.slice(js.indexOf("function cancelBooking("),js.indexOf("async function submitCustomerCancellation("));
+ assert.match(open,/dialog.showModal\(\)/);assert.doesNotMatch(open,/fetch\(/);
+ const submit=js.slice(js.indexOf("async function submitCustomerCancellation("),js.indexOf("// SECTION 8:"));
+ assert.match(submit,/if \(!dialog.open/);assert.match(submit,/cancellingReservations.size/);
+ assert.match(submit,/confirm.disabled = keep.disabled = source.disabled = true/);
+ assert.match(submit,/aria-busy/);assert.match(submit,/method: "PUT"/);
+ assert.doesNotMatch(js,/confirm\("Cancel this reservation/);
+});
