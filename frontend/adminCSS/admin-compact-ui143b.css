@@ -1,0 +1,86 @@
+/* UI-143B: screen-only, page-scoped compact Admin layouts. No functional changes. */
+@media screen {
+ body.admin-compact-ui143b { --ac-line:#dce5ed; --ac-muted:#526477; --ac-focus:#0f9488; }
+ body.admin-compact-ui143b :is(.admin-hero,.staff-hero,.profile-hero,.map-editor-hero) {padding:20px 24px;border-radius:16px;margin-bottom:16px;}
+ body.admin-compact-ui143b :is(.admin-hero,.staff-hero,.profile-hero,.map-editor-hero) h1 {font-size:clamp(1.4rem,2.5vw,1.85rem);margin-bottom:6px;}
+ body.admin-compact-ui143b :is(.admin-hero,.staff-hero,.profile-hero,.map-editor-hero) p {font-size:.9rem;line-height:1.5;}
+ body.admin-compact-ui143b :is(.admin-panel,.staff-card,.profile-card,.editor-card,.editor-panel) {padding:18px 20px;border-radius:15px;margin-bottom:14px;min-width:0;}
+ body.admin-compact-ui143b :is(.admin-panel,.staff-card,.profile-card,.editor-panel) h2 {font-size:1.12rem;margin:0 0 12px;}
+ body.admin-compact-ui143b :is(.staff-card,.profile-card,.editor-panel,.admin-panel) :is(input:not([type=hidden]):not([type=color]),select,textarea) {box-sizing:border-box;min-width:0;max-width:100%;border-radius:9px;padding:9px 11px;}
+ body.admin-compact-ui143b :is(.staff-card,.profile-card,.editor-panel,.admin-panel) :is(input:not([type=hidden]):not([type=color]),select) {min-height:42px;}
+ body.admin-compact-ui143b :is(.staff-card,.profile-card,.editor-panel,.admin-panel) :is(input,select,textarea,button):focus-visible {outline:2px solid var(--ac-focus);outline-offset:2px;}
+ /* Bookings: preserve existing independently scrolling records and card structure. */
+ body.admin-compact-ui143b .admin-overview-grid {gap:10px;margin-bottom:14px;}
+ body.admin-compact-ui143b .admin-overview-grid .overview-card {padding:14px 16px;}
+ body.admin-compact-ui143b .admin-overview-grid .overview-card-heading {margin-bottom:6px;}
+ body.admin-compact-ui143b .admin-overview-grid .overview-breakdown-row {padding:4px 0;}
+ body.admin-compact-ui143b .admin-wrapper .filter-grid {grid-template-columns:minmax(190px,1.6fr) repeat(3,minmax(120px,1fr));gap:10px;}
+ body.admin-compact-ui143b .admin-wrapper .filter-item {min-width:0;}
+ body.admin-compact-ui143b .admin-wrapper .filter-item label {font-size:.82rem;}
+ body.admin-compact-ui143b .admin-wrapper .panel-header {gap:12px;}
+ body.admin-compact-ui143b .admin-wrapper .refresh-btn {min-height:42px;padding:9px 14px;border-radius:9px;}
+ /* Staff: two-column creation form; hidden controls remain hidden in Edit. */
+ body.admin-compact-ui143b .staff-columns {gap:14px;align-items:start;}
+ body.admin-compact-ui143b .staff-filters {grid-template-columns:minmax(160px,400px) minmax(130px,230px);gap:12px;margin:6px 0 14px;}
+ body.admin-compact-ui143b .staff-card label {font-size:.83rem;margin:0;gap:5px;min-width:0;}
+ body.admin-compact-ui143b .staff-card input,body.admin-compact-ui143b .staff-card select {font-size:.9rem;}
+ body.admin-compact-ui143b #staffForm,body.admin-compact-ui143b #staffResetForm {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;}
+ body.admin-compact-ui143b #staffForm :is(.staff-description,.staff-actions),body.admin-compact-ui143b #staffResetForm>label:last-of-type,body.admin-compact-ui143b #staffResetSubmit {grid-column:1/-1;}
+ body.admin-compact-ui143b #staffPasswordHint {margin:0;}
+ body.admin-compact-ui143b .staff-card .staff-actions {margin-top:4px;gap:8px;}
+ body.admin-compact-ui143b #staffResetSubmit {justify-self:start;}
+ body.admin-compact-ui143b .staff-card :is(.staff-primary,.staff-secondary) {min-height:42px;padding:9px 13px;border-radius:9px;}
+ body.admin-compact-ui143b .staff-table-wrap {max-height:420px;overflow:auto;}
+ body.admin-compact-ui143b .staff-table-wrap th {position:sticky;top:0;z-index:1;}
+ body.admin-compact-ui143b .staff-table-wrap :is(th,td) {padding:9px 10px;font-size:.85rem;}
+ /* Profile: compact rate editor and password grid. */
+ body.admin-compact-ui143b .profile-admin-shell {max-width:960px;}
+ body.admin-compact-ui143b .profile-form-grid {gap:12px 16px;}
+ body.admin-compact-ui143b .profile-form-group {min-width:0;gap:6px;}
+ body.admin-compact-ui143b .profile-form-group label {font-size:.84rem;}
+ body.admin-compact-ui143b .profile-readonly {box-sizing:border-box;min-height:44px;padding:10px 12px;border-radius:9px;font-size:.9rem;}
+ body.admin-compact-ui143b #extraGuestRateForm {display:flex;align-items:flex-start;gap:10px;}
+ body.admin-compact-ui143b #adminExtraGuestRate {max-width:220px;}
+ body.admin-compact-ui143b #changePasswordForm {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px;align-items:start;}
+ body.admin-compact-ui143b #changePasswordForm>.profile-form-group:first-child {grid-column:1/-1;max-width:460px;}
+ body.admin-compact-ui143b .profile-card .password-group {min-width:0;}
+ body.admin-compact-ui143b .profile-card .password-group input {padding-right:76px;}
+ body.admin-compact-ui143b .profile-card .profile-submit-btn {width:auto;min-height:44px;padding:10px 16px;border-radius:9px;margin:2px 0 0;justify-self:start;align-self:flex-start;}
+ body.admin-compact-ui143b #changePasswordForm>.profile-submit-btn {grid-column:1/-1;}
+ /* Map: keep the viewport/canvas dimensions, X/Y percentages, and dragging intact. */
+ body.admin-compact-ui143b .editor-layout {gap:14px;min-width:0;}
+ body.admin-compact-ui143b .editor-toolbar {gap:8px;margin-bottom:12px;}
+ body.admin-compact-ui143b .editor-btn {min-height:42px;padding:9px 13px;border-radius:9px;font-size:.84rem;}
+ body.admin-compact-ui143b .editor-panel .form-group {margin-bottom:10px;min-width:0;}
+ body.admin-compact-ui143b .editor-panel .form-group label {font-size:.83rem;margin-bottom:5px;}
+ body.admin-compact-ui143b .editor-panel input[type=color] {width:70px;height:42px;padding:4px;}
+ body.admin-compact-ui143b .editor-panel input[type=number] {max-width:160px;}
+ body.admin-compact-ui143b .editor-panel textarea {min-height:76px;resize:vertical;}
+ body.admin-compact-ui143b .editor-panel .position-grid {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+ body.admin-compact-ui143b .marker-list {gap:6px;margin-top:12px;}
+ body.admin-compact-ui143b .marker-list-item {padding:9px;border-radius:9px;}
+ body.admin-compact-ui143b .editor-note {padding:10px 12px;font-size:.82rem;border-radius:10px;}
+ /* Reports: screen filter spacing only; existing print and chart sizing preserved. */
+ body.admin-compact-ui143b.reports-minimal-page .filter-grid {grid-template-columns:repeat(2,minmax(0,220px));gap:10px;}
+ body.admin-compact-ui143b.reports-minimal-page .report-filter-actions {gap:8px;}
+ body.admin-compact-ui143b.reports-minimal-page .report-filter-actions button {min-height:42px;border-radius:9px;padding:9px 13px;}
+ body.admin-compact-ui143b.reports-minimal-page .report-chart-group-heading {gap:10px;flex-wrap:wrap;}
+ body.admin-compact-ui143b.reports-minimal-page .report-chart-selector {min-height:40px;max-width:100%;border-radius:9px;}
+ @media(max-width:1050px) {
+  body.admin-compact-ui143b .admin-wrapper .filter-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+  body.admin-compact-ui143b .staff-columns {grid-template-columns:minmax(0,1fr);}
+ }
+ @media(max-width:600px) {
+  body.admin-compact-ui143b :is(.admin-hero,.staff-hero,.profile-hero,.map-editor-hero) {padding:16px;}
+  body.admin-compact-ui143b :is(.admin-panel,.staff-card,.profile-card,.editor-card,.editor-panel) {padding:14px;border-radius:12px;}
+  body.admin-compact-ui143b .admin-wrapper .filter-grid,body.admin-compact-ui143b .staff-filters,body.admin-compact-ui143b #staffForm,body.admin-compact-ui143b #staffResetForm,body.admin-compact-ui143b #changePasswordForm {grid-template-columns:minmax(0,1fr);}
+  body.admin-compact-ui143b #changePasswordForm>.profile-form-group:first-child {max-width:none;}
+  body.admin-compact-ui143b .profile-card .profile-submit-btn,body.admin-compact-ui143b #staffResetSubmit {width:100%;}
+  body.admin-compact-ui143b .editor-toolbar .editor-btn {width:auto;flex:1 1 120px;}
+  body.admin-compact-ui143b :is(.staff-card,.profile-card,.editor-panel,.admin-panel) :is(input:not([type=hidden]),select,textarea) {font-size:16px;}
+  body.admin-compact-ui143b.reports-minimal-page .filter-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+ }
+ @media(max-width:420px) {
+  body.admin-compact-ui143b.reports-minimal-page .filter-grid {grid-template-columns:minmax(0,1fr);}
+ }
+}
