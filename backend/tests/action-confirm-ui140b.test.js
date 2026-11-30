@@ -1,0 +1,62 @@
+const {test} = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const root = path.join(__dirname,"../../frontend");
+const read = name => fs.readFileSync(path.join(root,name),"utf8");
+test("UI-140B Admin staff and map actions use shared confirmation before write", () => {
+  for (const [html,js] of [["admin-staff","admin-staff"],["admin-map-editor","admin-map-editor"]]) {
+    const page = read("adminHTML/"+html+".html");
+    const source = read("adminJS/"+js+".js");
+    assert.ok(page.indexOf("action-confirm.js") >= 0);
+    assert.ok(page.indexOf("action-confirm.js") < page.indexOf(js+".js"));
+    assert.match(page,/action-confirm\.css/);
+    assert.doesNotMatch(source,/\b(?:window\.)?confirm\s*\(/);
+    assert.equal((source.match(/ArvicConfirm\.run\(/g)||[]).length,js==="admin-staff"?2:3);
+    new vm.Script(source);
+  }
+});
+test("UI-140B confirmation executes callback once, locks controls, and does not replay failures", async () => {
+  function node() {
+    return {events:{},disabled:false,hidden:false,isConnected:true,
+      setAttribute(){},removeAttribute(){},focus(){},remove(){},
+      addEventListener(name, fn){this.events[name]=fn;},
+      replaceChildren(){},showModal(){},close(){this.events.close();}};
+  }
+  const dialog=node(),cancel=node(),accept=node(),error=node(),heading=node(),message=node();
+  dialog.querySelector=s=>s==="h2"?heading:s==="#arvic-confirm-message"?message:error;
+  dialog.querySelectorAll=()=>[cancel,accept];
+  const window={};
+  const document={activeElement:node(),body:{appendChild(){}},createElement:t=>t==="dialog"?dialog:node(),createTextNode:s=>s};
+  vm.runInNewContext(read("sharedJS/action-confirm.js"),{window,document});
+  let calls=0,release;
+  const params={title:"Test?",message:"Test",confirmLabel:"Confirm",action:()=>{calls++;return new Promise(r=>{release=r;});}};
+  let done=window.ArvicConfirm.run(params);
+  assert.equal(calls,0);
+  cancel.events.click();
+  assert.equal(await done,false);
+  done=window.ArvicConfirm.run(params);
+  const click=accept.events.click();
+  assert.equal(calls,1);
+  assert.equal(cancel.disabled,true);
+  assert.equal(accept.disabled,true);
+  await accept.events.click();
+  cancel.events.click();
+  assert.equal(calls,1);
+  let prevented=false;
+  dialog.events.cancel({preventDefault(){prevented=true;}});
+  assert.equal(prevented,true);
+  release();await click;
+  assert.equal(await done,true);
+  done=window.ArvicConfirm.run({...params,action:async()=>{calls++;throw Error("Test error");}});
+  await accept.events.click();
+  assert.equal(error.hidden,false);
+  assert.match(error.textContent,/Test error/);
+  assert.equal(cancel.disabled,false);
+  assert.equal(accept.disabled,true);
+  await accept.events.click();
+  assert.equal(calls,2);
+  cancel.events.click();
+  assert.equal(await done,false);
+});

@@ -151,13 +151,17 @@
   async function changeStatus() {
     const s=selectedStaff();if(!s)return;
     const target=s.account_status==="disabled"?"active":"disabled";
-    if(!window.confirm(`${target==="disabled"?"Disable":"Enable"} staff account for ${s.fullname}?`))return;
-    const button=$("staffStatusAction");button.disabled=true;
-    try{
-      const result=await api("/"+s.id+"/status",{method:"PATCH",
-        body:JSON.stringify({account_status:target})});
-      show(result.message);await loadStaff();
-    }catch(e){show(e.message,true);}finally{button.disabled=false;}
+    await window.ArvicConfirm.run({
+      title: target==="disabled" ? "Disable staff account?" : "Enable staff account?",
+      message: target==="disabled" ? `${s.fullname} will no longer be able to access the system using this account.` : `${s.fullname} will be allowed to access the system again.`,
+      confirmLabel: target==="disabled" ? "Disable Account" : "Enable Account",
+      danger: target==="disabled",
+      action: async () => {
+        const result=await api("/"+s.id+"/status",{method:"PATCH",
+          body:JSON.stringify({account_status:target})});
+        show(result.message);await loadStaff();
+      }
+    });
   }
   async function resetPassword(event) {
     event.preventDefault();
@@ -168,16 +172,19 @@
     if(!strong(newPassword))return show("Use 12–72 characters with uppercase, lowercase, number and symbol.",true);
     if(newPassword!==confirmPassword)return show("New passwords do not match.",true);
     if(!adminPassword)return show("Enter your own Admin password.",true);
-    if(!window.confirm(`Reset password for ${s.fullname}? Their previous sessions will expire.`))return;
-    const button=$("resetStaffSubmit");button.disabled=true;
-    try{
-      const response=await api("/"+s.id+"/reset-password",{
-        method:"POST",body:JSON.stringify({newPassword,adminPassword})
-      });
-      $("staffResetForm").reset();
-      show(response.message || "Staff password reset.");
-    }catch(e){show(e.message,true);}
-    finally{button.disabled=false;}
+    await window.ArvicConfirm.run({
+      title: "Reset staff password?",
+      message: `This will replace the password for ${s.fullname}. Their previous sessions will expire.`,
+      confirmLabel: "Reset Password",
+      danger: true,
+      action: async () => {
+        const response=await api("/"+s.id+"/reset-password",{
+          method:"POST",body:JSON.stringify({newPassword,adminPassword})
+        });
+        $("staffResetForm").reset();
+        show(response.message || "Staff password reset.");
+      }
+    });
   }
   function setupLogout(){
     $("logoutBtn")?.addEventListener("click",e=>{

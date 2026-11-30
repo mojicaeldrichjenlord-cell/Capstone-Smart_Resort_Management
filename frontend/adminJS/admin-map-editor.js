@@ -129,46 +129,45 @@ function setupEvents() {
     .getElementById("saveLayoutBtn")
     .addEventListener("click", saveMarkersToDB);
 
-  document.getElementById("loadDefaultBtn").addEventListener("click", () => {
-    if (
-      !confirm(
-        "Load default markers? This will replace current unsaved markers on screen."
-      )
-    ) {
-      return;
-    }
-
-    markers = DEFAULT_MARKERS.map((marker) => ({
-      ...marker,
-      id: createTempId(),
-      isNew: true,
-    }));
-
-    selectedMarkerId = markers[0]?.id || null;
-    renderMarkers();
-    fillFormFromSelectedMarker();
+  document.getElementById("loadDefaultBtn").addEventListener("click", async () => {
+    await window.ArvicConfirm.run({
+      title: "Load default markers?",
+      message: "This will replace the current unsaved markers on screen. Saved markers are not deleted by this action.",
+      confirmLabel: "Load Defaults",
+      action: () => {
+        markers = DEFAULT_MARKERS.map((marker) => ({
+          ...marker,
+          id: createTempId(),
+          isNew: true,
+        }));
+        selectedMarkerId = markers[0]?.id || null;
+        renderMarkers();
+        fillFormFromSelectedMarker();
+      }
+    });
   });
 
   document
     .getElementById("clearMarkersBtn")
     .addEventListener("click", async () => {
-      if (!confirm("Clear all markers from database?")) return;
-
-      try {
-        await deleteAllMarkers();
-      } catch (error) {
-        console.error("deleteAllMarkers error:", error);
-        alert(error.message || "Failed to clear map markers.");
-        return;
-      }
-
-      markers = [];
-      selectedMarkerId = null;
-
-      renderMarkers();
-      clearForm();
-
-      alert("All markers cleared.");
+      await window.ArvicConfirm.run({
+        title: "Clear all map markers?",
+        message: "This removes the current markers, including saved markers, from the resort map. This cannot be undone.",
+        confirmLabel: "Clear Markers",
+        danger: true,
+        action: async () => {
+          try {
+            await deleteAllMarkers();
+          } catch (error) {
+            throw new Error((error.message || "Failed to clear map markers.") + " Some markers may already have been removed. Refresh the page before trying again.");
+          }
+          markers = [];
+          selectedMarkerId = null;
+          renderMarkers();
+          clearForm();
+          showToast("All markers cleared.", "success");
+        }
+      });
     });
 
   document
@@ -627,9 +626,12 @@ async function deleteSelectedMarker() {
     return;
   }
 
-  if (!confirm("Delete selected marker?")) return;
-
-  try {
+  await window.ArvicConfirm.run({
+    title: "Delete selected marker?",
+    message: "This removes the selected marker from the resort map. This cannot be undone.",
+    confirmLabel: "Delete Marker",
+    danger: true,
+    action: async () => {
     if (!marker.isNew && !String(marker.id).startsWith("temp_")) {
       const response = await fetch(`${API_BASE}/map-markers/${marker.id}`, {
         method: "DELETE",
@@ -648,10 +650,9 @@ async function deleteSelectedMarker() {
 
     renderMarkers();
     fillFormFromSelectedMarker();
-  } catch (error) {
-    console.error("deleteSelectedMarker error:", error);
-    alert(error.message || "Failed to delete marker.");
-  }
+    showToast("Marker deleted.", "success");
+    }
+  });
 }
 
 // ============================================================

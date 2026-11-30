@@ -20,3 +20,12 @@ html[data-customer-theme="dark"] .action-confirm-reminder a { color:#99f6e4; }
 html[data-customer-theme="dark"] .action-confirm-keep { background:#35485b; color:#f1f5f9; border-color:#526779; }
 html[data-customer-theme="dark"] .action-confirm-error { color:#fecaca !important; }
 @media(max-width:480px) { .action-confirm-dialog { padding:20px; } .action-confirm-actions { flex-direction:column; } .action-confirm-actions button { flex-basis:auto; } }
+
+/* UI-140B shared staff action confirmation */
+.action-confirm-dialog .action-confirm-primary { background:#0f766e; color:#fff; border:1px solid #0f766e; }
+.action-confirm-dialog .action-confirm-spinner { display:inline-block; width:14px; height:14px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:arvic-confirm-spin .7s linear infinite; vertical-align:-2px; margin-right:8px; }
+@keyframes arvic-confirm-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { .action-confirm-spinner { animation-duration:1.8s !important; } }
+:is(html[data-theme="dark"],html[data-admin-theme="dark"],html.dark,body.dark,body.dark-mode,body[data-theme="dark"]) .action-confirm-dialog { background:#233547; color:#f1f5f9; border-color:#526779; }
+:is(html[data-theme="dark"],html[data-admin-theme="dark"],html.dark,body.dark,body.dark-mode,body[data-theme="dark"]) .action-confirm-keep { background:#35485b; color:#f1f5f9; border-color:#526779; }
+:is(html[data-theme="dark"],html[data-admin-theme="dark"],html.dark,body.dark,body.dark-mode,body[data-theme="dark"]) .action-confirm-error { color:#fecaca !important; }
