@@ -36,7 +36,7 @@ test("UI-32 public landing logo targets a real page on root-domain and local Liv
   }
   assert.match(landing, /class="landing-menu-toggle"/);
   assert.match(landing, /class="nav-login"/);
-  assert.match(landing, /class="nav-register"/);
+  assert.doesNotMatch(landing, /class="nav-register"|href="[^"]*register\.html"/i);
 });
 
 test("UI-32 Vercel preserves public root and supports historical /landing.html bookmarks", () => {

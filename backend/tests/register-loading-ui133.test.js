@@ -40,12 +40,15 @@ function mount() {
   return {ctx,nodes,fields,requests,timers,finish};
 }
 const event={preventDefault(){}};
-test("UI-132 login keeps only Login and a registration link; public Register remains",()=>{
+test("UI-132 public landing has Login only; registration is accessible from Login",()=>{
   const login=read("frontend/authHTML/login.html");
   assert.match(login,/<button type="submit" class="auth-submit">Login<\/button>/);
   assert.equal((login.match(/href="register\.html"/g)||[]).length,1);
   assert.doesNotMatch(login,/<button[^>]*>\s*Register/i);
-  assert.match(read("frontend/customerHTML/landing.html"),/class="nav-register">Register<\/a>/);
+  const landing=read("frontend/customerHTML/landing.html");
+  assert.match(landing, /class="nav-login">Login<\/a>/);
+  assert.doesNotMatch(landing, /href="[^"]*register\.html"|class="nav-register"/i);
+  assert.match(landing, /class="btn-main">Login<\/a>/);
 });
 test("UI-133 registration locks every form control, preserves captured values and restores on failure",async()=>{
   const h=mount();const pending=h.ctx.submitRegistration(event);
