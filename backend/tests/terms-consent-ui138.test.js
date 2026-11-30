@@ -31,3 +31,16 @@ test("UI-138 migration additive and no retroactive acceptance",()=>{
  for(const c of ["account_terms_version","account_terms_accepted_at","booking_terms_version","booking_terms_accepted_at"])assert.match(s,new RegExp(c));
  assert.doesNotMatch(s,/UPDATE\s+(?:users|reservations)|DROP\s+TABLE|DELETE\s+FROM/i);
 });
+
+test("UI-138D cancellation window and manual refund instructions match versioned booking terms",()=>{
+ const html=read("frontend/customerHTML/booking-payment.html"),js=read("frontend/customerJS/booking-payment.js");
+ assert.ok(html.includes("Version: "+BOOKING_TERMS_VERSION));
+ assert.ok(js.includes('const BOOKING_TERMS_VERSION = "'+BOOKING_TERMS_VERSION+'"'));
+ assert.match(html,/within 24 hours of making the booking/);
+ assert.match(html,/Once 24 hours have elapsed from the time of booking, cancellation is no longer permitted/);
+ assert.match(html,/Refunds are not processed automatically upon cancellation/);
+ assert.match(html,/official Facebook page/);
+ assert.match(html,/0956-912-5625/);
+ assert.match(html,/0967-817-0662/);
+ assert.equal(hasConsent({terms_accepted:true,terms_version:"booking-2026-11-30-v1"},BOOKING_TERMS_VERSION),false);
+});
