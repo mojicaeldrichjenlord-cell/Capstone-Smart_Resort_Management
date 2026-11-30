@@ -439,12 +439,9 @@ function updateSummaryCards(bookings) {
   // UI-77: display the same daily source counts in a single card.
   const reservationsToday = onlineToday + walkinToday;
   setText("reservationsToday", reservationsToday);
-  const onlineBar = document.getElementById("onlineTodayBar");
-  const manualBar = document.getElementById("manualTodayBar");
-  if (onlineBar && manualBar) {
-    onlineBar.style.width = reservationsToday ? `${onlineToday / reservationsToday * 100}%` : "0%";
-    manualBar.style.width = reservationsToday ? `${walkinToday / reservationsToday * 100}%` : "0%";
-  }
+  renderOverviewDonut("adminSourceDonut",onlineToday,walkinToday,"onlineTodayShare","manualTodayShare","Online","Manual","--chart-online","--chart-manual");
+  setText("paidOverviewTotal",partiallyPaidCount+paidCount);
+  renderOverviewDonut("adminPaymentDonut",partiallyPaidCount,paidCount,"partialPaidShare","fullPaidShare","Partially paid","Fully paid","--chart-partial","--chart-full");
 
   setText(
     "guestsInside",
@@ -463,6 +460,18 @@ function updateSummaryCards(bookings) {
     "todayRevenue",
     `₱${formatMoney(todayRevenue)}`,
   );
+}
+
+// UI-145: share of exactly the two existing summary counts, not resort occupancy.
+function renderOverviewDonut(id,a,b,firstShare,secondShare,firstLabel,secondLabel,firstColor,secondColor){
+  const total=a+b;
+  const p=total?a/total*100:0;
+  setText(firstShare,total?p.toFixed(1)+"%":"—");
+  setText(secondShare,total?(b/total*100).toFixed(1)+"%":"—");
+  const ring=document.getElementById(id);
+  if(!ring)return;
+  ring.style.background=total?"conic-gradient(var("+firstColor+") 0% "+p+"%,var("+secondColor+") "+p+"% 100%)":"var(--chart-empty)";
+  ring.setAttribute("aria-label",total?firstLabel+": "+a+", "+secondLabel+": "+b+", total "+total:"No recorded values");
 }
 
 function setText(id, value) {

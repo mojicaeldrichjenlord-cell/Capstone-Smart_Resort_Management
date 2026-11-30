@@ -99,6 +99,26 @@
     return section;
   }
 
+  function updateDonutLegend(id,chart,rows,format){
+    const legend=document.getElementById(id+"Legend");
+    if(!legend)return;
+    legend.replaceChildren();
+    const total=rows.reduce((sum,row)=>sum+Math.max(0,row.value),0);
+    legend.hidden=!total;
+    if(!total)return;
+    const colors=chart?.data?.datasets?.[0]?.backgroundColor;
+    rows.forEach((row,index)=>{
+      const line=document.createElement("div");line.className="report-donut-row";
+      const dot=document.createElement("span");dot.className="report-donut-dot";dot.setAttribute("aria-hidden","true");
+      dot.style.backgroundColor=Array.isArray(colors)?colors[index]:"#64748b";
+      line.appendChild(dot);
+      appendText(line,"span",row.label,"report-donut-label");
+      appendText(line,"strong",formatValue(row.value,format),"report-donut-value");
+      appendText(line,"small",(row.value/total*100).toFixed(1)+"%","report-donut-share");
+      legend.appendChild(line);
+    });
+  }
+
   function update(bookings, chartInstances) {
     const grid = document.querySelector(".chart-grid");
     const print = document.getElementById("reportPrintDetails");
@@ -126,6 +146,7 @@
       for (const [id, title, format] of chartSlots) {
         const chart = chartInstances?.[id];
         const rows = getChartRows(chart);
+        updateDonutLegend(id,chart,rows,format);
         const meaningful = rows.some(row => row.value > 0);
         const box = document.getElementById(id)?.closest(".chart-box");
         if (box) {
@@ -144,6 +165,7 @@
 
     if (!anyReservations) {
       for (const [id] of chartSlots) {
+        updateDonutLegend(id,null,[],"count");
         const box = document.getElementById(id)?.closest(".chart-box");
         if (box) setEmptyState(box, false);
       }

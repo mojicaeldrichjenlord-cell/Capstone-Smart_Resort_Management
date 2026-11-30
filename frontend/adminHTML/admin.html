@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="../adminCSS/admin-overview-ui77.css?v=20261124-ui77" />
   <link rel="stylesheet" href="../sharedCSS/customer-booking-note-ui90.css?v=20261125-ui90" />
     <link rel="stylesheet" href="../adminCSS/admin-compact-ui143b.css?v=20261130-ui143b" />
+  <link rel="stylesheet" href="../adminCSS/admin-donuts-ui145.css?v=20261130-ui145" />
 </head>
 
   <body class="has-fixed-navbar admin-manager-tone admin-compact-ui143b">
@@ -84,25 +85,30 @@
 
         <div class="overview-card overview-breakdown-card">
           <div class="overview-card-heading"><svg class="overview-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/><path d="M12 13v3l2 1"/></svg><div class="overview-label">Reservations Today</div></div>
-          <div class="overview-value" id="reservationsToday">0</div>
+          <div class="overview-donut-layout">
+            <div class="overview-donut" id="adminSourceDonut" role="img" aria-label="Reservation breakdown not loaded">
+              <div class="overview-donut-center"><strong id="reservationsToday">0</strong><small>Today</small></div>
+            </div>
           <div class="overview-breakdown">
-            <div class="overview-breakdown-row"><span>Online</span><strong id="onlineToday">0</strong></div>
-            <div class="overview-breakdown-row"><span>Manual</span><strong id="walkinToday">0</strong></div>
+            <div class="overview-breakdown-row"><span><i class="overview-swatch source-online" aria-hidden="true"></i>Online</span><strong id="onlineToday">0</strong><small id="onlineTodayShare">—</small></div>
+            <div class="overview-breakdown-row"><span><i class="overview-swatch source-manual" aria-hidden="true"></i>Manual</span><strong id="walkinToday">0</strong><small id="manualTodayShare">—</small></div>
           </div>
-          <div class="overview-source-track" aria-hidden="true">
-            <span id="onlineTodayBar" class="overview-source-online"></span>
-            <span id="manualTodayBar" class="overview-source-manual"></span>
           </div>
           <div class="overview-note">Reservations created today (Philippine time)</div>
         </div>
 
         <div class="overview-card overview-breakdown-card">
           <div class="overview-card-heading"><svg class="overview-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/></svg><div class="overview-label">Payment Overview</div></div>
-          <div class="overview-breakdown overview-payment-breakdown">
-            <div class="overview-breakdown-row"><span>Partially Paid</span><strong class="overview-value" id="partiallyPaidCount">0</strong></div>
-            <div class="overview-breakdown-row"><span>Fully Paid</span><strong class="overview-value" id="paidCount">0</strong></div>
+          <div class="overview-donut-layout">
+            <div class="overview-donut" id="adminPaymentDonut" role="img" aria-label="Payment breakdown not loaded">
+              <div class="overview-donut-center"><strong id="paidOverviewTotal">0</strong><small>With payment</small></div>
+            </div>
+            <div class="overview-breakdown overview-payment-breakdown">
+            <div class="overview-breakdown-row"><span><i class="overview-swatch payment-partial" aria-hidden="true"></i>Partially Paid</span><strong class="overview-value" id="partiallyPaidCount">0</strong><small id="partialPaidShare">—</small></div>
+            <div class="overview-breakdown-row"><span><i class="overview-swatch payment-full" aria-hidden="true"></i>Fully Paid</span><strong class="overview-value" id="paidCount">0</strong><small id="fullPaidShare">—</small></div>
           </div>
-          <div class="overview-note">Accommodation payment status</div>
+          </div>
+          <div class="overview-note">Among partially and fully paid reservations only; unpaid records excluded.</div>
         </div>
 
         <div class="overview-card">
@@ -240,7 +246,7 @@
     <script src="../js/active-nav.js"></script>
     <script src="../sharedJS/customer-booking-note-ui90.js?v=20261125-ui90"></script>
     <script src="../sharedJS/action-confirm.js?v=20261130-ui140b2"></script>
-    <script src="../adminJS/admin.js?v=20261130-ui140b2"></script>
+    <script src="../adminJS/admin.js?v=20261130-ui145"></script>
     <script src="../adminJS/admin-mobile-nav.js"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>

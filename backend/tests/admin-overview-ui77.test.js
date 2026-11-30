@@ -23,7 +23,7 @@ test("UI-77 six overview cards preserve every existing metric ID once",()=>{
 });
 function harness(){
   const nodes = new Map();
-  const get = id => { if(!nodes.has(id))nodes.set(id,{textContent:"",style:{}}); return nodes.get(id); };
+  const get = id => { if(!nodes.has(id))nodes.set(id,{textContent:"",style:{},setAttribute(name,value){this[name]=value;}}); return nodes.get(id); };
   const start = js.indexOf("function updateSummaryCards(bookings)");
   const end = js.indexOf("function setText(id, value)",start);
   assert.ok(start>=0&&end>start);
@@ -54,12 +54,15 @@ test("UI-77 existing counters and revenue remain intact while daily sources comb
     assert.equal(h.get(id).textContent,value,id);
   }
   assert.match(h.get("guestsInsideNote").textContent,/1 overdue checked-in reservation/);
-  assert.ok(Math.abs(parseFloat(h.get("onlineTodayBar").style.width)-200/3)<0.001);
-  assert.ok(Math.abs(parseFloat(h.get("manualTodayBar").style.width)-100/3)<0.001);
+  assert.equal(h.get("onlineTodayShare").textContent,"66.7%");
+  assert.equal(h.get("manualTodayShare").textContent,"33.3%");
+  assert.match(h.get("adminSourceDonut").style.background,/conic-gradient/);
+  assert.equal(h.get("paidOverviewTotal").textContent,"4");
   h.update([]);
   assert.equal(h.get("reservationsToday").textContent,"0");
-  assert.equal(h.get("onlineTodayBar").style.width,"0%");
-  assert.equal(h.get("manualTodayBar").style.width,"0%");
+  assert.equal(h.get("onlineTodayShare").textContent,"—");
+  assert.equal(h.get("manualTodayShare").textContent,"—");
+  assert.equal(h.get("adminSourceDonut").style.background,"var(--chart-empty)");
 });
 test("UI-77 dashboard responsive grid has three, two, and one columns",()=>{
   assert.match(css,/repeat\(3, minmax\(0, 1fr\)\)/);
