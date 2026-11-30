@@ -672,11 +672,12 @@ function setElementHidden(element, hidden) {
   element.style.display = hidden ? "none" : "";
 }
 
-function setPayPalStatus(message, type = "info") {
+function setPayPalStatus(message, type = "info", busy = false) {
   const status = document.getElementById("paypalSdkStatus");
   if (!status) return;
 
   status.textContent = message;
+  status.setAttribute("aria-busy", String(busy));
 
   if (type === "error") {
     status.style.background = "#fef2f2";
@@ -922,7 +923,7 @@ async function createPayPalReservationIfNeeded() {
     note: [bookingDraft.note, paymentReminderNote].filter(Boolean).join(" | "),
   };
 
-  setPayPalStatus("Creating your reservation securely...", "info");
+  setPayPalStatus("Creating your reservation securely...", "info", true);
 
   const response = await fetch(`${API_BASE}/bookings`, {
     method: "POST",
@@ -976,6 +977,7 @@ async function createPayPalOrderForCheckout() {
       ? "Reopening your existing PayPal checkout..."
       : "Creating PayPal order...",
     "info",
+    true,
   );
 
   const response = await fetch(
@@ -1018,7 +1020,7 @@ async function capturePayPalOrderForCheckout(orderId) {
     );
   }
 
-  setPayPalStatus("PayPal approved. Capturing your downpayment...", "info");
+  setPayPalStatus("PayPal approved. Capturing your downpayment...", "info", true);
 
   const response = await fetch(
     `${API_BASE}/paypal/reservations/${pending.bookingId}/capture`,
@@ -1056,7 +1058,7 @@ async function preparePayPalCheckout() {
   }
 
   paypalSetupPromise = (async () => {
-    setPayPalStatus("Loading PayPal...", "info");
+    setPayPalStatus("Loading PayPal...", "info", true);
 
     const config =
       await fetchPayPalClientConfig();
@@ -1178,6 +1180,7 @@ async function preparePayPalCheckout() {
           setPayPalStatus(
             "Preparing PayPal checkout...",
             "info",
+            true,
           );
 
           await paypalPaymentSession.start(
