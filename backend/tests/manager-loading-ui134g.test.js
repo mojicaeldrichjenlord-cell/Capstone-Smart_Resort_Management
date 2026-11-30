@@ -10,7 +10,7 @@ test("UI-134G loading guard prevents duplicate refresh, preserves disabled contr
  r();r();assert.equal(button.textContent,"Refresh");assert.equal(field.disabled,false);assert.equal(blocked.disabled,true);assert.equal(region.inert,false);assert.equal(status.attrs["aria-busy"],undefined);
 });
 test("UI-134G all five Manager pages preserve scoped requests and load shared spinner before script",()=>{
- for(const n of ["managerDashboard","managerReservations","managerAccommodations","managerReports","managerHousekeeping"]){const h=read("managerHTML/"+n+".html"),s=read("managerJS/"+n+".js");assert.match(h,/action-loading.css/);assert.ok(h.indexOf("manager-loading-ui134g.js")<h.indexOf(n+".js"));assert.match(s,/managerToken/);assert.match(s,/ArvicManagerLoading.begin/);assert.doesNotThrow(()=>new vm.Script(s));}
+ for(const n of ["managerDashboard","managerReservations","managerAccommodations","managerReports","managerHousekeeping"]){const h=read("managerHTML/"+n+".html"),s=read("managerJS/"+n+".js");assert.match(h,/action-loading.css/);assert.ok(h.indexOf('src="../sharedJS/manager-loading-ui134g.js')<h.indexOf('src="../managerJS/'+n+".js"));assert.match(s,/managerToken/);assert.match(s,/ArvicManagerLoading.begin/);assert.doesNotThrow(()=>new vm.Script(s));}
 });
 test("UI-134G inventory edit and housekeeping proof cannot be dismissed during writes; migration-blocked controls remain restricted",()=>{
  const i=read("managerJS/managerAccommodations.js"),h=read("managerJS/managerHousekeeping.js");
