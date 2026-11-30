@@ -26,7 +26,7 @@
     <!-- Consistent, centered confirmation for accidental logout clicks. -->
     <link rel="stylesheet" href="../sharedCSS/logout-confirm.css" />
     <link rel="stylesheet" href="../adminCSS/admin-manager-tone.css?v=20261119-ui21" />
-  <link rel="stylesheet" href="../adminCSS/admin-compact-ui143b.css?v=20261130-ui143b" />
+  <link rel="stylesheet" href="../adminCSS/admin-compact-ui143b.css?v=20261130-ui143b1" />
 </head>
 
   <body class="has-fixed-navbar admin-manager-tone admin-compact-ui143b">
@@ -127,9 +127,14 @@
          CHANGE PASSWORD FORM
       ======================================================= -->
       <section class="profile-card">
-        <h2>Change Password</h2>
-
-        <form id="changePasswordForm" class="password-form">
+        <div class="admin-password-heading">
+          <div><h2>Password &amp; Security</h2><p>Manage and update your account password.</p></div>
+          <button type="button" id="changePasswordToggle" class="profile-submit-btn admin-password-toggle" aria-expanded="false" aria-controls="changePasswordForm">
+            Change Password
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+        </div>
+        <form id="changePasswordForm" class="password-form" hidden>
           <div class="profile-form-group">
             <label for="currentPassword">Current Password</label>
 
@@ -179,7 +184,7 @@
           </div>
 
           <button type="submit" class="profile-submit-btn">
-            Change Password
+            Update Password
           </button>
         </form>
       </section>
@@ -192,7 +197,7 @@
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../js/password-toggle.js"></script>
     <script src="../js/active-nav.js"></script>
-    <script src="../adminJS/admin-profile.js?v=20261124-auth71"></script>
+    <script src="../adminJS/admin-profile.js?v=20261130-ui143b1"></script>
     <script src="../adminJS/admin-mobile-nav.js"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>

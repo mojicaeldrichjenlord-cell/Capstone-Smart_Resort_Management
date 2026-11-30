@@ -84,3 +84,14 @@
   body.admin-compact-ui143b.reports-minimal-page .filter-grid {grid-template-columns:minmax(0,1fr);}
  }
 }
+
+@media screen {
+ body.admin-compact-ui143b .admin-password-heading {display:flex;justify-content:space-between;align-items:center;gap:14px;}
+ body.admin-compact-ui143b .admin-password-heading h2 {margin:0 0 5px;}
+ body.admin-compact-ui143b .admin-password-heading p {margin:0;font-size:.85rem;line-height:1.45;}
+ body.admin-compact-ui143b .admin-password-toggle {display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;}
+ body.admin-compact-ui143b .admin-password-toggle[aria-expanded="true"] svg {transform:rotate(180deg);}
+ body.admin-compact-ui143b #changePasswordForm:not([hidden]) {margin-top:18px;}
+ @media(max-width:600px){body.admin-compact-ui143b .admin-password-heading{flex-direction:column;align-items:stretch;} }
+}
+body.admin-compact-ui143b #changePasswordForm[hidden] {display:none !important;}

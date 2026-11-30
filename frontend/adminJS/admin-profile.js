@@ -20,6 +20,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   setupLogout();
   loadProfile(user.id);
+  setupPasswordDisclosure();
   setupPasswordForm(user.id);
   setupResortPricingSettings();
 });
@@ -122,12 +123,50 @@ async function loadProfile(userId) {
 // Validates and submits change password request.
 // ============================================================
 
+function setPasswordFormOpen(open) {
+  const form = document.getElementById("changePasswordForm");
+  const toggle = document.getElementById("changePasswordToggle");
+  if (!form || !toggle) return;
+
+  if (!open) {
+    form.reset();
+    form.querySelectorAll(".toggle-password").forEach((button) => {
+      const input = document.getElementById(button.getAttribute("data-target"));
+      if (input) input.type = "password";
+      button.textContent = "Show";
+      button.setAttribute("aria-pressed", "false");
+      const fieldName = ({
+        currentPassword: "current password",
+        newPassword: "new password",
+        confirmNewPassword: "new password confirmation",
+      })[button.getAttribute("data-target")] || "password";
+      button.setAttribute("aria-label", "Show " + fieldName);
+    });
+  }
+
+  form.hidden = !open;
+  toggle.setAttribute("aria-expanded", String(open));
+  if (open) document.getElementById("currentPassword")?.focus();
+  else toggle.focus();
+}
+
+function setupPasswordDisclosure() {
+  const form = document.getElementById("changePasswordForm");
+  const toggle = document.getElementById("changePasswordToggle");
+  if (!form || !toggle) return;
+  toggle.addEventListener("click", () => {
+    if (form.querySelector('button[type="submit"]')?.disabled) return;
+    setPasswordFormOpen(form.hidden);
+  });
+}
+
 function setupPasswordForm(userId) {
   const changePasswordForm = document.getElementById("changePasswordForm");
   if (!changePasswordForm) return;
 
   changePasswordForm.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (changePasswordForm.hidden || changePasswordForm.querySelector('button[type="submit"]')?.disabled) return;
 
     const currentPassword = document
       .getElementById("currentPassword")
@@ -188,7 +227,7 @@ function setupPasswordForm(userId) {
       }
 
       showMessage(data.message || "Password changed successfully.", "success");
-      changePasswordForm.reset();
+      setPasswordFormOpen(false);
     } catch (error) {
       console.error("changePassword error:", error);
       showMessage(error.message || "Failed to change password.", "error");
