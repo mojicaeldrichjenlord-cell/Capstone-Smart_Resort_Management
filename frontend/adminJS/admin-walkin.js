@@ -759,6 +759,9 @@ async function goToPaymentScreen(e) {
 
   // Advisory labels can go stale. Require a fresh conflict check for ALL
   // selected schedules before writing the manual payment-page draft.
+  const loading=window.ArvicFDLoading;
+  const release=loading.begin("manual-availability",document.getElementById("manualNextPaymentBtn"),"Checking Availability...",Array.from(document.getElementById("walkInForm").elements));
+  if(!release)return;
   manualPaymentChecking = true;
   updateManualPaymentNavigation();
   let verified = false;
@@ -769,6 +772,7 @@ async function goToPaymentScreen(e) {
     showMessage("Unable to verify availability. Please retry.", "error");
   } finally {
     manualPaymentChecking = false;
+    release();
     updateManualPaymentNavigation();
   }
   if (!verified) return;

@@ -24,7 +24,8 @@ const baseline = {
       "../sharedJS/toast.js",
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/customer-booking-note-ui90.js?v=20261125-ui90",
-      "../frontdeskJS/frontdeskReservations.js?v=20261125-ui90",
+      "../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f",
+      "../frontdeskJS/frontdeskReservations.js?v=20261130-ui134f",
       "../frontdeskJS/frontdeskReservationReceiptActions.js",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ]
@@ -53,7 +54,8 @@ const baseline = {
       "../sharedJS/toast.js",
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/action-confirm.js?v=20261130-ui140b2",
-      "../frontdeskJS/frontdeskPayments.js?v=20261130-ui140b2",
+      "../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f",
+      "../frontdeskJS/frontdeskPayments.js?v=20261130-ui134f",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ]
   },
@@ -173,7 +175,8 @@ const baseline = {
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/customer-booking-note-ui90.js?v=20261125-ui90",
       "../sharedJS/action-confirm.js?v=20261130-ui140b2",
-      "../frontdeskJS/frontdeskGuests.js?v=20261130-ui140b2",
+      "../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f",
+      "../frontdeskJS/frontdeskGuests.js?v=20261130-ui134f",
       "../frontdeskJS/frontdeskStay.js?v=20261130-ui140b3",
       "../frontdeskJS/frontdeskAddSlotAvailability.js",
       "../frontdeskJS/frontdeskAccommodationBalance.js?v=20261130-ui140b3",
@@ -222,7 +225,8 @@ const baseline = {
       "../sharedJS/guest-name-validation.js?v=20261124-auth71",
       "../sharedJS/manualReservationRoleNav.js",
       "../sharedJS/manual-schedule-guard.js",
-      "../adminJS/admin-walkin.js?v=20261124-ui76",
+      "../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f",
+      "../adminJS/admin-walkin.js?v=20261130-ui134f",
       "../adminJS/admin-mobile-nav.js",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ]
@@ -278,7 +282,8 @@ const baseline = {
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/manualReservationRoleNav.js",
       "../sharedJS/manual-schedule-guard.js",
-      "../adminJS/admin-walkin-payment.js?v=20261125-payment93",
+      "../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f",
+      "../adminJS/admin-walkin-payment.js?v=20261130-ui134f",
       "../adminJS/admin-mobile-nav.js",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ]

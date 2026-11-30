@@ -107,7 +107,7 @@ test("UI-34 preview code is presentation-only; secure payment flow still enforce
   assert.match(manualHtml, /id="requiredPaymentLabel"/);
   assert.match(manualHtml, /id="previewAccommodationRow" hidden/);
   assert.match(manualHtml, /id="previewBalanceRow" hidden/);
-  assert.match(manualHtml, /admin-walkin\.js\?v=20261124-ui76/);
+  assert.match(manualHtml, /admin-walkin\.js\?v=20261130-ui134f/);
   assert.match(manualHtml, /admin-walkin\.css\?v=20261121-ui35/);
   assert.match(previewCss, /\.reservation-preview-row\[hidden\][^{]*\{\s*display: none !important;/);
   assert.match(manualJs, /const isWalkIn = getManualReservationType\(\) === "walkin"/);

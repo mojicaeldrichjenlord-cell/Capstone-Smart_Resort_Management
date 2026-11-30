@@ -121,8 +121,11 @@ function setupEvents() {
 // Fetch operational payment records using the active signed Front Desk token.
 // Display loading or error feedback instead of treating a failed response as an empty payment list.
 async function loadPayments() {
+  const loading=window.ArvicFDLoading;
+  const release=loading.begin("payment-list",document.getElementById("refreshBtn"),"Refreshing...",loading.ids(["searchInput","paymentViewFilter","methodFilter","sourceFilter"]));
+  if(!release)return;
   setRecordsContent(`
-    <div class="payment-state-box">
+    <div class="payment-state-box action-loading-status" role="status" aria-busy="true">
       Loading payment records...
     </div>
   `);
@@ -160,7 +163,7 @@ async function loadPayments() {
       error.message || "Failed to load payment records.",
       "error",
     );
-  }
+  } finally {release();}
 }
 
 // ============================================================

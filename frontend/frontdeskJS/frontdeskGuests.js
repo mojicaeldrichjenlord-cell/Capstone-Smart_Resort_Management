@@ -356,8 +356,11 @@ function setupGuestEvents() {
 // ============================================================
 
 async function loadGuestBookings() {
+  const loading=window.ArvicFDLoading;
+  const release=loading.begin("guest-list",document.getElementById("refreshBtn"),"Refreshing...",loading.ids(["searchInput","arrivalFilter"]));
+  if(!release)return;
   setGuestRecords(`
-    <div class="guest-state-box">
+    <div class="guest-state-box action-loading-status" role="status" aria-busy="true">
       Loading guest records...
     </div>
   `);
@@ -413,7 +416,7 @@ async function loadGuestBookings() {
         "Failed to load guest records.",
       "error",
     );
-  }
+  } finally {release();}
 }
 
 // ============================================================
@@ -1480,6 +1483,7 @@ function findGuestBookingById(
 async function openGuestAdjustmentModal(
   bookingId,
 ) {
+  if(window.ArvicFDLoading.isBusy("guest-adjustment"))return;
   const booking =
     findGuestBookingById(
       bookingId,
@@ -1613,7 +1617,8 @@ async function loadAdminExtraGuestRate(bookingId) {
   }
 }
 
-function closeGuestAdjustmentModal() {
+function closeGuestAdjustmentModal(force=false) {
+  if(force!==true&&window.ArvicFDLoading.isBusy("guest-adjustment"))return;
   selectedGuestAdjustmentBookingId =
     null;
 
@@ -1969,7 +1974,7 @@ async function confirmGuestAdjustmentWasSaved(
 async function finishGuestAdjustmentSuccess(
   successMessage,
 ) {
-  closeGuestAdjustmentModal();
+  closeGuestAdjustmentModal(true);
 
   showMessage(
     successMessage ||
@@ -2004,6 +2009,13 @@ async function finishGuestAdjustmentSuccess(
 }
 
 async function saveGuestAdjustment() {
+  const loading=window.ArvicFDLoading;
+  const release=loading.begin("guest-adjustment",document.getElementById("saveGuestAdjustmentBtn"),"Applying...",loading.ids(["actualGuestCountInput","closeGuestAdjustmentBtn","cancelGuestAdjustmentBtn"]));
+  if(!release)return;
+  try {await saveGuestAdjustmentRequest();} finally {release();}
+}
+
+async function saveGuestAdjustmentRequest() {
   const booking =
     findGuestBookingById(
       selectedGuestAdjustmentBookingId,
@@ -2380,6 +2392,7 @@ function formatEntranceAdjustmentType(
 async function openEntranceAdjustmentModal(
   bookingId,
 ) {
+  if(window.ArvicFDLoading.isBusy("entrance-adjustment"))return;
   const booking =
     findGuestBookingById(
       bookingId,
@@ -2444,7 +2457,8 @@ async function openEntranceAdjustmentModal(
   await loadEntranceAdjustment();
 }
 
-function closeEntranceAdjustmentModal() {
+function closeEntranceAdjustmentModal(force=false) {
+  if(force!==true&&window.ArvicFDLoading.isBusy("entrance-adjustment"))return;
   selectedEntranceAdjustmentBookingId =
     null;
 
@@ -3385,6 +3399,13 @@ function validateEntranceAdjustmentInput() {
 // ------------------------------------------------------------
 
 async function saveEntranceAdjustment() {
+  const loading=window.ArvicFDLoading;
+  const release=loading.begin("entrance-adjustment",document.getElementById("saveEntranceAdjustmentBtn"),"Applying...",loading.ids(["entranceSeniorPaxInput","entrancePwdPaxInput","entranceKidFreePaxInput","entranceAdjustmentNoteInput","closeEntranceAdjustmentBtn","cancelEntranceAdjustmentBtn","removeEntranceAdjustmentBtn","collectEntranceFeeBtn","reconcileEntranceOverpaymentBtn"]));
+  if(!release)return;
+  try {await saveEntranceAdjustmentRequest();} finally {release();}
+}
+
+async function saveEntranceAdjustmentRequest() {
   if (
     !selectedEntranceAdjustmentBookingId
   ) {
@@ -3472,7 +3493,7 @@ async function saveEntranceAdjustment() {
       "success",
     );
 
-    closeEntranceAdjustmentModal();
+    closeEntranceAdjustmentModal(true);
 
     await loadGuestBookings();
 

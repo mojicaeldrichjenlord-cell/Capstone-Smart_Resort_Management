@@ -106,8 +106,11 @@ function setupEvents() {
 // Load the Front Desk reservation list through the signed staff API session.
 // Display a clear loading/error state and do not infer reservation status from cached browser data.
 async function loadReservations() {
+  const loading=window.ArvicFDLoading;
+  const release=loading.begin("reservation-list",document.getElementById("refreshBtn"),"Refreshing...",loading.ids(["searchInput","statusFilter","paymentStatusFilter","sourceFilter"]));
+  if(!release)return;
   setRecordsContent(`
-    <div class="reservation-state-box">
+    <div class="reservation-state-box action-loading-status" role="status" aria-busy="true">
       Loading reservation records...
     </div>
   `);
@@ -145,7 +148,7 @@ async function loadReservations() {
       error.message || "Failed to load reservation records.",
       "error",
     );
-  }
+  } finally {release();}
 }
 
 // ============================================================

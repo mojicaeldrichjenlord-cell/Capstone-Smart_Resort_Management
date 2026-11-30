@@ -1608,6 +1608,9 @@ async function submitManualReservation(event) {
     ? submitBtn.textContent
     : "Submit Manual Reservation";
 
+  const loading=window.ArvicFDLoading;
+  const release=loading.begin("manual-payment",submitBtn,"Submitting...",loading.ids(["paymentMethod","paymentType","paymentNote","proofReference","proofImage"]));
+  if(!release)return;
   try {
     isSubmittingManualReservation = true;
 
@@ -1695,6 +1698,8 @@ async function submitManualReservation(event) {
     }
 
     isSubmittingManualReservation = false;
+    if(manualReservationWatchdogTimer){window.clearInterval(manualReservationWatchdogTimer);manualReservationWatchdogTimer=null;}
+    release();
 
     const errorMessage =
       error.message ||
