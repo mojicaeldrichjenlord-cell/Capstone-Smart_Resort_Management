@@ -29,9 +29,10 @@
     <link rel="stylesheet" href="../adminCSS/admin-manager-tone.css?v=20261119-ui21" />
   <link rel="stylesheet" href="../adminCSS/admin-compact-ui143b.css?v=20261130-ui143b" />
   <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
+  <link rel="stylesheet" href="../adminCSS/admin-map-workspace-ui148.css?v=20261130-ui148" />
 </head>
 
-  <body class="has-fixed-navbar admin-manager-tone admin-compact-ui143b">
+  <body class="has-fixed-navbar admin-manager-tone admin-compact-ui143b map-workspace-ui148">
     <!-- ======================================================
        ADMIN NAVBAR
        This page is inside adminHTML.
@@ -58,22 +59,15 @@
     ======================================================= -->
     <main class="map-editor-shell">
       <section class="map-editor-hero">
-        <h1>Resort Map Editor</h1>
-
-        <p>
-          Add, move, rename, and color-code map markers. Link each marker to the
-          exact accommodation so the customer map will show the correct details.
-        </p>
-      </section>
-
-      <section class="editor-layout">
-        <!-- ======================================================
-           LEFT SIDE: MAP CANVAS
-        ======================================================= -->
-        <div class="editor-card">
+        <div class="map-workspace-heading">
+          <h1>Resort Map Editor</h1>
+          <p>Place, move and link accommodation markers.</p>
+          <p id="mapLayoutStatus" class="action-loading-status" aria-busy="true" role="status" aria-live="polite">Loading current map layout...</p>
+        </div>
+        <details class="map-settings-disclosure">
+          <summary>Manage Map</summary>
           <section class="map-image-settings" aria-labelledby="mapImageSettingsTitle">
             <h2 id="mapImageSettingsTitle">Resort Map Image</h2>
-            <p id="mapLayoutStatus" class="action-loading-status" aria-busy="true" role="status" aria-live="polite">Loading current map layout...</p>
             <label for="mapImageFile">Choose a new map (JPG, PNG or WebP, up to 3 MB)</label>
             <input type="file" id="mapImageFile" accept="image/jpeg,image/png,image/webp" disabled />
             <img id="mapImagePreview" alt="New map preview before publishing" hidden />
@@ -85,6 +79,11 @@
             </div>
             <p class="field-help">Existing markers keep their percentage positions and accommodation links. Review and reposition them after replacing the image if the layout has changed. Restore changes the image only, not marker edits.</p>
           </section>
+        </details>
+      </section>
+
+      <section class="editor-layout">
+        <div class="editor-card">
           <p id="markerEditorLoading" class="action-loading-status" role="status" aria-live="polite" hidden>Loading markers...</p>
           <div class="editor-toolbar">
             <button type="button" class="editor-btn primary" id="addMarkerBtn">
@@ -131,10 +130,8 @@
           </p>
 
           <div class="editor-note">
-            Tip: Click <strong>Add Marker</strong>, then click the exact spot on
-            the map. Drag existing markers to move them. Use
-            <strong>Linked Accommodation</strong> so the marker opens the correct
-            room/cottage/function area.
+            Select <strong>Add Marker</strong> and click the map. Drag existing markers to move them.
+            Link the correct accommodation and choose <strong>Save Layout</strong>.
           </div>
         </div>
 
@@ -142,19 +139,17 @@
            RIGHT SIDE: MARKER DETAILS PANEL
         ======================================================= -->
         <aside class="editor-panel">
-          <h2>Marker Details</h2>
-
-          <div class="form-group">
+          <section class="marker-details-section" aria-labelledby="markerDetailsTitle">
+          <h2 id="markerDetailsTitle">Marker Details</h2>
+          <div class="marker-detail-grid">
+          <div class="form-group marker-detail-wide">
             <label for="linkedAccommodation">Linked Accommodation</label>
 
             <select id="linkedAccommodation">
               <option value="">No linked accommodation</option>
             </select>
 
-            <small class="field-help">
-              This fixes wrong readings like Small Shade 1 showing Small Shade
-              12.
-            </small>
+            <small class="field-help">Choose the exact accommodation.</small>
           </div>
 
           <div class="form-group">
@@ -178,21 +173,11 @@
             </select>
           </div>
 
-          <div class="form-group">
-            <label for="markerColor">Marker Color</label>
-            <input type="color" id="markerColor" value="#14b8a6" />
-          </div>
-
-          <div class="form-group">
-            <label for="markerInfo">Short Info</label>
-
-            <textarea
-              id="markerInfo"
-              placeholder="Example: Cottage accommodation for 8-10 pax."
-            ></textarea>
-          </div>
-
-          <div class="position-grid">
+          <div class="position-grid marker-detail-wide">
+            <div class="form-group">
+              <label for="markerColor">Color</label>
+              <input type="color" id="markerColor" value="#14b8a6" />
+            </div>
             <div class="form-group">
               <label for="markerX">X Position (%)</label>
               <input type="number" id="markerX" min="0" max="100" step="0.1" />
@@ -204,6 +189,11 @@
             </div>
           </div>
 
+          <div class="form-group marker-detail-wide">
+            <label for="markerInfo">Short Info</label>
+            <textarea id="markerInfo" rows="2" placeholder="Example: Cottage accommodation for 8-10 pax."></textarea>
+          </div>
+          </div>
           <div class="editor-toolbar">
             <button type="button" class="editor-btn primary" id="updateMarkerBtn">
               Update Marker
@@ -214,7 +204,16 @@
             </button>
           </div>
 
-          <div class="marker-list" id="markerList"></div>
+          </section>
+          <section class="marker-list-section" aria-labelledby="markerListTitle">
+            <div class="marker-list-heading">
+              <h2 id="markerListTitle">Markers</h2>
+              <span id="mapMarkerSearchStatus" role="status" aria-live="polite"></span>
+            </div>
+            <label class="map-search-label" for="mapMarkerSearch">Search markers</label>
+            <input id="mapMarkerSearch" type="search" placeholder="Search name or accommodation..." autocomplete="off" />
+            <div class="marker-list" id="markerList"></div>
+          </section>
         </aside>
       </section>
     </main>
@@ -230,6 +229,7 @@
     <script src="../sharedJS/admin-action-loading-ui134e.js?v=20261130-ui134e"></script>
     <script src="../adminJS/admin-map-editor.js?v=20261130-ui134e"></script>
     <script src="../adminJS/admin-map-layout-ui144.js?v=20261130-ui134e"></script>
+    <script src="../adminJS/admin-map-workspace-ui148.js?v=20261130-ui148"></script>
     <script src="../adminJS/admin-mobile-nav.js"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>

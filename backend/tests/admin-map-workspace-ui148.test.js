@@ -1,0 +1,58 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const read = p => fs.readFileSync(path.join(__dirname,"../../frontend",p),"utf8");
+const html = read("adminHTML/admin-map-editor.html");
+const css = read("adminCSS/admin-map-workspace-ui148.css");
+const js = read("adminJS/admin-map-workspace-ui148.js");
+test("UI-148 Manage Map is collapsed by default, retains controls and visible status", () => {
+ const start = html.indexOf('<details class="map-settings-disclosure">');
+ const end = html.indexOf("</details>",start);
+ assert.ok(start > 0 && end > start);
+ assert.match(html.slice(start,end),/<summary>Manage Map<\/summary>/);
+ for(const id of ["mapImageFile","mapImagePreview","publishMapImageBtn","discardMapImageBtn","restoreMapImageBtn"]) {
+  assert.ok(html.slice(start,end).includes('id="'+id+'"'));
+ }
+ assert.ok(html.indexOf('id="mapLayoutStatus"') < start);
+ for(const id of ["mapEditorWrap","resortMapImage","mapMarkersLayer","linkedAccommodation","markerName","markerType","markerColor","markerInfo","markerX","markerY","updateMarkerBtn","deleteMarkerBtn","markerList","saveLayoutBtn"]) {
+  assert.equal(html.split('id="'+id+'"').length,2,id);
+ }
+ assert.ok(html.indexOf("admin-map-workspace-ui148.css") > html.indexOf("admin-compact-ui143b.css"));
+});
+test("UI-148 desktop fits available height, map and marker layer share canvas, mobile panning remains", () => {
+ assert.match(css, /min-width:1051px\) and \(min-height:600px\)/);
+ assert.match(css, /height:calc\(100dvh - 122px\)/);
+ assert.match(css, /width:min\(100%,calc\(100cqh \* var\(--map-ratio,2\.08\)\)\)/);
+ assert.match(css, /container-type:size/);
+ assert.match(css, /marker-list \{flex:1 1 0;max-height:none/);
+ assert.doesNotMatch(css, /#mapMarkersLayer\s*\{/);
+ assert.match(read("adminCSS/admin-map-editor.css"), /width: 680px/);
+ assert.match(css, /max-width:700px/);
+ assert.doesNotMatch(css, /body[^{}]*\{[^{}]*overflow\s*:\s*hidden/);
+});
+test("UI-148 presentation tracks new image aspect ratios and filters only list entries after rerenders", () => {
+ const handlers = {}, props = {};
+ const map = {naturalWidth:2000,naturalHeight:1000,addEventListener:(n,cb)=>handlers[n]=cb};
+ const viewport = {style:{setProperty:(k,v)=>props[k]=v}};
+ const search = {value:"",addEventListener:(n,cb)=>handlers[n]=cb};
+ const status = {};
+ let items = [{textContent:"Small Shade 1 (Cottage)"},{textContent:"Family Room B"}];
+ const list = {querySelectorAll:s=>{assert.equal(s,".marker-list-item[onclick]");return items;}};
+ const document = {addEventListener:(_,cb)=>cb(),querySelector:()=>viewport,getElementById:id=>({resortMapImage:map,mapMarkerSearch:search,markerList:list,mapMarkerSearchStatus:status})[id]};
+ const MutationObserver = function(cb){this.observe=(target,opts)=>{assert.equal(target,list);assert.equal(opts.childList,true);handlers.rerender=cb;};};
+ vm.runInNewContext(js,{document,MutationObserver});
+ assert.equal(props["--map-ratio"],"2");
+ map.naturalWidth=800;map.naturalHeight=1600;handlers.load();
+ assert.equal(props["--map-ratio"],"0.5");
+ search.value=" cottage ";handlers.input();
+ assert.equal(items[0].hidden,false);assert.equal(items[1].hidden,true);
+ assert.equal(status.textContent,"1 of 2 markers");
+ items=[{textContent:"Big Shade (Cottage)"},{textContent:"Pavilion"}];handlers.rerender();
+ assert.equal(items[0].hidden,false);assert.equal(items[1].hidden,true);
+ search.value="unmatched";handlers.input();assert.equal(status.textContent,"No matching markers");
+ search.value="";handlers.input();assert.ok(items.every(item=>!item.hidden));
+ assert.equal(status.textContent,"2 markers");
+});

@@ -103,6 +103,8 @@ jobs:
             tests/housekeeping-proof-preview-ui146.test.js \
             tests/customer-payment-minimal-ui.test.js \
             tests/english-standardization-ui136.test.js \
+            tests/admin-map-workspace-ui148.test.js \
+            tests/admin-map-mobile-scroll.test.js \
             > "$RUNNER_TEMP/ai-regression.log" 2>&1
           status=$?
           cat "$RUNNER_TEMP/ai-regression.log"
