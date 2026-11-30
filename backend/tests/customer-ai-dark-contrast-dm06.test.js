@@ -9,16 +9,18 @@ const read = (p) => fs.readFileSync(path.join(base, p), "utf8");
 const css = read("frontend/customerCSS/customer-ai-dark-polish-dm06.css");
 const pages = [
  "index.html", "rooms.html", "booking.html", "booking-payment.html",
- "booking-receipt.html", "my-bookings.html", "profile.html", "resort-map.html",
+ "booking-receipt.html", "my-bookings.html", "profile.html", "resort-map.html", "accommodation-details.html",
 ];
-test("DM-06 Customer AI Dark CSS is the final stylesheet on all eight pages", () => {
+test("DM-06 Customer AI Dark CSS follows the base dark and mobile layers", () => {
  for(const name of pages) {
    const html = read("frontend/customerHTML/" + name);
    const head = html.slice(0, html.indexOf("</head>"));
    const link = "customer-ai-dark-polish-dm06.css?v=20261121-dm06";
    assert.equal(html.split(link).length-1, 1, name);
    assert.ok(head.includes(link), name);
-   assert.ok(head.lastIndexOf('rel="stylesheet"') < head.indexOf(link), name + " DM-06 must be last");
+   const following = [...head.slice(head.indexOf(link)).matchAll(/href="[^"]*\/([^/"]+\.css)\?[^"]+"/g)].map(m=>m[1]);
+   assert.equal(following[0],"customer-ai-dark-polish-dm06.css");
+   for(const extra of following.slice(1)) assert.ok(["ai-concierge-dm07.css","catalog-ui95.css"].includes(extra), name+" unexpected overriding stylesheet "+extra);
    assert.ok(head.indexOf("customer-mobile-nav-dm05.css") < head.indexOf(link), name);
  }
  for(const path of [

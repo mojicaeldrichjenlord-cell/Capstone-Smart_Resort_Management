@@ -62,7 +62,7 @@ test("Repeated self-introductions removed, but direct identity answers remain", 
 
 test("Backend response uses fresh database records instead of model-generated card URLs", () => {
   const source = fs.readFileSync(path.join(__dirname, "../controllers/ai/geminiChatController.js"), "utf8");
-  assert.match(source, /recommendation_cards: recommendationCards/);
+  assert.match(source, /recommendation_cards: failedMoneyCheck \? \[\] : recommendationCards/);
   assert.match(source, /verifiedAccommodationCards\(/);
   assert.match(source, /a\.image/);
   assert.match(source, /normalizeRecentTurns\(req\.body\.recent_turns\)/);
@@ -90,6 +90,8 @@ test("Focused accommodation amenities use both Admin description and inclusions"
   const { requestedAmenity, amenityEvidence, amenityReply } =
     require("../controllers/ai/aiAccommodationAmenities");
   assert.equal(requestedAmenity("May sarili bang CR yung Family Room A?"), "private_cr");
+  assert.equal(requestedAmenity("May sarili po bang CR?"), "private_cr");
+  assert.equal(requestedAmenity("May CR ba?"), "cr");
   assert.equal(requestedAmenity("May aircon ba?"), "aircon");
   assert.equal(requestedAmenity("Does it have a fridge?"), "ref");
   assert.equal(requestedAmenity("May CR at aircon ba?"), null);
@@ -146,8 +148,9 @@ test("Catalog Ask AI About This preserves the selected room while new searches c
 
   const catalog = fs.readFileSync(
     path.join(__dirname, "../../frontend/customerJS/rooms.js"), "utf8");
-  assert.match(catalog, /savedContext\.room_id = roomId/);
-  assert.match(catalog, /input\.value = `Tell me more about \$\{roomName\}\.`/);
+  assert.match(catalog, /window\.askAiAboutAccommodation\(\{ id: Number\(room\.id\), name: room\.name \}\)/);
+  assert.match(source, /context\.room_id = id/);
+  assert.match(source, /setAiFocusedAccommodation\(room\);\s*return sendAiMessage\(\{ source: "accommodation", message: "Tell me more about "/);
 });
 
 test("Voice control code remains out of scope for this text-behavior stage", () => {
@@ -277,14 +280,14 @@ test("UI-26 airy chatbot theme loads after Customer theme on both pages", () => 
   assert.match(css, /body\.customer-manager-tone \.ai-chat-window \.ai-chat-header/);
   assert.match(css, /background: #ffffff !important/);
   assert.match(css, /#0f766e/);
-  assert.match(css, /grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 285px\), 1fr\)\)/);
+  assert.match(css, /grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 230px\), 1fr\)\)/);
   for (const page of ["index.html", "rooms.html"]) {
     const html = fs.readFileSync(
       path.join(__dirname, "../../frontend/customerHTML", page), "utf8");
     const mainTheme = html.indexOf("customer-manager-tone.css");
     const assistantTheme = html.indexOf("ai-chat-airy.css");
     assert.ok(mainTheme !== -1 && assistantTheme > mainTheme, page);
-    assert.match(html, /ai-voice\.js\?v=20261121-auto44/);
+    assert.match(html, /ai-voice\.js\?v=20261127-qa127-release/);
     assert.match(html, /id="aiMicBtn"/);
     assert.match(html, /id="aiChatSendBtn"|id="aiSendBtn"/);
   }
@@ -405,8 +408,8 @@ test("UI-27 customer chatbot docks to lower-right and keeps a responsive branded
       path.join(__dirname, "../../frontend/customerHTML", page), "utf8");
     assert.match(html, /class="ai-assistant-brand"/, page);
     assert.match(html, /Arvic Seaside Resort AI Assistant/, page);
-    assert.match(html, /ai-chat-airy\.css\?v=20261120-ui30/, page);
-    assert.match(html, /ai-chat\.js\?v=20261121-ai45/, page);
+    assert.match(html, /ai-chat-airy\.css\?v=20261127-qa124-release/, page);
+    assert.match(html, /ai-chat\.js\?v=20261127-qa129-release/, page);
     assert.match(html, /id="aiChatMaximize"/, page);
     assert.match(html, /id="aiChatClose"/, page);
     assert.match(html, /id="aiMicBtn"/, page);
@@ -443,13 +446,13 @@ test("UI-28 open voice settings remain compact while preserving voice controls a
   assert.match(css, /#aiVoiceStatus/);
   assert.match(css, /overflow-y: auto/);
   assert.match(voice, /Gemini mic ready · transcription uses credits/);
-  assert.match(voice, /Microphone access unavailable\. Check browser permission/);
-  assert.match(voice, /Voice transcription unavailable\. Please use text chat/);
+  assert.match(voice, /Microphone permission denied\. Allow microphone access in browser settings/);
+  assert.match(voice, /Voice transcription unavailable\. Check your connection or try again later/);
   assert.match(voice, /id="aiVoiceInterrupt"/);
   for (const page of ["index.html", "rooms.html"]) {
     const html = fs.readFileSync(
       path.join(__dirname, "../../frontend/customerHTML", page), "utf8");
-    assert.match(html, /ai-chat-airy\.css\?v=20261120-ui30/);
-    assert.match(html, /ai-voice\.js\?v=20261121-auto44/);
+    assert.match(html, /ai-chat-airy\.css\?v=20261127-qa124-release/);
+    assert.match(html, /ai-voice\.js\?v=20261127-qa127-release/);
   }
 });

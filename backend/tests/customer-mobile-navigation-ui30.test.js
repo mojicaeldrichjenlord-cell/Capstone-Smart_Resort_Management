@@ -141,7 +141,7 @@ test("UI-30 Home logo on Home scrolls to top without reloading", () => {
   assert.equal(home.scrollTo.top, 0);
 });
 
-test("UI-30 compact and maximized mobile chat use genuinely different dimensions", () => {
+test("UI-30 safe viewport styles remain available for the mobile auto-maximize behavior", () => {
   for (const file of ["ai-chat-layout.css", "ai-chat-airy.css"]) {
     const css = read("frontend/sharedCSS/" + file);
     const area = css.slice(css.lastIndexOf("UI-30:"));
@@ -157,25 +157,27 @@ test("UI-30 compact and maximized mobile chat use genuinely different dimensions
   for (const page of ["index.html","rooms.html","booking.html","my-bookings.html","profile.html","resort-map.html"]) {
     const html = read("frontend/customerHTML/" + page);
     // UI-38 bumps only the shared chat layout; UI-30 resize behavior is preserved.
-    assert.match(html, /ai-chat-layout\.css\?v=20261121-ui38/,page);
-    assert.match(html, /ai-chat\.js\?v=20261121-ai45/,page);
-    assert.match(html, /ai-chat-polish\.js\?v=20261120-ui30/,page);
+    assert.match(html, /ai-chat-layout\.css\?v=20261126-ui96/,page);
+    assert.match(html, /ai-chat\.js\?v=20261127-qa129-release/,page);
+    assert.match(html, /ai-chat-polish\.js\?v=20261126-ui96/,page);
   }
   for (const page of ["index.html","rooms.html"]) {
-    assert.match(read("frontend/customerHTML/" + page),/ai-chat-airy\.css\?v=20261120-ui30/);
+    assert.match(read("frontend/customerHTML/" + page),/ai-chat-airy\.css\?v=20261127-qa124-release/);
   }
 });
 
-test("UI-30 size button persists maximize/restore and mobile minimize reduces before hiding", () => {
+test("UI-96 mobile auto-maximizes, hides size toggle, and minimizes to launcher", () => {
   const js = read("frontend/js/ai-chat.js");
   const polish = read("frontend/js/ai-chat-polish.js");
   assert.match(js, /function syncChatSizeButton\(/);
   assert.match(js, /chatWindow\.classList\.toggle\("maximized"\)/);
-  assert.match(js, /localStorage\.setItem\(AI_WINDOW_STATE_KEY, isMaximized \? "maximized" : "normal"\)/);
+  assert.match(js, /sessionStorage\.setItem\(AI_WINDOW_STATE_KEY, isMaximized \? "maximized" : "normal"\)/);
   assert.match(js, /maximizeBtn\.setAttribute\("aria-pressed", String\(expanded\)\)/);
-  assert.match(polish, /window\.matchMedia\("\(max-width: 560px\)"\)\.matches/);
-  assert.match(polish, /chat\.classList\.contains\("maximized"\)/);
-  assert.match(polish, /toggleMaximize\(\)/);
+  assert.match(polish, /window\.matchMedia\("\(max-width: 767px\)/);
+  assert.match(polish, /if \(mobile && !chat\.classList\.contains\("maximized"\)\) chat\.classList\.add\("maximized"\)/);
+  assert.match(polish, /maximize\.hidden = mobile/);
+  assert.match(polish, /maximize\.disabled = mobile/);
+  assert.match(polish, /if \(!mobile && wasMobile\) chat\.classList\.toggle\("maximized", desktopMaximized\)/);
   assert.match(polish, /chat\.classList\.remove\("show"\)/);
   assert.match(polish, /window\.ArvicVoice\?\.stopConversation/);
 });

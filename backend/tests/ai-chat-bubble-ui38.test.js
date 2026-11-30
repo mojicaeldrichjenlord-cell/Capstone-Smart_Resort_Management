@@ -35,7 +35,7 @@ test("UI-38 fresh CSS is requested across Landing and all Customer chat pages", 
   for (const page of ["landing.html", "index.html", "rooms.html", "booking.html",
                       "resort-map.html", "my-bookings.html", "profile.html"]) {
     const html = read("frontend/customerHTML/" + page);
-    assert.match(html, /ai-chat-layout\.css\?v=20261121-ui38/, page);
+    assert.match(html, /ai-chat-layout\.css\?v=20261126-ui96/, page);
     assert.match(html, /ai-chat\.js/, page);
   }
   const landing = read("frontend/customerHTML/landing.html");
