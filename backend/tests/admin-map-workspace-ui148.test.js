@@ -17,7 +17,7 @@ test("UI-148 Manage Map is collapsed by default, retains controls and visible st
   assert.ok(html.slice(start,end).includes('id="'+id+'"'));
  }
  assert.ok(html.indexOf('id="mapLayoutStatus"') < start);
- for(const id of ["mapEditorWrap","resortMapImage","mapMarkersLayer","linkedAccommodation","markerName","markerType","markerColor","markerInfo","markerX","markerY","updateMarkerBtn","deleteMarkerBtn","markerList","saveLayoutBtn"]) {
+ for(const id of ["mapEditorWrap","resortMapImage","mapMarkersLayer","linkedAccommodation","markerName","markerType","markerColor","markerInfo","moveMarkerBtn","updateMarkerBtn","deleteMarkerBtn","markerList","saveLayoutBtn"]) {
   assert.equal(html.split('id="'+id+'"').length,2,id);
  }
  assert.ok(html.indexOf("admin-map-workspace-ui148.css") > html.indexOf("admin-compact-ui143b.css"));
@@ -77,4 +77,30 @@ test("UI-148B landscape map uses wider desktop layout and intrinsic height rathe
  assert.match(css, /align-items:flex-start;justify-content:center;container-type:size/);
  assert.match(css, /\.map-editor-wrap img \{display:block;width:100%;height:auto/);
  assert.doesNotMatch(css, /object-fit:cover/);
+});
+
+test("UI-148C coordinate inputs and list labels are removed; movement remains available", () => {
+ const editor = read("adminJS/admin-map-editor.js");
+ assert.doesNotMatch(html, /id="marker[XY]"|X Position|Y Position/);
+ assert.doesNotMatch(editor, /getElementById\("marker[XY]"\)|X \$\{Number\(marker\.x\)/);
+ assert.match(html, /id="moveMarkerBtn" aria-pressed="false"/);
+ assert.match(editor, /moveButton\.addEventListener\("keydown"/);
+ assert.match(editor, /moveMarkerTo\(marker, getPercentPosition\(e, mapWrap\)\)/);
+ assert.match(editor, /x: Number\(marker\.x \|\| 0\)/);
+ assert.match(editor, /y: Number\(marker\.y \|\| 0\)/);
+});
+test("UI-148C marker movement clamps values, obeys locks and preserves non-position edits", () => {
+ const editor = read("adminJS/admin-map-editor.js");
+ const extract = (name,next) => editor.slice(editor.indexOf("function "+name+"("),editor.indexOf("function "+next+"("));
+ const marker = {id:1,x:20.123,y:40.456,name:"Original",room_id:5};
+ let locked=false, renders=0;
+ const fields={markerName:{value:"Renamed"},markerType:{value:"shade"},markerColor:{value:"#000000"},markerInfo:{value:"Info"}};
+ const ctx={markerEditorLocked:()=>locked,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),renderMarkers:()=>renders++,fillFormFromSelectedMarker:()=>{},getSelectedMarker:()=>marker,getSelectedLinkedAccommodationId:()=>5,document:{getElementById:id=>fields[id]}};
+ const move=vm.runInNewContext(extract("moveMarkerTo","startMarkerDrag")+"\nmoveMarkerTo;",ctx);
+ const update=vm.runInNewContext(extract("updateSelectedMarker","handleLinkedAccommodationChange")+"\nupdateSelectedMarker;",ctx);
+ update();
+ assert.equal(marker.x,20.123);assert.equal(marker.y,40.456);assert.equal(marker.name,"Renamed");
+ move(marker,{x:120,y:-5});assert.equal(marker.x,100);assert.equal(marker.y,0);
+ locked=true;move(marker,{x:15,y:15});assert.equal(marker.x,100);assert.equal(marker.y,0);
+ assert.equal(renders,2);
 });

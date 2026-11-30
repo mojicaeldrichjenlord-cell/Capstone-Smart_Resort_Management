@@ -44,7 +44,14 @@
  body.map-workspace-ui148 .editor-panel :is(input:not([type=hidden]):not([type=color]),select,textarea) {padding:6px 8px;border-radius:7px;font-size:.84rem;}
  body.map-workspace-ui148 .editor-panel :is(input:not([type=hidden]):not([type=color]),select) {min-height:36px;}
  body.map-workspace-ui148 .editor-panel .field-help {margin-top:3px;font-size:.74rem;}
- body.map-workspace-ui148 .editor-panel .position-grid {grid-template-columns:minmax(48px,.65fr) repeat(2,minmax(0,1fr));gap:8px;}
+ body.map-workspace-ui148 .editor-panel .marker-position-tools {display:flex;align-items:flex-start;gap:12px;}
+ body.map-workspace-ui148 .marker-color-field {flex:0 0 auto;}
+ body.map-workspace-ui148 .marker-move-field {flex:1;min-width:0;}
+ body.map-workspace-ui148 #moveMarkerBtn {width:auto;}
+ body.map-workspace-ui148 #moveMarkerBtn[aria-pressed="true"] {background:#0f766e;color:#fff;}
+ body.map-workspace-ui148 #moveMarkerBtn:disabled {opacity:.55;cursor:not-allowed;}
+ body.map-workspace-ui148 .map-editor-wrap.marker-move-mode {cursor:crosshair;}
+ body.map-workspace-ui148 .marker-move-field .field-help {margin-top:4px;}
  body.map-workspace-ui148 .editor-panel input[type=color] {width:100%;height:36px;max-width:68px;padding:3px;}
  body.map-workspace-ui148 .editor-panel input[type=number] {max-width:none;}
  body.map-workspace-ui148 .editor-panel textarea {min-height:48px;resize:vertical;}

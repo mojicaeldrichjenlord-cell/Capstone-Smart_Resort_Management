@@ -29,7 +29,7 @@
     <link rel="stylesheet" href="../adminCSS/admin-manager-tone.css?v=20261119-ui21" />
   <link rel="stylesheet" href="../adminCSS/admin-compact-ui143b.css?v=20261130-ui143b" />
   <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
-  <link rel="stylesheet" href="../adminCSS/admin-map-workspace-ui148.css?v=20261130-ui148b" />
+  <link rel="stylesheet" href="../adminCSS/admin-map-workspace-ui148.css?v=20261130-ui148c" />
 </head>
 
   <body class="has-fixed-navbar admin-manager-tone admin-compact-ui143b map-workspace-ui148">
@@ -132,9 +132,8 @@
             </div>
           </div>
           <p id="mapMobileHint" class="map-mobile-hint">
-            On phones, swipe sideways to explore the enlarged map. Tap a marker
-            or choose it in the list below, then use X/Y Position to adjust it.
-            Changes are saved only when you choose Save Layout.
+            Swipe sideways to explore the map. Select a marker, choose Move Marker,
+            then tap its new location. Choose Save Layout to save changes.
           </p>
 
           <div class="editor-note">
@@ -181,19 +180,14 @@
             </select>
           </div>
 
-          <div class="position-grid marker-detail-wide">
-            <div class="form-group">
-              <label for="markerColor">Color</label>
+          <div class="form-group marker-detail-wide marker-position-tools">
+            <div class="marker-color-field">
+              <label for="markerColor">Marker Color</label>
               <input type="color" id="markerColor" value="#14b8a6" />
             </div>
-            <div class="form-group">
-              <label for="markerX">X Position (%)</label>
-              <input type="number" id="markerX" min="0" max="100" step="0.1" />
-            </div>
-
-            <div class="form-group">
-              <label for="markerY">Y Position (%)</label>
-              <input type="number" id="markerY" min="0" max="100" step="0.1" />
+            <div class="marker-move-field">
+              <button type="button" class="editor-btn light" id="moveMarkerBtn" aria-pressed="false" aria-describedby="markerMoveHint" disabled>Move Marker</button>
+              <small id="markerMoveHint" class="field-help" role="status" aria-live="polite">Drag a marker, or choose Move Marker and tap the map. Arrow keys work on this button.</small>
             </div>
           </div>
 
@@ -235,7 +229,7 @@
     <script src="../sharedJS/action-confirm.js?v=20261130-ui140b1"></script>
     <script src="../sharedJS/resort-map-layout-ui144.js?v=20261130-ui144"></script>
     <script src="../sharedJS/admin-action-loading-ui134e.js?v=20261130-ui134e"></script>
-    <script src="../adminJS/admin-map-editor.js?v=20261130-ui134e"></script>
+    <script src="../adminJS/admin-map-editor.js?v=20261130-ui148c"></script>
     <script src="../adminJS/admin-map-layout-ui144.js?v=20261130-ui148b"></script>
     <script src="../adminJS/admin-map-workspace-ui148.js?v=20261130-ui148"></script>
     <script src="../adminJS/admin-mobile-nav.js"></script>

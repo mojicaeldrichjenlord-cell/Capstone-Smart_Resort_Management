@@ -20,7 +20,7 @@ test("UI-143B retains form controls and existing access boundaries",()=>{
   "admin":["statusFilter","paymentStatusFilter","paymentMethodFilter","refreshBtn"],
   "admin-staff":["staffForm","staffResetForm","staffRole","staffInitialPassword","confirmAdminPassword","selectedStaffActions"],
   "admin-profile":["extraGuestRateForm","adminExtraGuestRate","changePasswordForm","currentPassword","newPassword","confirmNewPassword"],
-  "admin-map-editor":["markerX","markerY","linkedAccommodation","saveLayoutBtn","mapMarkersLayer"],
+  "admin-map-editor":["moveMarkerBtn","markerColor","linkedAccommodation","saveLayoutBtn","mapMarkersLayer"],
   "admin-reports":["reportStartDate","reportEndDate","printReportBtn","reportActivityMetric"]
  })){
   const html=read("adminHTML/"+name+".html");
