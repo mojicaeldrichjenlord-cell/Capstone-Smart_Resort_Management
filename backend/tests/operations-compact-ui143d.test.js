@@ -207,9 +207,10 @@ const baseline={
     "scripts": [
       "../sharedJS/toast.js",
       "../sharedJS/api-config.js?v=20261126-auth101",
-      "../housekeepingJS/housekeepingDashboard.js?v=20261126-auth98",
+      "../sharedJS/housekeeping-loading-ui134h.js?v=20261130-ui134h",
+      "../housekeepingJS/housekeepingDashboard.js?v=20261130-ui134h",
       "../sharedJS/action-confirm.js?v=20261130-ui140b3",
-      "../housekeepingJS/housekeepingTasks.js?v=20261130-ui140b3",
+      "../housekeepingJS/housekeepingTasks.js?v=20261130-ui134h",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ],
     "links": [
@@ -217,7 +218,8 @@ const baseline={
       "../housekeepingCSS/housekeepingDashboard.css",
       "../housekeepingCSS/housekeepingProof.css?v=20261121-hk46",
       "../sharedCSS/logout-confirm.css",
-      "../sharedCSS/action-confirm.css?v=20261130-ui140b3"
+      "../sharedCSS/action-confirm.css?v=20261130-ui140b3",
+      "../sharedCSS/action-loading.css?v=20261130-ui134c"
     ]
   }
 };

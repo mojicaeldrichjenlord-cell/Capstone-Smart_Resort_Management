@@ -12,11 +12,15 @@ document.addEventListener("DOMContentLoaded", () => {
   const previewUrls = new Set();
   // Disable visible actions while a request is running, avoiding repeated clicks.
   // The server still validates assignment, status and optimistic version.
-  function setBusy(next) {
-    busy = next;
-    refreshButton.disabled = next;
-    for (const control of tbody.querySelectorAll("button, input[type=file]")) control.disabled = next;
-    status.setAttribute("aria-busy", String(next));
+  let releaseBusy=null;
+  function setBusy(next,button=refreshButton,label="Processing...",feedback=status) {
+    if(next===busy)return;
+    busy=next;
+    if(next){
+      releaseBusy=window.ArvicHKLoading.begin("tasks",{button,status:feedback,region:tbody,controls:[date,refreshButton,...tbody.querySelectorAll("button, input[type=file]")],label});
+    }else{
+      releaseBusy?.();releaseBusy=null;
+    }
   }
   // Revoked or expired session: clear local auth and return to the login page.
   function signOut(event) {
@@ -134,14 +138,18 @@ document.addEventListener("DOMContentLoaded", () => {
     uploadBtn.type = "button"; uploadBtn.className = "hk-action";
     uploadBtn.textContent = task.has_proof ? "Replace Proof" : "Upload Proof";
     uploadBtn.addEventListener("click", async () => {
-      if (busy || !input.files?.length) {
+      if (busy) return;
+      if (!input.files?.length) {
         note.textContent = "Choose a photo first."; return;
       }
-      setBusy(true);
-      note.textContent = "Preparing and uploading photo…";
+      const file=input.files[0];
+      setBusy(true,uploadBtn,"Preparing Photo...",note);
+      note.textContent = "Preparing photo…";
       let feedback = "";
       try {
-        const optimized = await prepareProofImage(input.files[0]);
+        const optimized = await prepareProofImage(file);
+        uploadBtn.textContent="Uploading Proof...";
+        note.textContent="Uploading photo proof…";
         const data = new FormData();
         data.append("version", String(task.version));
         data.append("proof", optimized, optimized.name);
@@ -204,7 +212,7 @@ document.addEventListener("DOMContentLoaded", () => {
             confirmLabel: label,
             action: async () => {
               if (busy) throw new Error("Tasks are refreshing. Review the current task before retrying.");
-              setBusy(true);
+              setBusy(true,button,endpoint==="start"?"Starting Cleaning...":"Marking Cleaned...");
               status.textContent = "Updating assigned task…";
               let feedback = "";
               try {
@@ -240,7 +248,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // Refresh includes this staff member's outstanding older tasks as well.
   async function refresh(feedback = "") {
     if (busy) return;
-    setBusy(true);
+    setBusy(true,refreshButton,"Refreshing Tasks...");
     status.textContent = "Loading assigned cleaning tasks…";
     try {
       const tasks = await request("tasks?date=" + encodeURIComponent(date.value));
