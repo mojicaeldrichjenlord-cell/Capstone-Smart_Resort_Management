@@ -88,7 +88,9 @@ test("UI-140B3 active financial and housekeeping actions use the shared confirma
     ["frontdeskHTML/frontdeskGuests","frontdeskJS/frontdeskExtraBed",1],
     ["frontdeskHTML/frontdeskGuests","frontdeskJS/frontdeskUnpaidCharges",1],
     ["managerHTML/managerHousekeeping","managerJS/managerHousekeeping",3],
-    ["housekeepingHTML/housekeepingDashboard","housekeepingJS/housekeepingTasks",1]
+    ["housekeepingHTML/housekeepingDashboard","housekeepingJS/housekeepingTasks",1],
+    ["managerHTML/managerAccommodations","managerJS/managerAccommodations",1],
+    ["managerHTML/managerReservations","managerJS/managerReservations",1]
   ]) {
     const page=read(html+".html"),source=read(js+".js");
     assert.ok(page.indexOf("action-confirm.js") >= 0);

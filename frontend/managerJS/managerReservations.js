@@ -153,27 +153,36 @@ document.addEventListener("DOMContentLoaded", () => {
     const actionName = nextStatus === "approved" ? "APPROVE" : "REJECT";
     const confirmation = "Are you sure you want to " + actionName +
       " reservation " + reservation.reservation_code + "?";
-    if (!window.confirm(confirmation)) return;
-    busy = true;
-    let reviewFeedback = "";
-    if (status) status.textContent = "Submitting " + nextStatus + " status…";
-    try {
-      await request("reservations/" + Number(reservation.id) + "/status", {
-        method: "PUT",
-        body: JSON.stringify({ status: nextStatus }),
-      });
-      reviewFeedback = "Reservation " + (reservation.reservation_code || reservation.id) +
-        " " + nextStatus + " successfully.";
-    } catch (error) {
-      reviewFeedback = error.message || "Unable to update reservation.";
-    } finally {
-      busy = false;
-      await loadReservations();
-      // Keep the review outcome visible even after the list refresh.
-      if (status && reviewFeedback) {
-        status.textContent = reviewFeedback + " " + status.textContent;
+    await window.ArvicConfirm.run({
+      title: nextStatus === "approved" ? "Approve reservation?" : "Reject reservation?",
+      message: confirmation + " This records your decision on the pending reservation.",
+      confirmLabel: nextStatus === "approved" ? "Approve Reservation" : "Reject Reservation",
+      danger: nextStatus !== "approved",
+      action: async () => {
+        if (busy) throw new Error("Reservations are refreshing. Review the current status before retrying.");
+        busy = true;
+        let reviewFeedback = "";
+        if (status) status.textContent = "Submitting " + nextStatus + " status…";
+        try {
+          await request("reservations/" + Number(reservation.id) + "/status", {
+            method: "PUT",
+            body: JSON.stringify({ status: nextStatus }),
+          });
+          reviewFeedback = "Reservation " + (reservation.reservation_code || reservation.id) +
+            " " + nextStatus + " successfully.";
+        } catch (error) {
+          reviewFeedback = error.message || "Unable to update reservation.";
+          throw error;
+        } finally {
+          busy = false;
+          await loadReservations();
+          // Keep the review outcome visible even after the list refresh.
+          if (status && reviewFeedback) {
+            status.textContent = reviewFeedback + " " + status.textContent;
+          }
+        }
       }
-    }
+    });
   }
 
   form?.addEventListener("submit", event => {

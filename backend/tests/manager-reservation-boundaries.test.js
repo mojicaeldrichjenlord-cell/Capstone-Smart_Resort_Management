@@ -275,7 +275,7 @@ test("Frontend requires signed Manager token and does not render guest inputs as
   assert.match(js, /sessionStorage\.getItem\("managerToken"\)/);
   assert.match(js, /\/manager\//);
   assert.match(js, /textContent =/);
-  assert.match(js, /window\.confirm\(/);
+  assert.match(js, /window\.ArvicConfirm\.run\(/);
   assert.doesNotMatch(js, /innerHTML/);
 });
 

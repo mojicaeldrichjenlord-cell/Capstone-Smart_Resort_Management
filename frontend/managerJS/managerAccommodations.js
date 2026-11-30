@@ -181,30 +181,37 @@ document.addEventListener("DOMContentLoaded", () => {
       extended_price: editExtended.value,
     };
     if (!form.reportValidity()) return;
-    if (!window.confirm("Save updated rates and listing status for " +
-      editing.name + "? Existing reservation amounts will not change.")) return;
-    saving = true;
-    saveButton.disabled = true;
     const target = editing;
-    let completionMessage = "";
-    try {
-      await request("accommodations/" + target.id + "/operations", {
-        method: "PATCH",
-        body: JSON.stringify({ ...desired, expected: target.expected }),
-      });
-      dialog.close();
-      completionMessage = "Changes saved.";
-    } catch (error) {
-      completionMessage = error.message +
-        " Please review the refreshed inventory before editing again.";
-      dialog.close();
-    } finally {
-      saving = false;
-      saveButton.disabled = false;
-      editing = null;
-      await refreshInventory();
-      if (completionMessage) message.textContent = completionMessage + " " + message.textContent;
-    }
+    await window.ArvicConfirm.run({
+      title: "Save accommodation changes?",
+      message: "Save updated rates and listing status for " + target.name + "? Existing reservation amounts will not change.",
+      confirmLabel: "Save Changes",
+      action: async () => {
+        if (saving || editing !== target) throw new Error("The accommodation selection changed. Review it before retrying.");
+        saving = true;
+        saveButton.disabled = true;
+        let completionMessage = "";
+        try {
+          await request("accommodations/" + target.id + "/operations", {
+            method: "PATCH",
+            body: JSON.stringify({ ...desired, expected: target.expected }),
+          });
+          dialog.close();
+          completionMessage = "Changes saved.";
+        } catch (error) {
+          completionMessage = error.message +
+            " Please review the refreshed inventory before editing again.";
+          dialog.close();
+          throw error;
+        } finally {
+          saving = false;
+          saveButton.disabled = false;
+          editing = null;
+          await refreshInventory();
+          if (completionMessage) message.textContent = completionMessage + " " + message.textContent;
+        }
+      }
+    });
   });
   (async () => {
     try {
