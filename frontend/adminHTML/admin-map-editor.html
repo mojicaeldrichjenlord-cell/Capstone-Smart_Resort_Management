@@ -29,7 +29,7 @@
     <link rel="stylesheet" href="../adminCSS/admin-manager-tone.css?v=20261119-ui21" />
   <link rel="stylesheet" href="../adminCSS/admin-compact-ui143b.css?v=20261130-ui143b" />
   <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
-  <link rel="stylesheet" href="../adminCSS/admin-map-workspace-ui148.css?v=20261130-ui148" />
+  <link rel="stylesheet" href="../adminCSS/admin-map-workspace-ui148.css?v=20261130-ui148b" />
 </head>
 
   <body class="has-fixed-navbar admin-manager-tone admin-compact-ui143b map-workspace-ui148">
@@ -68,14 +68,22 @@
           <summary>Manage Map</summary>
           <section class="map-image-settings" aria-labelledby="mapImageSettingsTitle">
             <h2 id="mapImageSettingsTitle">Resort Map Image</h2>
-            <label for="mapImageFile">Choose a new map (JPG, PNG or WebP, up to 3 MB)</label>
-            <input type="file" id="mapImageFile" accept="image/jpeg,image/png,image/webp" disabled />
+            <label class="map-upload-picker" for="mapImageFile">
+              <span class="map-upload-icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></svg>
+              </span>
+              <span class="map-upload-copy">
+                <strong>Choose map image</strong>
+                <small id="mapFileRequirements">JPG, PNG or WebP · Maximum 3 MB</small>
+              </span>
+              <input type="file" id="mapImageFile" accept="image/jpeg,image/png,image/webp" aria-describedby="mapFileRequirements mapPreviewDetails" disabled />
+            </label>
             <img id="mapImagePreview" alt="New map preview before publishing" hidden />
             <p id="mapPreviewDetails" class="action-loading-status" aria-live="polite"></p>
             <div class="editor-toolbar map-image-actions">
-              <button type="button" class="editor-btn primary" id="publishMapImageBtn" disabled>Publish New Map</button>
+              <button type="button" class="editor-btn primary" id="publishMapImageBtn" disabled>Publish Map</button>
               <button type="button" class="editor-btn light" id="discardMapImageBtn" disabled>Discard Preview</button>
-              <button type="button" class="editor-btn light" id="restoreMapImageBtn" disabled>Restore Previous Map</button>
+              <button type="button" class="editor-btn light" id="restoreMapImageBtn" disabled>Restore Previous</button>
             </div>
             <p class="field-help">Existing markers keep their percentage positions and accommodation links. Review and reposition them after replacing the image if the layout has changed. Restore changes the image only, not marker edits.</p>
           </section>
@@ -228,7 +236,7 @@
     <script src="../sharedJS/resort-map-layout-ui144.js?v=20261130-ui144"></script>
     <script src="../sharedJS/admin-action-loading-ui134e.js?v=20261130-ui134e"></script>
     <script src="../adminJS/admin-map-editor.js?v=20261130-ui134e"></script>
-    <script src="../adminJS/admin-map-layout-ui144.js?v=20261130-ui134e"></script>
+    <script src="../adminJS/admin-map-layout-ui144.js?v=20261130-ui148b"></script>
     <script src="../adminJS/admin-map-workspace-ui148.js?v=20261130-ui148"></script>
     <script src="../adminJS/admin-mobile-nav.js"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>

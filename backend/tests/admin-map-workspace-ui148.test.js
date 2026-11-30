@@ -56,3 +56,25 @@ test("UI-148 presentation tracks new image aspect ratios and filters only list e
  search.value="";handlers.input();assert.ok(items.every(item=>!item.hidden));
  assert.equal(status.textContent,"2 markers");
 });
+
+test("UI-148B styled file chooser keeps native accessible input, requirements, and validated filename", () => {
+ assert.match(html, /<label class="map-upload-picker" for="mapImageFile">/);
+ assert.match(html, /id="mapImageFile" accept="image\/jpeg,image\/png,image\/webp" aria-describedby="mapFileRequirements mapPreviewDetails" disabled/);
+ assert.match(css, /\.map-upload-picker:focus-within/);
+ assert.match(css, /\.map-upload-picker:has\(input:disabled\)/);
+ assert.match(css, /\.map-upload-picker input\[type=file\] \{position:absolute;inset:0;width:100%;height:100%/);
+ const upload = read("adminJS/admin-map-layout-ui144.js");
+ assert.match(upload, /selected=\{\.\.\.info,file\}/);
+ assert.match(upload, /details\.textContent=file\.name\+" · "\+info\.width/);
+ assert.match(upload, /input\.value="";details\.textContent=""/);
+ assert.match(upload, /window\.ArvicMapLayout\.inspectFile\(file\)/);
+});
+test("UI-148B landscape map uses wider desktop layout and intrinsic height rather than empty stretched card", () => {
+ assert.match(css, /max-width:1900px/);
+ assert.match(css, /grid-template-columns:minmax\(0,1fr\) clamp\(330px,26vw,480px\)/);
+ assert.match(css, /\.editor-card \{display:flex;flex-direction:column;align-self:start;max-height:100%;min-height:0/);
+ assert.match(css, /\.map-editor-viewport \{flex:0 1 auto;aspect-ratio:var\(--map-ratio,2\.08\)/);
+ assert.match(css, /align-items:flex-start;justify-content:center;container-type:size/);
+ assert.match(css, /\.map-editor-wrap img \{display:block;width:100%;height:auto/);
+ assert.doesNotMatch(css, /object-fit:cover/);
+});

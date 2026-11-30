@@ -44,7 +44,7 @@
     const info=await window.ArvicMapLayout.inspectFile(file);
     if(generation!==sequence){URL.revokeObjectURL(info.url);return;}
     selected={...info,file};preview.src=info.url;preview.hidden=false;
-    details.textContent=info.width+" × "+info.height+" pixels — preview only. Not published.";
+    details.textContent=file.name+" · "+info.width+" × "+info.height+" pixels — preview only. Not published.";
    }catch(e){details.textContent=e.message;}
    finally{busy=false;details.removeAttribute("aria-busy");controls();}
   });
