@@ -472,3 +472,31 @@
   .customer-payment-page .payment-grid > .section-box { padding:15px; }
   .customer-payment-page .payment-form-group textarea { font-size:16px; }
 }
+
+
+/* UI-137B: only the accommodation list scrolls when multiple items exceed its height. */
+.customer-payment-page .booking-summary-details { min-width: 0; }
+.customer-payment-page .booking-summary-details #reservationSummaryList {
+  max-height: 224px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #8ba9ae transparent;
+  padding-inline-end: 8px;
+  overscroll-behavior-y: contain;
+}
+.customer-payment-page #reservationSummaryList:focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+html[data-customer-theme="dark"] .customer-payment-page .booking-summary-details #reservationSummaryList {
+  scrollbar-color: #617d91 transparent;
+}
+@media (max-width: 680px) {
+  .customer-payment-page .booking-summary-details #reservationSummaryList {
+    max-height: min(248px, 45dvh);
+    touch-action: pan-y;
+    overscroll-behavior-y: auto;
+  }
+}

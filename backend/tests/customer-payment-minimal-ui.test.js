@@ -102,3 +102,16 @@ test("neutral styles are scoped; legacy QR code and JS stay untouched", () => {
 });
 
 test("UI-138 terms are unchecked and PayPal is gated without changing amounts",()=>{assert.match(html,/id="bookingTermsAccepted"/);assert.doesNotMatch(html,/id="bookingTermsAccepted"[^>]*\schecked/);assert.match(html,/id="bookingTermsDialog"/);assert.match(script,/if \(isSubmittingReservation \|\| !bookingTermsAccepted\(\)\)/);assert.match(script,/terms_version: BOOKING_TERMS_VERSION/);assert.match(script,/button.hidden = !paypalReady \|\| !bookingTermsAccepted\(\)/);});
+
+
+test("UI-137B only accommodation items scroll when the list exceeds its compact height", () => {
+  assert.match(html, /id="reservationSummaryList"[^>]*role="region"[^>]*aria-labelledby="accommodationSummaryHeading"[^>]*tabindex="0"/);
+  assert.match(html, /booking-payment-minimal\.css\?v=20261130-ui137b/);
+  const rule = css.match(/\.customer-payment-page \.booking-summary-details #reservationSummaryList\s*\{([^}]+)\}/)?.[1] || "";
+  assert.match(rule, /max-height:\s*224px/);
+  assert.match(rule, /overflow-y:\s*auto/);
+  assert.match(rule, /overflow-x:\s*hidden/);
+  assert.match(css, /#reservationSummaryList:focus-visible/);
+  assert.match(css, /max-height:\s*min\(248px, 45dvh\)/);
+  assert.doesNotMatch(css, /\.customer-payment-page \.payment-totals\s*\{[^}]*overflow-y:\s*(?:auto|scroll)/);
+});
