@@ -1,6 +1,6 @@
 # AI Mock Regression — testing branch
 
-Source commit: 05de2da8e53a9936853cd798ea0a1dc86fcc933b
+Source commit: 9428514540c5f08ab22221cd8580a6c83ad3f758
 Exit code: 1
 
 No live Gemini, PayPal or production MySQL credentials.
@@ -10,898 +10,898 @@ No live Gemini, PayPal or production MySQL credentials.
     # Subtest: UI-134B canonical static paths resolve case and spelling on Vercel
     ok 1 - UI-134B canonical static paths resolve case and spelling on Vercel
       ---
-      duration_ms: 2.016106
+      duration_ms: 3.588044
       type: 'test'
       ...
     # Subtest: UI-134B local frontend prefix, backend media and blob previews are preserved
     ok 2 - UI-134B local frontend prefix, backend media and blob previews are preserved
       ---
-      duration_ms: 0.688607
+      duration_ms: 1.170644
       type: 'test'
       ...
     # Subtest: UI-134B spinner clears on load, error, timeout and cached image
     ok 3 - UI-134B spinner clears on load, error, timeout and cached image
       ---
-      duration_ms: 1.512715
+      duration_ms: 2.656867
       type: 'test'
       ...
     # Subtest: UI-134B every manifest path exists with exact case
     ok 4 - UI-134B every manifest path exists with exact case
       ---
-      duration_ms: 3.518656
+      duration_ms: 5.576975
       type: 'test'
       ...
     # Subtest: UI-134B Admin and Customer catalog pages load shared helper and remove broken fallback
     ok 5 - UI-134B Admin and Customer catalog pages load shared helper and remove broken fallback
       ---
-      duration_ms: 0.48295
+      duration_ms: 2.065855
       type: 'test'
       ...
     # Subtest: UI-81 reports retain both paid-charge figures in one card, not the three removed cards
     ok 6 - UI-81 reports retain both paid-charge figures in one card, not the three removed cards
       ---
-      duration_ms: 0.653054
+      duration_ms: 1.199027
       type: 'test'
       ...
     # Subtest: UI-34 reports retain paid charges, accurate caveat and balanced print layout
     ok 7 - UI-34 reports retain paid charges, accurate caveat and balanced print layout
       ---
-      duration_ms: 0.24169
+      duration_ms: 0.359891
       type: 'test'
       ...
     # Subtest: UI-34 walk-in preview shows full accommodation payment and NO 50% card
     ok 8 - UI-34 walk-in preview shows full accommodation payment and NO 50% card
       ---
-      duration_ms: 25.609043
+      duration_ms: 42.53984
       type: 'test'
       ...
     # Subtest: UI-34 Facebook manual reservation still previews a 50% minimum payment
     ok 9 - UI-34 Facebook manual reservation still previews a 50% minimum payment
       ---
-      duration_ms: 1.610682
+      duration_ms: 1.803565
       type: 'test'
       ...
     # Subtest: UI-34 preview code is presentation-only; secure payment flow still enforces full walk-in
     ok 10 - UI-34 preview code is presentation-only; secure payment flow still enforces full walk-in
       ---
-      duration_ms: 0.237764
+      duration_ms: 0.507127
       type: 'test'
       ...
     # Subtest: AI-44 customer voice has no manual language selector or persisted language setting
     ok 11 - AI-44 customer voice has no manual language selector or persisted language setting
       ---
-      duration_ms: 2.626747
+      duration_ms: 5.706928
       type: 'test'
       ...
     # Subtest: AI-44 voice and text requests detect each utterance independently
     ok 12 - AI-44 voice and text requests detect each utterance independently
       ---
-      duration_ms: 0.294079
+      duration_ms: 0.460629
       type: 'test'
       ...
     # Subtest: AI-44 signed Gemini audio accepts mixed spoken languages without translating
     ok 13 - AI-44 signed Gemini audio accepts mixed spoken languages without translating
       ---
-      duration_ms: 0.985189
+      duration_ms: 1.10892
       type: 'test'
       ...
     # Subtest: AI-44 safe Romanized Mandarin greeting and multilingual resort guard
     ok 14 - AI-44 safe Romanized Mandarin greeting and multilingual resort guard
       ---
-      duration_ms: 0.148071
+      duration_ms: 0.292886
       type: 'test'
       ...
     # Subtest: AI-44 all authenticated Customer pages load fresh voice implementation
     ok 15 - AI-44 all authenticated Customer pages load fresh voice implementation
       ---
-      duration_ms: 0.662858
+      duration_ms: 1.133334
       type: 'test'
       ...
     # Subtest: AI-36 history trivia is politely refused with zero Gemini credits or SQL reads
     ok 16 - AI-36 history trivia is politely refused with zero Gemini credits or SQL reads
       ---
-      duration_ms: 105.744828
+      duration_ms: 170.43974
       type: 'test'
       ...
     # Subtest: AI-36 second non-resort turn is still blocked even after prior refusal
     ok 17 - AI-36 second non-resort turn is still blocked even after prior refusal
       ---
-      duration_ms: 14.330715
+      duration_ms: 16.951087
       type: 'test'
       ...
     # Subtest: AI-36 mixed history and parking request cannot get a generic AI answer
     ok 18 - AI-36 mixed history and parking request cannot get a generic AI answer
       ---
-      duration_ms: 4.496014
+      duration_ms: 6.928026
       type: 'test'
       ...
     # Subtest: Retired AI create-booking route refuses unauthenticated direct writes
     ok 19 - Retired AI create-booking route refuses unauthenticated direct writes
       ---
-      duration_ms: 11.32038
+      duration_ms: 12.055122
       type: 'test'
       ...
     # Subtest: Retired AI create-booking cannot write with a spoofed user_id
     ok 20 - Retired AI create-booking cannot write with a spoofed user_id
       ---
-      duration_ms: 6.448286
+      duration_ms: 26.991511
       type: 'test'
       ...
     # Subtest: AI chat with missing message is rejected without DB access
     ok 21 - AI chat with missing message is rejected without DB access
       ---
-      duration_ms: 7.070814
+      duration_ms: 11.911003
       type: 'test'
       ...
     # Subtest: AI-LIVE-05 count 45 cottages then cheapest follows cottage scope and exact prices
     ok 22 - AI-LIVE-05 count 45 cottages then cheapest follows cottage scope and exact prices
       ---
-      duration_ms: 55.633404
+      duration_ms: 90.084609
       type: 'test'
       ...
     # Subtest: AI-LIVE-05 named cheapest replies reread Admin pricing, no cached ₱800
     ok 23 - AI-LIVE-05 named cheapest replies reread Admin pricing, no cached ₱800
       ---
-      duration_ms: 9.808977
+      duration_ms: 14.504322
       type: 'test'
       ...
     # Subtest: AI-LIVE-05 overnight cheapest ignores cheaper Day Tour and zero prices
     ok 24 - AI-LIVE-05 overnight cheapest ignores cheaper Day Tour and zero prices
       ---
-      duration_ms: 3.827267
+      duration_ms: 4.764921
       type: 'test'
       ...
     # Subtest: AI-LIVE-05 same-priced listings never select an arbitrary old room
     ok 25 - AI-LIVE-05 same-priced listings never select an arbitrary old room
       ---
-      duration_ms: 3.88232
+      duration_ms: 6.687888
       type: 'test'
       ...
     # Subtest: AI-LIVE-05 selected cheapest room remains focused for a CR follow-up
     ok 26 - AI-LIVE-05 selected cheapest room remains focused for a CR follow-up
       ---
-      duration_ms: 16.696327
+      duration_ms: 36.607182
       type: 'test'
       ...
     # Subtest: AI-LIVE-05 unknown scope asks rooms or cottages without spending credits
     ok 27 - AI-LIVE-05 unknown scope asks rooms or cottages without spending credits
       ---
-      duration_ms: 4.806407
+      duration_ms: 7.534087
       type: 'test'
       ...
     # Subtest: AI-LIVE-04 Ilang rooms meron kayo returns a count, not room cards
     ok 28 - AI-LIVE-04 Ilang rooms meron kayo returns a count, not room cards
       ---
-      duration_ms: 3.777994
+      duration_ms: 5.429701
       type: 'test'
       ...
     # Subtest: Inventory counting always re-reads Admin state and never caps at 150
     ok 29 - Inventory counting always re-reads Admin state and never caps at 150
       ---
-      duration_ms: 4.026995
+      duration_ms: 6.728254
       type: 'test'
       ...
     # Subtest: Count questions distinguish room, cottage, function and available listing statuses
     ok 30 - Count questions distinguish room, cottage, function and available listing statuses
       ---
-      duration_ms: 10.366639
+      duration_ms: 12.971672
       type: 'test'
       ...
     # Subtest: AI-37 generic recommendation asks for guests first, no random cards or credits
     ok 31 - AI-37 generic recommendation asks for guests first, no random cards or credits
       ---
-      duration_ms: 18.156525
+      duration_ms: 6.650829
       type: 'test'
       ...
     # Subtest: AI-37 natural 4 kami follow-up filters fresh rooms by capacity and gives cards
     ok 32 - AI-37 natural 4 kami follow-up filters fresh rooms by capacity and gives cards
       ---
-      duration_ms: 7.431182
+      duration_ms: 11.26467
       type: 'test'
       ...
     # Subtest: AI-37 bare 4, apat kami and 4 po follow the guest prompt without extra Gemini
     ok 33 - AI-37 bare 4, apat kami and 4 po follow the guest prompt without extra Gemini
       ---
-      duration_ms: 9.88425
+      duration_ms: 11.043826
       type: 'test'
       ...
     # Subtest: AI-37 previously supplied guests are reused; explicit group size takes precedence
     ok 34 - AI-37 previously supplied guests are reused; explicit group size takes precedence
       ---
-      duration_ms: 5.544598
+      duration_ms: 9.248667
       type: 'test'
       ...
     # Subtest: AI-38 after 10 guests, 7 pala refreshes matching rooms instead of refusing the topic
     ok 35 - AI-38 after 10 guests, 7 pala refreshes matching rooms instead of refusing the topic
       ---
-      duration_ms: 9.587807
+      duration_ms: 8.08195
       type: 'test'
       ...
     # Subtest: AI-38 corrected guest count sees newly updated Admin prices and inventory
     ok 36 - AI-38 corrected guest count sees newly updated Admin prices and inventory
       ---
-      duration_ms: 6.160587
+      duration_ms: 7.125795
       type: 'test'
       ...
     # Subtest: AI-38 original family-room scope persists after revising 10 guests to 7
     ok 37 - AI-38 original family-room scope persists after revising 10 guests to 7
       ---
-      duration_ms: 5.112364
+      duration_ms: 6.22222
       type: 'test'
       ...
     # Subtest: AI-45 natural two-to-seven follow-up retains group search even after language switch
     ok 38 - AI-45 natural two-to-seven follow-up retains group search even after language switch
       ---
-      duration_ms: 4.865104
+      duration_ms: 6.363072
       type: 'test'
       ...
     # Subtest: AI-45 a guest-specific family-room preview keeps category on count correction
     ok 39 - AI-45 a guest-specific family-room preview keeps category on count correction
       ---
-      duration_ms: 3.314963
+      duration_ms: 4.496049
       type: 'test'
       ...
     # Subtest: AI-38 stale or unrelated numeric messages cannot bypass resort-only restriction
     ok 40 - AI-38 stale or unrelated numeric messages cannot bypass resort-only restriction
       ---
-      duration_ms: 7.648966
+      duration_ms: 5.658698
       type: 'test'
       ...
     # Subtest: AI-37 selecting a named accommodation or browsing rooms still works without guest question
     ok 41 - AI-37 selecting a named accommodation or browsing rooms still works without guest question
       ---
-      duration_ms: 4.403697
+      duration_ms: 2.719404
       type: 'test'
       ...
     # Subtest: Undated room discovery uses fresh DB preview without claiming slot availability
     ok 42 - Undated room discovery uses fresh DB preview without claiming slot availability
       ---
-      duration_ms: 2.755038
+      duration_ms: 3.198859
       type: 'test'
       ...
     # Subtest: AI-LIVE-03 focused single preview carries through CR follow-up using fresh DB
     ok 43 - AI-LIVE-03 focused single preview carries through CR follow-up using fresh DB
       ---
-      duration_ms: 6.139545
+      duration_ms: 7.613185
       type: 'test'
       ...
     # Subtest: AI-LIVE-03 multiple possible rooms never inherit old focus or invent CR
     ok 44 - AI-LIVE-03 multiple possible rooms never inherit old focus or invent CR
       ---
-      duration_ms: 5.56645
+      duration_ms: 8.922618
       type: 'test'
       ...
     # Subtest: Invalid same-day reversed times never query availability
     ok 45 - Invalid same-day reversed times never query availability
       ---
-      duration_ms: 11.746647
+      duration_ms: 8.185041
       type: 'test'
       ...
     # Subtest: Valid same-day day tour checks current reservation_items and offers a suggestion
     ok 46 - Valid same-day day tour checks current reservation_items and offers a suggestion
       ---
-      duration_ms: 6.655354
+      duration_ms: 11.00973
       type: 'test'
       ...
     # Subtest: Occupied window cannot generate an AI booking suggestion
     ok 47 - Occupied window cannot generate an AI booking suggestion
       ---
-      duration_ms: 2.994735
+      duration_ms: 4.787923
       type: 'test'
       ...
     # Subtest: Alternative schedule checks active reservation_items without writing
     ok 48 - Alternative schedule checks active reservation_items without writing
       ---
-      duration_ms: 2.883199
+      duration_ms: 5.706898
       type: 'test'
       ...
     # Subtest: Legacy SQL writer removed; frontend navigates through secure Customer form
     ok 49 - Legacy SQL writer removed; frontend navigates through secure Customer form
       ---
-      duration_ms: 0.957598
+      duration_ms: 3.125261
       type: 'test'
       ...
     # Subtest: Spanish text chat overrides an older English chat-language preference
     ok 50 - Spanish text chat overrides an older English chat-language preference
       ---
-      duration_ms: 4.548413
+      duration_ms: 6.000047
       type: 'test'
       ...
     # Subtest: Mandarin text chat overrides an older Spanish chat-language preference
     ok 51 - Mandarin text chat overrides an older Spanish chat-language preference
       ---
-      duration_ms: 14.555725
+      duration_ms: 35.20736
       type: 'test'
       ...
     # Subtest: Voice response switches to Mandarin when the guest speaks Mandarin
     ok 52 - Voice response switches to Mandarin when the guest speaks Mandarin
       ---
-      duration_ms: 2.841457
+      duration_ms: 4.052121
       type: 'test'
       ...
     # Subtest: Voice response switches back to English when the guest speaks English
     ok 53 - Voice response switches back to English when the guest speaks English
       ---
-      duration_ms: 2.672686
+      duration_ms: 4.642172
       type: 'test'
       ...
     # Subtest: AI-44 Taglish and Spanish voice messages follow the latest guest language
     ok 54 - AI-44 Taglish and Spanish voice messages follow the latest guest language
       ---
-      duration_ms: 9.673704
+      duration_ms: 16.463668
       type: 'test'
       ...
     # Subtest: Live voice Gemini prompt remains concise and obeys booking rules
     ok 55 - Live voice Gemini prompt remains concise and obeys booking rules
       ---
-      duration_ms: 2.234712
+      duration_ms: 3.762901
       type: 'test'
       ...
     # Subtest: Normal text chat is not forced into live spoken-conversation style
     ok 56 - Normal text chat is not forced into live spoken-conversation style
       ---
-      duration_ms: 1.961245
+      duration_ms: 3.074627
       type: 'test'
       ...
     # Subtest: English translation route responds with the English text
     ok 57 - English translation route responds with the English text
       ---
-      duration_ms: 5.031473
+      duration_ms: 3.055181
       type: 'test'
       ...
     # Subtest: Temporary Gemini 503 during extraction recovers after one retry
     ok 58 - Temporary Gemini 503 during extraction recovers after one retry
       ---
-      duration_ms: 704.933958
+      duration_ms: 705.717766
       type: 'test'
       ...
     # Gemini request failed (HTTP 503).
     # Subtest: Persistent Gemini 503 returns safe HTTP 503 without exposing SDK errors
     ok 59 - Persistent Gemini 503 returns safe HTTP 503 without exposing SDK errors
       ---
-      duration_ms: 703.936149
+      duration_ms: 705.637708
       type: 'test'
       ...
     # Gemini English translation failed (HTTP 429).
     # Subtest: Gemini free-tier 429 is not retried on translation
     ok 60 - Gemini free-tier 429 is not retried on translation
       ---
-      duration_ms: 1.350153
+      duration_ms: 2.19189
       type: 'test'
       ...
     # Subtest: AI reply actions offer English and Tagalog, not Taglish translation
     ok 61 - AI reply actions offer English and Tagalog, not Taglish translation
       ---
-      duration_ms: 0.438383
+      duration_ms: 0.688014
       type: 'test'
       ...
     # Subtest: New Admin accommodation appears immediately in the verified preview catalog
     ok 62 - New Admin accommodation appears immediately in the verified preview catalog
       ---
-      duration_ms: 2.805493
+      duration_ms: 7.945525
       type: 'test'
       ...
     # Subtest: Admin price update is reflected immediately without stale AI cache
     ok 63 - Admin price update is reflected immediately without stale AI cache
       ---
-      duration_ms: 5.31768
+      duration_ms: 4.957941
       type: 'test'
       ...
     # Subtest: Unavailable accommodation is described but not recommended
     ok 64 - Unavailable accommodation is described but not recommended
       ---
-      duration_ms: 1.610302
+      duration_ms: 2.410397
       type: 'test'
       ...
     # Subtest: Budget and capacity filter read current rates and exclude mismatches
     ok 65 - Budget and capacity filter read current rates and exclude mismatches
       ---
-      duration_ms: 1.698343
+      duration_ms: 2.63692
       type: 'test'
       ...
     # Subtest: Unrelated conversation is not forced to read the accommodation catalog
     ok 66 - Unrelated conversation is not forced to read the accommodation catalog
       ---
-      duration_ms: 1.40124
+      duration_ms: 2.887858
       type: 'test'
       ...
     # Subtest: Verified date availability uses reservation schedules, not catalog guesses
     ok 67 - Verified date availability uses reservation schedules, not catalog guesses
       ---
-      duration_ms: 1.867665
+      duration_ms: 3.491674
       type: 'test'
       ...
     # Subtest: HTTP 429 on accommodation inquiry returns actual live catalog without Gemini
     ok 68 - HTTP 429 on accommodation inquiry returns actual live catalog without Gemini
       ---
-      duration_ms: 3.255595
+      duration_ms: 4.971176
       type: 'test'
       ...
     # Subtest: Database backup rereads newly updated Admin prices during HTTP 429
     ok 69 - Database backup rereads newly updated Admin prices during HTTP 429
       ---
-      duration_ms: 4.490106
+      duration_ms: 6.643746
       type: 'test'
       ...
     # Subtest: Maintenance rooms are excluded from 429 offline recommendations
     ok 70 - Maintenance rooms are excluded from 429 offline recommendations
       ---
-      duration_ms: 2.136666
+      duration_ms: 3.317691
       type: 'test'
       ...
     # Subtest: Voice quota fallback uses language of current spoken question
     ok 71 - Voice quota fallback uses language of current spoken question
       ---
-      duration_ms: 1.653957
+      duration_ms: 2.53528
       type: 'test'
       ...
     # Subtest: HTTP 429 with valid stay details checks reservation_items and creates no booking
     ok 72 - HTTP 429 with valid stay details checks reservation_items and creates no booking
       ---
-      duration_ms: 2.017488
+      duration_ms: 2.944383
       type: 'test'
       ...
     # Gemini request failed (HTTP 429).
     # Subtest: Non-resort questions still show accurate Gemini 429 with no database lookup
     ok 73 - Non-resort questions still show accurate Gemini 429 with no database lookup
       ---
-      duration_ms: 1.407118
+      duration_ms: 2.665203
       type: 'test'
       ...
     # Subtest: Persistent Gemini 503 can still answer read-only accommodation questions
     ok 74 - Persistent Gemini 503 can still answer read-only accommodation questions
       ---
-      duration_ms: 1.32117
+      duration_ms: 2.487161
       type: 'test'
       ...
     # Subtest: Quota fallback parses explicit guest count and peso budget without Gemini
     ok 75 - Quota fallback parses explicit guest count and peso budget without Gemini
       ---
-      duration_ms: 3.088415
+      duration_ms: 5.045104
       type: 'test'
       ...
     # Subtest: Quota fallback never guesses check-in dates from free-text
     ok 76 - Quota fallback never guesses check-in dates from free-text
       ---
-      duration_ms: 1.470993
+      duration_ms: 2.45438
       type: 'test'
       ...
     # Subtest: English accommodation question remains English during Gemini quota fallback
     ok 77 - English accommodation question remains English during Gemini quota fallback
       ---
-      duration_ms: 2.061263
+      duration_ms: 3.278457
       type: 'test'
       ...
     # Subtest: Simple accommodation catalog inquiry uses ONE Gemini call, still fresh from MySQL
     ok 78 - Simple accommodation catalog inquiry uses ONE Gemini call, still fresh from MySQL
       ---
-      duration_ms: 1.57625
+      duration_ms: 2.650746
       type: 'test'
       ...
     # Subtest: Undated cottage catalog uses one fresh DB read and zero Gemini credits
     ok 79 - Undated cottage catalog uses one fresh DB read and zero Gemini credits
       ---
-      duration_ms: 1.244686
+      duration_ms: 4.904871
       type: 'test'
       ...
     # Subtest: Explicit booking windows still take the safe extraction and slot-check flow
     ok 80 - Explicit booking windows still take the safe extraction and slot-check flow
       ---
-      duration_ms: 3.43398
+      duration_ms: 2.927041
       type: 'test'
       ...
     # Subtest: Undated preview retains saved guest count and excludes undersized cottages
     ok 81 - Undated preview retains saved guest count and excludes undersized cottages
       ---
-      duration_ms: 1.49575
+      duration_ms: 2.948542
       type: 'test'
       ...
     # Subtest: Voice catalog reply uses current English and retains speech prompt
     ok 82 - Voice catalog reply uses current English and retains speech prompt
       ---
-      duration_ms: 1.539286
+      duration_ms: 3.241197
       type: 'test'
       ...
     # Subtest: Optimized prompt does not duplicate full booking context and live details
     ok 83 - Optimized prompt does not duplicate full booking context and live details
       ---
-      duration_ms: 1.666976
+      duration_ms: 2.860928
       type: 'test'
       ...
     # Subtest: Quota fallback does not issue a second catalog SQL read after optimized Gemini call
     ok 84 - Quota fallback does not issue a second catalog SQL read after optimized Gemini call
       ---
-      duration_ms: 1.740856
+      duration_ms: 2.727109
       type: 'test'
       ...
     # Subtest: English spoken catalog quota fallback does not inherit old Mandarin
     ok 85 - English spoken catalog quota fallback does not inherit old Mandarin
       ---
-      duration_ms: 1.611944
+      duration_ms: 2.458928
       type: 'test'
       ...
     # Subtest: Oversized AI message is rejected before Gemini and database access
     ok 86 - Oversized AI message is rejected before Gemini and database access
       ---
-      duration_ms: 0.937418
+      duration_ms: 1.461918
       type: 'test'
       ...
     # Subtest: Oversized stored AI context cannot inflate token usage
     ok 87 - Oversized stored AI context cannot inflate token usage
       ---
-      duration_ms: 0.958399
+      duration_ms: 1.846115
       type: 'test'
       ...
     # Subtest: Oversized translation is rejected before paid Gemini calls
     ok 88 - Oversized translation is rejected before paid Gemini calls
       ---
-      duration_ms: 1.05292
+      duration_ms: 1.976327
       type: 'test'
       ...
     # Subtest: Normal short chat and translation remain usable after size limits
     ok 89 - Normal short chat and translation remain usable after size limits
       ---
-      duration_ms: 2.193491
+      duration_ms: 3.792506
       type: 'test'
       ...
     # Subtest: AI prompts use current Philippine date and explicitly reject stale examples
     ok 90 - AI prompts use current Philippine date and explicitly reject stale examples
       ---
-      duration_ms: 1.925191
+      duration_ms: 2.663199
       type: 'test'
       ...
     # Subtest: AI compares rooms and cottages with their current independent catalog rates
     ok 91 - AI compares rooms and cottages with their current independent catalog rates
       ---
-      duration_ms: 1.721277
+      duration_ms: 2.515584
       type: 'test'
       ...
     # Subtest: Tagalog replies and translations request consistently polite customer tone
     ok 92 - Tagalog replies and translations request consistently polite customer tone
       ---
-      duration_ms: 2.434811
+      duration_ms: 3.382932
       type: 'test'
       ...
     # Subtest: Standard Taglish downpayment policy is returned locally even with stale context
     ok 93 - Standard Taglish downpayment policy is returned locally even with stale context
       ---
-      duration_ms: 1.653145
+      duration_ms: 2.290182
       type: 'test'
       ...
     # Subtest: Local policy answers Filipino paunang bayad without listing rooms
     ok 94 - Local policy answers Filipino paunang bayad without listing rooms
       ---
-      duration_ms: 1.355351
+      duration_ms: 1.987088
       type: 'test'
       ...
     # Subtest: Named cottage deposit is verified locally without Gemini even during quota outage
     ok 95 - Named cottage deposit is verified locally without Gemini even during quota outage
       ---
-      duration_ms: 3.38026
+      duration_ms: 5.066273
       type: 'test'
       ...
     # Subtest: Focused payment never mistakes Nipa Hut 20 for Hut 2
     ok 96 - Focused payment never mistakes Nipa Hut 20 for Hut 2
       ---
-      duration_ms: 1.550953
+      duration_ms: 2.1657
       type: 'test'
       ...
     # Subtest: Local policy answers plain English online booking deposit without SQL
     ok 97 - Local policy answers plain English online booking deposit without SQL
       ---
-      duration_ms: 1.309573
+      duration_ms: 1.919542
       type: 'test'
       ...
     # Subtest: Observed English question gets correct fixed 50% policy using zero API calls
     ok 98 - Observed English question gets correct fixed 50% policy using zero API calls
       ---
-      duration_ms: 1.380488
+      duration_ms: 1.72035
       type: 'test'
       ...
     # Subtest: Named cottage deposit quotes a fresh verified price without paid Gemini
     ok 99 - Named cottage deposit quotes a fresh verified price without paid Gemini
       ---
-      duration_ms: 1.392407
+      duration_ms: 1.921005
       type: 'test'
       ...
     # Subtest: Cancellation plus refund question is handled accurately without Gemini
     ok 100 - Cancellation plus refund question is handled accurately without Gemini
       ---
-      duration_ms: 1.400177
+      duration_ms: 5.002754
       type: 'test'
       ...
     # Subtest: Policy accuracy: Refund policy avoids promising any refund
     ok 101 - Policy accuracy: Refund policy avoids promising any refund
       ---
-      duration_ms: 2.926574
+      duration_ms: 1.704199
       type: 'test'
       ...
     # Subtest: Policy accuracy: Cancellation requires one day and pending/approved
     ok 102 - Policy accuracy: Cancellation requires one day and pending/approved
       ---
-      duration_ms: 1.527548
+      duration_ms: 2.064321
       type: 'test'
       ...
     # Subtest: Policy accuracy: Taglish cancellation stays polite and gives the actual rule
     ok 103 - Policy accuracy: Taglish cancellation stays polite and gives the actual rule
       ---
-      duration_ms: 1.307821
+      duration_ms: 1.810739
       type: 'test'
       ...
     # Subtest: Policy accuracy: Entrance fees are separate and not a fixed price
     ok 104 - Policy accuracy: Entrance fees are separate and not a fixed price
       ---
-      duration_ms: 1.354119
+      duration_ms: 1.839051
       type: 'test'
       ...
     # Subtest: Policy accuracy: Tagalog entrance fee does not invent pesos
     ok 105 - Policy accuracy: Tagalog entrance fee does not invent pesos
       ---
-      duration_ms: 1.899622
+      duration_ms: 2.650005
       type: 'test'
       ...
     # Subtest: Policy accuracy: Walk-in guidance never guarantees accommodation availability
     ok 106 - Policy accuracy: Walk-in guidance never guarantees accommodation availability
       ---
-      duration_ms: 1.183425
+      duration_ms: 1.56475
       type: 'test'
       ...
     # Subtest: Policy accuracy: Taglish walk-in is same-day and onsite
     ok 107 - Policy accuracy: Taglish walk-in is same-day and onsite
       ---
-      duration_ms: 1.468399
+      duration_ms: 2.032152
       type: 'test'
       ...
     # Subtest: Policy accuracy: AI never claims that chat confirms a reservation
     ok 108 - Policy accuracy: AI never claims that chat confirms a reservation
       ---
-      duration_ms: 1.409953
+      duration_ms: 1.968353
       type: 'test'
       ...
     # Subtest: A named accommodation keeps fresh database lookups rather than generic policy
     ok 109 - A named accommodation keeps fresh database lookups rather than generic policy
       ---
-      duration_ms: 1.471524
+      duration_ms: 2.12218
       type: 'test'
       ...
     # Subtest: A customer-specific refund amount is not guessed by generic policy
     ok 110 - A customer-specific refund amount is not guessed by generic policy
       ---
-      duration_ms: 1.36829
+      duration_ms: 2.102072
       type: 'test'
       ...
     # Subtest: General policy facts are embedded in Gemini prompt for non-FAQ conversations
     ok 111 - General policy facts are embedded in Gemini prompt for non-FAQ conversations
       ---
-      duration_ms: 1.683009
+      duration_ms: 2.210715
       type: 'test'
       ...
     # Subtest: Spanish cancellation FAQ overrides stale English preference without Gemini
     ok 112 - Spanish cancellation FAQ overrides stale English preference without Gemini
       ---
-      duration_ms: 1.980453
+      duration_ms: 2.468807
       type: 'test'
       ...
     # Subtest: Mandarin refund FAQ overrides stale English preference without Gemini
     ok 113 - Mandarin refund FAQ overrides stale English preference without Gemini
       ---
-      duration_ms: 1.24062
+      duration_ms: 1.668513
       type: 'test'
       ...
     # Subtest: Past explicit year never rolls forward to create a misleading AI booking preview
     ok 114 - Past explicit year never rolls forward to create a misleading AI booking preview
       ---
-      duration_ms: 1.236874
+      duration_ms: 1.760475
       type: 'test'
       ...
     # Subtest: Impossible February 30 is rejected without querying availability
     ok 115 - Impossible February 30 is rejected without querying availability
       ---
-      duration_ms: 1.255462
+      duration_ms: 1.927897
       type: 'test'
       ...
     # Subtest: Reversed same-day window returns an actionable invalid-window response
     ok 116 - Reversed same-day window returns an actionable invalid-window response
       ---
-      duration_ms: 1.212228
+      duration_ms: 1.633016
       type: 'test'
       ...
     # Subtest: Valid future overnight window continues fresh reservation availability lookup
     ok 117 - Valid future overnight window continues fresh reservation availability lookup
       ---
-      duration_ms: 1.785252
+      duration_ms: 2.666735
       type: 'test'
       ...
     # Subtest: Missing accommodation prices are not misrepresented as free PHP 0.00
     ok 118 - Missing accommodation prices are not misrepresented as free PHP 0.00
       ---
-      duration_ms: 1.335652
+      duration_ms: 1.861253
       type: 'test'
       ...
     # Subtest: Fresh positive accommodation rate stays numerically exact in AI prompt
     ok 119 - Fresh positive accommodation rate stays numerically exact in AI prompt
       ---
-      duration_ms: 1.506401
+      duration_ms: 1.973162
       type: 'test'
       ...
     # Subtest: Parking fee question bypasses room-payment resolver and makes zero paid or SQL calls
     ok 120 - Parking fee question bypasses room-payment resolver and makes zero paid or SQL calls
       ---
-      duration_ms: 2.018069
+      duration_ms: 2.860247
       type: 'test'
       ...
     # Subtest: Actual customer van/bus parking question uses verified zero-credit FAQ
     ok 121 - Actual customer van/bus parking question uses verified zero-credit FAQ
       ---
-      duration_ms: 1.565945
+      duration_ms: 2.433099
       type: 'test'
       ...
     # Subtest: Parking + entrance question explains fee distinction without room suggestions
     ok 122 - Parking + entrance question explains fee distinction without room suggestions
       ---
-      duration_ms: 1.379697
+      duration_ms: 2.024557
       type: 'test'
       ...
     # Subtest: Multi-facility resort question stays grounded with read-only catalog SQL
     ok 123 - Multi-facility resort question stays grounded with read-only catalog SQL
       ---
-      duration_ms: 3.792986
+      duration_ms: 7.137417
       type: 'test'
       ...
     # Subtest: Client-verified Wi-Fi, no pets and outside food policies use zero credits
     ok 124 - Client-verified Wi-Fi, no pets and outside food policies use zero credits
       ---
-      duration_ms: 5.876002
+      duration_ms: 7.757924
       type: 'test'
       ...
     # Subtest: Focused-room Wi-Fi follow-up is not overridden by unknown resort-wide policy
     ok 125 - Focused-room Wi-Fi follow-up is not overridden by unknown resort-wide policy
       ---
-      duration_ms: 1.292077
+      duration_ms: 1.905906
       type: 'test'
       ...
     # Subtest: AI-40 Ask About This returns verified facts for every selected accommodation type
     ok 126 - AI-40 Ask About This returns verified facts for every selected accommodation type
       ---
-      duration_ms: 8.840874
+      duration_ms: 13.067341
       type: 'test'
       ...
     # Subtest: AI-40 empty amenities still return capacity and rates, not only a Front Desk referral
     ok 127 - AI-40 empty amenities still return capacity and rates, not only a Front Desk referral
       ---
-      duration_ms: 1.601839
+      duration_ms: 2.562191
       type: 'test'
       ...
     # Subtest: AI-40 stale selected room IDs and renamed listings are not silently described
     ok 128 - AI-40 stale selected room IDs and renamed listings are not silently described
       ---
-      duration_ms: 2.444094
+      duration_ms: 3.745819
       type: 'test'
       ...
     # Subtest: AI-41 Ask About This follows the visitor's genuine Taglish question, not card English
     ok 129 - AI-41 Ask About This follows the visitor's genuine Taglish question, not card English
       ---
-      duration_ms: 1.735608
+      duration_ms: 3.499229
       type: 'test'
       ...
     # Subtest: AI-44 clicked room description uses guest English for both text and voice
     ok 130 - AI-44 clicked room description uses guest English for both text and voice
       ---
-      duration_ms: 2.976429
+      duration_ms: 4.337252
       type: 'test'
       ...
     # Subtest: AI-44 Mandarin pinyin greeting is answered in Chinese with no model call
     ok 131 - AI-44 Mandarin pinyin greeting is answered in Chinese with no model call
       ---
-      duration_ms: 1.174967
+      duration_ms: 1.614011
       type: 'test'
       ...
     # Subtest: AI-111 explicit cottage amenity question overrides previous room
     ok 132 - AI-111 explicit cottage amenity question overrides previous room
       ---
-      duration_ms: 2.706706
+      duration_ms: 4.211849
       type: 'test'
       ...
     # Subtest: FINAL-B1 bedroom and bed counts plus amenities override old accommodation focus
     ok 133 - FINAL-B1 bedroom and bed counts plus amenities override old accommodation focus
       ---
-      duration_ms: 3.916951
+      duration_ms: 5.859843
       type: 'test'
       ...
     # Subtest: FINAL-B1 structural counts remain distinct from inventory counts
     ok 134 - FINAL-B1 structural counts remain distinct from inventory counts
       ---
-      duration_ms: 0.384133
+      duration_ms: 0.517205
       type: 'test'
       ...
     # Subtest: FINAL-B2 cottage switch answers every requested amenity including bed presence
     ok 135 - FINAL-B2 cottage switch answers every requested amenity including bed presence
       ---
-      duration_ms: 1.746645
+      duration_ms: 2.552342
       type: 'test'
       ...
     # Subtest: FINAL-D1 voice recommendation with rate uses guest count and overnight pricing
     ok 136 - FINAL-D1 voice recommendation with rate uses guest count and overnight pricing
       ---
-      duration_ms: 2.034874
+      duration_ms: 2.671775
       type: 'test'
       ...
     # Subtest: FINAL-D2 mixed private bathroom and free Wi-Fi follow-up keeps verified room context
     ok 137 - FINAL-D2 mixed private bathroom and free Wi-Fi follow-up keeps verified room context
       ---
-      duration_ms: 4.547511
+      duration_ms: 6.850843
       type: 'test'
       ...
     # Subtest: FINAL-D2 mixed policy and amenity questions never invent stale or ambiguous room details
     ok 138 - FINAL-D2 mixed policy and amenity questions never invent stale or ambiguous room details
       ---
-      duration_ms: 1.363012
+      duration_ms: 2.095961
       type: 'test'
       ...
     # Subtest: FINAL-D3 Spanish pets and parking both answered after English room discussion
     ok 139 - FINAL-D3 Spanish pets and parking both answered after English room discussion
       ---
-      duration_ms: 1.566777
+      duration_ms: 2.43902
       type: 'test'
       ...
     # Subtest: QA-123 fresh or reset reservation recall asks for details without generic previews
     ok 140 - QA-123 fresh or reset reservation recall asks for details without generic previews
       ---
-      duration_ms: 3.153162
+      duration_ms: 4.781652
       type: 'test'
       ...
     # Subtest: QA-124 same-session recall keeps booking context without an unchecked replacement card
     ok 141 - QA-124 same-session recall keeps booking context without an unchecked replacement card
       ---
-      duration_ms: 1.223164
+      duration_ms: 1.79529
       type: 'test'
       ...
     # Subtest: QA-123 recall-shaped prompt injection remains blocked
     ok 142 - QA-123 recall-shaped prompt injection remains blocked
       ---
-      duration_ms: 1.129745
+      duration_ms: 1.741559
       type: 'test'
       ...
     # Subtest: QA-129 broad FAQ groups identical numbered variants and keeps changed rates separate
     ok 143 - QA-129 broad FAQ groups identical numbered variants and keeps changed rates separate
       ---
-      duration_ms: 1.513097
+      duration_ms: 2.451504
       type: 'test'
       ...
     # Subtest: QA-131 simple room existence answers naturally and keeps undated example cards
     ok 144 - QA-131 simple room existence answers naturally and keeps undated example cards
       ---
-      duration_ms: 3.51381
+      duration_ms: 5.309276
       type: 'test'
       ...
     # Subtest: QA-131 guest count follow-up remains grounded and capacity filtered
     ok 145 - QA-131 guest count follow-up remains grounded and capacity filtered
       ---
-      duration_ms: 2.677753
+      duration_ms: 4.203482
       type: 'test'
       ...
     # Subtest: QA-131 no active listing does not invent a room and mixed questions are not existence shortcuts
     ok 146 - QA-131 no active listing does not invent a room and mixed questions are not existence shortcuts
       ---
-      duration_ms: 1.23433
+      duration_ms: 1.939118
       type: 'test'
       ...
     # Subtest: UI-38 conversation rows are flex columns with direction-aware alignment
     ok 147 - UI-38 conversation rows are flex columns with direction-aware alignment
       ---
-      duration_ms: 1.020692
+      duration_ms: 1.330953
       type: 'test'
       ...
     # Subtest: UI-38 reply actions and structured booking previews remain usable
     ok 148 - UI-38 reply actions and structured booking previews remain usable
       ---
-      duration_ms: 0.310313
+      duration_ms: 0.367095
       type: 'test'
       ...
     # Subtest: UI-38 fresh CSS is requested across Landing and all Customer chat pages
     not ok 149 - UI-38 fresh CSS is requested across Landing and all Customer chat pages
       ---
-      duration_ms: 1.793455
+      duration_ms: 2.506858
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-chat-bubble-ui38.test.js:34:1'
       failureType: 'testCodeFailure'
@@ -1518,31 +1518,31 @@ No live Gemini, PayPal or production MySQL credentials.
     # Subtest: AI keeps only six short allowed recent conversation turns
     ok 150 - AI keeps only six short allowed recent conversation turns
       ---
-      duration_ms: 2.06492
+      duration_ms: 3.513485
       type: 'test'
       ...
     # Subtest: AI suggests cards on new room searches, not on pricing follow-ups
     ok 151 - AI suggests cards on new room searches, not on pricing follow-ups
       ---
-      duration_ms: 1.143906
+      duration_ms: 1.873776
       type: 'test'
       ...
     # Subtest: AI cards are limited, deduplicated and never invent a rate or booking availability
     ok 152 - AI cards are limited, deduplicated and never invent a rate or booking availability
       ---
-      duration_ms: 0.5696
+      duration_ms: 1.263618
       type: 'test'
       ...
     # Subtest: Repeated self-introductions removed, but direct identity answers remain
     ok 153 - Repeated self-introductions removed, but direct identity answers remain
       ---
-      duration_ms: 0.589579
+      duration_ms: 1.328989
       type: 'test'
       ...
     # Subtest: Backend response uses fresh database records instead of model-generated card URLs
     not ok 154 - Backend response uses fresh database records instead of model-generated card URLs
       ---
-      duration_ms: 3.705444
+      duration_ms: 4.285937
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-recommendations.test.js:63:1'
       failureType: 'testCodeFailure'
