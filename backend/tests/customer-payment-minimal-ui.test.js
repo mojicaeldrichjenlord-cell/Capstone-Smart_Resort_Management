@@ -21,7 +21,7 @@ test("payment page loads scoped minimalist stylesheet and preserves PayPal SDK e
   assert.ok(html.indexOf("booking-payment-minimal.css") > html.indexOf("booking-payment.css"));
   assert.match(html, /<paypal-button\s+id="paypalButton"\s+type="pay"\s+hidden/);
   assert.match(html, /<option value="paypal" selected>PayPal<\/option>/);
-  assert.match(html, /booking-payment\.js\?v=20261130-ui134c/);
+  assert.match(html, /booking-payment\.js\?v=20261130-ui138/);
 });
 
 test("all payment and transaction IDs used by existing JS remain exactly once", () => {
@@ -55,9 +55,9 @@ test("UI-137 booking summary combines accommodation and totals before PayPal in 
   assert.doesNotMatch(html, /<h2>(?:Reservation Summary|Payment Breakdown)<\/h2>/);
   assert.doesNotMatch(html, /class="section-box payment-totals"/);
   assert.ok(summaryEnd < html.indexOf('class="section-box payment-checkout"'));
-  assert.ok(html.indexOf('class="section-box payment-checkout"') < html.indexOf('class="section-box resort-policy-reminder payment-policies"'));
-  assert.match(css, /grid-template-areas:\s*"summary summary" "checkout policies"/);
-  assert.match(css, /grid-template-areas:\s*"summary"\s*"checkout"\s*"policies"/);
+  assert.ok(html.indexOf('class="section-box payment-checkout"') < html.indexOf('id="bookingTermsDialog"'));
+  assert.match(css, /grid-template-areas:\s*"summary checkout"/);
+  assert.match(css, /grid-template-areas:\s*"summary"\s*"checkout"/);
   assert.match(css, /@media \(max-width: 680px\)/);
   assert.match(css, /booking-summary-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
   assert.match(html, /placeholder="Enter any additional notes about your payment or reservation\."/);
@@ -100,3 +100,5 @@ test("neutral styles are scoped; legacy QR code and JS stay untouched", () => {
   assert.match(script, /setupQrModal\(\)/);
   assert.match(script, /setupPaymentForm\(\)/);
 });
+
+test("UI-138 terms are unchecked and PayPal is gated without changing amounts",()=>{assert.match(html,/id="bookingTermsAccepted"/);assert.doesNotMatch(html,/id="bookingTermsAccepted"[^>]*\schecked/);assert.match(html,/id="bookingTermsDialog"/);assert.match(script,/if \(isSubmittingReservation \|\| !bookingTermsAccepted\(\)\)/);assert.match(script,/terms_version: BOOKING_TERMS_VERSION/);assert.match(script,/button.hidden = !paypalReady \|\| !bookingTermsAccepted\(\)/);});

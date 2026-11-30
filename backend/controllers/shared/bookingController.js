@@ -7,6 +7,7 @@ const { hasValidNameParts, NAME_ERROR } = require("../../utils/guestInputValidat
 // ============================================================
 
 const db = require("../../config/db");
+const { BOOKING_TERMS_VERSION, hasConsent } = require("../../utils/termsConsent");
 const { updateAdminBookingStatus } = require("../admin/adminBookingController");
 const fs = require("fs");
 const { getVerifiedImageMime, MAX_PROOF_BYTES } = require("../../utils/paymentProofAccess");
@@ -892,6 +893,9 @@ async function createReservation({
   // Server-derived upload bytes; never accept these from untrusted JSON fields.
   paymentProofUpload = null,
 }) {
+  if (source === "online" && !hasConsent(body, BOOKING_TERMS_VERSION)) {
+    throw { status: 400, message: "Please accept the current booking terms and resort policies." };
+  }
   const {
     first_name,
     middle_name,
@@ -1471,6 +1475,9 @@ async function createReservation({
     );
 
     const reservationId = reservationResult.insertId;
+    if (source === "online") {
+      await connection.query("UPDATE reservations SET booking_terms_version = ?, booking_terms_accepted_at = UTC_TIMESTAMP() WHERE id = ?", [BOOKING_TERMS_VERSION, reservationId]);
+    }
 
     // QA-008: Keep valid Front Desk payment-proof bytes in durable, private
     // MySQL storage in the SAME transaction as the reservation creation.

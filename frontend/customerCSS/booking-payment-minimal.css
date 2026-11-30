@@ -19,9 +19,9 @@
 }
 
 .customer-payment-page .payment-page-wrapper {
-  width: min(1320px, calc(100% - 48px));
-  max-width: 1320px;
-  margin: 22px auto 44px;
+  width: min(1440px, calc(100% - 48px));
+  max-width: 1440px;
+  margin: 14px auto 24px;
 }
 
 .customer-payment-page .payment-top-actions { margin: 0 0 18px; }
@@ -78,8 +78,8 @@
 
 .customer-payment-page .payment-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-  grid-template-areas: "summary summary" "checkout policies";
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-areas: "summary checkout";
   align-items: start;
   gap: 18px;
 }
@@ -386,14 +386,13 @@
   outline-offset: 3px;
 }
 
-@media (max-width: 950px) {
+@media (max-width: 900px) {
   /* Mobile/tablet reading order: see the amount BEFORE starting PayPal. */
   .customer-payment-page .payment-grid {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "summary"
-      "checkout"
-      "policies";
+      "checkout";
     gap: 14px;
   }
   .customer-payment-page .payment-page-wrapper {
@@ -442,4 +441,34 @@
 @media (prefers-reduced-motion: reduce) {
   .customer-payment-page .back-btn,
   .customer-payment-page .continue-booking-btn { transition: none; }
+}
+
+/* UI-138: keep the main checkout within a normal desktop viewport when practical. */
+.customer-payment-page .payment-title-block { margin-bottom:12px; }
+.customer-payment-page .payment-grid { gap:14px; }
+.customer-payment-page .payment-grid > .section-box { padding:16px 18px; }
+.customer-payment-page .booking-summary-grid { gap:14px; }
+.customer-payment-page .booking-summary-grid .payment-totals { padding-inline-start:14px; }
+.customer-payment-page .payment-row { padding:7px 0; gap:8px; }
+.customer-payment-page .payment-row:nth-child(2) { padding:10px; }
+.customer-payment-page .payment-row:last-child { padding-top:9px; }
+.customer-payment-page .summary-item { line-height:1.5; }
+.customer-payment-page .payment-note { font-size:.8rem; line-height:1.45; }
+.customer-payment-page .payment-form-wrapper { margin-bottom:10px; }
+.customer-payment-page .payment-form-group textarea { min-height:54px; padding:9px 10px; }
+.customer-payment-page .paypal-payment-section { padding:12px; }
+.customer-payment-page .paypal-payment-header { margin-bottom:5px; }
+.customer-payment-page .paypal-payment-copy, .customer-payment-page .paypal-payment-help { font-size:.82rem; line-height:1.45; }
+.customer-payment-page .paypal-amount-row { margin:9px 0; padding:10px; }
+.customer-payment-page .paypal-sdk-status { margin:7px 0; padding:7px 9px; }
+.customer-payment-page .paypal-payment-help { margin-top:8px; }
+.customer-payment-page .payment-message:empty, .customer-payment-page #paymentMessage:empty { display:none; }
+@media (min-width:901px) and (max-width:1150px) {
+  .customer-payment-page .booking-summary-grid { grid-template-columns:minmax(0,1fr); }
+  .customer-payment-page .booking-summary-grid .payment-totals { border-inline-start:0; padding-inline-start:0; border-top:1px solid var(--checkout-border); padding-top:10px; }
+}
+@media (max-width:680px) {
+  .customer-payment-page .booking-summary-grid .payment-totals { padding-inline-start:0; }
+  .customer-payment-page .payment-grid > .section-box { padding:15px; }
+  .customer-payment-page .payment-form-group textarea { font-size:16px; }
 }

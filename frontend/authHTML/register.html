@@ -12,6 +12,7 @@
     ======================================================= -->
     <link rel="stylesheet" href="../sharedCSS/global.css" />
     <link rel="stylesheet" href="../authCSS/register.css?v=20261130-ui135" />
+    <link rel="stylesheet" href="../sharedCSS/consent.css?v=20261130-ui138" />
   </head>
 
   <body class="auth-page">
@@ -196,7 +197,13 @@
 
           </div>
 
-          <button type="submit" class="register-submit" id="registerSubmitBtn">Register Account</button>
+          <div class="consent-row">
+            <input type="checkbox" id="accountTermsAccepted" required autocomplete="off" />
+            <label for="accountTermsAccepted">I have read and agree to the account terms and privacy notice.
+              <button type="button" class="consent-link" data-open-terms="accountTermsDialog">Read terms and privacy notice</button>
+            </label>
+          </div>
+          <button type="submit" class="register-submit" id="registerSubmitBtn" disabled>Register Account</button>
         </form>
 
         <!-- ==================================================
@@ -246,6 +253,17 @@
     <script src="../sharedJS/toast.js"></script>
     <script src="../sharedJS/api-config.js?v=20261126-auth106"></script>
     <script src="../sharedJS/guest-name-validation.js?v=20261124-auth71"></script>
-    <script src="../authJS/register.js?v=20261130-ui133"></script>
+    <dialog id="accountTermsDialog" class="consent-dialog" aria-labelledby="accountTermsHeading">
+      <h2 id="accountTermsHeading">Account Terms and Privacy Notice</h2>
+      <p>Version: account-2026-11-30-v1</p>
+      <h3>Account use</h3>
+      <p>Provide accurate registration information, keep your password secure, and use your account only for legitimate resort-related activities. Verify your email using the one-time code sent to you.</p>
+      <h3>Personal information</h3>
+      <p>Arvic Seaside Beach Resort and Hotel uses the name, email address, phone number, account information and reservation details you provide to create and verify your account, manage reservations, communicate about your stay and support resort operations. Email verification uses an email delivery service. Online payments are processed through PayPal.</p>
+      <p>For privacy questions or requests concerning your personal information, contact resortarvicseaside@gmail.com. Booking-specific payment and resort policies are presented separately before payment.</p>
+      <form method="dialog"><button class="consent-close">Close</button></form>
+    </dialog>
+    <script src="../sharedJS/consent.js?v=20261130-ui138"></script>
+    <script src="../authJS/register.js?v=20261130-ui138"></script>
   </body>
 </html>

@@ -14,6 +14,7 @@ function mount() {
       setAttribute(k,v) { this.attrs[k]=v; }, removeAttribute(k) { delete this.attrs[k]; }, focus() {} };
   }
   const fields = Object.entries({firstName:"Juan",middleName:"",lastName:"Cruz",email:"guest@example.invalid",phone:"09123456789",password:"GoodPass1!",confirmPassword:"GoodPass1!"}).map(([id,value])=>node(id,value));
+  const consent=node("accountTermsAccepted");consent.checked=true;fields.push(consent);
   const submit=node("registerSubmitBtn"), toggle=node("passwordToggle"), extra=node("extraControl");
   extra.disabled=true;
   node("registerForm").elements=[...fields,submit,toggle,extra];

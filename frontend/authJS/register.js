@@ -41,6 +41,13 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
+  const terms = document.getElementById("accountTermsAccepted");
+  const registerButton = document.getElementById("registerSubmitBtn");
+  if (terms && registerButton) {
+    const sync = () => { registerButton.disabled = !terms.checked; };
+    terms.addEventListener("change", sync);
+    sync();
+  }
   registerForm.addEventListener("submit", submitRegistration);
 
   if (otpForm) {
@@ -248,6 +255,10 @@ async function submitRegistration(e) {
   e.preventDefault();
   if (pendingVerificationEmail || document.getElementById("registerSubmitBtn")?.disabled) return;
 
+  if (document.getElementById("accountTermsAccepted")?.checked !== true) {
+    showMessage("Please accept the account terms and privacy notice.", "error");
+    return;
+  }
   const firstName = document.getElementById("firstName")?.value.trim();
   const middleName = document.getElementById("middleName")?.value.trim();
   const lastName = document.getElementById("lastName")?.value.trim();
@@ -317,6 +328,8 @@ async function submitRegistration(e) {
         email,
         phone,
         password,
+        terms_accepted: true,
+        terms_version: "account-2026-11-30-v1",
       }),
     });
 

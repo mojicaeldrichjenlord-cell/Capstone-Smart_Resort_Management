@@ -1,0 +1,17 @@
+/* UI-138: compact consent controls and accessible native dialog. */
+.consent-row { display:flex; align-items:flex-start; gap:10px; margin:12px 0; font-size:.86rem; line-height:1.45; color:inherit; }
+.consent-row input[type="checkbox"] { flex:0 0 19px; width:19px; height:19px; margin:2px 0 0; padding:0; accent-color:#0d9488; cursor:pointer; }
+.consent-row label { flex:1; min-width:0; cursor:pointer; font:inherit; }
+.consent-link { display:inline; background:none; border:0; padding:0; color:#0f766e; text-decoration:underline; text-underline-offset:2px; font:inherit; font-weight:700; cursor:pointer; }
+.consent-link:focus-visible, .consent-row input:focus-visible { outline:2px solid #14b8a6; outline-offset:3px; }
+.consent-dialog { position:fixed; inset:0; margin:auto; width:min(620px,calc(100% - 28px)); max-height:85dvh; overflow:auto; padding:20px; background:#fff; color:#0f172a; border:1px solid #cbd5e1; border-radius:16px; }
+.consent-dialog::backdrop { background:#0f172ab3; }
+.consent-dialog h2 { font-size:1.2rem; margin:0 0 10px; }
+.consent-dialog h3 { font-size:1rem; margin:14px 0 6px; }
+.consent-dialog p { margin:0 0 9px; font-size:.9rem; line-height:1.55; }
+.consent-dialog .consent-close { display:block; margin:16px 0 0 auto; padding:10px 20px; border:0; border-radius:10px; background:#0f766e; color:white; font:inherit; font-weight:700; cursor:pointer; }
+html[data-customer-theme="dark"] .consent-dialog { background:#233547; color:#f1f5f9; border-color:#526779; }
+html[data-customer-theme="dark"] .consent-link { color:#99f6e4; }
+.consent-required-hint { font-size:.8rem; margin:6px 0; color:inherit; }
+.consent-required-hint[hidden], #paypalButton[hidden] { display:none !important; }
+#registerSubmitBtn:disabled { opacity:.65; cursor:not-allowed; }
