@@ -119,3 +119,72 @@
   .hk-manager-layout .manager-task-table td::before { flex-basis: 86px; }
   .hk-manager-proof-actions button { width: 100%; }
 }
+
+/* UI-146B: compact Manager proof inspection. Keep original proportions and
+   full image visible; do not enlarge tiny images or alter protected bytes. */
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-dialog {
+  box-sizing: border-box;
+  width: min(540px, calc(100% - 24px));
+  max-height: 90vh;
+  max-height: 90dvh;
+  padding: 16px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-head {
+  align-items: flex-start;
+}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-head h2 {
+  min-width: 0;
+  flex: 1 1 180px;
+  overflow-wrap: anywhere;
+}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-head button {
+  flex: 0 0 auto;
+}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-image {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: min(100%, 440px);
+  max-height: min(45vh, 320px);
+  max-height: min(45dvh, 320px);
+  object-fit: contain;
+  object-position: center;
+  margin: 8px auto;
+  border-radius: 10px;
+}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-image[hidden] {
+  display: none !important;
+}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-dialog :is(#hkProofDescription,#hkProofMessage) {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-actions {
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-actions button {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-dialog {
+    padding: 12px;
+  }
+  body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-image {
+    max-height: min(38vh, 260px);
+    max-height: min(38dvh, 260px);
+  }
+  body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-dialog button {
+    min-height: 44px;
+  }
+  body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-actions {
+    justify-content: flex-start;
+  }
+}

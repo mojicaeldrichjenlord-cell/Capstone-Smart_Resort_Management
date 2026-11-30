@@ -176,7 +176,7 @@ const baseline={
     "links": [
       "../sharedCSS/global.css",
       "../managerCSS/managerDashboard.css?v=20261121-mgr47",
-      "../managerCSS/managerHousekeeping-review.css?v=20261121-hk49",
+      "../managerCSS/managerHousekeeping-review.css?v=20261130-managerproof",
       "../sharedCSS/logout-confirm.css",
       "../sharedCSS/action-confirm.css?v=20261130-ui140b3",
       "../sharedCSS/action-loading.css?v=20261130-ui134c"
