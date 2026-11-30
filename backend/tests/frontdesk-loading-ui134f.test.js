@@ -21,3 +21,10 @@ test("UI-134F guest adjustment locks before rate recheck and modal success can s
 test("UI-134F six pages load scoped spinner assets before changed scripts",()=>{
  for(const [p,names] of Object.entries({"frontdeskHTML/frontdeskReservations.html":["frontdeskReservations"],"frontdeskHTML/frontdeskPayments.html":["frontdeskPayments"],"frontdeskHTML/frontdeskGuests.html":["frontdeskGuests"],"frontdeskHTML/frontdesk-booking-receipt.html":["frontdesk-booking-receipt"],"adminHTML/admin-walkin.html":["admin-walkin"],"adminHTML/admin-walkin-payment.html":["admin-walkin-payment"]})){const h=read(p);assert.match(h,/action-loading.css/);for(const n of names){assert.ok(h.indexOf("frontdesk-action-loading-ui134f.js")<h.indexOf(n+".js"));assert.doesNotThrow(()=>new vm.Script(read((p.startsWith("admin")?"adminJS/":"frontdeskJS/")+n+".js")));}}
 });
+
+test("UI-134F charge and extra-bed modules prevent modal dismissal while an operation runs",()=>{
+ for(const [n,guard] of [["frontdeskAdditionalCharges","isSaving||isLoading||isDeleting"],["frontdeskExtraBed","isSaving||isCollecting||isLoadingSummary"],["frontdeskUnpaidCharges","isLoading||isCollecting"]]){
+  const s=read("frontdeskJS/"+n+".js");assert.ok(s.includes("function closeModal() {\n    if("+guard+")return;"));assert.match(s,/aria-busy/);assert.doesNotThrow(()=>new vm.Script(s));
+ }
+ assert.match(read("frontdeskJS/frontdeskExtraBed.js"),/finally \{isLoadingSummary=false;updateButtons\(\);\}/);
+});

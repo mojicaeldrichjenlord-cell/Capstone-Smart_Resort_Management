@@ -1698,7 +1698,6 @@ async function submitManualReservation(event) {
     }
 
     isSubmittingManualReservation = false;
-    if(manualReservationWatchdogTimer){window.clearInterval(manualReservationWatchdogTimer);manualReservationWatchdogTimer=null;}
     release();
 
     const errorMessage =

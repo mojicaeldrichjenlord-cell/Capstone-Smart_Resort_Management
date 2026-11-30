@@ -357,6 +357,7 @@
       return;
     }
 
+    button.setAttribute("aria-busy",String(isCollectingEntrance));
     if (isCollectingEntrance) {
       button.disabled = true;
       button.textContent = "Recording Entrance Payment...";

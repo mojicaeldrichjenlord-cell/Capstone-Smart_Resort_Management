@@ -214,6 +214,7 @@
   }
 
   function openModal(reservationId, reservationCode) {
+    if(isLoading||isCollecting)return;
     activeReservationId = reservationId;
     activeReservationCode = reservationCode || "";
     currentSummary = null;
@@ -234,6 +235,7 @@
   }
 
   function closeModal() {
+    if(isLoading||isCollecting)return;
     activeReservationId = null;
     activeReservationCode = "";
     currentSummary = null;
@@ -253,7 +255,7 @@
 
     if (list) {
       list.innerHTML = `
-        <div class="unpaid-charges-state">
+        <div class="unpaid-charges-state action-loading-status" role="status" aria-busy="true">
           Loading unpaid charges...
         </div>
       `;
@@ -563,6 +565,8 @@
       due <= 0 ||
       count <= 0;
 
+    button.setAttribute("aria-busy",String(isLoading||isCollecting));
+    for(const id of ["closeUnpaidChargesBtn","cancelUnpaidChargesBtn"]){const el=document.getElementById(id);if(el)el.disabled=isLoading||isCollecting;}
     if (isCollecting) {
       button.textContent = "Collecting...";
     } else if (isLoading || !currentSummary) {

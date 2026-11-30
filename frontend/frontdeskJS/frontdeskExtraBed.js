@@ -23,6 +23,7 @@
   let activeReservationId = null;
   let currentSummary = null;
   let quantityDirty = false;
+  let isLoadingSummary = false;
   let isSaving = false;
   let isCollecting = false;
 
@@ -235,6 +236,7 @@
     reservationId,
     reservationCode,
   ) {
+    if(isSaving||isCollecting||isLoadingSummary)return;
     activeReservationId =
       reservationId;
     currentSummary = null;
@@ -306,6 +308,7 @@
   }
 
   function closeModal() {
+    if(isSaving||isCollecting||isLoadingSummary)return;
     activeReservationId = null;
     currentSummary = null;
     quantityDirty = false;
@@ -503,8 +506,13 @@
         "collectExtraBedBtn",
       );
 
+    const quantity=getQuantityInput();if(quantity)quantity.disabled=isSaving||isCollecting||isLoadingSummary||!currentSummary;
+    for(const id of ["closeExtraBedBtn","cancelExtraBedBtn"]){const el=document.getElementById(id);if(el)el.disabled=isSaving||isCollecting||isLoadingSummary;}
+    if(collectButton)collectButton.setAttribute("aria-busy",String(isCollecting||isLoadingSummary));
     if (saveButton) {
+      saveButton.setAttribute("aria-busy",String(isSaving||isLoadingSummary));
       saveButton.disabled =
+        isLoadingSummary || !currentSummary ||
         isSaving ||
         isCollecting ||
         !activeReservationId;
@@ -615,10 +623,10 @@
   }
 
   async function loadSummary() {
-    if (!activeReservationId) {
+    if (!activeReservationId||isLoadingSummary) {
       return;
     }
-
+    isLoadingSummary=true;updateButtons();
     try {
       const frontDeskToken = sessionStorage.getItem("frontDeskToken");
       if (!frontDeskToken) {
@@ -668,7 +676,7 @@
           "Failed to load Extra Bed summary.",
         true,
       );
-    }
+    } finally {isLoadingSummary=false;updateButtons();}
   }
 
   // ==========================================================
@@ -677,7 +685,7 @@
 
   async function saveQuantity() {
     if (
-      !activeReservationId ||
+      !activeReservationId || !currentSummary || isLoadingSummary ||
       isSaving ||
       isCollecting
     ) {

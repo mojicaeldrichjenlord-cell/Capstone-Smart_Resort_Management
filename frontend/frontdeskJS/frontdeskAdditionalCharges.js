@@ -186,6 +186,7 @@
   }
 
   function openModal(reservationId, reservationCode) {
+    if(isSaving||isLoading||isDeleting)return;
     activeReservationId = reservationId;
     activeReservationCode = reservationCode || "";
 
@@ -206,6 +207,7 @@
   }
 
   function closeModal() {
+    if(isSaving||isLoading||isDeleting)return;
     activeReservationId = null;
     activeReservationCode = "";
     isSaving = false;
@@ -225,7 +227,7 @@
 
     if (list) {
       list.innerHTML = `
-        <div class="additional-charges-empty">
+        <div class="additional-charges-empty action-loading-status" role="status" aria-busy="true">
           Loading Additional Charges...
         </div>
       `;
@@ -451,7 +453,7 @@
   }
 
   async function addCharge() {
-    if (!activeReservationId || isSaving) {
+    if (!activeReservationId || isSaving || isLoading || isDeleting) {
       return;
     }
 
@@ -521,7 +523,7 @@
       !activeReservationId ||
       !Number.isInteger(chargeId) ||
       chargeId <= 0 ||
-      isDeleting
+      isDeleting || isSaving || isLoading
     ) {
       return;
     }
@@ -594,6 +596,8 @@
     button.disabled =
       isSaving || isLoading || isDeleting || !activeReservationId;
 
+    button.setAttribute("aria-busy",String(isSaving||isLoading||isDeleting));
+    for(const id of ["additionalChargeType","additionalCustomName","additionalChargeAmount","additionalChargeNote","closeAdditionalChargesBtn","cancelAdditionalChargesBtn"]){const el=document.getElementById(id);if(el)el.disabled=isSaving||isLoading||isDeleting;}
     button.textContent = isSaving
       ? "Adding Charge..."
       : "Add Unpaid Charge";
