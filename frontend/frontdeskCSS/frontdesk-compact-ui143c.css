@@ -1,0 +1,112 @@
+/* UI-143C — screen-only compact Front Desk operations. Layout only:
+   existing visibility, payment status colors, role guards and receipt print are untouched. */
+@media screen {
+  body.frontdesk-compact-ui143c :is(.frontdesk-reservations-hero,.payments-hero,.guests-hero,.walkin-hero) {
+    padding: clamp(16px,2.5vw,24px);
+    margin-bottom: 16px;
+    gap: 12px;
+  }
+  body.frontdesk-compact-ui143c :is(.frontdesk-panel,.payments-panel,.guests-panel,.walkin-card) {
+    padding: clamp(12px,2vw,18px);
+    margin-bottom: 14px;
+    border-radius: 16px;
+  }
+  body.frontdesk-compact-ui143c :is(.summary-card,.payment-summary-card,.guest-summary-card,.frontdesk-reservation-card,.frontdesk-payment-card,.guest-record-card,.reservation-detail-box,.payment-detail-box,.guest-info-box) {
+    padding: 12px;
+    min-width: 0;
+    border-radius: 14px;
+    overflow-wrap: anywhere;
+  }
+  body.frontdesk-compact-ui143c :is(.frontdesk-summary-grid,.payments-summary-grid,.guests-summary-grid,.reservation-detail-grid,.payment-detail-grid,.guest-info-grid) {
+    gap: 10px;
+  }
+  body.frontdesk-compact-ui143c .panel-heading { margin-bottom: 12px; gap: 10px; }
+  body.frontdesk-compact-ui143c .panel-heading h2 { font-size: 1.15rem; }
+  body.frontdesk-compact-ui143c :is(.frontdesk-filter-grid,.payments-filter-grid,.guest-filter-grid) {
+    gap: 10px;
+    max-width: 920px;
+  }
+  body.frontdesk-compact-ui143c :is(.filter-group,.walkin-group,.payment-form-group,.guest-adjustment-form-group,.entrance-adjustment-form-group,.stay-form-group,.extra-bed-form-group,.additional-charges-form-group) {
+    min-width: 0;
+    gap: 5px;
+  }
+  body.frontdesk-compact-ui143c :is(.filter-group,.walkin-group,.payment-form-group,.guest-adjustment-form-group,.entrance-adjustment-form-group,.stay-form-group,.extra-bed-form-group,.additional-charges-form-group,.accommodation-balance-payment-grid,.payment-collection-box) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]),select,textarea) {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 42px;
+    padding: 8px 11px;
+    border-radius: 10px;
+    font-size: .94rem;
+    line-height: 1.4;
+  }
+  body.frontdesk-compact-ui143c :is(.walkin-group,.guest-adjustment-form-group,.entrance-adjustment-form-group,.stay-form-group,.extra-bed-form-group,.additional-charges-form-group,.payment-collection-box,.accommodation-balance-payment-grid) input[type="number"] {
+    max-width: 15rem;
+  }
+  body.frontdesk-compact-ui143c :is(.walkin-group,.payment-form-group,.entrance-adjustment-form-group,.additional-charges-form-group) textarea {
+    min-height: 72px;
+    resize: vertical;
+  }
+  body.frontdesk-compact-ui143c :is(.filter-group,.walkin-group,.payment-form-group,.guest-adjustment-form-group,.entrance-adjustment-form-group,.stay-form-group,.extra-bed-form-group,.additional-charges-form-group) :is(label,small) {
+    overflow-wrap: anywhere;
+  }
+  body.frontdesk-compact-ui143c .walkin-wrapper .section-box {
+    padding: clamp(12px,2vw,16px);
+    margin-bottom: 12px;
+    border-radius: 14px;
+    /* Keep accommodation picker dropdowns and native date inputs unclipped. */
+  }
+  body.frontdesk-compact-ui143c .walkin-wrapper .section-box h2 { font-size: 1.15rem; margin-bottom: 10px; }
+  body.frontdesk-compact-ui143c .walkin-grid { gap: 12px; }
+  body.frontdesk-compact-ui143c .booking-item-card { padding: 12px; border-radius: 14px; }
+  body.frontdesk-compact-ui143c .reservation-preview-breakdown { max-width: 660px; }
+  body.frontdesk-compact-ui143c .reservation-preview-row { padding-block: 9px; }
+  body.frontdesk-compact-ui143c.manual-payment-page .payment-grid { gap: 12px; }
+  body.frontdesk-compact-ui143c.manual-payment-page .payment-grid > .section-box { padding: clamp(12px,2vw,18px); }
+  body.frontdesk-compact-ui143c.manual-payment-page .payment-form-grid { gap: 10px; }
+  body.frontdesk-compact-ui143c.manual-payment-page :is(.payment-row,.summary-item) { padding-block: 9px; }
+  body.frontdesk-compact-ui143c :is(.frontdesk-reservations-wrapper,.frontdesk-payments-wrapper,.frontdesk-guests-wrapper,.walkin-wrapper,.payment-wrapper) :is(.btn-primary,.btn-secondary) {
+    min-height: 42px;
+    padding: 9px 15px;
+    border-radius: 10px;
+  }
+  /* Guests list scrolls on desktop; use ordinary page scrolling on phones. */
+  body.frontdesk-compact-ui143c #guestRecords { min-width: 0; overflow-wrap: anywhere; }
+  body.frontdesk-compact-ui143c #guestRecords:focus-visible { outline: 2px solid #0d9488; outline-offset: 3px; }
+  body.frontdesk-compact-ui143c :is(.guest-adjustment-modal-box,.entrance-adjustment-modal-box,.stay-modal-box,.extra-bed-modal-box,.additional-charges-modal-box,.accommodation-balance-modal-box,.unpaid-charges-modal-box,.final-checkout-modal-box):not(.fd-tabbed-modal-box) {
+    box-sizing: border-box;
+    padding: clamp(12px,2.5vw,20px);
+    border-radius: 16px;
+    max-height: 90vh;
+    max-height: 90dvh;
+    overflow-y: auto;
+  }
+  body.frontdesk-compact-ui143c :is(.guest-adjustment-summary-item,.entrance-adjustment-meta-item,.extra-bed-summary-item,.additional-charges-summary-item,.accommodation-balance-summary-item,.accommodation-balance-detail-grid > div,.unpaid-summary-item,.final-checkout-summary-item,.final-checkout-status-grid > div) {
+    padding: 10px;
+    border-radius: 12px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  body.frontdesk-compact-ui143c :is(.guest-adjustment-summary-grid,.entrance-adjustment-meta-grid,.extra-bed-summary-grid,.additional-charges-summary,.accommodation-balance-summary-grid,.accommodation-balance-detail-grid,.unpaid-charges-summary-grid,.final-checkout-summary-grid,.final-checkout-status-grid) { gap: 10px; }
+  body.frontdesk-compact-ui143c .fd-tab-panel { gap: 9px; }
+  body.frontdesk-compact-ui143c .fd-tab-footer button { min-height: 44px; }
+}
+@media screen and (min-width: 900px) {
+  body.frontdesk-compact-ui143c #walkInForm > .section-box:first-child .walkin-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media screen and (min-width: 701px) {
+  body.frontdesk-compact-ui143c #guestRecords {
+    max-height: clamp(300px,65vh,720px);
+    overflow-y: auto;
+    padding: 4px 6px 6px 4px;
+    scrollbar-width: thin;
+  }
+}
+@media screen and (max-width: 700px) {
+  body.frontdesk-compact-ui143c :is(.filter-group,.walkin-group,.payment-form-group,.guest-adjustment-form-group,.entrance-adjustment-form-group,.stay-form-group,.extra-bed-form-group,.additional-charges-form-group,.accommodation-balance-payment-grid,.payment-collection-box) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]),select,textarea) {
+    min-height: 44px;
+    font-size: 16px;
+  }
+  body.frontdesk-compact-ui143c :is(.frontdesk-reservations-wrapper,.frontdesk-payments-wrapper,.frontdesk-guests-wrapper,.walkin-wrapper,.payment-wrapper) :is(.btn-primary,.btn-secondary) { min-height: 44px; }
+  body.frontdesk-compact-ui143c .fd-tab-footer button { min-height: 44px; }
+}

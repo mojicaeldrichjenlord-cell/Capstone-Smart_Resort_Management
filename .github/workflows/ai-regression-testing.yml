@@ -87,6 +87,7 @@ jobs:
             tests/customer-cancellation-ui139.test.js \
             tests/customer-booking-authorization.test.js \
             tests/registration-address-auth87.test.js \
+            tests/frontdesk-compact-ui143c.test.js \
             tests/customer-payment-minimal-ui.test.js \
             > "$RUNNER_TEMP/ai-regression.log" 2>&1
           status=$?
