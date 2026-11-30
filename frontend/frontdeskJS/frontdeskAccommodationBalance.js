@@ -1164,83 +1164,84 @@
           ? "GCash"
           : "Cash";
 
-    const confirmed = confirm(
-      `Confirm that Front Desk has received the FULL accommodation balance of ₱${formatPeso(
+    await window.ArvicConfirm.run({
+      title: "Confirm accommodation payment?",
+      message: `Confirm that Front Desk has received the FULL accommodation balance of ₱${formatPeso(
         due,
       )} via ${methodLabel}?\n\n` +
         "This will mark the accommodation balance as fully paid.",
-    );
+      confirmLabel: "Record Payment",
+      danger: false,
+      action: async () => {
+        const collectButton =
+          document.getElementById(
+            "collectAccommodationBalanceBtn",
+          );
 
-    if (!confirmed) {
-      return;
-    }
+        isCollecting = true;
+        updatePaymentMethodUi();
 
-    const collectButton =
-      document.getElementById(
-        "collectAccommodationBalanceBtn",
-      );
+        try {
+          if (collectButton) {
+            collectButton.textContent =
+              "Collecting...";
+          }
 
-    isCollecting = true;
-    updatePaymentMethodUi();
+          const response = await fetch(
+            `${API_BASE}/admin/bookings/${activeReservationId}/accommodation-balance/collect`,
+            {
+              method: "PUT",
+              headers: {
+                Accept: "application/json",
+                "Content-Type":
+                  "application/json",
+                Authorization: `Bearer ${requireFrontDeskSessionToken()}`,
+              },
+              body: JSON.stringify({
+                payment_method: method,
+                reference_number:
+                  getReferenceNumber() || null,
+              }),
+            },
+          );
 
-    try {
-      if (collectButton) {
-        collectButton.textContent =
-          "Collecting...";
+          const data =
+            await readJsonSafely(response);
+
+          if (!response.ok) {
+            throw new Error(
+              data.message ||
+                "Failed to collect accommodation balance.",
+            );
+          }
+
+          notify(
+            data.message ||
+              "Accommodation balance collected successfully.",
+            "success",
+          );
+
+          await refreshAfterSuccessfulCollection();
+        } catch (error) {
+          console.error(
+            "collectAccommodationBalance error:",
+            error,
+          );
+
+          notify(
+            error.message ||
+              "Failed to collect accommodation balance.",
+            "error",
+          );
+
+          await loadSummary();
+          throw error;
+        } finally {
+          isCollecting = false;
+          updatePaymentMethodUi();
+        }
       }
-
-      const response = await fetch(
-        `${API_BASE}/admin/bookings/${activeReservationId}/accommodation-balance/collect`,
-        {
-          method: "PUT",
-          headers: {
-            Accept: "application/json",
-            "Content-Type":
-              "application/json",
-            Authorization: `Bearer ${requireFrontDeskSessionToken()}`,
-          },
-          body: JSON.stringify({
-            payment_method: method,
-            reference_number:
-              getReferenceNumber() || null,
-          }),
-        },
-      );
-
-      const data =
-        await readJsonSafely(response);
-
-      if (!response.ok) {
-        throw new Error(
-          data.message ||
-            "Failed to collect accommodation balance.",
-        );
-      }
-
-      notify(
-        data.message ||
-          "Accommodation balance collected successfully.",
-        "success",
-      );
-
-      await refreshAfterSuccessfulCollection();
-    } catch (error) {
-      console.error(
-        "collectAccommodationBalance error:",
-        error,
-      );
-
-      notify(
-        error.message ||
-          "Failed to collect accommodation balance.",
-        "error",
-      );
-
-      await loadSummary();
-    } finally {
-      isCollecting = false;
-      updatePaymentMethodUi();
-    }
+    });
   }
 
   // ============================================================

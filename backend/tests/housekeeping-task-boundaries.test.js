@@ -469,8 +469,8 @@ test("Housekeeping frontend never trusts localStorage roles or injects task text
   assert.match(hkScript,/sessionStorage\.getItem\("housekeepingToken"\)/);
   assert.match(mgrScript,/sessionStorage\.getItem\("managerToken"\)/);
   assert.doesNotMatch(hkScript + mgrScript,/innerHTML|localStorage\.getItem\("user"\)/);
-  assert.match(hkScript,/window\.confirm/);
-  assert.match(mgrScript,/window\.confirm/);
+  assert.match(hkScript,/window\.ArvicConfirm\.run\(/);
+  assert.match(mgrScript,/window\.ArvicConfirm\.run\(/);
 });
 test("Schema creates isolated task table with unique reservation item and guarded statuses", () => {
   const fs = require("node:fs"); const path = require("node:path");

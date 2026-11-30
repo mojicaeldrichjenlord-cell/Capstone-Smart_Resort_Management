@@ -195,21 +195,32 @@ document.addEventListener("DOMContentLoaded", () => {
         button.setAttribute("aria-label", label + " " + task.accommodation);
         // Confirm, submit current version, and refresh to show conflicts or success.
         button.addEventListener("click", async () => {
-          if (busy || !window.confirm(label + " for " + task.accommodation + "?")) return;
-          setBusy(true);
-          status.textContent = "Updating assigned task…";
-          let feedback = "";
-          try {
-            const result = await request("tasks/" + task.id + "/" + endpoint, {
-              method: "PUT", body: JSON.stringify({ version: task.version }),
-            });
-            feedback = result.message;
-          } catch (error) {
-            feedback = error.message;
-          } finally {
-            setBusy(false);
-            await refresh(feedback);
-          }
+          if (busy) return;
+          await window.ArvicConfirm.run({
+            title: label + "?",
+            message: endpoint === "start"
+              ? "Start the assigned cleaning task for " + task.accommodation + "."
+              : "Mark " + task.accommodation + " as cleaned and submit the existing photo proof for Manager review.",
+            confirmLabel: label,
+            action: async () => {
+              if (busy) throw new Error("Tasks are refreshing. Review the current task before retrying.");
+              setBusy(true);
+              status.textContent = "Updating assigned task…";
+              let feedback = "";
+              try {
+                const result = await request("tasks/" + task.id + "/" + endpoint, {
+                  method: "PUT", body: JSON.stringify({ version: task.version }),
+                });
+                feedback = result.message;
+              } catch (error) {
+                feedback = error.message;
+                throw error;
+              } finally {
+                setBusy(false);
+                await refresh(feedback);
+              }
+            }
+          });
         });
         action.appendChild(button);
       } else if (task.status === "in_progress") {

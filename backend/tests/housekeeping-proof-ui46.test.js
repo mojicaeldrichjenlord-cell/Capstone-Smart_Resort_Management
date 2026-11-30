@@ -79,8 +79,8 @@ test("HK-46 task state updates require proof and Manager review without changing
 test("HK-46 JS files parse and all exact versioned frontend resources exist",()=>{
   assert.doesNotThrow(()=>new vm.Script(mgrJS));
   assert.doesNotThrow(()=>new vm.Script(hkJS));
-  assert.match(mgrHtml,/managerHousekeeping\.js\?v=20261121-hk46/);
-  assert.match(hkHtml,/housekeepingTasks\.js\?v=20261121-hk46/);
+  assert.match(mgrHtml,/managerHousekeeping\.js\?v=20261130-ui140b3/);
+  assert.match(hkHtml,/housekeepingTasks\.js\?v=20261130-ui140b3/);
   assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261121-hk49/);
   assert.match(hkHtml,/housekeepingProof\.css\?v=20261121-hk46/);
 });

@@ -247,28 +247,37 @@ document.addEventListener("DOMContentLoaded", () => {
 
   verifyProof.addEventListener("click", async () => {
     const task = selectedTask;
-    if (!task || busy || proofImage.hidden ||
-        !window.confirm("Have you checked the cleaning photo for " +
-          task.accommodation + "? Confirm Verify Ready only if clean. " +
-          "This will NOT change booking availability.")) return;
-    setBusy(true);
-    verifyProof.disabled = true;
-    proofMessage.textContent = "Saving your photo review and Manager verification…";
-    try {
-      await request("tasks/" + task.id + "/proof/review", {
-        method:"POST", body:JSON.stringify({version:task.version}),
-      });
-      const verified = await request("tasks/" + task.id + "/verify", {
-        method:"PUT", body:JSON.stringify({version:task.version}),
-      });
-      closeProof();
-      setBusy(false);
-      await refresh(verified.message);
-    } catch(error) {
-      proofMessage.textContent = error.message +
-        " Refresh the task before retrying.";
-      setBusy(false);
-    }
+    if (!task || busy || proofImage.hidden || verifyProof.disabled) return;
+    await window.ArvicConfirm.run({
+      title: "Verify accommodation as ready?",
+      message: "Have you checked the cleaning photo for " + task.accommodation +
+        "? Confirm only if clean. This will NOT change booking availability.",
+      confirmLabel: "Verify Ready",
+      action: async () => {
+        if (busy || selectedTask !== task || proofImage.hidden || verifyProof.disabled) {
+          throw new Error("The task or photo has changed. Reopen the proof before verifying.");
+        }
+        setBusy(true);
+        verifyProof.disabled = true;
+        proofMessage.textContent = "Saving your photo review and Manager verification…";
+        try {
+          await request("tasks/" + task.id + "/proof/review", {
+            method:"POST", body:JSON.stringify({version:task.version}),
+          });
+          const verified = await request("tasks/" + task.id + "/verify", {
+            method:"PUT", body:JSON.stringify({version:task.version}),
+          });
+          closeProof();
+          setBusy(false);
+          await refresh(verified.message);
+        } catch(error) {
+          proofMessage.textContent = error.message + " Refresh the task before retrying.";
+          setBusy(false);
+          verifyProof.disabled = true;
+          throw error;
+        }
+      }
+    });
   });
 
   // Fetch staff, eligible completed checkouts, and existing tasks together.
@@ -320,19 +329,29 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   // Version check stops one Manager action overwriting another's update.
   async function perform(path, body, confirmation) {
-    if (busy || !window.confirm(confirmation)) return;
-    setBusy(true);
-    message.textContent = "Saving Housekeeping task…";
-    let feedback = "";
-    try {
-      const result = await request(path, { method: "PUT", body: JSON.stringify(body) });
-      feedback = result.message;
-    } catch (error) {
-      feedback = error.message;
-    } finally {
-      setBusy(false);
-      await refresh(feedback);
-    }
+    if (busy) return;
+    const reassignment = path.endsWith("/assign");
+    await window.ArvicConfirm.run({
+      title: reassignment ? "Reassign cleaning task?" : "Request cleaning photo?",
+      message: confirmation + " Booking availability will not change.",
+      confirmLabel: reassignment ? "Reassign Task" : "Request Photo",
+      action: async () => {
+        if (busy) throw new Error("Tasks are refreshing. Review the current task before retrying.");
+        setBusy(true);
+        message.textContent = "Saving Housekeeping task…";
+        let feedback = "";
+        try {
+          const result = await request(path, { method: "PUT", body: JSON.stringify(body) });
+          feedback = result.message;
+        } catch (error) {
+          feedback = error.message;
+          throw error;
+        } finally {
+          setBusy(false);
+          await refresh(feedback);
+        }
+      }
+    });
   }
   statusFilter.addEventListener("change", () => drawTasks(taskRows));
   filter.addEventListener("submit", event => {
@@ -342,25 +361,31 @@ document.addEventListener("DOMContentLoaded", () => {
   createForm.addEventListener("submit", async event => {
     event.preventDefault();
     if (busy || !createForm.reportValidity()) return;
-    if (!window.confirm("Assign cleaning for this completed checkout? Booking availability will not change.")) return;
-    setBusy(true);
-    message.textContent = "Creating turnover task…";
-    let feedback = "";
-    try {
-      const result = await request("tasks", {
-        method: "POST",
-        body: JSON.stringify({
-          reservation_item_id: Number(eligible.value),
-          assigned_to: Number(staffSelect.value),
-        }),
-      });
-      feedback = result.message;
-    } catch (error) {
-      feedback = error.message;
-    } finally {
-      setBusy(false);
-      await refresh(feedback);
-    }
+    const body = {reservation_item_id: Number(eligible.value), assigned_to: Number(staffSelect.value)};
+    await window.ArvicConfirm.run({
+      title: "Assign cleaning task?",
+      message: "Assign cleaning for this completed checkout to the selected staff member. Booking availability will not change.",
+      confirmLabel: "Assign Cleaning",
+      action: async () => {
+        if (busy) throw new Error("Tasks are refreshing. Review the current selection before retrying.");
+        setBusy(true);
+        message.textContent = "Creating turnover task…";
+        let feedback = "";
+        try {
+          const result = await request("tasks", {
+            method: "POST",
+            body: JSON.stringify(body),
+          });
+          feedback = result.message;
+        } catch (error) {
+          feedback = error.message;
+          throw error;
+        } finally {
+          setBusy(false);
+          await refresh(feedback);
+        }
+      }
+    });
   });
   // Check Manager identity first; the backend also enforces this on every route.
   (async () => {

@@ -78,3 +78,24 @@ test("UI-140B2 active reservation, accommodation, payment and guest actions load
     new vm.Script(source);
   }
 });
+
+test("UI-140B3 active financial and housekeeping actions use the shared confirmation", () => {
+  for (const [html,js,count] of [
+    ["frontdeskHTML/frontdeskGuests","frontdeskJS/frontdeskAdditionalCharges",1],
+    ["frontdeskHTML/frontdeskGuests","frontdeskJS/frontdeskAccommodationBalance",1],
+    ["frontdeskHTML/frontdeskGuests","frontdeskJS/frontdeskEntranceCollection",1],
+    ["frontdeskHTML/frontdeskGuests","frontdeskJS/frontdeskStay",2],
+    ["frontdeskHTML/frontdeskGuests","frontdeskJS/frontdeskExtraBed",1],
+    ["frontdeskHTML/frontdeskGuests","frontdeskJS/frontdeskUnpaidCharges",1],
+    ["managerHTML/managerHousekeeping","managerJS/managerHousekeeping",3],
+    ["housekeepingHTML/housekeepingDashboard","housekeepingJS/housekeepingTasks",1]
+  ]) {
+    const page=read(html+".html"),source=read(js+".js");
+    assert.ok(page.indexOf("action-confirm.js") >= 0);
+    assert.ok(page.indexOf("action-confirm.js") < page.indexOf(js+".js"));
+    assert.match(page,/action-confirm\.css/);
+    assert.doesNotMatch(source,/\b(?:window\.)?confirm\s*\(/);
+    assert.equal((source.match(/ArvicConfirm\.run\(/g)||[]).length,count);
+    new vm.Script(source);
+  }
+});
