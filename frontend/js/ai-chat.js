@@ -483,14 +483,14 @@ function appendAiStarterSuggestions(messages) {
   label.textContent = "You can ask me about";
   wrapper.appendChild(label);
   const prompts = AI_IS_PUBLIC_LANDING ? [
-    ["Room & cottage rates", "Magkano ang rooms at cottages?"],
-    ["Book & pay online", "Paano mag-book at magbayad?"],
-    ["Entrance & corkage", "Ano ang policies sa entrance fee at corkage?"],
-    ["Exact location", "Saan ang exact location ninyo?"],
+    ["Room & cottage rates", "How much are the rooms and cottages?"],
+    ["Book & pay online", "How do I book and pay online?"],
+    ["Entrance & corkage", "What are your entrance fee and corkage policies?"],
+    ["Exact location", "What is your exact location?"],
   ] : [
-    ["Parking", "May free parking ba kayo?"],
-    ["Cottages", "Ilang cottages meron kayo?"],
-    ["Find a room", "Anong magandang room para sa 10 guests?"],
+    ["Parking", "Do you offer free parking?"],
+    ["Cottages", "How many cottages do you have?"],
+    ["Find a room", "Which room do you recommend for 10 guests?"],
   ];
   const row = document.createElement("div");
   row.className = "ai-quick-questions-row";
