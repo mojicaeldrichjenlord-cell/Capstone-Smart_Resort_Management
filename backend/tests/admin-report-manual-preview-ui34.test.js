@@ -33,7 +33,7 @@ test("UI-81 reports retain both paid-charge figures in one card, not the three r
     assert.ok(!section.includes(field), "Removed card still present: " + field);
     assert.ok(!reportsJs.includes('setText("' + field + '"'), "Obsolete JS update: " + field);
   }
-  assert.match(reportsHtml, /admin-reports\.js\?v=20261130-ui145/);
+  assert.match(reportsHtml, /admin-reports\.js\?v=20261130-ui134e/);
   assert.match(reportsHtml, /admin-reports-minimal\.css\?v=20261124-ui81/);
 });
 

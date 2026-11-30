@@ -19,7 +19,7 @@ test("UI-77 six overview cards preserve every existing metric ID once",()=>{
   assert.match(overview,/may include earlier payments/);
   assert.match(overview,/Not actual daily revenue/);
   assert.match(html,/admin-overview-ui77\.css\?v=20261124-ui77/);
-  assert.match(html,/admin\.js\?v=20261124-ui77/);
+  assert.match(html,/admin\.js\?v=20261130-ui134e/);
 });
 function harness(){
   const nodes = new Map();

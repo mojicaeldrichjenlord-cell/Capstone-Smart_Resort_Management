@@ -9,19 +9,18 @@
   const map=$("resortMapImage"),layer=$("mapMarkersLayer");
   const editor=$("mapEditorWrap");
   let state=null,selected=null,busy=false,sequence=0;
-  const markerButtons=["addMarkerBtn","saveLayoutBtn","loadDefaultBtn","clearMarkersBtn","updateMarkerBtn","deleteMarkerBtn"];
   function lockMarkers(lock){
-   editor.inert=lock;
-   editor.setAttribute("aria-busy",String(lock));
+   mapImageVerified=!lock;
    layer.hidden=lock;
-   for(const id of markerButtons){const el=$(id);if(el)el.disabled=lock;}
+   syncMarkerEditor();
   }
   function controls(){
-   input.disabled=busy||!state?.ready;
-   publish.disabled=busy||!state?.ready||!selected;
-   discard.disabled=busy||!selected;
-   restore.disabled=busy||!state?.ready||!state.canRestore;
+   input.disabled=busy||markerSaving||!state?.ready;
+   publish.disabled=busy||markerSaving||!state?.ready||!selected;
+   discard.disabled=busy||markerSaving||!selected;
+   restore.disabled=busy||markerSaving||!state?.ready||!state.canRestore;
   }
+  window.ArvicMapImageControlsRefresh=controls;
   function clear(){
    sequence++;
    if(selected)URL.revokeObjectURL(selected.url);
@@ -29,31 +28,31 @@
    input.value="";details.textContent="";controls();
   }
   async function reload(){
-   state=null;lockMarkers(true);controls();
+   state=null;lockMarkers(true);controls();status.setAttribute("aria-busy","true");
    try{
     state=await window.ArvicMapLayout.load(map);
     status.textContent=state.ready?(state.custom?"Published custom map":"Original resort map")+" — version "+state.version+".":"Original map. Uploads are unavailable until the map storage migration is applied.";
     lockMarkers(false);
    }catch(e){status.textContent=e.message+" Refresh the page before editing markers.";state=null;}
-   finally{controls();}
+   finally{status.removeAttribute("aria-busy");controls();}
   }
   input.addEventListener("change",async()=>{
    const file=input.files[0];clear();const generation=sequence;
    if(!file)return;
-   busy=true;controls();details.textContent="Checking image...";
+   busy=true;controls();details.setAttribute("aria-busy","true");details.textContent="Checking image...";
    try{
     const info=await window.ArvicMapLayout.inspectFile(file);
     if(generation!==sequence){URL.revokeObjectURL(info.url);return;}
     selected={...info,file};preview.src=info.url;preview.hidden=false;
     details.textContent=info.width+" × "+info.height+" pixels — preview only. Not published.";
    }catch(e){details.textContent=e.message;}
-   finally{busy=false;controls();}
+   finally{busy=false;details.removeAttribute("aria-busy");controls();}
   });
   discard.addEventListener("click",clear);
   async function change(rollback){
-   if(busy||!state?.ready||rollback&&!state.canRestore||!rollback&&!selected)return;
+   if(busy||markerSaving||!state?.ready||rollback&&!state.canRestore||!rollback&&!selected)return;
    const version=state.version,file=selected?.file;
-   busy=true;controls();
+   busy=true;mapImageChanging=true;controls();syncMarkerEditor();
    try{
     await window.ArvicConfirm.run({
      title:rollback?"Restore previous resort map?":"Publish new resort map?",
@@ -75,7 +74,7 @@
       }
      }
     });
-   }finally{busy=false;controls();}
+   }finally{busy=false;mapImageChanging=false;controls();syncMarkerEditor();}
   }
   publish.addEventListener("click",()=>change(false));
   restore.addEventListener("click",()=>change(true));

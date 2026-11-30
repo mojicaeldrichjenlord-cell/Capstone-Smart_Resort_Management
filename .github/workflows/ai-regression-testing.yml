@@ -95,6 +95,7 @@ jobs:
             tests/resort-map-layout-ui144.test.js \
             tests/admin-donuts-ui145.test.js \
             tests/customer-loading-ui134d.test.js \
+            tests/admin-loading-ui134e.test.js \
             tests/customer-payment-minimal-ui.test.js \
             > "$RUNNER_TEMP/ai-regression.log" 2>&1
           status=$?

@@ -28,6 +28,7 @@
     <link rel="stylesheet" href="../sharedCSS/action-confirm.css?v=20261130-ui140b1" />
     <link rel="stylesheet" href="../adminCSS/admin-manager-tone.css?v=20261119-ui21" />
   <link rel="stylesheet" href="../adminCSS/admin-compact-ui143b.css?v=20261130-ui143b" />
+  <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
 </head>
 
   <body class="has-fixed-navbar admin-manager-tone admin-compact-ui143b">
@@ -72,11 +73,11 @@
         <div class="editor-card">
           <section class="map-image-settings" aria-labelledby="mapImageSettingsTitle">
             <h2 id="mapImageSettingsTitle">Resort Map Image</h2>
-            <p id="mapLayoutStatus" role="status" aria-live="polite">Loading current map layout...</p>
+            <p id="mapLayoutStatus" class="action-loading-status" aria-busy="true" role="status" aria-live="polite">Loading current map layout...</p>
             <label for="mapImageFile">Choose a new map (JPG, PNG or WebP, up to 3 MB)</label>
             <input type="file" id="mapImageFile" accept="image/jpeg,image/png,image/webp" disabled />
             <img id="mapImagePreview" alt="New map preview before publishing" hidden />
-            <p id="mapPreviewDetails" aria-live="polite"></p>
+            <p id="mapPreviewDetails" class="action-loading-status" aria-live="polite"></p>
             <div class="editor-toolbar map-image-actions">
               <button type="button" class="editor-btn primary" id="publishMapImageBtn" disabled>Publish New Map</button>
               <button type="button" class="editor-btn light" id="discardMapImageBtn" disabled>Discard Preview</button>
@@ -84,6 +85,7 @@
             </div>
             <p class="field-help">Existing markers keep their percentage positions and accommodation links. Review and reposition them after replacing the image if the layout has changed. Restore changes the image only, not marker edits.</p>
           </section>
+          <p id="markerEditorLoading" class="action-loading-status" role="status" aria-live="polite" hidden>Loading markers...</p>
           <div class="editor-toolbar">
             <button type="button" class="editor-btn primary" id="addMarkerBtn">
               + Add Marker
@@ -225,8 +227,9 @@
     <script src="../js/active-nav.js"></script>
     <script src="../sharedJS/action-confirm.js?v=20261130-ui140b1"></script>
     <script src="../sharedJS/resort-map-layout-ui144.js?v=20261130-ui144"></script>
-    <script src="../adminJS/admin-map-editor.js?v=20261130-ui144"></script>
-    <script src="../adminJS/admin-map-layout-ui144.js?v=20261130-ui144"></script>
+    <script src="../sharedJS/admin-action-loading-ui134e.js?v=20261130-ui134e"></script>
+    <script src="../adminJS/admin-map-editor.js?v=20261130-ui134e"></script>
+    <script src="../adminJS/admin-map-layout-ui144.js?v=20261130-ui134e"></script>
     <script src="../adminJS/admin-mobile-nav.js"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>
