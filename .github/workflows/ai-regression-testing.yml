@@ -83,6 +83,7 @@ jobs:
             tests/auth-loading-ui134a.test.js \
             tests/accommodation-image-loading-ui134b.test.js \
             tests/customer-booking-loading-ui134c.test.js \
+            tests/customer-payment-minimal-ui.test.js \
             > "$RUNNER_TEMP/ai-regression.log" 2>&1
           status=$?
           cat "$RUNNER_TEMP/ai-regression.log"

@@ -16,12 +16,12 @@ function occurrences(input, literal) {
 }
 
 test("payment page loads scoped minimalist stylesheet and preserves PayPal SDK element", () => {
-  assert.match(html, /<body class="customer-payment-page">/);
+  assert.match(html, /<body class="customer-payment-page(?: customer-manager-tone)?">/);
   assert.match(html, /booking-payment-minimal\.css/);
   assert.ok(html.indexOf("booking-payment-minimal.css") > html.indexOf("booking-payment.css"));
   assert.match(html, /<paypal-button\s+id="paypalButton"\s+type="pay"\s+hidden/);
   assert.match(html, /<option value="paypal" selected>PayPal<\/option>/);
-  assert.match(html, /booking-payment\.js\?v=paypal-only-customer/);
+  assert.match(html, /booking-payment\.js\?v=20261130-ui134c/);
 });
 
 test("all payment and transaction IDs used by existing JS remain exactly once", () => {
@@ -41,20 +41,27 @@ test("all payment and transaction IDs used by existing JS remain exactly once", 
   assert.match(script, /paypalButton\.addEventListener\("click"/);
 });
 
-test("desktop grid and mobile grid are easy to read in correct order", () => {
+test("UI-137 booking summary combines accommodation and totals before PayPal in responsive grid", () => {
   assert.match(html, /class="payment-grid"/);
-  assert.match(html, /class="section-box payment-reservation"/);
-  assert.match(html, /class="section-box payment-checkout"/);
-  assert.match(html, /class="section-box payment-totals"/);
-  assert.match(html, /class="section-box resort-policy-reminder payment-policies"/);
-  const order = ["payment-reservation", "payment-checkout", "payment-totals", "payment-policies"];
-  assert.ok(order.every((name, index) =>
-    index === 0 || html.indexOf(name) > html.indexOf(order[index - 1])));
-  assert.doesNotMatch(html, /class="payment-left"|class="payment-right"/);
-  assert.match(css, /grid-template-areas:\s*"summary breakdown" "checkout policies"/);
-  assert.match(css, /@media \(max-width: 950px\)/);
-  assert.match(css, /grid-template-areas:\s*"summary"\s*"breakdown"\s*"checkout"\s*"policies"/);
-  assert.match(css, /@media \(max-width: 560px\)/);
+  const summaryStart = html.indexOf('class="section-box payment-reservation"');
+  const summaryEnd = html.indexOf("</section>", summaryStart);
+  const summary = html.slice(summaryStart, summaryEnd);
+  assert.match(summary, />Booking Summary<\/h2>/);
+  assert.match(summary, /id="reservationSummaryList"/);
+  assert.match(summary, /class="payment-totals"/);
+  assert.match(summary, /id="paymentDownpayment"/);
+  assert.match(summary, /id="paymentFrontDeskReminder"/);
+  assert.match(summary, /class="payment-note"/);
+  assert.doesNotMatch(html, /<h2>(?:Reservation Summary|Payment Breakdown)<\/h2>/);
+  assert.doesNotMatch(html, /class="section-box payment-totals"/);
+  assert.ok(summaryEnd < html.indexOf('class="section-box payment-checkout"'));
+  assert.ok(html.indexOf('class="section-box payment-checkout"') < html.indexOf('class="section-box resort-policy-reminder payment-policies"'));
+  assert.match(css, /grid-template-areas:\s*"summary summary" "checkout policies"/);
+  assert.match(css, /grid-template-areas:\s*"summary"\s*"checkout"\s*"policies"/);
+  assert.match(css, /@media \(max-width: 680px\)/);
+  assert.match(css, /booking-summary-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
+  assert.match(html, /placeholder="Enter any additional notes about your payment or reservation\."/);
+  assert.doesNotMatch(html, /Kung may nais/);
 });
 
 test("breakdown emphasizes pay-now, distinguishes onsite and retains estimates", () => {

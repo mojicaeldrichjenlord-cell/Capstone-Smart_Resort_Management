@@ -19,9 +19,9 @@
 }
 
 .customer-payment-page .payment-page-wrapper {
-  width: min(1140px, calc(100% - 48px));
-  max-width: 1140px;
-  margin: 28px auto 64px;
+  width: min(1320px, calc(100% - 48px));
+  max-width: 1320px;
+  margin: 22px auto 44px;
 }
 
 .customer-payment-page .payment-top-actions { margin: 0 0 18px; }
@@ -51,7 +51,7 @@
 }
 
 .customer-payment-page .payment-title-block {
-  margin: 0 0 22px;
+  margin: 0 0 16px;
   padding: 0;
   border: 0;
 }
@@ -78,19 +78,35 @@
 
 .customer-payment-page .payment-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.34fr) minmax(0, .88fr);
-  grid-template-areas: "summary breakdown" "checkout policies";
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+  grid-template-areas: "summary summary" "checkout policies";
   align-items: start;
   gap: 18px;
 }
 .customer-payment-page .payment-reservation { grid-area: summary; }
 .customer-payment-page .payment-checkout { grid-area: checkout; }
-.customer-payment-page .payment-totals { grid-area: breakdown; }
+.customer-payment-page .booking-summary-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.customer-payment-page .booking-summary-grid > div { min-width: 0; }
+.customer-payment-page .booking-summary-grid h3 {
+  margin: 0 0 10px;
+  font-size: .86rem;
+  font-weight: 700;
+  color: inherit;
+}
+.customer-payment-page .booking-summary-grid .payment-totals {
+  border-inline-start: 1px solid var(--checkout-border);
+  padding-inline-start: 24px;
+}
 .customer-payment-page .payment-policies { grid-area: policies; }
 
 .customer-payment-page .payment-grid > .section-box {
   min-width: 0;
-  padding: 23px 24px;
+  padding: 20px 22px;
   background: var(--checkout-card);
   color: var(--checkout-text);
   border: 1px solid var(--checkout-border);
@@ -98,7 +114,7 @@
   box-shadow: 0 3px 16px rgba(15, 23, 42, .035);
 }
 .customer-payment-page .payment-grid .section-box h2 {
-  margin: 0 0 17px;
+  margin: 0 0 12px;
   color: var(--checkout-text);
   font-size: 1.04rem;
   line-height: 1.35;
@@ -109,14 +125,14 @@
 /* Clean readable accommodation details without nested colored cards. */
 .customer-payment-page .summary-list { gap: 0; }
 .customer-payment-page .summary-item {
-  padding: 12px 0 14px;
+  padding: 9px 0 11px;
   background: transparent;
   color: #475569;
   border: 0;
   border-bottom: 1px solid var(--checkout-border);
   border-radius: 0;
   font-size: .89rem;
-  line-height: 1.7;
+  line-height: 1.55;
   overflow-wrap: anywhere;
 }
 .customer-payment-page .summary-item:first-child { padding-top: 0; }
@@ -140,7 +156,7 @@
 }
 .customer-payment-page .payment-row {
   gap: 16px;
-  padding: 13px 0;
+  padding: 9px 0;
   border-bottom: 1px solid var(--checkout-border);
   align-items: flex-start;
   font-size: .87rem;
@@ -163,8 +179,8 @@
 
 /* One clear focal amount: the 50% accommodation downpayment due now. */
 .customer-payment-page .payment-row:nth-child(2) {
-  margin: 12px 0 5px;
-  padding: 16px 14px;
+  margin: 8px 0 4px;
+  padding: 12px 14px;
   border: 1px solid #99f6e4;
   border-radius: 12px;
   background: var(--checkout-teal-tint);
@@ -189,8 +205,8 @@
 .customer-payment-page .payment-row:last-child strong { font-weight: 750; }
 
 .customer-payment-page .payment-note {
-  margin: 18px 0 0;
-  padding: 13px 14px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
   border: 1px solid var(--checkout-border);
   background: #f8fafc;
   color: #475569;
@@ -213,7 +229,7 @@
   font-weight: 650;
 }
 .customer-payment-page .payment-form-group textarea {
-  min-height: 76px;
+  min-height: 64px;
   padding: 12px 13px;
   border: 1px solid #cbd5e1;
   border-radius: 11px;
@@ -317,7 +333,7 @@
   grid-template-columns: 30px minmax(0, 1fr);
   align-items: start;
   gap: 10px;
-  padding: 13px 0;
+  padding: 9px 0;
   border-bottom: 1px solid var(--checkout-border);
   border-radius: 0;
   background: transparent;
@@ -376,7 +392,6 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
       "summary"
-      "breakdown"
       "checkout"
       "policies";
     gap: 14px;
@@ -384,6 +399,19 @@
   .customer-payment-page .payment-page-wrapper {
     width: min(720px, calc(100% - 28px));
     margin-top: 18px;
+  }
+}
+
+@media (max-width: 680px) {
+  .customer-payment-page .booking-summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .customer-payment-page .booking-summary-grid .payment-totals {
+    border-inline-start: 0;
+    padding-inline-start: 0;
+    border-top: 1px solid var(--checkout-border);
+    padding-top: 14px;
   }
 }
 

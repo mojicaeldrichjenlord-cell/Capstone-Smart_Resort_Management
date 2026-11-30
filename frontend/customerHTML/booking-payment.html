@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="../customerCSS/booking-payment.css" />
     <link rel="stylesheet" href="../sharedCSS/customer-navbar.css?v=20261120-ui30" />
     <!-- Stage Payment-18: presentation-only coastal minimalist overrides. -->
-    <link rel="stylesheet" href="../customerCSS/booking-payment-minimal.css?v=20261117-payment18" />
+    <link rel="stylesheet" href="../customerCSS/booking-payment-minimal.css?v=20261130-ui137" />
 
     <!-- ======================================================
        QR MODAL CSS
@@ -188,9 +188,57 @@
             <!-- ======================================================
                RESERVATION SUMMARY
             ======================================================= -->
-            <section class="section-box payment-reservation">
-              <h2>Reservation Summary</h2>
-              <div id="reservationSummaryList" class="summary-list"></div>
+            <section class="section-box payment-reservation" aria-labelledby="bookingSummaryHeading">
+              <h2 id="bookingSummaryHeading">Booking Summary</h2>
+              <div class="booking-summary-grid">
+                <div class="booking-summary-details">
+                  <h3>Accommodation details</h3>
+                  <div id="reservationSummaryList" class="summary-list"></div>
+                </div>
+                <div class="payment-totals">
+                  <h3>Payment details</h3>
+                  <div class="payment-breakdown">
+                    <div class="payment-row">
+                      <span>Accommodation Total</span>
+                      <strong id="paymentAccommodationTotal">₱0.00</strong>
+                    </div>
+    
+                    <div class="payment-row">
+                      <span>Downpayment due now (50%)</span>
+                      <strong id="paymentDownpayment">₱0.00</strong>
+                    </div>
+    
+                    <div class="payment-row">
+                      <span>Remaining balance at resort</span>
+                      <strong id="paymentRemaining">₱0.00</strong>
+                    </div>
+    
+                    <div class="payment-row">
+                      <span>Estimated entrance fee (onsite)</span>
+                      <strong id="paymentEntranceFee">₱0.00</strong>
+                    </div>
+    
+                    <div class="payment-row">
+                      <span>Estimated total due at resort</span>
+                      <strong id="paymentFrontDeskReminder">₱0.00</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="payment-note">
+                <strong>Reminder:</strong>
+                Down payment is based on the accommodation total only. Entrance
+                fee and remaining balance are paid onsite.
+
+                <br /><br />
+
+                <strong>Important:</strong>
+                The displayed entrance fee is only an estimate for the first day
+                of your stay. Guests who will continue using the pool or beach
+                facilities on succeeding days may be charged an additional
+                entrance fee of ₱100 per guest per day. This charge will be
+                assessed and collected at the front desk if applicable.
+              </div>
             </section>
 
             <!-- ======================================================
@@ -217,7 +265,7 @@
 
                     <textarea
                       id="paymentReminderNote"
-                      placeholder="Kung may nais kayong ipaalam tungkol sa payment o reservation, ilagay dito."
+                      placeholder="Enter any additional notes about your payment or reservation."
                     ></textarea>
                   </div>
                 </div>
@@ -266,55 +314,6 @@
               </div>
 
               <p id="paymentMessage" class="message"></p>
-            </section>
-
-            <!-- ======================================================
-               PAYMENT BREAKDOWN
-            ======================================================= -->
-            <section class="section-box payment-totals">
-              <h2>Payment Breakdown</h2>
-
-              <div class="payment-breakdown">
-                <div class="payment-row">
-                  <span>Accommodation Total</span>
-                  <strong id="paymentAccommodationTotal">₱0.00</strong>
-                </div>
-
-                <div class="payment-row">
-                  <span>Downpayment due now (50%)</span>
-                  <strong id="paymentDownpayment">₱0.00</strong>
-                </div>
-
-                <div class="payment-row">
-                  <span>Remaining balance at resort</span>
-                  <strong id="paymentRemaining">₱0.00</strong>
-                </div>
-
-                <div class="payment-row">
-                  <span>Estimated entrance fee (onsite)</span>
-                  <strong id="paymentEntranceFee">₱0.00</strong>
-                </div>
-
-                <div class="payment-row">
-                  <span>Estimated total due at resort</span>
-                  <strong id="paymentFrontDeskReminder">₱0.00</strong>
-                </div>
-              </div>
-
-              <div class="payment-note">
-                <strong>Reminder:</strong>
-                Down payment is based on the accommodation total only. Entrance
-                fee and remaining balance are paid onsite.
-
-                <br /><br />
-
-                <strong>Important:</strong>
-                The displayed entrance fee is only an estimate for the first day
-                of your stay. Guests who will continue using the pool or beach
-                facilities on succeeding days may be charged an additional
-                entrance fee of ₱100 per guest per day. This charge will be
-                assessed and collected at the front desk if applicable.
-              </div>
             </section>
 
             <!-- ======================================================
