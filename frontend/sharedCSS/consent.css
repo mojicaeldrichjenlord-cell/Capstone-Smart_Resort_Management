@@ -15,3 +15,9 @@ html[data-customer-theme="dark"] .consent-link { color:#99f6e4; }
 .consent-required-hint { font-size:.8rem; margin:6px 0; color:inherit; }
 .consent-required-hint[hidden], #paypalButton[hidden] { display:none !important; }
 #registerSubmitBtn:disabled { opacity:.65; cursor:not-allowed; }
+
+.consent-copy { flex:1; min-width:0; }
+.consent-copy label { display:block; }
+.paypal-consent-placeholder { display:block; width:100%; min-height:44px; border:1px solid #a6b4c2; border-radius:7px; background:#e2e8f0; color:#475569; font:inherit; font-weight:700; cursor:not-allowed; }
+.paypal-consent-placeholder[hidden] { display:none !important; }
+html[data-customer-theme="dark"] .paypal-consent-placeholder { background:#35485b; color:#cbd5e1; border-color:#526779; }

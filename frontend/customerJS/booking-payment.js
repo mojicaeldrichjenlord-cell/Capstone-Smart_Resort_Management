@@ -59,6 +59,8 @@ function syncBookingConsent() {
     button.setAttribute("aria-disabled", String(isSubmittingReservation || !bookingTermsAccepted()));
   }
   if (hint) hint.hidden = bookingTermsAccepted();
+  const placeholder = document.getElementById("paypalConsentPlaceholder");
+  if (placeholder) placeholder.hidden = paypalReady && bookingTermsAccepted();
 }
 function setCheckoutBusy(value) {
   isSubmittingReservation = value;
@@ -1235,7 +1237,7 @@ async function preparePayPalCheckout() {
     }
 
     setPayPalStatus(
-      "PayPal is ready. Accept the terms to continue.",
+      "PayPal is ready. Review the terms before continuing.",
       "success",
     );
   })();

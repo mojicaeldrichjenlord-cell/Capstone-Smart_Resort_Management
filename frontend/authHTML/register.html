@@ -12,7 +12,7 @@
     ======================================================= -->
     <link rel="stylesheet" href="../sharedCSS/global.css" />
     <link rel="stylesheet" href="../authCSS/register.css?v=20261130-ui135" />
-    <link rel="stylesheet" href="../sharedCSS/consent.css?v=20261130-ui138" />
+    <link rel="stylesheet" href="../sharedCSS/consent.css?v=20261130-ui138b" />
   </head>
 
   <body class="auth-page">
@@ -199,9 +199,10 @@
 
           <div class="consent-row">
             <input type="checkbox" id="accountTermsAccepted" required autocomplete="off" />
-            <label for="accountTermsAccepted">I have read and agree to the account terms and privacy notice.
+            <div class="consent-copy">
+              <label for="accountTermsAccepted">I have read and agree to the account terms and privacy notice.</label>
               <button type="button" class="consent-link" data-open-terms="accountTermsDialog">Read terms and privacy notice</button>
-            </label>
+            </div>
           </div>
           <button type="submit" class="register-submit" id="registerSubmitBtn" disabled>Register Account</button>
         </form>
