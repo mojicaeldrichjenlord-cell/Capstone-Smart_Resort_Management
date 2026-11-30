@@ -45,6 +45,7 @@ let paypalPaymentSession = null;
 let paypalSetupPromise = null;
 let paypalButtonBound = false;
 let paypalReady = false;
+let checkoutInitializing = true;
 const BOOKING_TERMS_VERSION = "booking-2026-11-30-v2";
 function bookingTermsAccepted() {
   return document.getElementById("bookingTermsAccepted")?.checked === true;
@@ -53,7 +54,9 @@ function syncBookingConsent() {
   const terms = document.getElementById("bookingTermsAccepted");
   const button = document.getElementById("paypalButton");
   const hint = document.getElementById("bookingConsentHint");
-  if (terms) terms.disabled = isSubmittingReservation;
+  if (terms) terms.disabled = isSubmittingReservation || checkoutInitializing;
+  const note=document.getElementById("paymentReminderNote");
+  if(note)note.disabled=isSubmittingReservation || checkoutInitializing;
   if (button) {
     button.hidden = !paypalReady || !bookingTermsAccepted();
     button.setAttribute("aria-disabled", String(isSubmittingReservation || !bookingTermsAccepted()));
@@ -97,7 +100,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   setupLogout();
   setupQrModal();
+  setPayPalStatus("Loading reservation details...", "info", true);
   await loadAccommodations();
+  checkoutInitializing=false;
   loadDraft();
   renderDraftSummary();
   setupPaymentForm();
@@ -180,8 +185,7 @@ function setupQrModal() {
 
 async function loadAccommodations() {
   try {
-    const response = await fetch(`${API_BASE}/rooms/available`);
-    const data = await safeReadJson(response);
+    const {response,data}=await window.ArvicLoading.requestJson(`${API_BASE}/rooms/available`);
 
     if (!response.ok) {
       throw new Error(data.message || "Failed to load accommodations.");
@@ -834,13 +838,9 @@ function loadPayPalSdk(environment = "sandbox") {
 }
 
 async function fetchPayPalClientConfig() {
-  const response = await fetch(`${API_BASE}/paypal/config`, {
-    headers: {
-      Accept: "application/json",
-    },
+  const {response,data}=await window.ArvicLoading.requestJson(`${API_BASE}/paypal/config`, {
+    headers: { Accept: "application/json" },
   });
-
-  const data = await safeReadJson(response);
 
   if (!response.ok || !data?.success || !data?.clientId) {
     throw new Error(data?.message || "PayPal configuration is unavailable.");

@@ -79,10 +79,12 @@ function setupLogout() {
 
 // Fetch the signed-in Customer's reservations using their authenticated session token.
 // A browser-supplied user ID alone must never grant access to someone else's reservations.
+let bookingsLoading=false;
 async function loadMyBookings(userId) {
   const container = document.getElementById("myBookingsContainer");
-  if (!container) return;
-
+  if (!container || bookingsLoading) return;
+  bookingsLoading=true;
+  container.setAttribute("aria-busy","true");
   try {
     clearTimeout(cancellationTimer);
     container.innerHTML = getLoadingBox();
@@ -94,10 +96,9 @@ async function loadMyBookings(userId) {
       return;
     }
 
-    const response = await fetch(`${API_BASE}/bookings/user/${userId}`, {
+    const {response,data}=await window.ArvicLoading.requestJson(`${API_BASE}/bookings/user/${userId}`, {
       headers: { Authorization: "Bearer " + customerToken },
     });
-    const data = await response.json();
 
     if (!response.ok) {
       throw new Error(data.message || "Failed to load reservations.");
@@ -127,9 +128,9 @@ async function loadMyBookings(userId) {
   } catch (error) {
     console.error("loadMyBookings error:", error);
     container.innerHTML = getErrorBox(
-      "Something went wrong while loading your reservations."
+      "Something went wrong while loading your reservations. Refresh the page to try again."
     );
-  }
+  } finally {bookingsLoading=false;container.removeAttribute("aria-busy");}
 }
 
 // ============================================================
@@ -442,7 +443,7 @@ function getStatusBadgeStyles(status) {
 
 function getLoadingBox() {
   return `
-    <div class="customer-booking-feedback" style="
+    <div class="customer-booking-feedback action-loading-status" role="status" aria-busy="true" style="
       background: rgba(255,255,255,0.95);
       border: 1px solid rgba(219,231,239,0.92);
       border-radius: 22px;

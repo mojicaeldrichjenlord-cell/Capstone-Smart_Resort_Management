@@ -21,7 +21,7 @@ test("payment page loads scoped minimalist stylesheet and preserves PayPal SDK e
   assert.ok(html.indexOf("booking-payment-minimal.css") > html.indexOf("booking-payment.css"));
   assert.match(html, /<paypal-button\s+id="paypalButton"\s+type="pay"\s+hidden/);
   assert.match(html, /<option value="paypal" selected>PayPal<\/option>/);
-  assert.match(html, /booking-payment\.js\?v=20261130-ui138d/);
+  assert.match(html, /booking-payment\.js\?v=20261130-ui134d/);
 });
 
 test("all payment and transaction IDs used by existing JS remain exactly once", () => {

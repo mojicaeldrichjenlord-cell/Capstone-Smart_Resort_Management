@@ -73,29 +73,30 @@ function setupLogout() {
 // SECTION 2: Load receipt
 // ============================================================
 
+let receiptLoading=false;
 async function loadReceipt() {
   const receiptBox = document.getElementById("receiptBox");
   const params = new URLSearchParams(window.location.search);
   const bookingId = params.get("id");
 
-  if (!receiptBox) return;
+  if (!receiptBox || receiptLoading) return;
 
   if (!bookingId) {
     receiptBox.innerHTML = renderReceiptError("Booking ID is missing.");
     return;
   }
 
+  receiptLoading=true;receiptBox.setAttribute("aria-busy","true");
   try {
-    receiptBox.innerHTML = `<div class="receipt-loading-box">Loading your receipt...</div>`;
+    receiptBox.innerHTML = `<div class="receipt-loading-box action-loading-status" role="status" aria-busy="true">Loading your receipt...</div>`;
 
     const receiptToken = sessionStorage.getItem("customerToken");
     if (!receiptToken) {
       throw new Error("Your receipt session has expired. Please log in again.");
     }
-    const response = await fetch(`${API_BASE}/bookings/${bookingId}/receipt`, {
+    const {response,data}=await window.ArvicLoading.requestJson(`${API_BASE}/bookings/${bookingId}/receipt`, {
       headers: { Authorization: "Bearer " + receiptToken },
     });
-    const data = await response.json();
 
     if (!response.ok) {
       throw new Error(data.message || "Failed to load receipt.");
@@ -358,7 +359,7 @@ async function loadReceipt() {
     receiptBox.innerHTML = renderReceiptError(
       escapeHtml(error.message || "Failed to load receipt.")
     );
-  }
+  } finally {receiptLoading=false;receiptBox.removeAttribute("aria-busy");}
 }
 
 function getEntranceAdjustments(booking) {

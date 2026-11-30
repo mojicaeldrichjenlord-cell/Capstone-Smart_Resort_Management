@@ -90,6 +90,7 @@ function setupMapControls() {
 
   filterButtons.forEach((button) => {
     button.addEventListener("click", () => {
+      if(customerMapLoading)return;
       currentMapFilter = button.dataset.filter || "all";
 
       filterButtons.forEach((btn) => btn.classList.remove("active"));
@@ -131,9 +132,16 @@ function setupMapControls() {
 // SECTION 6: Load map and accommodation data
 // ============================================================
 
+let customerMapLoading=false;
 async function loadCustomerMap() {
+  if(customerMapLoading)return;
+  customerMapLoading=true;
+  const layoutStatus=document.getElementById("customerMapLayoutStatus");
+  const filters=Array.from(document.querySelectorAll(".map-filter-btn"));
+  const navigation=["prevMarkerBtn","nextMarkerBtn"].map(id=>document.getElementById(id)).filter(Boolean);
+  layoutStatus.setAttribute("aria-busy","true");
+  for(const el of [...filters,...navigation])el.disabled=true;
   try {
-    const layoutStatus=document.getElementById("customerMapLayoutStatus");
     try {
       const state=await window.ArvicMapLayout.load(document.getElementById("customerResortMapImage"));
       layoutStatus.textContent=state.custom?"Current published resort map.":"Original resort map.";
@@ -143,8 +151,8 @@ async function loadCustomerMap() {
       renderFallbackMessage();
       return;
     }
-    const markerResponse = await fetch(`${API_BASE}/map-markers`);
-    const markerData = await markerResponse.json();
+    layoutStatus.textContent="Loading map markers and accommodations...";
+    const {response:markerResponse,data:markerData}=await window.ArvicLoading.requestJson(`${API_BASE}/map-markers`);
 
     if (!markerResponse.ok) {
       throw new Error(markerData.message || "Failed to load map markers.");
@@ -152,8 +160,7 @@ async function loadCustomerMap() {
 
     mapMarkers = Array.isArray(markerData) ? markerData : markerData.markers || [];
 
-    const roomResponse = await fetch(`${API_BASE}/rooms`);
-    const roomData = await roomResponse.json();
+    const {response:roomResponse,data:roomData}=await window.ArvicLoading.requestJson(`${API_BASE}/rooms`);
 
     if (!roomResponse.ok) {
       throw new Error(roomData.message || "Failed to load accommodations.");
@@ -161,6 +168,7 @@ async function loadCustomerMap() {
 
     accommodations = Array.isArray(roomData) ? roomData : roomData.rooms || [];
 
+    layoutStatus.textContent="Resort map loaded.";
     if (!mapMarkers.length) {
       renderNoMarkersMessage();
       return;
@@ -178,7 +186,13 @@ async function loadCustomerMap() {
     }
   } catch (error) {
     console.error("loadCustomerMap error:", error);
+    mapMarkers=[];
+    layoutStatus.textContent="Unable to load map details. Refresh to try again.";
     renderFallbackMessage();
+  } finally {
+    customerMapLoading=false;layoutStatus.removeAttribute("aria-busy");
+    for(const el of filters)el.disabled=false;
+    updateNavigationState(getFilteredMarkers());
   }
 }
 
@@ -297,6 +311,7 @@ function selectMarker(markerId) {
 }
 
 function showPreviousMarker() {
+  if(customerMapLoading)return;
   const filteredMarkers = getFilteredMarkers();
   if (!filteredMarkers.length) return;
 
@@ -311,6 +326,7 @@ function showPreviousMarker() {
 }
 
 function showNextMarker() {
+  if(customerMapLoading)return;
   const filteredMarkers = getFilteredMarkers();
   if (!filteredMarkers.length) return;
 

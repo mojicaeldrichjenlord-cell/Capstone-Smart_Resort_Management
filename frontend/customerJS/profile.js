@@ -93,14 +93,15 @@ function setupPasswordToggles() {
 // ============================================================
 
 async function loadProfile(userId) {
+  const status=document.getElementById("profileFullname");
+  status.classList.add("action-loading-status");
+  status.setAttribute("aria-busy","true");
   try {
     const token = sessionStorage.getItem("customerToken");
     if (!token) throw new Error("Your profile session has expired. Please log in again.");
-    const response = await fetch(`${API_BASE}/auth/profile/${userId}`, {
+    const { response, data } = await window.ArvicLoading.requestJson(`${API_BASE}/auth/profile/${userId}`, {
       headers: { Authorization: "Bearer " + token },
     });
-    const data = await response.json();
-
     if (!response.ok) {
       throw new Error(data.message || "Failed to load profile.");
     }
@@ -120,8 +121,9 @@ async function loadProfile(userId) {
       user.address || "N/A";
   } catch (error) {
     console.error("loadProfile error:", error);
+    for(const id of ["profileFullname","profileEmail","profilePhone","profileAddress"]) document.getElementById(id).textContent="Unavailable";
     showMessage(error.message || "Failed to load profile.", "error");
-  }
+  } finally { status.removeAttribute("aria-busy"); }
 }
 
 // ============================================================
@@ -174,6 +176,7 @@ function setupPasswordForm(userId) {
   changePasswordForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     if (changePasswordForm.hidden) return;
+    if (window.ArvicLoading.isBusy(changePasswordForm)) return;
 
     const currentPassword = document.getElementById("currentPassword").value;
     const newPassword = document.getElementById("newPassword").value;
@@ -195,19 +198,17 @@ function setupPasswordForm(userId) {
     }
 
     const submitBtn = changePasswordForm.querySelector('button[type="submit"]');
-    const originalBtnText = submitBtn ? submitBtn.textContent : "Change Password";
-
+    const release = window.ArvicLoading.begin(changePasswordForm, submitBtn, "Updating Password...");
+    if (!release) return;
+    const toggle = document.getElementById("changePasswordToggle");
+    const logout = document.getElementById("logoutBtn");
+    const locked = [toggle,logout].filter(Boolean).map(el=>[el,el.disabled]);
+    for(const [el] of locked) el.disabled=true;
+    let success=false;
     try {
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.textContent = "Updating Password...";
-        submitBtn.style.opacity = "0.75";
-        submitBtn.style.cursor = "not-allowed";
-      }
-
       const token = sessionStorage.getItem("customerToken");
       if (!token) throw new Error("Your profile session has expired. Please log in again.");
-      const response = await fetch(`${API_BASE}/auth/change-password/${userId}`, {
+      const { response, data } = await window.ArvicLoading.requestJson(`${API_BASE}/auth/change-password/${userId}`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
@@ -219,24 +220,19 @@ function setupPasswordForm(userId) {
         }),
       });
 
-      const data = await response.json();
-
       if (!response.ok) {
         throw new Error(data.message || "Failed to change password.");
       }
 
       showMessage(data.message || "Password changed successfully.", "success");
-      setPasswordFormOpen(false);
+      success=true;
     } catch (error) {
       console.error("changePassword error:", error);
       showMessage(error.message || "Failed to change password.", "error");
     } finally {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = originalBtnText;
-        submitBtn.style.opacity = "1";
-        submitBtn.style.cursor = "pointer";
-      }
+      release();
+      for(const [el,disabled] of locked) el.disabled=disabled;
+      if(success) setPasswordFormOpen(false);
     }
   });
 }
