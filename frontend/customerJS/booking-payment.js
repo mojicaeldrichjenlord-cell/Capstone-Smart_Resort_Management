@@ -44,6 +44,28 @@ let paypalSdkInstance = null;
 let paypalPaymentSession = null;
 let paypalSetupPromise = null;
 let paypalButtonBound = false;
+let paypalReady = false;
+const BOOKING_TERMS_VERSION = "booking-2026-11-30-v2";
+function bookingTermsAccepted() {
+  return document.getElementById("bookingTermsAccepted")?.checked === true;
+}
+function syncBookingConsent() {
+  const terms = document.getElementById("bookingTermsAccepted");
+  const button = document.getElementById("paypalButton");
+  const hint = document.getElementById("bookingConsentHint");
+  if (terms) terms.disabled = isSubmittingReservation;
+  if (button) {
+    button.hidden = !paypalReady || !bookingTermsAccepted();
+    button.setAttribute("aria-disabled", String(isSubmittingReservation || !bookingTermsAccepted()));
+  }
+  if (hint) hint.hidden = bookingTermsAccepted();
+  const placeholder = document.getElementById("paypalConsentPlaceholder");
+  if (placeholder) placeholder.hidden = paypalReady && bookingTermsAccepted();
+}
+function setCheckoutBusy(value) {
+  isSubmittingReservation = value;
+  syncBookingConsent();
+}
 
 // Reservation creation and initial PayPal calls require the Customer's
 // signed session. Never rely on bookingDraft.user_id for authorization.
@@ -79,6 +101,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   loadDraft();
   renderDraftSummary();
   setupPaymentForm();
+  document.getElementById("bookingTermsAccepted")?.addEventListener("change", syncBookingConsent);
+  syncBookingConsent();
   updateQrPlaceholder();
   updatePaymentReferenceUI();
   updatePaymentMethodUI();
@@ -672,11 +696,12 @@ function setElementHidden(element, hidden) {
   element.style.display = hidden ? "none" : "";
 }
 
-function setPayPalStatus(message, type = "info") {
+function setPayPalStatus(message, type = "info", busy = false) {
   const status = document.getElementById("paypalSdkStatus");
   if (!status) return;
 
   status.textContent = message;
+  status.setAttribute("aria-busy", String(busy));
 
   if (type === "error") {
     status.style.background = "#fef2f2";
@@ -878,6 +903,7 @@ function clearPendingPayPalReservation() {
 // Creates a reservation for PayPal checkout only if this draft has no matching pending one.
 // Stores the draft signature so a changed booking cannot silently reuse an older reservation.
 async function createPayPalReservationIfNeeded() {
+  if (!bookingTermsAccepted()) throw new Error("Please accept the booking terms and resort policies.");
   const user = JSON.parse(localStorage.getItem("user"));
 
   if (!user?.id) {
@@ -917,12 +943,14 @@ async function createPayPalReservationIfNeeded() {
     user_id: bookingDraft.user_id || user.id,
     payment_method: "paypal",
     payment_type: "downpayment",
+    terms_accepted: true,
+    terms_version: BOOKING_TERMS_VERSION,
     proof_reference: "",
     proof_image_data: null,
     note: [bookingDraft.note, paymentReminderNote].filter(Boolean).join(" | "),
   };
 
-  setPayPalStatus("Creating your reservation securely...", "info");
+  setPayPalStatus("Creating your reservation securely...", "info", true);
 
   const response = await fetch(`${API_BASE}/bookings`, {
     method: "POST",
@@ -976,6 +1004,7 @@ async function createPayPalOrderForCheckout() {
       ? "Reopening your existing PayPal checkout..."
       : "Creating PayPal order...",
     "info",
+    true,
   );
 
   const response = await fetch(
@@ -1018,7 +1047,7 @@ async function capturePayPalOrderForCheckout(orderId) {
     );
   }
 
-  setPayPalStatus("PayPal approved. Capturing your downpayment...", "info");
+  setPayPalStatus("PayPal approved. Capturing your downpayment...", "info", true);
 
   const response = await fetch(
     `${API_BASE}/paypal/reservations/${pending.bookingId}/capture`,
@@ -1056,7 +1085,7 @@ async function preparePayPalCheckout() {
   }
 
   paypalSetupPromise = (async () => {
-    setPayPalStatus("Loading PayPal...", "info");
+    setPayPalStatus("Loading PayPal...", "info", true);
 
     const config =
       await fetchPayPalClientConfig();
@@ -1087,7 +1116,7 @@ async function preparePayPalCheckout() {
       paypalSdkInstance.createPayPalOneTimePaymentSession({
         async onApprove(data) {
           try {
-            isSubmittingReservation = true;
+            setCheckoutBusy(true);
 
             const captureResult = await capturePayPalOrderForCheckout(
               data.orderId,
@@ -1110,7 +1139,7 @@ async function preparePayPalCheckout() {
               redirectToMyBookings();
             }, 900);
           } catch (error) {
-            isSubmittingReservation = false;
+            setCheckoutBusy(false);
             console.error("PayPal onApprove capture error:", error);
 
             setPayPalStatus(
@@ -1127,7 +1156,7 @@ async function preparePayPalCheckout() {
         },
 
         onCancel() {
-          isSubmittingReservation = false;
+          setCheckoutBusy(false);
 
           setPayPalStatus(
             "PayPal checkout was cancelled. Your pending reservation is preserved so you can try again.",
@@ -1141,7 +1170,7 @@ async function preparePayPalCheckout() {
         },
 
         onError(error) {
-          isSubmittingReservation = false;
+          setCheckoutBusy(false);
           console.error("PayPal payment session error:", error);
 
           setPayPalStatus(
@@ -1162,22 +1191,24 @@ async function preparePayPalCheckout() {
       throw new Error("PayPal button element is missing from the payment page.");
     }
 
-    paypalButton.removeAttribute("hidden");
+    paypalReady = true;
+    syncBookingConsent();
 
     if (!paypalButtonBound) {
       paypalButton.addEventListener("click", async (event) => {
         event.preventDefault();
 
-        if (isSubmittingReservation) {
+        if (isSubmittingReservation || !bookingTermsAccepted()) {
           return;
         }
 
         try {
-          isSubmittingReservation = true;
+          setCheckoutBusy(true);
 
           setPayPalStatus(
             "Preparing PayPal checkout...",
             "info",
+            true,
           );
 
           await paypalPaymentSession.start(
@@ -1187,7 +1218,7 @@ async function preparePayPalCheckout() {
             createPayPalOrderForCheckout(),
           );
         } catch (error) {
-          isSubmittingReservation = false;
+          setCheckoutBusy(false);
           console.error("PayPal checkout start error:", error);
 
           setPayPalStatus(
@@ -1206,7 +1237,7 @@ async function preparePayPalCheckout() {
     }
 
     setPayPalStatus(
-      "PayPal is ready. Click the PayPal button to continue.",
+      "PayPal is ready. Review the terms before continuing.",
       "success",
     );
   })();

@@ -208,9 +208,11 @@ function prefillUserInfo(user) {
 // ============================================================
 
 async function loadAccommodations() {
+  const loading = document.getElementById("bookingCatalogLoading");
+  if (loading) { loading.hidden = false; loading.setAttribute("aria-busy", "true"); }
+  if (addItemBtn) addItemBtn.disabled = true;
   try {
-    const response = await fetch(`${API_BASE}/rooms/available`);
-    const data = await response.json();
+    const { response, data } = await window.ArvicLoading.requestJson(`${API_BASE}/rooms/available`);
 
     if (!response.ok) {
       throw new Error(data.message || "Failed to load accommodations.");
@@ -229,6 +231,9 @@ async function loadAccommodations() {
   } catch (error) {
     console.error("loadAccommodations error:", error);
     showMessage(error.message || "Failed to load accommodations.", "error");
+  } finally {
+    if (loading) { loading.hidden = true; loading.removeAttribute("aria-busy"); }
+    if (addItemBtn) addItemBtn.disabled = false;
   }
 }
 
@@ -281,6 +286,7 @@ function setupBookingForm(user) {
 
   bookingForm.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (customerBookingSubmissionChecking) return;
 
     const first_name = document.getElementById("firstName").value.trim();
     const middle_name = document.getElementById("middleName").value.trim();
@@ -336,7 +342,14 @@ function setupBookingForm(user) {
     // Stage 95-J: block the payment page until every selected accommodation
     // has been rechecked with the real backend (no mock availability).
     if (customerBookingSubmissionChecking) return;
+    const finish = window.ArvicLoading.begin(bookingForm, document.getElementById("nextToPaymentBtn"), "Checking availability...");
+    if (!finish) return;
     customerBookingSubmissionChecking = true;
+    const release = () => {
+      finish();
+      customerBookingSubmissionChecking = false;
+      updateCustomerPaymentNavigationState();
+    };
     updateCustomerPaymentNavigationState();
     let schedulesAvailable = false;
     try {
@@ -344,12 +357,9 @@ function setupBookingForm(user) {
     } catch (error) {
       console.error("Final customer availability verification failed:", error);
       showMessage("Unable to verify selected schedules. Please retry.", "error");
-    } finally {
-      customerBookingSubmissionChecking = false;
-      updateCustomerPaymentNavigationState();
     }
 
-    if (!schedulesAvailable) return;
+    if (!schedulesAvailable) { release(); return; }
 
     const draft = {
       user_id: user.id,
@@ -364,9 +374,16 @@ function setupBookingForm(user) {
       saved_at: new Date().toISOString(),
     };
 
-    sessionStorage.setItem(BOOKING_DRAFT_KEY, JSON.stringify(draft));
-
-    window.location.href = "booking-payment.html";
+    try {
+      sessionStorage.setItem(BOOKING_DRAFT_KEY, JSON.stringify(draft));
+      window.addEventListener("pageshow", event => {
+        if (event.persisted) release();
+      }, { once: true });
+      window.location.href = "booking-payment.html";
+    } catch (error) {
+      release();
+      showMessage("Unable to open payment. Please try again.", "error");
+    }
   });
 }
 
@@ -1230,8 +1247,10 @@ function updateCustomerPaymentNavigationState() {
           ? "Availability could not be verified. Retry or change the selection."
           : ready
             ? "All selected schedules are currently available. Final availability is checked again when the reservation is submitted."
-            : "Select accommodation, date and time slot for every item to check availability.";
-    statusText.dataset.state = ready ? "available" : "pending";
+            : statuses.includes("checking")
+              ? "Checking selected accommodation schedules..."
+              : "Select accommodation, date and time slot for every item to check availability.";
+    statusText.dataset.state = customerBookingSubmissionChecking || statuses.includes("checking") ? "checking" : ready ? "available" : "pending";
   }
 }
 
@@ -1243,6 +1262,13 @@ function cancelCustomerAvailabilityRequest(card) {
 }
 
 async function requestCustomerItemAvailability(selection, signal) {
+  // Read-only check: time out this request without changing a superseding request.
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal?.aborted) abort();
+  else signal?.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(abort, 45000);
+  try {
   const response = await fetch(`${API_BASE}/bookings/check-item-availability`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -1254,7 +1280,7 @@ async function requestCustomerItemAvailability(selection, signal) {
       stay_duration: selection.stay_duration,
     }),
     cache: "no-store",
-    signal,
+    signal: controller.signal,
   });
   const data = await response.json();
   if (!response.ok) {
@@ -1264,6 +1290,10 @@ async function requestCustomerItemAvailability(selection, signal) {
     available: data.available === true,
     message: String(data.message || "This schedule is not available."),
   };
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+  }
 }
 
 // Stage Booking-16: preview ALL four slots for the chosen room/date, using

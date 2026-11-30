@@ -11,6 +11,7 @@
 // ============================================================
 
 const db = require("../../config/db");
+const { ACCOUNT_TERMS_VERSION, hasConsent } = require("../../utils/termsConsent");
 const { getRegistrationName, isValidNewPasswordLength, NAME_ERROR } = require("../../utils/guestInputValidation");
 const bcrypt = require("bcrypt");
 const axios = require("axios");
@@ -209,6 +210,9 @@ async function sendOtpEmail({ email, otp, purpose }) {
 // Stores password hashes and starts the email OTP verification workflow.
 exports.register = async (req, res) => {
   try {
+    if (!hasConsent(req.body, ACCOUNT_TERMS_VERSION)) {
+      return res.status(400).json({ success: false, message: "Please accept the current account terms and privacy notice." });
+    }
     const { email, password, phone, address } = req.body;
     const fullname = getRegistrationName(req.body);
     // AUTH-87: home address is no longer required to create a guest account.
@@ -281,7 +285,9 @@ exports.register = async (req, res) => {
           account_status = ?,
           is_verified = 0,
           register_otp_hash = ?,
-          register_otp_expires = ?
+          register_otp_expires = ?,
+          account_terms_version = ?,
+          account_terms_accepted_at = UTC_TIMESTAMP()
         WHERE id = ?
         `,
         [
@@ -293,6 +299,7 @@ exports.register = async (req, res) => {
           "active",
           otpHash,
           expiresAt,
+          ACCOUNT_TERMS_VERSION,
           existingUser.id,
         ]
       );
@@ -327,9 +334,11 @@ exports.register = async (req, res) => {
         account_status,
         is_verified,
         register_otp_hash,
-        register_otp_expires
+        register_otp_expires,
+        account_terms_version,
+        account_terms_accepted_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())
       `,
       [
         fullname,
@@ -342,6 +351,7 @@ exports.register = async (req, res) => {
         0,
         otpHash,
         expiresAt,
+        ACCOUNT_TERMS_VERSION,
       ]
     );
 

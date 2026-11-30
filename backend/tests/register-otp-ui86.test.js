@@ -14,6 +14,7 @@ function mount(ok=true){
     classList:{add(...a){a.forEach(x=>get(id).classes.add(x));},remove(...a){a.forEach(x=>get(id).classes.delete(x));},toggle(){}},
     setAttribute(k,v){this.attrs[k]=v;},addEventListener(k,fn){this[k]=fn;},focus(){this.focused=true;},closest(){return null;}});
   for(const [id,value] of Object.entries({firstName:"Juan",middleName:"",lastName:"Cruz",email:"test@example.invalid",phone:"09123456789",password:"GoodPass1!",confirmPassword:"GoodPass1!"}))get(id).value=value;
+  get("accountTermsAccepted").checked=true;
   get("password").type=get("confirmPassword").type="password";
   get("registerOtpBox").hidden=true;
   const buttons=["password","confirmPassword"].map(id=>Object.assign(get(id+"Toggle"),{dataset:{target:id}}));

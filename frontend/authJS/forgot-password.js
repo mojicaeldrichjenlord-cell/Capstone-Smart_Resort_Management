@@ -32,6 +32,7 @@ const resendTimerText = document.getElementById("resendTimerText");
 // ============================================================
 
 let resendCooldownInterval = null;
+let resendRemainingSeconds = 0;
 const RESEND_COOLDOWN_SECONDS = 60;
 
 // ============================================================
@@ -72,6 +73,8 @@ if (forgotPasswordForm) {
 // ============================================================
 
 async function sendOtpToEmail(type = "send") {
+  if (window.ArvicLoading.isBusy(forgotPasswordForm)) return;
+  if (type === "resend" && resendRemainingSeconds > 0) return;
   const email = emailInput.value.trim();
 
   if (!email) {
@@ -81,12 +84,11 @@ async function sendOtpToEmail(type = "send") {
 
   const isResend = type === "resend";
   const activeButton = isResend ? resendOtpBtn : sendOtpBtn;
-  const originalText = isResend ? "Resend OTP" : "Send OTP";
-
+  const finish = window.ArvicLoading.begin(forgotPasswordForm, activeButton, isResend ? "Resending..." : "Sending OTP...");
+  if (!finish) return;
+  let sent = false;
   try {
-    setButtonLoading(activeButton, "Sending OTP...");
-
-    const response = await fetch(`${API_BASE}/auth/forgot-password/send-otp`, {
+    const { response, data } = await window.ArvicLoading.requestJson(`${API_BASE}/auth/forgot-password/send-otp`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -94,7 +96,6 @@ async function sendOtpToEmail(type = "send") {
       body: JSON.stringify({ email }),
     });
 
-    const data = await response.json();
 
     if (!response.ok) {
       throw new Error(data.message || "Failed to send OTP.");
@@ -112,13 +113,16 @@ async function sendOtpToEmail(type = "send") {
 
     showMessage(data.message || "OTP has been sent to your email.", "success");
 
-    startResendCooldown(RESEND_COOLDOWN_SECONDS);
+    sent = true;
   } catch (error) {
     console.error("sendOtpToEmail error:", error);
 
     showMessage(error.message || "Failed to send OTP.", "error");
 
-    resetButton(activeButton, originalText);
+  } finally {
+    finish();
+    if (sent) startResendCooldown(RESEND_COOLDOWN_SECONDS);
+    else syncResendButton();
   }
 }
 
@@ -127,41 +131,27 @@ async function sendOtpToEmail(type = "send") {
 // Disables Resend OTP button and shows countdown.
 // ============================================================
 
+function syncResendButton() {
+  if (resendOtpBtn && !window.ArvicLoading.isBusy(forgotPasswordForm)) {
+    resendOtpBtn.disabled = resendRemainingSeconds > 0;
+    resendOtpBtn.textContent = resendRemainingSeconds > 0
+      ? `Resend OTP (${resendRemainingSeconds}s)` : "Resend OTP";
+  }
+}
+
 function startResendCooldown(seconds) {
-  let remainingSeconds = seconds;
-
-  if (resendCooldownInterval) {
-    clearInterval(resendCooldownInterval);
-  }
-
-  if (resendOtpBtn) {
-    resendOtpBtn.disabled = true;
-    resendOtpBtn.textContent = `Resend OTP (${remainingSeconds}s)`;
-  }
-
-  updateResendTimerText(remainingSeconds);
-
+  if (resendCooldownInterval) clearInterval(resendCooldownInterval);
+  resendRemainingSeconds = seconds;
+  syncResendButton();
+  updateResendTimerText(resendRemainingSeconds);
   resendCooldownInterval = setInterval(() => {
-    remainingSeconds -= 1;
-
-    updateResendTimerText(remainingSeconds);
-
-    if (resendOtpBtn) {
-      resendOtpBtn.textContent = `Resend OTP (${remainingSeconds}s)`;
-    }
-
-    if (remainingSeconds <= 0) {
+    resendRemainingSeconds = Math.max(0, resendRemainingSeconds - 1);
+    syncResendButton();
+    if (resendRemainingSeconds > 0) updateResendTimerText(resendRemainingSeconds);
+    else {
       clearInterval(resendCooldownInterval);
       resendCooldownInterval = null;
-
-      if (resendOtpBtn) {
-        resendOtpBtn.disabled = false;
-        resendOtpBtn.textContent = "Resend OTP";
-      }
-
-      if (resendTimerText) {
-        resendTimerText.textContent = "You can request a new OTP now.";
-      }
+      if (resendTimerText) resendTimerText.textContent = "You can request a new OTP now.";
     }
   }, 1000);
 }
@@ -184,6 +174,7 @@ function updateResendTimerText(seconds) {
 
 async function resetPassword(e) {
   e.preventDefault();
+  if (window.ArvicLoading.isBusy(forgotPasswordForm)) return;
 
   const email = emailInput.value.trim();
   const otp = otpInput.value.trim();
@@ -210,14 +201,11 @@ async function resetPassword(e) {
     return;
   }
 
-  const originalText = resetPasswordBtn
-    ? resetPasswordBtn.textContent
-    : "Reset Password";
-
+  const finish = window.ArvicLoading.begin(forgotPasswordForm, resetPasswordBtn, "Resetting...");
+  if (!finish) return;
+  let redirecting = false;
   try {
-    setButtonLoading(resetPasswordBtn, "Resetting...");
-
-    const response = await fetch(`${API_BASE}/auth/forgot-password/reset`, {
+    const { response, data } = await window.ArvicLoading.requestJson(`${API_BASE}/auth/forgot-password/reset`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -229,7 +217,6 @@ async function resetPassword(e) {
       }),
     });
 
-    const data = await response.json();
 
     if (!response.ok) {
       throw new Error(data.message || "Failed to reset password.");
@@ -239,6 +226,7 @@ async function resetPassword(e) {
 
     showMessage(data.message || "Password reset successful.", "success");
 
+    redirecting = true;
     setTimeout(() => {
       window.location.href = "login.html";
     }, 1200);
@@ -247,32 +235,8 @@ async function resetPassword(e) {
 
     showMessage(error.message || "Failed to reset password.", "error");
   } finally {
-    resetButton(resetPasswordBtn, originalText || "Reset Password");
+    if (!redirecting) { finish(); syncResendButton(); }
   }
-}
-
-// ============================================================
-// SECTION 10: Button loading helper
-// Disables button while request is running.
-// ============================================================
-
-function setButtonLoading(button, text) {
-  if (!button) return;
-
-  button.disabled = true;
-  button.textContent = text;
-}
-
-// ============================================================
-// SECTION 11: Reset button helper
-// Returns button to normal state.
-// ============================================================
-
-function resetButton(button, text) {
-  if (!button) return;
-
-  button.disabled = false;
-  button.textContent = text;
 }
 
 // ============================================================

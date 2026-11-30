@@ -16,11 +16,12 @@
        PAGE CSS FILES
     ======================================================= -->
     <link rel="stylesheet" href="../sharedCSS/global.css" />
+    <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
     <link rel="stylesheet" href="../css/style.css" />
     <link rel="stylesheet" href="../customerCSS/booking-payment.css" />
     <link rel="stylesheet" href="../sharedCSS/customer-navbar.css?v=20261120-ui30" />
     <!-- Stage Payment-18: presentation-only coastal minimalist overrides. -->
-    <link rel="stylesheet" href="../customerCSS/booking-payment-minimal.css?v=20261117-payment18" />
+    <link rel="stylesheet" href="../customerCSS/booking-payment-minimal.css?v=20261130-ui137b" />
 
     <!-- ======================================================
        QR MODAL CSS
@@ -133,6 +134,7 @@
   <!-- DM-05: Compact signed-in Customer mobile menu, touch-friendly Theme row. -->
   <link rel="stylesheet" href="../customerCSS/customer-mobile-nav-dm05.css?v=20261121-dm05" />
   <!-- DM-06: Last dark-only AI concierge palette; keep Light Mode untouched. -->
+  <link rel="stylesheet" href="../sharedCSS/consent.css?v=20261130-ui138b" />
   <link rel="stylesheet" href="../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06" />
 </head>
 
@@ -187,9 +189,50 @@
             <!-- ======================================================
                RESERVATION SUMMARY
             ======================================================= -->
-            <section class="section-box payment-reservation">
-              <h2>Reservation Summary</h2>
-              <div id="reservationSummaryList" class="summary-list"></div>
+            <section class="section-box payment-reservation" aria-labelledby="bookingSummaryHeading">
+              <h2 id="bookingSummaryHeading">Booking Summary</h2>
+              <div class="booking-summary-grid">
+                <div class="booking-summary-details">
+                  <h3 id="accommodationSummaryHeading">Accommodation details</h3>
+                  <div id="reservationSummaryList" class="summary-list" role="region" aria-labelledby="accommodationSummaryHeading" tabindex="0"></div>
+                </div>
+                <div class="payment-totals">
+                  <h3>Payment details</h3>
+                  <div class="payment-breakdown">
+                    <div class="payment-row">
+                      <span>Accommodation Total</span>
+                      <strong id="paymentAccommodationTotal">₱0.00</strong>
+                    </div>
+    
+                    <div class="payment-row">
+                      <span>Downpayment due now (50%)</span>
+                      <strong id="paymentDownpayment">₱0.00</strong>
+                    </div>
+    
+                    <div class="payment-row">
+                      <span>Remaining balance at resort</span>
+                      <strong id="paymentRemaining">₱0.00</strong>
+                    </div>
+    
+                    <div class="payment-row">
+                      <span>Estimated entrance fee (onsite)</span>
+                      <strong id="paymentEntranceFee">₱0.00</strong>
+                    </div>
+    
+                    <div class="payment-row">
+                      <span>Estimated total due at resort</span>
+                      <strong id="paymentFrontDeskReminder">₱0.00</strong>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="payment-note">
+                <strong>Reminder:</strong>
+                Down payment is based on the accommodation total only. Entrance
+                fee and remaining balance are paid onsite.
+
+                The entrance fee is only an estimate for the first day; use of pool or beach facilities on succeeding days may incur ₱100 per guest per day, assessed at the front desk.
+              </div>
             </section>
 
             <!-- ======================================================
@@ -216,7 +259,7 @@
 
                     <textarea
                       id="paymentReminderNote"
-                      placeholder="Kung may nais kayong ipaalam tungkol sa payment o reservation, ilagay dito."
+                      placeholder="Enter any additional notes about your payment or reservation."
                     ></textarea>
                   </div>
                 </div>
@@ -236,9 +279,7 @@
                 </div>
 
                 <p class="paypal-payment-copy">
-                  PayPal will collect only the required 50% accommodation
-                  downpayment. Entrance fees, the remaining accommodation
-                  balance, and onsite charges are not included in this payment.
+                  Pay only the 50% accommodation downpayment now. Entrance fees, the remaining accommodation balance, and other charges are settled onsite.
                 </p>
 
                 <div class="paypal-amount-row">
@@ -246,10 +287,19 @@
                   <strong id="paypalDownpaymentAmount">₱0.00</strong>
                 </div>
 
-                <div id="paypalSdkStatus" class="paypal-sdk-status">
+                <div id="paypalSdkStatus" class="paypal-sdk-status action-loading-status" role="status" aria-live="polite" aria-busy="true">
                   Preparing PayPal...
                 </div>
 
+                <div class="consent-row">
+                  <input type="checkbox" id="bookingTermsAccepted" autocomplete="off" />
+                  <div class="consent-copy">
+                    <label for="bookingTermsAccepted">I have read and agree to the booking terms and resort policies.</label>
+                    <button type="button" class="consent-link" data-open-terms="bookingTermsDialog">Read terms and policies</button>
+                  </div>
+                </div>
+                <p id="bookingConsentHint" class="consent-required-hint">Accept the terms to enable payment.</p>
+                <button type="button" id="paypalConsentPlaceholder" class="paypal-consent-placeholder" disabled>Pay with PayPal</button>
                 <paypal-button
                   id="paypalButton"
                   type="pay"
@@ -257,10 +307,7 @@
                 ></paypal-button>
 
                 <p class="paypal-payment-help">
-                  After PayPal confirms the payment, the system automatically
-                  records the downpayment and confirms the reservation. No GCash
-                  or Maya reference number, QR payment, or proof screenshot is
-                  required for customer online bookings.
+                  Your reservation is confirmed only after a successful PayPal capture.
                 </p>
               </div>
 
@@ -268,59 +315,21 @@
             </section>
 
             <!-- ======================================================
-               PAYMENT BREAKDOWN
-            ======================================================= -->
-            <section class="section-box payment-totals">
-              <h2>Payment Breakdown</h2>
-
-              <div class="payment-breakdown">
-                <div class="payment-row">
-                  <span>Accommodation Total</span>
-                  <strong id="paymentAccommodationTotal">₱0.00</strong>
-                </div>
-
-                <div class="payment-row">
-                  <span>Downpayment due now (50%)</span>
-                  <strong id="paymentDownpayment">₱0.00</strong>
-                </div>
-
-                <div class="payment-row">
-                  <span>Remaining balance at resort</span>
-                  <strong id="paymentRemaining">₱0.00</strong>
-                </div>
-
-                <div class="payment-row">
-                  <span>Estimated entrance fee (onsite)</span>
-                  <strong id="paymentEntranceFee">₱0.00</strong>
-                </div>
-
-                <div class="payment-row">
-                  <span>Estimated total due at resort</span>
-                  <strong id="paymentFrontDeskReminder">₱0.00</strong>
-                </div>
-              </div>
-
-              <div class="payment-note">
-                <strong>Reminder:</strong>
-                Down payment is based on the accommodation total only. Entrance
-                fee and remaining balance are paid onsite.
-
-                <br /><br />
-
-                <strong>Important:</strong>
-                The displayed entrance fee is only an estimate for the first day
-                of your stay. Guests who will continue using the pool or beach
-                facilities on succeeding days may be charged an additional
-                entrance fee of ₱100 per guest per day. This charge will be
-                assessed and collected at the front desk if applicable.
-              </div>
-            </section>
-
-            <!-- ======================================================
                RESORT POLICY REMINDER
             ======================================================= -->
-            <section class="section-box resort-policy-reminder payment-policies">
-              <h2>Resort Policy Reminder</h2>
+
+        </div>
+      </div>
+    </main>
+
+    <dialog id="bookingTermsDialog" class="consent-dialog resort-policy-reminder payment-policies" aria-labelledby="bookingTermsHeading">
+              <h2 id="bookingTermsHeading">Booking Terms and Conditions &amp; Resort Policies</h2>
+              <p>Version: booking-2026-11-30-v2</p>
+              <p>Availability is rechecked before reservation creation. Please review your selected dates, accommodation and check-in/check-out schedule.</p>
+              <h3>Cancellation Policy</h3>
+              <p>Customers may cancel their reservation within 24 hours of making the booking. Once 24 hours have elapsed from the time of booking, cancellation is no longer permitted.</p>
+              <h3>Refund Requests</h3>
+              <p>Refunds are not processed automatically upon cancellation. To request a refund, message the official Facebook page of Arvic Seaside Beach Resort and Hotel or call <a href="tel:+639569125625">0956-912-5625</a> or <a href="tel:+639678170662">0967-817-0662</a>. Please provide your reservation reference number and relevant payment details so the resort can review your request. Submitting a refund request does not guarantee approval.</p>
 
               <div class="policy-list">
                 <div class="policy-item">
@@ -376,10 +385,8 @@
               <div class="policy-acknowledgement">
                 By continuing with PayPal, you agree to these resort policies.
               </div>
-            </section>
-        </div>
-      </div>
-    </main>
+      <form method="dialog"><button class="consent-close">Close</button></form>
+    </dialog>
 
     <!-- ======================================================
        CANCEL TRANSACTION CONFIRMATION MODAL
@@ -420,7 +427,8 @@
     ======================================================= -->
     <script src="../sharedJS/toast.js"></script>
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
-    <script src="../customerJS/booking-payment.js?v=paypal-only-customer-20260924"></script>
+    <script src="../sharedJS/consent.js?v=20261130-ui138"></script>
+    <script src="../customerJS/booking-payment.js?v=20261130-ui138d"></script>
 
 
 

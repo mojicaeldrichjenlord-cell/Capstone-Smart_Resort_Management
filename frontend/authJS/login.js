@@ -32,6 +32,7 @@ function setupPasswordToggle() {
   if (!toggleBtn || !passwordInput) return;
 
   toggleBtn.addEventListener("click", () => {
+    if (toggleBtn.disabled || passwordInput.disabled) return;
     const isHidden = passwordInput.type === "password";
 
     passwordInput.type = isHidden ? "text" : "password";
@@ -105,6 +106,7 @@ rememberMeInput?.addEventListener("change", () => {
 if (loginForm) {
   loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
+    if (window.ArvicLoading.isBusy(loginForm)) return;
 
     const email = emailInput ? emailInput.value.trim() : "";
     const password = passwordInput ? passwordInput.value.trim() : "";
@@ -117,15 +119,11 @@ if (loginForm) {
     }
 
     const submitButton = loginForm.querySelector('button[type="submit"]');
-    const originalButtonText = submitButton?.textContent || "Login";
-
+    const finish = window.ArvicLoading.begin(loginForm, submitButton, "Logging in...");
+    if (!finish) return;
+    let redirecting = false;
     try {
-      if (submitButton) {
-        submitButton.disabled = true;
-        submitButton.textContent = "Logging in...";
-      }
-
-      const response = await fetch(`${API_BASE}/auth/login`, {
+      const { response, data } = await window.ArvicLoading.requestJson(`${API_BASE}/auth/login`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -134,7 +132,6 @@ if (loginForm) {
         body: JSON.stringify({ email, password }),
       });
 
-      const data = await response.json();
 
       if (!response.ok) {
         throw new Error(data.message || "Invalid email or password.");
@@ -172,12 +169,13 @@ if (loginForm) {
 
       showMessage("Login successful!", "success");
 
+      redirecting = true;
       setTimeout(() => {
         window.location.href = role === "customer" ? aiBookingDestination(destination) : destination;
       }, 600);
     } catch (error) {
       if (error.code === "ACTIVE_ACCOUNT_CONFLICT") {
-        if (await window.ArvicAccountSession.restoreAndRoute()) return;
+        if (await window.ArvicAccountSession.restoreAndRoute()) { redirecting = true; return; }
         showMessage(window.ArvicAccountSession.CONFLICT, "error");
         return;
       }
@@ -188,10 +186,7 @@ if (loginForm) {
         "error",
       );
     } finally {
-      if (submitButton) {
-        submitButton.disabled = false;
-        submitButton.textContent = originalButtonText;
-      }
+      if (!redirecting) finish();
     }
   });
 }

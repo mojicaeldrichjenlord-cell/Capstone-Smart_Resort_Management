@@ -16,12 +16,12 @@ function occurrences(input, literal) {
 }
 
 test("payment page loads scoped minimalist stylesheet and preserves PayPal SDK element", () => {
-  assert.match(html, /<body class="customer-payment-page">/);
+  assert.match(html, /<body class="customer-payment-page(?: customer-manager-tone)?">/);
   assert.match(html, /booking-payment-minimal\.css/);
   assert.ok(html.indexOf("booking-payment-minimal.css") > html.indexOf("booking-payment.css"));
   assert.match(html, /<paypal-button\s+id="paypalButton"\s+type="pay"\s+hidden/);
   assert.match(html, /<option value="paypal" selected>PayPal<\/option>/);
-  assert.match(html, /booking-payment\.js\?v=paypal-only-customer/);
+  assert.match(html, /booking-payment\.js\?v=20261130-ui138d/);
 });
 
 test("all payment and transaction IDs used by existing JS remain exactly once", () => {
@@ -41,20 +41,27 @@ test("all payment and transaction IDs used by existing JS remain exactly once", 
   assert.match(script, /paypalButton\.addEventListener\("click"/);
 });
 
-test("desktop grid and mobile grid are easy to read in correct order", () => {
+test("UI-137 booking summary combines accommodation and totals before PayPal in responsive grid", () => {
   assert.match(html, /class="payment-grid"/);
-  assert.match(html, /class="section-box payment-reservation"/);
-  assert.match(html, /class="section-box payment-checkout"/);
-  assert.match(html, /class="section-box payment-totals"/);
-  assert.match(html, /class="section-box resort-policy-reminder payment-policies"/);
-  const order = ["payment-reservation", "payment-checkout", "payment-totals", "payment-policies"];
-  assert.ok(order.every((name, index) =>
-    index === 0 || html.indexOf(name) > html.indexOf(order[index - 1])));
-  assert.doesNotMatch(html, /class="payment-left"|class="payment-right"/);
-  assert.match(css, /grid-template-areas:\s*"summary breakdown" "checkout policies"/);
-  assert.match(css, /@media \(max-width: 950px\)/);
-  assert.match(css, /grid-template-areas:\s*"summary"\s*"breakdown"\s*"checkout"\s*"policies"/);
-  assert.match(css, /@media \(max-width: 560px\)/);
+  const summaryStart = html.indexOf('class="section-box payment-reservation"');
+  const summaryEnd = html.indexOf("</section>", summaryStart);
+  const summary = html.slice(summaryStart, summaryEnd);
+  assert.match(summary, />Booking Summary<\/h2>/);
+  assert.match(summary, /id="reservationSummaryList"/);
+  assert.match(summary, /class="payment-totals"/);
+  assert.match(summary, /id="paymentDownpayment"/);
+  assert.match(summary, /id="paymentFrontDeskReminder"/);
+  assert.match(summary, /class="payment-note"/);
+  assert.doesNotMatch(html, /<h2>(?:Reservation Summary|Payment Breakdown)<\/h2>/);
+  assert.doesNotMatch(html, /class="section-box payment-totals"/);
+  assert.ok(summaryEnd < html.indexOf('class="section-box payment-checkout"'));
+  assert.ok(html.indexOf('class="section-box payment-checkout"') < html.indexOf('id="bookingTermsDialog"'));
+  assert.match(css, /grid-template-areas:\s*"summary checkout"/);
+  assert.match(css, /grid-template-areas:\s*"summary"\s*"checkout"/);
+  assert.match(css, /@media \(max-width: 680px\)/);
+  assert.match(css, /booking-summary-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
+  assert.match(html, /placeholder="Enter any additional notes about your payment or reservation\."/);
+  assert.doesNotMatch(html, /Kung may nais/);
 });
 
 test("breakdown emphasizes pay-now, distinguishes onsite and retains estimates", () => {
@@ -92,4 +99,19 @@ test("neutral styles are scoped; legacy QR code and JS stay untouched", () => {
   assert.match(script, /getSignedCheckoutAuthorization/);
   assert.match(script, /setupQrModal\(\)/);
   assert.match(script, /setupPaymentForm\(\)/);
+});
+
+test("UI-138 terms are unchecked and PayPal is gated without changing amounts",()=>{assert.match(html,/id="bookingTermsAccepted"/);assert.doesNotMatch(html,/id="bookingTermsAccepted"[^>]*\schecked/);assert.match(html,/id="bookingTermsDialog"/);assert.match(script,/if \(isSubmittingReservation \|\| !bookingTermsAccepted\(\)\)/);assert.match(script,/terms_version: BOOKING_TERMS_VERSION/);assert.match(script,/button.hidden = !paypalReady \|\| !bookingTermsAccepted\(\)/);});
+
+
+test("UI-137B only accommodation items scroll when the list exceeds its compact height", () => {
+  assert.match(html, /id="reservationSummaryList"[^>]*role="region"[^>]*aria-labelledby="accommodationSummaryHeading"[^>]*tabindex="0"/);
+  assert.match(html, /booking-payment-minimal\.css\?v=20261130-ui137b/);
+  const rule = css.match(/\.customer-payment-page \.booking-summary-details #reservationSummaryList\s*\{([^}]+)\}/)?.[1] || "";
+  assert.match(rule, /max-height:\s*224px/);
+  assert.match(rule, /overflow-y:\s*auto/);
+  assert.match(rule, /overflow-x:\s*hidden/);
+  assert.match(css, /#reservationSummaryList:focus-visible/);
+  assert.match(css, /max-height:\s*min\(248px, 45dvh\)/);
+  assert.doesNotMatch(css, /\.customer-payment-page \.payment-totals\s*\{[^}]*overflow-y:\s*(?:auto|scroll)/);
 });

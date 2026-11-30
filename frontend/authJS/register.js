@@ -20,6 +20,8 @@ const RESEND_COOLDOWN_SECONDS = 60;
 let pendingVerificationEmail = "";
 let resendCooldownTimer = null;
 let resendRemainingSeconds = 0;
+let otpAction = "";
+const REGISTER_REQUEST_TIMEOUT_MS = 90000;
 
 // ============================================================
 // SECTION 2: Page startup
@@ -39,6 +41,13 @@ document.addEventListener("DOMContentLoaded", () => {
     return;
   }
 
+  const terms = document.getElementById("accountTermsAccepted");
+  const registerButton = document.getElementById("registerSubmitBtn");
+  if (terms && registerButton) {
+    const sync = () => { registerButton.disabled = !terms.checked; };
+    terms.addEventListener("change", sync);
+    sync();
+  }
   registerForm.addEventListener("submit", submitRegistration);
 
   if (otpForm) {
@@ -101,6 +110,7 @@ function setupPasswordToggles() {
     if (!input) return;
     setPasswordVisibility(input, button, false);
     button.addEventListener("click", () => {
+      if (button.disabled || input.disabled) return;
       setPasswordVisibility(input, button, input.type === "password");
     });
   });
@@ -245,6 +255,10 @@ async function submitRegistration(e) {
   e.preventDefault();
   if (pendingVerificationEmail || document.getElementById("registerSubmitBtn")?.disabled) return;
 
+  if (document.getElementById("accountTermsAccepted")?.checked !== true) {
+    showMessage("Please accept the account terms and privacy notice.", "error");
+    return;
+  }
   const firstName = document.getElementById("firstName")?.value.trim();
   const middleName = document.getElementById("middleName")?.value.trim();
   const lastName = document.getElementById("lastName")?.value.trim();
@@ -297,10 +311,11 @@ async function submitRegistration(e) {
   const submitBtn = document.getElementById("registerSubmitBtn");
   const originalText = submitBtn ? submitBtn.textContent : "Register Account";
 
+  const unlock = lockActionControls("registerForm");
   try {
-    setButtonLoading(submitBtn, "Sending OTP...");
+    setButtonLoading(submitBtn, "Registering...");
 
-    const response = await fetch(`${API_BASE}/auth/register`, {
+    const { response, data } = await registrationRequest(`${API_BASE}/auth/register`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -313,10 +328,11 @@ async function submitRegistration(e) {
         email,
         phone,
         password,
+        terms_accepted: true,
+        terms_version: "account-2026-11-30-v1",
       }),
     });
 
-    const data = await response.json();
 
     if (!response.ok) {
       throw new Error(data.message || "Registration failed.");
@@ -339,7 +355,13 @@ async function submitRegistration(e) {
     console.error("register error:", error);
     showMessage(error.message || "Registration failed.", "error");
   } finally {
-    if (!pendingVerificationEmail) resetButton(submitBtn, originalText);
+    if (!pendingVerificationEmail) {
+      unlock();
+      resetButton(submitBtn, originalText);
+    } else {
+      document.getElementById("registerForm")?.removeAttribute?.("aria-busy");
+      submitBtn?.removeAttribute?.("aria-busy");
+    }
   }
 }
 
@@ -348,6 +370,7 @@ async function submitRegistration(e) {
 // ============================================================
 
 async function verifyRegistrationOtp() {
+  if (otpAction || document.getElementById("verifyOtpBtn")?.disabled) return;
   const email =
     pendingVerificationEmail ||
     sessionStorage.getItem("pendingVerificationEmail") ||
@@ -368,10 +391,13 @@ async function verifyRegistrationOtp() {
   const verifyBtn = document.getElementById("verifyOtpBtn");
   const originalText = verifyBtn ? verifyBtn.textContent : "Verify Email";
 
+  otpAction = "verify";
+  const unlock = lockActionControls("registerOtpForm");
+  let redirecting = false;
   try {
     setButtonLoading(verifyBtn, "Verifying...");
 
-    const response = await fetch(`${API_BASE}/auth/register/verify-otp`, {
+    const { response, data } = await registrationRequest(`${API_BASE}/auth/register/verify-otp`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -382,7 +408,6 @@ async function verifyRegistrationOtp() {
       }),
     });
 
-    const data = await response.json();
 
     if (!response.ok) {
       throw new Error(data.message || "OTP verification failed.");
@@ -413,6 +438,7 @@ async function verifyRegistrationOtp() {
         "Email verification completed. Please log in securely to continue.",
         "success",
       );
+      redirecting = true;
       setTimeout(() => {
         window.location.href = "../authHTML/login.html";
       }, 1000);
@@ -427,18 +453,25 @@ async function verifyRegistrationOtp() {
       "success",
     );
 
+    redirecting = true;
     setTimeout(() => {
       window.location.href = "../customerHTML/index.html";
     }, 1000);
   } catch (error) {
     if (error.code === "ACTIVE_ACCOUNT_CONFLICT") {
       if (!await window.ArvicAccountSession.restoreAndRoute()) window.location.href="../authHTML/login.html";
+      redirecting = true;
       return;
     }
     console.error("verifyRegistrationOtp error:", error);
     showMessage(error.message || "OTP verification failed.", "error");
   } finally {
-    resetButton(verifyBtn, originalText);
+    if (!redirecting) {
+      otpAction = "";
+      unlock();
+      resetButton(verifyBtn, originalText);
+      updateResendButton();
+    }
   }
 }
 
@@ -447,6 +480,7 @@ async function verifyRegistrationOtp() {
 // ============================================================
 
 async function resendRegistrationOtp() {
+  if (otpAction) return;
   if (resendRemainingSeconds > 0) {
     showMessage(
       `Please wait ${resendRemainingSeconds}s before resending OTP.`,
@@ -468,10 +502,12 @@ async function resendRegistrationOtp() {
   const resendBtn = document.getElementById("resendOtpBtn");
   const originalText = resendBtn ? resendBtn.textContent : "Resend OTP";
 
+  otpAction = "resend";
+  const unlock = lockActionControls("registerOtpForm");
   try {
     setButtonLoading(resendBtn, "Resending...");
 
-    const response = await fetch(`${API_BASE}/auth/register/resend-otp`, {
+    const { response, data } = await registrationRequest(`${API_BASE}/auth/register/resend-otp`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -479,7 +515,6 @@ async function resendRegistrationOtp() {
       body: JSON.stringify({ email }),
     });
 
-    const data = await response.json();
 
     if (!response.ok) {
       throw new Error(data.message || "Failed to resend OTP.");
@@ -494,9 +529,11 @@ async function resendRegistrationOtp() {
     console.error("resendRegistrationOtp error:", error);
     showMessage(error.message || "Failed to resend OTP.", "error");
 
-    if (resendBtn) {
-      resetButton(resendBtn, originalText);
-    }
+  } finally {
+    otpAction = "";
+    unlock();
+    resetButton(resendBtn, originalText);
+    updateResendButton();
   }
 }
 
@@ -533,15 +570,11 @@ function stopResendCooldown() {
 
   resendRemainingSeconds = 0;
 
-  if (resendBtn) {
-    resendBtn.disabled = false;
-    resendBtn.textContent = "Resend OTP";
-    resendBtn.style.opacity = "1";
-    resendBtn.style.cursor = "pointer";
-  }
+  if (resendBtn && !otpAction) updateResendButton();
 }
 
 function updateResendButton() {
+  if (otpAction) return;
   const resendBtn = document.getElementById("resendOtpBtn");
   if (!resendBtn) return;
 
@@ -652,10 +685,41 @@ function validatePassword(password) {
 // SECTION 10: Button helpers
 // ============================================================
 
+// UI-133: Lock only the active form, preserving existing disabled states.
+function lockActionControls(formId) {
+  const form = document.getElementById(formId);
+  const controls = Array.from(form?.elements || []);
+  const states = controls.map(control => [control, control.disabled]);
+  form?.setAttribute?.("aria-busy", "true");
+  states.forEach(([control]) => { control.disabled = true; });
+  return () => {
+    states.forEach(([control, disabled]) => { control.disabled = disabled; });
+    form?.removeAttribute?.("aria-busy");
+  };
+}
+
+// Bound both the response and body read. Never automatically retry an auth POST.
+async function registrationRequest(url, options) {
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), REGISTER_REQUEST_TIMEOUT_MS) : null;
+  try {
+    const response = await fetch(url, controller ? { ...options, signal: controller.signal } : options);
+    return { response, data: await response.json() };
+  } catch (error) {
+    if (controller?.signal.aborted) {
+      throw new Error("The request timed out. Please check your email or try again.");
+    }
+    throw error;
+  } finally {
+    if (timer !== null) clearTimeout(timer);
+  }
+}
+
 function setButtonLoading(button, text) {
   if (!button) return;
 
   button.disabled = true;
+  button.setAttribute?.("aria-busy", "true");
   button.textContent = text;
   button.style.opacity = "0.7";
   button.style.cursor = "not-allowed";
@@ -665,6 +729,7 @@ function resetButton(button, text) {
   if (!button) return;
 
   button.disabled = false;
+  button.removeAttribute?.("aria-busy");
   button.textContent = text;
   button.style.opacity = "1";
   button.style.cursor = "pointer";

@@ -79,6 +79,15 @@ jobs:
             tests/customer-dark-comfort-dm04.test.js \
             tests/customer-mobile-nav-dm05.test.js \
             tests/customer-ai-dark-contrast-dm06.test.js \
+            tests/register-loading-ui133.test.js \
+            tests/auth-loading-ui134a.test.js \
+            tests/accommodation-image-loading-ui134b.test.js \
+            tests/customer-booking-loading-ui134c.test.js \
+            tests/terms-consent-ui138.test.js \
+            tests/customer-cancellation-ui139.test.js \
+            tests/customer-booking-authorization.test.js \
+            tests/registration-address-auth87.test.js \
+            tests/customer-payment-minimal-ui.test.js \
             > "$RUNNER_TEMP/ai-regression.log" 2>&1
           status=$?
           cat "$RUNNER_TEMP/ai-regression.log"

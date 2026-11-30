@@ -12,7 +12,7 @@ const js=read("frontend/authJS/register.js");
 test("UI-88 uses a real label after the password input, with no competing placeholder",()=>{
   assert.equal((html.match(/for="password"/g)||[]).length,1);
   assert.match(html, /id="password"\s+placeholder=" "[\s\S]*?aria-describedby="passwordRequirements"[\s\S]*?\/>\s*<label class="premium-floating-label" for="password">Password<\/label>/);
-  assert.match(html,/register\.css\?v=20261125-ui88/);
+  assert.match(html,/register\.css\?v=20261130-ui135/);
 });
 test("UI-88 label stays raised during focus, typing or autofill",()=>{
   assert.match(css,/\.premium-password-field:focus-within \.premium-floating-label/);

@@ -73,7 +73,7 @@ test("DM-04 polish loaded last on all Customer pages, never on public or staff p
     assert.match(head,/customer-theme-toggle\.js\?v=20261121-dm04/);
     assert.match(head,/customer-theme-toggle\.css\?v=20261121-dm04/);
   }
-  assert.match(read("frontend/customerHTML/my-bookings.html"),/my-bookings\.js\?v=20261121-dm04/);
+  assert.match(read("frontend/customerHTML/my-bookings.html"),/my-bookings\.js\?v=20261130-ui139/);
   for(const other of [
     "frontend/customerHTML/landing.html",
     "frontend/managerHTML/managerDashboard.html",

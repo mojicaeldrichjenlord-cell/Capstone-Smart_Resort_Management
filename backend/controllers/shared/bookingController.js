@@ -7,6 +7,8 @@ const { hasValidNameParts, NAME_ERROR } = require("../../utils/guestInputValidat
 // ============================================================
 
 const db = require("../../config/db");
+const { BOOKING_TERMS_VERSION, hasConsent } = require("../../utils/termsConsent");
+const { cancellationSecondsSql, canCustomerCancel } = require("../../utils/customerCancellationWindow");
 const { updateAdminBookingStatus } = require("../admin/adminBookingController");
 const fs = require("fs");
 const { getVerifiedImageMime, MAX_PROOF_BYTES } = require("../../utils/paymentProofAccess");
@@ -892,6 +894,9 @@ async function createReservation({
   // Server-derived upload bytes; never accept these from untrusted JSON fields.
   paymentProofUpload = null,
 }) {
+  if (source === "online" && !hasConsent(body, BOOKING_TERMS_VERSION)) {
+    throw { status: 400, message: "Please accept the current booking terms and resort policies." };
+  }
   const {
     first_name,
     middle_name,
@@ -1471,6 +1476,9 @@ async function createReservation({
     );
 
     const reservationId = reservationResult.insertId;
+    if (source === "online") {
+      await connection.query("UPDATE reservations SET booking_terms_version = ?, booking_terms_accepted_at = UTC_TIMESTAMP() WHERE id = ?", [BOOKING_TERMS_VERSION, reservationId]);
+    }
 
     // QA-008: Keep valid Front Desk payment-proof bytes in durable, private
     // MySQL storage in the SAME transaction as the reservation creation.
@@ -1696,6 +1704,7 @@ exports.getUserBookings = async (req, res) => {
         r.proof_image_data,
         r.reserved_at,
         r.created_at,
+        (${cancellationSecondsSql("r")}) AS cancellation_seconds_remaining,
 
         first_item.slot_label,
         first_item.check_in_date,
@@ -1746,6 +1755,8 @@ exports.getUserBookings = async (req, res) => {
       check_in_time: row.check_in_time,
       check_out_time: row.check_out_time,
       guests: Number(row.actual_guest_count ?? row.guest_count ?? 0),
+      can_cancel: canCustomerCancel(row),
+      cancellation_seconds_remaining: Number(row.cancellation_seconds_remaining || 0),
       booked_guests: Number(row.guest_count || 0),
       actual_guests: Number(row.actual_guest_count ?? row.guest_count ?? 0),
       room_name: row.accommodation_list || row.room_name || "N/A",
@@ -1780,10 +1791,9 @@ exports.cancelBooking = async (req, res) => {
     // Ownership must be verified server-side; client-controlled user IDs
     // must never authorize a cancellation.
     const [rows] = await db.promise().query(
-      "SELECT r.id, r.reservation_status, COALESCE(r.is_checked_in, 0) AS is_checked_in, " +
-      "MIN(ri.check_in_date) AS check_in_date " +
-      "FROM reservations r LEFT JOIN reservation_items ri ON r.id = ri.reservation_id " +
-      "WHERE r.id = ? AND r.user_id = ? GROUP BY r.id LIMIT 1",
+      "SELECT r.id, r.reservation_status, COALESCE(r.is_checked_in, 0) AS is_checked_in, r.checked_in_at, " +
+      "(" + cancellationSecondsSql("r") + ") AS cancellation_seconds_remaining " +
+      "FROM reservations r WHERE r.id = ? AND r.user_id = ? LIMIT 1",
       [reservationId, customerId],
     );
     if (!rows.length) {
@@ -1792,7 +1802,7 @@ exports.cancelBooking = async (req, res) => {
 
     const reservation = rows[0];
     const status = String(reservation.reservation_status || "").trim().toLowerCase();
-    if (Number(reservation.is_checked_in) !== 0) {
+    if (Number(reservation.is_checked_in) !== 0 || reservation.checked_in_at) {
       return res.status(409).json({
         message: "Checked-in reservations must be handled by Front Desk.",
       });
@@ -1802,23 +1812,9 @@ exports.cancelBooking = async (req, res) => {
         message: "This reservation can no longer be cancelled.",
       });
     }
-    if (!reservation.check_in_date) {
-      return res.status(400).json({ message: "This reservation has no valid check-in date." });
-    }
-
-    const checkInDate = new Date(reservation.check_in_date);
-    const today = new Date();
-    if (Number.isNaN(checkInDate.getTime())) {
-      return res.status(400).json({ message: "Invalid reservation check-in date." });
-    }
-    checkInDate.setHours(0, 0, 0, 0);
-    today.setHours(0, 0, 0, 0);
-    const daysBeforeCheckIn = Math.floor(
-      (checkInDate.getTime() - today.getTime()) / (24 * 60 * 60 * 1000),
-    );
-    if (daysBeforeCheckIn < 1) {
+    if (!canCustomerCancel(reservation)) {
       return res.status(400).json({
-        message: "Cancellation is only allowed at least 1 day before check-in.",
+        message: "Cancellation is allowed only within 24 hours of booking and before check-in begins.",
       });
     }
 
@@ -1827,15 +1823,16 @@ exports.cancelBooking = async (req, res) => {
     const [result] = await db.promise().query(
       "UPDATE reservations SET reservation_status = 'cancelled' " +
       "WHERE id = ? AND user_id = ? AND COALESCE(is_checked_in, 0) = 0 " +
-      "AND reservation_status = ?",
+      "AND checked_in_at IS NULL AND reservation_status = ? " +
+      "AND (" + cancellationSecondsSql("reservations") + ") > 0",
       [reservationId, customerId, reservation.reservation_status],
     );
     if (result.affectedRows !== 1) {
       return res.status(409).json({
-        message: "Reservation changed while cancelling. Refresh and try again.",
+        message: "Reservation changed or the cancellation window has closed. Please refresh your bookings.",
       });
     }
-    return res.status(200).json({ message: "Reservation cancelled successfully." });
+    return res.status(200).json({ message: "Reservation cancelled successfully. For refund requests, contact the resort through its official Facebook page or call 0956-912-5625 / 0967-817-0662." });
   } catch (error) {
     console.error("cancelBooking error:", error);
     return res.status(500).json({ message: "Failed to cancel reservation." });

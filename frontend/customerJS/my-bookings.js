@@ -5,12 +5,14 @@
 // - Check customer access
 // - Load customer bookings
 // - View receipt
-// - Cancel reservation at least 1 day before check-in
+// - Cancel reservation within 24 hours of booking and before check-in begins
 // - Customer can view receipt and cancel reservation when allowed
 // - Works from frontend/customerHTML/my-bookings.html
 // ============================================================
 
 let currentUser = null;
+let cancellationTimer = null;
+const cancellingReservations = new Set();
 
 const BACKEND_ORIGIN =
   typeof API_BASE !== "undefined"
@@ -80,6 +82,7 @@ async function loadMyBookings(userId) {
   if (!container) return;
 
   try {
+    clearTimeout(cancellationTimer);
     container.innerHTML = getLoadingBox();
 
     const customerToken = sessionStorage.getItem("customerToken");
@@ -99,6 +102,10 @@ async function loadMyBookings(userId) {
     }
 
     const bookings = Array.isArray(data) ? data : data.bookings || [];
+    const receivedAt = Date.now();
+    for (const booking of bookings) {
+      booking.cancelDeadline = receivedAt + Math.max(0, Number(booking.cancellation_seconds_remaining) || 0) * 1000;
+    }
 
     if (!bookings.length) {
       container.innerHTML = getEmptyBox("You do not have any reservations yet.");
@@ -114,6 +121,7 @@ async function loadMyBookings(userId) {
         ${bookings.map((booking) => renderBookingCard(booking)).join("")}
       </div>
     `;
+    refreshCancellationButtons();
   } catch (error) {
     console.error("loadMyBookings error:", error);
     container.innerHTML = getErrorBox(
@@ -252,6 +260,7 @@ function renderBookingCard(booking) {
                 <button
                   class="btn-secondary"
                   style="flex:1;"
+                  data-cancel-until="${Number(booking.cancelDeadline)}"
                   onclick="cancelBooking(${booking.id})"
                 >
                   Cancel Reservation
@@ -260,6 +269,8 @@ function renderBookingCard(booking) {
               : ""
           }
         </div>
+        ${["pending", "approved"].includes(status) && !Number(booking.is_checked_in) && !booking.checked_in_at ? `<p class="customer-cancellation-note" style="margin:10px 0 0;font-size:.82rem;line-height:1.5;">${canCancelReservation ? "Cancellation is allowed within 24 hours of booking and before check-in begins." : "Online cancellation is no longer available."}</p>` : ""}
+        ${status === "cancelled" ? `<p style="margin:10px 0 0;font-size:.82rem;line-height:1.5;">For refund requests, message the official resort Facebook page or call 0956-912-5625 / 0967-817-0662. Refunds are not automatic.</p>` : ""}
       </div>
     </div>
   `;
@@ -287,8 +298,12 @@ async function cancelBooking(bookingId) {
     return;
   }
 
-  const confirmed = confirm("Are you sure you want to cancel this reservation?");
+  if (cancellingReservations.has(bookingId)) return;
+  const confirmed = confirm("Cancel this reservation? Refunds are not automatic. Contact the resort to request a refund.");
   if (!confirmed) return;
+  cancellingReservations.add(bookingId);
+  const button = document.querySelector(`button[onclick="cancelBooking(${bookingId})"]`);
+  if (button) { button.disabled = true; button.textContent = "Cancelling..."; button.setAttribute("aria-busy", "true"); }
 
   try {
     const response = await fetch(`${API_BASE}/bookings/${bookingId}/cancel`, {
@@ -320,6 +335,10 @@ async function cancelBooking(bookingId) {
     } else {
       alert(error.message || "Failed to cancel reservation.");
     }
+    if (button) { button.disabled = false; button.textContent = "Cancel Reservation"; button.removeAttribute("aria-busy"); }
+    refreshCancellationButtons();
+  } finally {
+    cancellingReservations.delete(bookingId);
   }
 }
 
@@ -327,30 +346,23 @@ async function cancelBooking(bookingId) {
 // SECTION 8: Booking rules
 // ============================================================
 
-// Decide whether to display cancellation controls based on status and check-in date.
-// This is a UI convenience check; the server remains the final authority.
+// Server owns eligibility; the local deadline only hides expired controls without a reload.
 function isCancellationAllowed(booking) {
-  const status = String(booking.status || "").toLowerCase();
-
-  if (["cancelled", "rejected", "completed", "no_show"].includes(status)) {
-    return false;
+  return booking.can_cancel === true &&
+    Number.isFinite(booking.cancelDeadline) && Date.now() < booking.cancelDeadline;
+}
+function refreshCancellationButtons() {
+  clearTimeout(cancellationTimer);
+  let next = Infinity;
+  for (const button of document.querySelectorAll("[data-cancel-until]")) {
+    const deadline = Number(button.dataset.cancelUntil);
+    if (!Number.isFinite(deadline) || Date.now() >= deadline) {
+      const note = button.parentElement?.nextElementSibling;
+      if (note?.classList.contains("customer-cancellation-note")) note.textContent = "Online cancellation is no longer available.";
+      button.remove();
+    } else next = Math.min(next, deadline);
   }
-
-  const checkIn = new Date(booking.check_in);
-  const today = new Date();
-
-  if (Number.isNaN(checkIn.getTime())) {
-    return false;
-  }
-
-  checkIn.setHours(0, 0, 0, 0);
-  today.setHours(0, 0, 0, 0);
-
-  const daysBeforeCheckIn = Math.floor(
-    (checkIn.getTime() - today.getTime()) / (24 * 60 * 60 * 1000)
-  );
-
-  return daysBeforeCheckIn >= 1;
+  if (Number.isFinite(next)) cancellationTimer = setTimeout(refreshCancellationButtons, Math.max(1, next - Date.now()));
 }
 
 // ============================================================

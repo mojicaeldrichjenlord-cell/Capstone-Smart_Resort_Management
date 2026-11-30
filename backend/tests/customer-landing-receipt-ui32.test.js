@@ -36,7 +36,7 @@ test("UI-32 public landing logo targets a real page on root-domain and local Liv
   }
   assert.match(landing, /class="landing-menu-toggle"/);
   assert.match(landing, /class="nav-login"/);
-  assert.match(landing, /class="nav-register"/);
+  assert.doesNotMatch(landing, /class="nav-register"|href="[^"]*register\.html"/i);
 });
 
 test("UI-32 Vercel preserves public root and supports historical /landing.html bookmarks", () => {
@@ -116,7 +116,7 @@ test("UI-130 every public navigation section uses a sticky-navbar scroll offset 
     assert.match(landing,new RegExp('href="#'+id+'"'));
     assert.match(landing,new RegExp('<section id="'+id+'" class="landing-section'));
   }
-  assert.match(landing,/landing\.css\?v=20261127-ui130/);
+  assert.match(landing,/landing\.css\?v=20261130-ui132b/);
   assert.match(landing,/landing\.js\?v=20261127-ui130/);
 });
 
@@ -134,4 +134,17 @@ test("UI-130 landing offset tracks actual navbar height on resize and layout cha
   height=76.4;onResize();assert.equal(value,"77px");
   height=104;onObserve();assert.equal(value,"104px");
   height=0;onObserve();assert.equal(value,"104px");
+});
+
+
+test("UI-132B public Login CTA has a high-contrast filled style on desktop and mobile", () => {
+  const css = read("frontend/customerCSS/landing.css");
+  const rule = css.match(/\.landing-nav-links \.nav-login\s*\{([^}]+)\}/)?.[1] || "";
+  assert.match(rule, /background:\s*linear-gradient\(135deg, #ffffff, #d8f7ee\)/);
+  assert.match(rule, /color:\s*#0b514b/);
+  assert.match(rule, /min-height:\s*44px/);
+  assert.match(rule, /padding:\s*11px 26px/);
+  assert.match(css, /\.landing-nav-links \.nav-login\s*\{\s*padding:\s*12px 18px;\s*width:\s*100%/);
+  assert.match(css, /\.landing-nav-links \.nav-login:focus-visible\s*\{[^}]*outline:\s*3px solid #ffffff/);
+  assert.match(landing, /href="\.\.\/authHTML\/login\.html" class="nav-login">Login<\/a>/);
 });
