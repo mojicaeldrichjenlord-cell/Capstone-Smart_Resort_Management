@@ -11,9 +11,11 @@
       <!-- Consistent, centered confirmation for accidental logout clicks. -->
     <link rel="stylesheet" href="../sharedCSS/logout-confirm.css" />
     <link rel="stylesheet" href="../sharedCSS/action-confirm.css?v=20261130-ui140b3" />
-  </head>
+    <script src="../sharedJS/operations-theme-ui143d.js?v=20261130-ui143d" data-ops-role="housekeeping"></script>
+  <link rel="stylesheet" href="../sharedCSS/operations-compact-ui143d.css?v=20261130-ui143d" />
+</head>
 
-  <body>
+  <body data-ops-ui143d="housekeeping">
     <a class="hk-skip" href="#mainContent">Skip to main content</a>
     <!-- Role header: identity is loaded from the signed /housekeeping/me API. -->
     <header class="hk-navbar">
@@ -109,7 +111,7 @@
         <p id="hkTaskStatus" role="status" aria-live="polite" class="hk-status">Checking cleaning-task availability…</p>
         <!-- Only the assigned Housekeeping user can start or mark a task cleaned. -->
         <!-- Keep the cleaning status and action discoverable on narrow screens. -->
-        <p class="hk-mobile-table-hint">Swipe sideways in the table to see task status and actions &harr;</p>
+        <p class="hk-mobile-table-hint">Task details and cleaning actions appear as cards on mobile.</p>
         <div class="hk-table-region" role="region" aria-label="Scrollable assigned cleaning tasks" tabindex="0">
           <table class="hk-task-list-table" aria-label="Assigned housekeeping cleaning tasks">
             <thead><tr><th>Accommodation</th><th>Reservation</th><th>Checkout Date</th><th>Cleaning Status</th><th>Next Action</th></tr></thead>
