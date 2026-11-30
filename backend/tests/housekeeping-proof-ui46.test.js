@@ -80,7 +80,7 @@ test("HK-46 JS files parse and all exact versioned frontend resources exist",()=
   assert.doesNotThrow(()=>new vm.Script(mgrJS));
   assert.doesNotThrow(()=>new vm.Script(hkJS));
   assert.match(mgrHtml,/managerHousekeeping\.js\?v=20261130-ui134g/);
-  assert.match(hkHtml,/housekeepingTasks\.js\?v=20261130-ui134h/);
+  assert.match(hkHtml,/housekeepingTasks\.js\?v=20261130-ui147/);
   assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261130-managerproof/);
-  assert.match(hkHtml,/housekeepingProof\.css\?v=20261130-hkpreview/);
+  assert.match(hkHtml,/housekeepingProof\.css\?v=20261130-ui147/);
 });

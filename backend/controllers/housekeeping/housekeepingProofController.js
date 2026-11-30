@@ -102,6 +102,31 @@ exports.uploadCleaningProof = async (req,res) => {
   } catch(error) { return storageError(res,error,"upload"); }
 };
 
+// Staff can open their own saved proof only while still assigned to the task.
+// This is a read-only operation, never a review or a status transition.
+exports.getHousekeepingCleaningProof = async (req,res) => {
+  const taskId = positiveId(req.params.id);
+  if (!taskId) return res.status(400).json({success:false,message:"Invalid cleaning task."});
+  try {
+    const [rows] = await db.promise().query(
+      "SELECT p.image_data, p.mime_type, p.image_size " +
+      "FROM housekeeping_cleaning_proofs p " +
+      "JOIN housekeeping_tasks ht ON ht.id = p.task_id " +
+      "WHERE p.task_id = ? AND ht.assigned_to = ? AND p.uploaded_by = ? " +
+      "AND ht.status IN ('in_progress','cleaned','verified_ready') LIMIT 1",
+      [taskId,req.housekeepingUser.id,req.housekeepingUser.id]);
+    const proof = rows[0];
+    if (!proof) return res.status(404).json({success:false,message:"No saved cleaning photo found for your assigned task."});
+    if (!imageMimes.has(proof.mime_type) || !Buffer.isBuffer(proof.image_data) ||
+        proof.image_data.length > MAX_IMAGE_BYTES || sniffMime(proof.image_data) !== proof.mime_type) {
+      return res.status(422).json({success:false,message:"Cleaning photo could not be opened."});
+    }
+    res.set({"Cache-Control":"no-store, private","Pragma":"no-cache",
+      "X-Content-Type-Options":"nosniff","Content-Disposition":"inline"});
+    return res.type(proof.mime_type).send(proof.image_data);
+  } catch(error) { return storageError(res,error,"staff read"); }
+};
+
 exports.getManagerCleaningProof = async (req,res) => {
   const taskId = positiveId(req.params.id);
   if (!taskId) return res.status(400).json({success:false,message:"Invalid cleaning task."});

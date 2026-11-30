@@ -1,22 +1,25 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const read=p=>fs.readFileSync(path.join(__dirname,"../../frontend",p),"utf8");
-test("UI-146 Housekeeping preview and upload card have scoped compact bounds without cropping or stretching",()=>{
- const css=read("housekeepingCSS/housekeepingProof.css"),html=read("housekeepingHTML/housekeepingDashboard.html");
- const scope='body[data-ops-ui143d="housekeeping"] .hk-task-list-table';
- const rule=selector=>{const start=css.indexOf(scope+" "+selector+" {");assert.ok(start>=0,selector);return css.slice(start,css.indexOf("}",start));};
- const preview=rule(".hk-proof-upload .hk-proof-preview");
- assert.match(preview,/width: min\(100%, 180px\)/);assert.match(preview,/height: 120px/);assert.match(preview,/object-fit: contain/);assert.match(preview,/align-self: flex-start/);
- assert.match(rule(".hk-proof-upload"),/width: min\(100%, 260px\)/);
- assert.match(rule(".hk-proof-upload .hk-proof-preview[hidden]"),/display: none !important/);
- assert.match(rule(".hk-task-action-cell::before"),/flex: 0 0 auto/);
- assert.match(html,/housekeepingProof\.css\?v=20261130-hkpreview/);
- assert.doesNotMatch(preview,/object-fit: (?:fill|cover)/);
+test("UI-147 Housekeeping task cards contain no inline image and photo viewer stays compact",()=>{
+ const css=read("housekeepingCSS/housekeepingProof.css"),html=read("housekeepingHTML/housekeepingDashboard.html"),js=read("housekeepingJS/housekeepingTasks.js");
+ const start=js.indexOf("function proofUploadControls("),end=js.indexOf("function draw(",start);
+ assert.doesNotMatch(js.slice(start,end),/createElement\("img"\)|appendChild\(img\)/);
+ assert.match(js.slice(start,end),/View Selected Photo/);
+ assert.match(js,/button.textContent="View Proof"/);
+ assert.match(html,/<dialog id="hkStaffProofDialog"/);assert.match(html,/<img id="hkStaffProofImage"[^>]* hidden/);
+ const rule=css.slice(css.indexOf(".hk-staff-proof-image {"),css.indexOf("}",css.indexOf(".hk-staff-proof-image {")));
+ assert.match(rule,/width:auto/);assert.match(rule,/height:auto/);assert.match(rule,/object-fit:contain/);
+ assert.match(css,/\.hk-staff-proof-image\[hidden\]/);assert.match(html,/housekeepingProof\.css\?v=20261130-ui147/);
+ assert.match(css,/width: min\(100%, 260px\)/);
 });
-test("UI-146 preview sizing does not alter upload optimization or Manager proof viewer",()=>{
+test("UI-147 proof viewing preserves upload optimization, signed reads, stale request cleanup and Manager proof viewer",()=>{
  const js=read("housekeepingJS/housekeepingTasks.js"),manager=read("managerJS/managerHousekeeping.js");
- assert.match(js,/img.hidden = true/);assert.match(js,/img.hidden = false/);assert.match(js,/data.append\("proof", optimized, optimized.name\)/);
- assert.match(js,/2 \* 1024 \* 1024/);assert.match(manager,/URL.createObjectURL\(blob\)/);
+ assert.match(js,/data.append\("proof", optimized, optimized.name\)/);
+ assert.match(js,/2 \* 1024 \* 1024/);assert.match(js,/proofRequest\?\.abort\(\)/);assert.match(js,/URL.revokeObjectURL\(proofUrl\)/);
+ assert.match(js,/generation!==proofGeneration/);assert.match(js,/Authorization:"Bearer "\+token/);
+ assert.match(manager,/URL.createObjectURL\(blob\)/);assert.match(manager,/View Proof & Verify/);
+ assert.doesNotThrow(()=>new (require("node:vm").Script)(js));
 });
 
 test("UI-146B Manager protected photo viewer is compact, centered and proportional on desktop and mobile",()=>{

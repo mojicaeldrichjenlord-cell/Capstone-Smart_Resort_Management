@@ -139,8 +139,11 @@ const fakeDb = {
           return [{affectedRows:1}];
         }
         if (/SELECT p.image_data, p.mime_type/i.test(sql)) {
+          const staffRead=/ht.assigned_to = \? AND p.uploaded_by = \?/i.test(sql);
           if (!proof || !task || proof.task_id !== params[0] ||
-              !["cleaned","verified_ready"].includes(task.status)) return [[]];
+              (staffRead ? (task.assigned_to!==params[1] || proof.uploaded_by!==params[2] ||
+                !["in_progress","cleaned","verified_ready"].includes(task.status)) :
+                !["cleaned","verified_ready"].includes(task.status))) return [[]];
           return [[{
             image_data:proof.image_data,mime_type:proof.mime_type,
             image_size:proof.image_size,
@@ -646,4 +649,24 @@ test("HK-48 missing proof migration keeps Manager and staff read-only task lists
   assert.equal(uploaded.code, 503);
   assert.equal(uploaded.data.code, "HOUSEKEEPING_PROOF_MIGRATION_REQUIRED");
   assert.equal(task.status, "in_progress");
+});
+
+test("UI-147 staff saved proof is read-only and visible only to its signed assigned uploader",async()=>{
+  await createAndCheck();await start();await uploadPhoto();
+  const url=base+hk+"/tasks/45/proof";
+  const read=token=>fetch(url,{headers:token?{Authorization:"Bearer "+token}:{}});
+  assert.equal((await read(null)).status,401);
+  assert.equal((await read(managerToken)).status,401);
+  assert.equal((await read(otherToken)).status,404);
+  const own=await read(staffToken);assert.equal(own.status,200);
+  assert.match(own.headers.get("cache-control"),/no-store, private/);
+  assert.equal(own.headers.get("x-content-type-options"),"nosniff");
+  assert.deepEqual(Buffer.from(await own.arrayBuffer()),photoBytes);
+  assert.equal(task.status,"in_progress");assert.equal(proof.reviewed_by,null);
+  await cleaned();const submitted=await read(staffToken);assert.equal(submitted.status,200);
+  assert.deepEqual(Buffer.from(await submitted.arrayBuffer()),photoBytes);
+  task.assigned_to=3;assert.equal((await read(staffToken)).status,404);
+  assert.equal((await read(otherToken)).status,404);
+  task.assigned_to=2;missingProofTable=true;
+  assert.equal((await read(staffToken)).status,503);
 });

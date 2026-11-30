@@ -196,6 +196,11 @@ const baseline={
       "hkScheduleBody",
       "hkScheduleFilters",
       "hkScheduled",
+      "hkStaffProofClose",
+      "hkStaffProofDialog",
+      "hkStaffProofImage",
+      "hkStaffProofStatus",
+      "hkStaffProofTitle",
       "hkStatus",
       "hkTaskHeading",
       "hkTaskRows",
@@ -210,13 +215,13 @@ const baseline={
       "../sharedJS/housekeeping-loading-ui134h.js?v=20261130-ui134h",
       "../housekeepingJS/housekeepingDashboard.js?v=20261130-ui134h",
       "../sharedJS/action-confirm.js?v=20261130-ui140b3",
-      "../housekeepingJS/housekeepingTasks.js?v=20261130-ui134h",
+      "../housekeepingJS/housekeepingTasks.js?v=20261130-ui147",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ],
     "links": [
       "../sharedCSS/global.css",
       "../housekeepingCSS/housekeepingDashboard.css",
-      "../housekeepingCSS/housekeepingProof.css?v=20261130-hkpreview",
+      "../housekeepingCSS/housekeepingProof.css?v=20261130-ui147",
       "../sharedCSS/logout-confirm.css",
       "../sharedCSS/action-confirm.css?v=20261130-ui140b3",
       "../sharedCSS/action-loading.css?v=20261130-ui134c"

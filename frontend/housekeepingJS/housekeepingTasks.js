@@ -9,7 +9,76 @@ document.addEventListener("DOMContentLoaded", () => {
   const refreshButton = document.getElementById("hkRefreshTasks");
   let busy = false;
   let proofSetupRequired = false;
-  const previewUrls = new Set();
+  const proofDialog=document.getElementById("hkStaffProofDialog");
+  const proofTitle=document.getElementById("hkStaffProofTitle");
+  const proofStatus=document.getElementById("hkStaffProofStatus");
+  const proofImage=document.getElementById("hkStaffProofImage");
+  let proofUrl=null,proofRequest=null,proofGeneration=0;
+  function releaseProofViewer(){
+    proofGeneration++;
+    proofRequest?.abort();proofRequest=null;
+    proofImage.onload=null;proofImage.onerror=null;
+    proofImage.removeAttribute("src");proofImage.hidden=true;
+    if(proofUrl)URL.revokeObjectURL(proofUrl);
+    proofUrl=null;proofStatus.removeAttribute("aria-busy");
+  }
+  document.getElementById("hkStaffProofClose").addEventListener("click",()=>proofDialog.close());
+  proofDialog.addEventListener("close",releaseProofViewer);
+  function displayProofBlob(blob,generation){
+    if(generation!==proofGeneration||!proofDialog.open)return;
+    if(!["image/jpeg","image/png","image/webp"].includes(blob?.type))throw new Error("Unsupported cleaning photo.");
+    proofUrl=URL.createObjectURL(blob);
+    proofImage.onload=()=>{
+      if(generation!==proofGeneration||!proofDialog.open)return;
+      proofImage.hidden=false;proofStatus.removeAttribute("aria-busy");
+      proofStatus.textContent="Full photo shown without cropping.";
+    };
+    proofImage.onerror=()=>{
+      if(generation!==proofGeneration)return;
+      proofImage.hidden=true;proofStatus.removeAttribute("aria-busy");
+      proofStatus.textContent="The photo could not be displayed.";
+    };
+    proofImage.src=proofUrl;
+  }
+  async function openProofViewer(task,file=null){
+    if(busy||proofDialog.open)return;
+    releaseProofViewer();
+    const generation=proofGeneration;
+    proofTitle.textContent=(file?"Selected Photo: ":"Saved Proof: ")+task.accommodation;
+    proofStatus.textContent=file?"Opening selected photo...":"Loading saved cleaning proof...";
+    proofStatus.setAttribute("aria-busy","true");
+    proofDialog.showModal();
+    try{
+      if(file){displayProofBlob(file,generation);return;}
+      const controller=new AbortController();proofRequest=controller;
+      const timer=setTimeout(()=>controller.abort(),20000);
+      try{
+        const response=await fetch(API_BASE+"/housekeeping/tasks/"+encodeURIComponent(task.id)+"/proof",{
+          cache:"no-store",headers:{Authorization:"Bearer "+token},signal:controller.signal
+        });
+        if(generation!==proofGeneration||!proofDialog.open)return;
+        if(response.status===401||response.status===403){signOut();throw new Error("Housekeeping access expired.");}
+        if(!response.ok){
+          const data=await response.json().catch(()=>({}));
+          throw new Error(data.message||"Unable to load saved cleaning proof.");
+        }
+        const blob=await response.blob();
+        displayProofBlob(blob,generation);
+      }finally{clearTimeout(timer);if(proofRequest===controller)proofRequest=null;}
+    }catch(error){
+      if(generation!==proofGeneration||!proofDialog.open)return;
+      proofStatus.removeAttribute("aria-busy");
+      proofStatus.textContent=error.name==="AbortError"?"Photo request timed out. Close and try again.":error.message||"Unable to display photo.";
+    }
+  }
+  function savedProofButton(task){
+    const button=document.createElement("button");
+    button.type="button";button.className="hk-action hk-view-proof";
+    button.textContent="View Proof";
+    button.setAttribute("aria-label","View saved proof for "+task.accommodation);
+    button.addEventListener("click",()=>openProofViewer(task));
+    return button;
+  }
   // Disable visible actions while a request is running, avoiding repeated clicks.
   // The server still validates assignment, status and optimistic version.
   let releaseBusy=null;
@@ -112,23 +181,14 @@ document.addEventListener("DOMContentLoaded", () => {
     guidance.className = "hk-proof-help";
     guidance.textContent = "Take a clear photo after cleaning. Camera images are resized automatically when needed.";
     wrap.appendChild(guidance);
-    const img = document.createElement("img");
-    img.className = "hk-proof-preview";
-    img.hidden = true;
-    img.alt = "Selected cleaning photo preview";
-    wrap.appendChild(img);
-    input.addEventListener("change", () => {
-      if (img.dataset.url) {
-        URL.revokeObjectURL(img.dataset.url);
-        previewUrls.delete(img.dataset.url);
-        delete img.dataset.url;
-      }
-      if (input.files?.length) {
-        const url = URL.createObjectURL(input.files[0]);
-        previewUrls.add(url);
-        img.src = url; img.dataset.url = url; img.hidden = false;
-      } else img.hidden = true;
-    });
+    const viewBtn=document.createElement("button");
+    viewBtn.type="button";viewBtn.className="hk-action hk-view-proof";
+    viewBtn.textContent="View Selected Photo";viewBtn.disabled=true;
+    viewBtn.setAttribute("aria-label","View selected cleaning photo for "+task.accommodation);
+    input.addEventListener("change",()=>{viewBtn.disabled=!input.files?.length;});
+    viewBtn.addEventListener("click",()=>{if(!busy&&input.files?.length)openProofViewer(task,input.files[0]);});
+    wrap.appendChild(viewBtn);
+    if(task.has_proof)wrap.appendChild(savedProofButton(task));
     const note = document.createElement("span");
     note.className = task.has_proof ? "hk-proof-submitted" : "hk-proof-help";
     note.textContent = task.has_proof ? "✓ Photo uploaded. You can replace it before Mark Cleaned."
@@ -170,8 +230,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // The available button depends on task status: Start, then Mark Cleaned.
   // Only the Manager may perform the later Verify Ready action.
   function draw(tasks) {
-    for (const url of previewUrls) URL.revokeObjectURL(url);
-    previewUrls.clear();
+    if(proofDialog.open)proofDialog.close();
+    releaseProofViewer();
     tbody.replaceChildren();
     if (!tasks.length) {
       const tr = document.createElement("tr");
@@ -241,6 +301,7 @@ document.addEventListener("DOMContentLoaded", () => {
       } else {
         action.textContent = task.status === "cleaned" ?
           "Photo submitted — awaiting Manager review" : "Manager verified";
+        if(task.has_proof && !proofSetupRequired && ["cleaned","verified_ready"].includes(task.status))action.appendChild(savedProofButton(task));
       }
       tbody.appendChild(tr);
     }
