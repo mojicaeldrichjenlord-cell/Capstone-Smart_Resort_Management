@@ -97,6 +97,7 @@ jobs:
             tests/customer-loading-ui134d.test.js \
             tests/admin-loading-ui134e.test.js \
             tests/frontdesk-loading-ui134f.test.js \
+            tests/manager-loading-ui134g.test.js \
             tests/customer-payment-minimal-ui.test.js \
             > "$RUNNER_TEMP/ai-regression.log" 2>&1
           status=$?

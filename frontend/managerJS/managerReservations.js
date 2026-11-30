@@ -79,6 +79,7 @@ document.addEventListener("DOMContentLoaded", () => {
   async function loadReservations() {
     if (busy) return;
     busy = true;
+    const release=window.ArvicManagerLoading.begin("reservations",{button:form?.querySelector('button[type="submit"]'),status,controls:[search,filter],region:tbody,label:"Refreshing Reservations..."});
     if (status) status.textContent = "Loading Manager reservations…";
     try {
       const params = new URLSearchParams({
@@ -142,7 +143,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (error) {
       if (status) status.textContent = error.message || "Unable to load reservations.";
     } finally {
-      busy = false;
+      busy = false;release();
     }
   }
 
@@ -161,6 +162,7 @@ document.addEventListener("DOMContentLoaded", () => {
       action: async () => {
         if (busy) throw new Error("Reservations are refreshing. Review the current status before retrying.");
         busy = true;
+        const release=window.ArvicManagerLoading.begin("review",{status,controls:Array.from(form?.elements||[]),region:tbody});
         let reviewFeedback = "";
         if (status) status.textContent = "Submitting " + nextStatus + " status…";
         try {
@@ -174,7 +176,7 @@ document.addEventListener("DOMContentLoaded", () => {
           reviewFeedback = error.message || "Unable to update reservation.";
           throw error;
         } finally {
-          busy = false;
+          busy = false;release();
           await loadReservations();
           // Keep the review outcome visible even after the list refresh.
           if (status && reviewFeedback) {

@@ -146,6 +146,7 @@ document.addEventListener("DOMContentLoaded", () => {
   async function refreshInventory() {
     if (loading || saving) return;
     loading = true;
+    const release=window.ArvicManagerLoading.begin("inventory",{button:filters?.querySelector('button[type="submit"]'),status:message,controls:[search,category,statusFilter],region:tbody,label:"Refreshing Inventory..."});
     message.textContent = "Loading accommodations…";
     try {
       const result = await request("accommodations");
@@ -155,7 +156,7 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (error) {
       message.textContent = error.message;
     } finally {
-      loading = false;
+      loading = false;release();
     }
   }
   filters?.addEventListener("submit", event => {
@@ -166,8 +167,10 @@ document.addEventListener("DOMContentLoaded", () => {
   category?.addEventListener("change", render);
   statusFilter?.addEventListener("change", render);
   document.getElementById("cancelInventoryEdit")?.addEventListener("click", () => {
+    if(saving)return;
     dialog.close(); editing = null;
   });
+  dialog?.addEventListener("cancel",event=>{if(saving)event.preventDefault();});
   dialog?.addEventListener("close", () => {
     if (!saving) editing = null;
   });
@@ -189,7 +192,7 @@ document.addEventListener("DOMContentLoaded", () => {
       action: async () => {
         if (saving || editing !== target) throw new Error("The accommodation selection changed. Review it before retrying.");
         saving = true;
-        saveButton.disabled = true;
+        const release=window.ArvicManagerLoading.begin("inventory-save",{button:saveButton,status:message,controls:[...Array.from(form.elements),...Array.from(filters.elements)],region:tbody,label:"Saving Changes..."});
         let completionMessage = "";
         try {
           await request("accommodations/" + target.id + "/operations", {
@@ -205,7 +208,7 @@ document.addEventListener("DOMContentLoaded", () => {
           throw error;
         } finally {
           saving = false;
-          saveButton.disabled = false;
+          release();
           editing = null;
           await refreshInventory();
           if (completionMessage) message.textContent = completionMessage + " " + message.textContent;
