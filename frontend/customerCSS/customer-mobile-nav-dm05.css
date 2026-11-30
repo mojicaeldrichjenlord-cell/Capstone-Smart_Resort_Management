@@ -74,13 +74,6 @@
   body.customer-manager-tone > header.navbar #mobileNav > a:hover {
     background: #2c4056 !important;
   }
-  /* A subtle separator keeps Logout clearly distinct from the theme. */
-  body.customer-manager-tone > header.navbar #mobileNav > #logoutBtn {
-    margin-top: 4px !important;
-    border-top: 1px solid rgba(148, 163, 184, .22) !important;
-    border-radius: 0 0 10px 10px !important;
-  }
-
   /* One full-width Theme row; the actual switch stays a compact 64x34 track
      aligned right. A pseudo-label avoids rewriting shared page markup/JS. */
   body.customer-manager-tone > header.navbar #mobileNav > button#customerThemeToggle {

@@ -55,7 +55,7 @@ test("UI-31 keeps one password form, same field IDs, validation and authenticate
 });
 
 test("UI-31 profile-specific CSS loads last, stays calm and remains mobile readable", () => {
-  assert.ok(html.indexOf("profile.css?v=20261124-ui72") >
+  assert.ok(html.indexOf("profile.css?v=20261130-ui141") >
             html.indexOf("customer-manager-tone.css?v=20261119-ui22"));
   assert.match(html, /customerJS\/profile\.js\?v=20261124-ui72/);
   assert.match(css, /body\.customer-manager-tone\.customer-profile-page/);
@@ -179,4 +179,15 @@ test("UI-72 open, close, clear typed credentials and reset password visibility w
   vm.runInContext("setPasswordFormOpen(false)",context);
   assert.equal(form.hidden,true);
   assert.equal(form.resetCount,2);
+});
+
+test("UI-141 Account Session is the last Profile section with one real logout control", () => {
+  const main=html.match(/<main class="profile-wrapper">[\s\S]*?<\/main>/)[0];
+  assert.match(main,/<section class="profile-card profile-session-card" aria-labelledby="profileSessionTitle">/);
+  assert.match(main,/<button type="button" class="profile-logout-btn" id="logoutBtn">Log Out<\/button>/);
+  assert.ok(main.indexOf("profileSessionTitle")>main.indexOf("</form>"));
+  assert.match(main,/<\/section>\s*<\/main>$/);
+  assert.equal((html.match(/id="logoutBtn"/g)||[]).length,1);
+  assert.match(html,/sharedJS\/logout-confirm\.js/);
+  assert.match(css,/data-customer-theme="dark"[^\n]*\.profile-logout-btn/);
 });

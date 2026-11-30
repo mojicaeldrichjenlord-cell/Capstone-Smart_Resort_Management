@@ -11,20 +11,21 @@ const nav=read("frontend/sharedCSS/customer-navbar.css");
 const scroll=read("frontend/sharedJS/customer-scroll-nav.js");
 const theme=read("frontend/sharedJS/customer-theme-toggle.js");
 const pages=["index.html","rooms.html","booking.html","booking-payment.html",
- "booking-receipt.html","my-bookings.html","profile.html","resort-map.html"];
+ "booking-receipt.html","my-bookings.html","profile.html","resort-map.html","accommodation-details.html"];
 
 test("DM-05 scoped mobile stylesheet is last across 8 authenticated Customer pages",()=>{
   for(const page of pages){
     const s=read("frontend/customerHTML/"+page);
     const head=s.slice(0,s.indexOf("</head>"));
-    const ref="customer-mobile-nav-dm05.css?v=20261121-dm05";
+    const ref="customer-mobile-nav-dm05.css?v=20261130-ui141";
     assert.equal(s.split(ref).length-1,1,page+" should load exactly once");
     assert.ok(head.includes(ref),page+" mobile CSS must load in head");
     assert.ok(head.indexOf("customer-comfort-polish-dm04.css")<head.indexOf(ref),page+" mobile CSS should override earlier theme");
     assert.ok(head.indexOf(ref)<head.indexOf("customer-ai-dark-polish-dm06.css"),page+" mobile stylesheet before DM-06 contrast polish");
     assert.match(s,/id="menuToggle"/);
     assert.match(s,/id="mobileNav"/);
-    assert.match(s,/id="logoutBtn"/);
+    const navbar=s.match(/<nav id="mobileNav">[\s\S]*?<\/nav>/)[0];
+    assert.doesNotMatch(navbar,/logoutBtn|mobileLogoutBtn|>Logout</i);
     assert.doesNotMatch(s,/class="mobile-theme-row"/,page+" no extra duplicate theme button");
   }
   for(const file of [
@@ -59,7 +60,7 @@ test("DM-05 Theme row is accessible, compact and includes working 64px slider",(
   assert.match(css,/right:\s*44px/);
   assert.match(css,/right:\s*14px/);
   assert.match(css,/prefers-reduced-motion:\s*reduce/);
-  assert.match(theme,/nav\.insertBefore\(button, logout\)/);
+  assert.match(theme,/nav\.appendChild\(button\)/);
   assert.match(theme,/setAttribute\("aria-pressed"/);
   assert.match(theme,/button\.type = "button"/);
 });

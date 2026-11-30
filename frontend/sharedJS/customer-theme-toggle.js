@@ -43,8 +43,7 @@
 
   function initButton() {
     const nav = document.querySelector("body.customer-manager-tone > header.navbar nav#mobileNav");
-    const logout = nav?.querySelector("#logoutBtn");
-    if (!nav || !logout || document.getElementById("customerThemeToggle")) return;
+    if (!nav || document.getElementById("customerThemeToggle")) return;
 
     const button = document.createElement("button");
     button.id = "customerThemeToggle";
@@ -61,7 +60,7 @@
     label.className = "customer-theme-label";
     button.appendChild(label);
 
-    nav.insertBefore(button, logout); // Profile → Theme → Logout.
+    nav.appendChild(button); // Profile → Theme. Logout lives in Profile.
     button.addEventListener("click", () => {
       const next = root.getAttribute("data-customer-theme") === "dark" ? "light" : "dark";
       setTheme(next, true);

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
   <!-- DM-02: Restore Customer theme before first paint; navbar switch initializes after DOM load. -->
-  <script src="../sharedJS/customer-theme-toggle.js?v=20261121-dm04"></script>
+  <script src="../sharedJS/customer-theme-toggle.js?v=20261130-ui141"></script>
 
     <!-- ======================================================
        RESPONSIVE VIEWPORT
@@ -29,7 +29,7 @@
     <!-- Stage UI-22: visual-only muted Customer theme, loaded last. -->
   <link rel="stylesheet" href="../customerCSS/customer-manager-tone.css?v=20261119-ui22" />
     <!-- UI-31: Profile-specific final layer overrides shared hero/card styling only here. -->
-    <link rel="stylesheet" href="../customerCSS/profile.css?v=20261124-ui72" />
+    <link rel="stylesheet" href="../customerCSS/profile.css?v=20261130-ui141" />
   <link rel="stylesheet" href="../sharedCSS/ai-chat-airy.css?v=20261127-qa124-release" />
     <link rel="stylesheet" href="../sharedCSS/ai-concierge-guide-ui48.css?v=20261127-qa124-release" />
   <!-- DM-01: Customer-only theme palette. Default is the existing Light Mode. -->
@@ -40,7 +40,7 @@
   <!-- DM-04: Soft Dark polish, background icon removal and My Bookings fixes. -->
   <link rel="stylesheet" href="../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04" />
   <!-- DM-05: Compact signed-in Customer mobile menu, touch-friendly Theme row. -->
-  <link rel="stylesheet" href="../customerCSS/customer-mobile-nav-dm05.css?v=20261121-dm05" />
+  <link rel="stylesheet" href="../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141" />
   <!-- DM-06: Last dark-only AI concierge palette; keep Light Mode untouched. -->
   <link rel="stylesheet" href="../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06" />
   <!-- DM-07: one compact, unified Customer AI concierge skin (must load last). -->
@@ -64,7 +64,6 @@
         <a href="resort-map.html">Resort Map</a>
         <a href="my-bookings.html">My Bookings</a>
         <a href="profile.html" class="active-nav">Profile</a>
-        <a href="#" id="logoutBtn">Logout</a>
       </nav>
     </header>
 
@@ -191,6 +190,15 @@
             </button>
           </div>
         </form>
+      </section>
+      <section class="profile-card profile-session-card" aria-labelledby="profileSessionTitle">
+        <div class="profile-card-heading profile-session-heading">
+          <div>
+            <h2 id="profileSessionTitle">Account Session</h2>
+            <p>Log out of your account on this browser, including other tabs.</p>
+          </div>
+          <button type="button" class="profile-logout-btn" id="logoutBtn">Log Out</button>
+        </div>
       </section>
     </main>
 
