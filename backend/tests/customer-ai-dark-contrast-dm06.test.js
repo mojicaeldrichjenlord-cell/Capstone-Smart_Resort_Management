@@ -23,7 +23,18 @@ test("DM-06 Customer AI Dark CSS follows the base dark and mobile layers", () =>
    assert.ok(dm6 >= 0,name);
    const following = styles.slice(dm6);
    assert.equal(following[0],"customer-ai-dark-polish-dm06.css");
-   for(const extra of following.slice(1)) assert.ok(["ai-concierge-dm07.css","catalog-ui95.css"].includes(extra), name+" unexpected overriding stylesheet "+extra);
+   const expected = {
+     "index.html":["ai-concierge-dm07.css"],
+     "rooms.html":["ai-concierge-dm07.css","catalog-ui95.css"],
+     "booking.html":["ai-concierge-dm07.css","reservation-preview.css"],
+     "booking-payment.html":[],
+     "booking-receipt.html":[],
+     "my-bookings.html":["ai-concierge-dm07.css"],
+     "profile.html":["ai-concierge-dm07.css"],
+     "resort-map.html":["ai-concierge-dm07.css"],
+     "accommodation-details.html":["ai-concierge-dm07.css","catalog-ui95.css"],
+   };
+   assert.deepEqual(following.slice(1), expected[name], name+" dark layer order changed");
    assert.ok(head.indexOf("customer-mobile-nav-dm05.css") < head.indexOf(link), name);
  }
  for(const path of [

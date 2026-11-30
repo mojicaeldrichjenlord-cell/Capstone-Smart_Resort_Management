@@ -60,7 +60,7 @@ test("UI-37 public accommodations can be discussed but booking links require log
   assert.ok(helperStart>=0 && helperEnd>helperStart && bookingStart>=0 && bookingEnd>bookingStart);
   const window={location:{href:""}};
   const localStorage={getItem(){throw Error("Public flow must not inspect stored customer identity");}};
-  const api = vm.runInNewContext(chat.slice(helperStart,helperEnd)+chat.slice(bookingStart,bookingEnd)+"\\n({aiBookingUrl,createBookingFromPreview})",{AI_IS_PUBLIC_LANDING:true,URLSearchParams,window,localStorage});
+  const api = vm.runInNewContext(chat.slice(helperStart,helperEnd)+chat.slice(bookingStart,bookingEnd)+";({aiBookingUrl,createBookingFromPreview})",{AI_IS_PUBLIC_LANDING:true,URLSearchParams,window,localStorage});
   api.createBookingFromPreview({room_id:97,booking_selection:{slot_type:"night",guests:4}},{});
   const dest=new URL(window.location.href,"https://example.test/customerHTML/landing.html");
   assert.equal(dest.pathname,"/authHTML/login.html");
