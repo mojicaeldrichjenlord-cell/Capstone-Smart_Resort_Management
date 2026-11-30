@@ -19,7 +19,7 @@
     ======================================================= -->
     <link rel="stylesheet" href="../sharedCSS/global.css" />
     <link rel="stylesheet" href="../css/style.css" />
-    <link rel="stylesheet" href="../adminCSS/admin-map-editor.css" />
+    <link rel="stylesheet" href="../adminCSS/admin-map-editor.css?v=20261130-ui144" />
     <!-- Resort favicon and accessible Admin mobile navigation. -->
   <link rel="stylesheet" href="../adminCSS/admin-mobile-nav.css" />
   <link rel="icon" type="image/png" href="../images/arvic-logo.png" />
@@ -70,6 +70,20 @@
            LEFT SIDE: MAP CANVAS
         ======================================================= -->
         <div class="editor-card">
+          <section class="map-image-settings" aria-labelledby="mapImageSettingsTitle">
+            <h2 id="mapImageSettingsTitle">Resort Map Image</h2>
+            <p id="mapLayoutStatus" role="status" aria-live="polite">Loading current map layout...</p>
+            <label for="mapImageFile">Choose a new map (JPG, PNG or WebP, up to 3 MB)</label>
+            <input type="file" id="mapImageFile" accept="image/jpeg,image/png,image/webp" disabled />
+            <img id="mapImagePreview" alt="New map preview before publishing" hidden />
+            <p id="mapPreviewDetails" aria-live="polite"></p>
+            <div class="editor-toolbar map-image-actions">
+              <button type="button" class="editor-btn primary" id="publishMapImageBtn" disabled>Publish New Map</button>
+              <button type="button" class="editor-btn light" id="discardMapImageBtn" disabled>Discard Preview</button>
+              <button type="button" class="editor-btn light" id="restoreMapImageBtn" disabled>Restore Previous Map</button>
+            </div>
+            <p class="field-help">Existing markers keep their percentage positions and accommodation links. Review and reposition them after replacing the image if the layout has changed. Restore changes the image only, not marker edits.</p>
+          </section>
           <div class="editor-toolbar">
             <button type="button" class="editor-btn primary" id="addMarkerBtn">
               + Add Marker
@@ -102,7 +116,7 @@
               id="resortMapImage"
               src="../images/resort-map-layout.jpg"
               alt="Arvic Seaside Map Layout"
-              onerror="this.src='../images/no-image.jpg'"
+              
             />
 
               <div id="mapMarkersLayer"></div>
@@ -210,7 +224,9 @@
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../js/active-nav.js"></script>
     <script src="../sharedJS/action-confirm.js?v=20261130-ui140b1"></script>
-    <script src="../adminJS/admin-map-editor.js?v=20261130-ui140b1"></script>
+    <script src="../sharedJS/resort-map-layout-ui144.js?v=20261130-ui144"></script>
+    <script src="../adminJS/admin-map-editor.js?v=20261130-ui144"></script>
+    <script src="../adminJS/admin-map-layout-ui144.js?v=20261130-ui144"></script>
     <script src="../adminJS/admin-mobile-nav.js"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>

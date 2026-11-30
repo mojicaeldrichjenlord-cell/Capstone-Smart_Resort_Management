@@ -331,3 +331,17 @@
     display: block;
   }
 }
+
+/* UI-144 image replacement is separate from marker geometry. */
+.map-image-settings {border:1px solid #cbd5e1;border-radius:14px;padding:14px;margin-bottom:14px;background:#f8fafc;color:#172b3c;}
+.map-image-settings h2 {margin:0 0 7px;font-size:1.1rem;}
+.map-image-settings label {display:block;font-size:.85rem;font-weight:700;margin:8px 0;}
+.map-image-settings input[type=file] {max-width:100%;min-height:44px;font:inherit;}
+.map-image-settings #mapImagePreview {display:block;width:auto;max-width:100%;max-height:300px;object-fit:contain;border-radius:9px;margin-top:10px;}
+.map-image-settings #mapImagePreview[hidden],#mapMarkersLayer[hidden] {display:none!important;}
+.map-image-settings p {font-size:.85rem;line-height:1.5;overflow-wrap:anywhere;margin:7px 0;}
+.map-image-actions {gap:8px;margin:8px 0;}
+.map-image-actions button:disabled {opacity:.55;cursor:not-allowed;}
+:is(html[data-admin-theme="dark"],html[data-theme="dark"],body.dark,body.dark-mode) .map-image-settings {background:#24364a;color:#f1f5f9;border-color:#526779;}
+:is(html[data-admin-theme="dark"],html[data-theme="dark"],body.dark,body.dark-mode) .map-image-settings .field-help {color:#c5d2df;}
+@media(max-width:700px){.map-image-actions button {min-height:44px;flex:1 1 100%;}}

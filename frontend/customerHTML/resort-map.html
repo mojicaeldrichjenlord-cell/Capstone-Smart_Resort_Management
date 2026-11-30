@@ -113,14 +113,16 @@
       <div class="map-card">
         <div class="map-image-wrap" id="mapImageWrap">
           <img
+            id="customerResortMapImage"
             src="../images/resort-map-layout.jpg"
             alt="Arvic Seaside layout map"
-            onerror="this.src='../images/no-image.jpg'"
+            
           />
 
           <div id="mapMarkers"></div>
         </div>
 
+        <p id="customerMapLayoutStatus" class="map-note" role="status" aria-live="polite">Loading current resort map...</p>
         <div class="map-note">
           This map is for visual guidance only. Use the filters above or the
           previous/next buttons to browse accommodations faster.
@@ -209,7 +211,8 @@
   ======================================================= -->
   <script src="../sharedJS/toast.js"></script>
   <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
-  <script src="../customerJS/resort-map.js"></script>
+  <script src="../sharedJS/resort-map-layout-ui144.js?v=20261130-ui144"></script>
+  <script src="../customerJS/resort-map.js?v=20261130-ui144"></script>
     <!-- Mount existing Customer AI behavior with shared visual styling. -->
     <script src="../js/ai-chat-widget.js?v=20261116-chatv2"></script>
     <script src="../js/ai-chat.js?v=20261130-ui143e"></script>

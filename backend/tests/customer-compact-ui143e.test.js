@@ -379,6 +379,8 @@ const baseline={
   },
   "resort-map": {
     "ids": [
+      "customerMapLayoutStatus",
+      "customerResortMapImage",
       "infoCapacity",
       "infoCategory",
       "infoDayPrice",
@@ -403,7 +405,8 @@ const baseline={
       "../sharedJS/customer-theme-toggle.js?v=20261130-ui141",
       "../sharedJS/toast.js",
       "../sharedJS/api-config.js?v=20261126-auth101",
-      "../customerJS/resort-map.js",
+      "../sharedJS/resort-map-layout-ui144.js?v=20261130-ui144",
+      "../customerJS/resort-map.js?v=20261130-ui144",
       "../js/ai-chat-widget.js?v=20261116-chatv2",
       "../js/ai-chat.js?v=20261130-ui143e",
       "../js/ai-voice.js?v=20261127-qa127-release",

@@ -92,6 +92,7 @@ jobs:
             tests/frontdesk-compact-ui143c.test.js \
             tests/operations-compact-ui143d.test.js \
             tests/customer-compact-ui143e.test.js \
+            tests/resort-map-layout-ui144.test.js \
             tests/customer-payment-minimal-ui.test.js \
             > "$RUNNER_TEMP/ai-regression.log" 2>&1
           status=$?

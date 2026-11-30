@@ -1,0 +1,85 @@
+/* Admin-only map image workflow; markers are managed by the existing editor. */
+(() => {
+ "use strict";
+ document.addEventListener("DOMContentLoaded",()=>{
+  if(!window.ArvicAccountSession?.tabInfo()?.identity?.startsWith("admin:"))return;
+  const $=id=>document.getElementById(id);
+  const input=$("mapImageFile"),preview=$("mapImagePreview"),details=$("mapPreviewDetails"),
+    publish=$("publishMapImageBtn"),discard=$("discardMapImageBtn"),restore=$("restoreMapImageBtn"),status=$("mapLayoutStatus");
+  const map=$("resortMapImage"),layer=$("mapMarkersLayer");
+  const editor=$("mapEditorWrap");
+  let state=null,selected=null,busy=false,sequence=0;
+  const markerButtons=["addMarkerBtn","saveLayoutBtn","loadDefaultBtn","clearMarkersBtn","updateMarkerBtn","deleteMarkerBtn"];
+  function lockMarkers(lock){
+   editor.inert=lock;
+   editor.setAttribute("aria-busy",String(lock));
+   layer.hidden=lock;
+   for(const id of markerButtons){const el=$(id);if(el)el.disabled=lock;}
+  }
+  function controls(){
+   input.disabled=busy||!state?.ready;
+   publish.disabled=busy||!state?.ready||!selected;
+   discard.disabled=busy||!selected;
+   restore.disabled=busy||!state?.ready||!state.canRestore;
+  }
+  function clear(){
+   sequence++;
+   if(selected)URL.revokeObjectURL(selected.url);
+   selected=null;preview.hidden=true;preview.removeAttribute("src");
+   input.value="";details.textContent="";controls();
+  }
+  async function reload(){
+   state=null;lockMarkers(true);controls();
+   try{
+    state=await window.ArvicMapLayout.load(map);
+    status.textContent=state.ready?(state.custom?"Published custom map":"Original resort map")+" — version "+state.version+".":"Original map. Uploads are unavailable until the map storage migration is applied.";
+    lockMarkers(false);
+   }catch(e){status.textContent=e.message+" Refresh the page before editing markers.";state=null;}
+   finally{controls();}
+  }
+  input.addEventListener("change",async()=>{
+   const file=input.files[0];clear();const generation=sequence;
+   if(!file)return;
+   busy=true;controls();details.textContent="Checking image...";
+   try{
+    const info=await window.ArvicMapLayout.inspectFile(file);
+    if(generation!==sequence){URL.revokeObjectURL(info.url);return;}
+    selected={...info,file};preview.src=info.url;preview.hidden=false;
+    details.textContent=info.width+" × "+info.height+" pixels — preview only. Not published.";
+   }catch(e){details.textContent=e.message;}
+   finally{busy=false;controls();}
+  });
+  discard.addEventListener("click",clear);
+  async function change(rollback){
+   if(busy||!state?.ready||rollback&&!state.canRestore||!rollback&&!selected)return;
+   const version=state.version,file=selected?.file;
+   busy=true;controls();
+   try{
+    await window.ArvicConfirm.run({
+     title:rollback?"Restore previous resort map?":"Publish new resort map?",
+     message:"This changes the image customers see when opening or refreshing the resort map. Existing marker positions and accommodation links are preserved. Inspect them afterward; a different layout may require repositioning. "+(rollback?"The previous image is consumed by this restore.":"The current image becomes the one available restore point."),
+     confirmLabel:rollback?"Restore Map":"Publish Map",
+     action:async()=>{
+      const options={method:"POST",headers:{...adminMapHeaders(false),"X-Map-Version":String(version)},signal:AbortSignal.timeout(30000)};
+      if(!rollback){const body=new FormData();body.append("image",file);options.body=body;}
+      try{
+       const response=await fetch(API_BASE+"/map-markers/layout"+(rollback?"/restore":""),options);
+       const data=await response.json();
+       if(!response.ok)throw new Error(data.message||"Map update failed.");
+       clear();await reload();
+       if(!state)throw new Error("Update was accepted, but the new image could not be displayed. Refresh to verify.");
+       status.textContent+=" Review and reposition markers if needed, then Save Layout.";
+      }catch(e){
+       // Never retry an ambiguous write. Refresh metadata before another action.
+       clear();await reload();throw e;
+      }
+     }
+    });
+   }finally{busy=false;controls();}
+  }
+  publish.addEventListener("click",()=>change(false));
+  restore.addEventListener("click",()=>change(true));
+  window.addEventListener("pagehide",()=>{if(selected)URL.revokeObjectURL(selected.url);});
+  reload();
+ });
+})();

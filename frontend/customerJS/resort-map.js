@@ -133,6 +133,16 @@ function setupMapControls() {
 
 async function loadCustomerMap() {
   try {
+    const layoutStatus=document.getElementById("customerMapLayoutStatus");
+    try {
+      const state=await window.ArvicMapLayout.load(document.getElementById("customerResortMapImage"));
+      layoutStatus.textContent=state.custom?"Current published resort map.":"Original resort map.";
+    } catch(error) {
+      layoutStatus.textContent="Current map could not be loaded. Refresh to try again; markers are hidden until the map is verified.";
+      mapMarkers=[];
+      renderFallbackMessage();
+      return;
+    }
     const markerResponse = await fetch(`${API_BASE}/map-markers`);
     const markerData = await markerResponse.json();
 
