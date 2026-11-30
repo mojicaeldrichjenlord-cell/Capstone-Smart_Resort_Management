@@ -1181,7 +1181,7 @@ function getAiCustomerPageUrl(page, accommodationId) {
 
 function aiBookingUrl(id, selection={}) {
   const roomId=Number(id);
-  if(!Number.isSafeInteger(roomId)||roomId<=0)return "rooms.html";
+  if(!Number.isSafeInteger(roomId)||roomId<=0)return AI_IS_PUBLIC_LANDING ? "../authHTML/login.html" : "rooms.html";
   const query=new URLSearchParams({room_id:String(roomId)});
   const slot=selection?.slot_type;
   if(/^\d{4}-\d{2}-\d{2}$/.test(String(selection?.check_in||"")))query.set("check_in",selection.check_in);
@@ -1371,7 +1371,7 @@ function getOfflineFallbackReply(message, storedContext = {}, pageContext = {}) 
 // Keep this tiny offline mirror aligned with backend/resortInquiryKnowledge.js.
 // Source of truth for parking: client-confirmed November 19, 2026;
 // no-animals policy: client-confirmed November 22, 2026.
-// Outside food/drinks allowed (corkage fee unknown), free Wi-Fi in Rooms only,
+// Outside food/drinks allowed with no corkage fee, free Wi-Fi in Rooms only,
  // pool always open with no swimwear restrictions. Pool fees still unverified.
 function getOfflineVerifiedResortReply(message, language, context) {
   const t = String(message || "").normalize("NFKC").toLowerCase().trim();

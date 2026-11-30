@@ -18,7 +18,10 @@ test("DM-06 Customer AI Dark CSS follows the base dark and mobile layers", () =>
    const link = "customer-ai-dark-polish-dm06.css?v=20261121-dm06";
    assert.equal(html.split(link).length-1, 1, name);
    assert.ok(head.includes(link), name);
-   const following = [...head.slice(head.indexOf(link)).matchAll(/href="[^"]*\/([^/"]+\.css)\?[^"]+"/g)].map(m=>m[1]);
+   const styles = [...head.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)].map(m=>m[1].split("?")[0].split("/").pop());
+   const dm6 = styles.indexOf("customer-ai-dark-polish-dm06.css");
+   assert.ok(dm6 >= 0,name);
+   const following = styles.slice(dm6);
    assert.equal(following[0],"customer-ai-dark-polish-dm06.css");
    for(const extra of following.slice(1)) assert.ok(["ai-concierge-dm07.css","catalog-ui95.css"].includes(extra), name+" unexpected overriding stylesheet "+extra);
    assert.ok(head.indexOf("customer-mobile-nav-dm05.css") < head.indexOf(link), name);
