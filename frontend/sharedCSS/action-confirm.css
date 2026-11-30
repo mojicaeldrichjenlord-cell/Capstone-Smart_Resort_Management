@@ -29,3 +29,9 @@ html[data-customer-theme="dark"] .action-confirm-error { color:#fecaca !importan
 :is(html[data-theme="dark"],html[data-admin-theme="dark"],html.dark,body.dark,body.dark-mode,body[data-theme="dark"]) .action-confirm-dialog { background:#233547; color:#f1f5f9; border-color:#526779; }
 :is(html[data-theme="dark"],html[data-admin-theme="dark"],html.dark,body.dark,body.dark-mode,body[data-theme="dark"]) .action-confirm-keep { background:#35485b; color:#f1f5f9; border-color:#526779; }
 :is(html[data-theme="dark"],html[data-admin-theme="dark"],html.dark,body.dark,body.dark-mode,body[data-theme="dark"]) .action-confirm-error { color:#fecaca !important; }
+
+/* Keep multi-line financial warnings readable. */
+.action-confirm-dialog #arvic-confirm-message { white-space:pre-line; }
+html[data-frontdesk-theme="dark"] .action-confirm-dialog { background:#233547; color:#f1f5f9; border-color:#526779; }
+html[data-frontdesk-theme="dark"] .action-confirm-keep { background:#35485b; color:#f1f5f9; border-color:#526779; }
+html[data-frontdesk-theme="dark"] .action-confirm-error { color:#fecaca !important; }

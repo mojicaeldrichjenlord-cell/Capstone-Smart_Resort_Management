@@ -20,10 +20,11 @@ const body = source.slice(start, end);
 async function runScenario(approved) {
   const calls = [];
   const ctx = {
-    confirm(message) {
+    window: { ArvicConfirm: { async run({message, action}) {
       calls.push({ type: "confirm", message });
+      if (approved) await action();
       return approved;
-    },
+    } } },
     API_BASE: "/api",
     adminInventoryHeaders() { return { Authorization: "test-only" }; },
     fetch: async (url, options) => {

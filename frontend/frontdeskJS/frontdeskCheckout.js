@@ -568,89 +568,87 @@
       return;
     }
 
-    const confirmed = confirm(
-      `Complete checkout for reservation ${
-        activeReservationCode || `#${activeReservationId}`
-      }?\n\n` +
-        "This will mark the reservation Completed and remove the guest from Already Inside. No payment will be collected by this action.",
-    );
+    await window.ArvicConfirm.run({
+      title: "Complete guest checkout?",
+      message: `Reservation ${activeReservationCode || `#${activeReservationId}`}: This will mark the reservation Completed and remove the guest from Already Inside. No payment will be collected by this action.`,
+      confirmLabel: "Complete Checkout",
+      danger: true,
+      action: async () => {
+        const button = document.getElementById("completeFinalCheckoutBtn");
+        isCompleting = true;
 
-    if (!confirmed) {
-      return;
-    }
-
-    const button = document.getElementById("completeFinalCheckoutBtn");
-    isCompleting = true;
-
-    try {
-      const frontDeskToken = sessionStorage.getItem("frontDeskToken");
-      if (!frontDeskToken) {
-        throw new Error("Front Desk session is missing. Please log in again.");
-      }
-
-      if (button) {
-        button.disabled = true;
-        button.textContent = "Completing Checkout...";
-      }
-
-      const response = await fetch(
-        `${API_BASE}/admin/bookings/${activeReservationId}/checkout`,
-        {
-          method: "PUT",
-          headers: {
-            Accept: "application/json",
-            Authorization: `Bearer ${frontDeskToken}`,
-          },
-        },
-      );
-
-      const data = await readJsonSafely(response);
-
-      if (!response.ok) {
-        renderSummary(data);
-        throw new Error(data.message || "Checkout is still blocked.");
-      }
-
-      const completedReservationId = activeReservationId;
-      const completedReservationCode = activeReservationCode;
-      const successMessage =
-        data.message || "Checkout completed successfully.";
-
-      notify(successMessage, "success");
-
-      /*
-        Keep the checkout modal open after successful checkout so Front Desk
-        can immediately open the final thermal receipt. The guest list still
-        refreshes in the background, so completed guests leave Already Inside.
-      */
-      showCheckoutSuccess(
-        completedReservationId,
-        completedReservationCode,
-        successMessage,
-      );
-
-      if (typeof loadGuestBookings === "function") {
-        await loadGuestBookings();
-
-        const filter = document.getElementById("arrivalFilter");
-        if (filter) {
-          filter.value = "inside";
-
-          if (typeof applyGuestFilters === "function") {
-            applyGuestFilters();
+        try {
+          const frontDeskToken = sessionStorage.getItem("frontDeskToken");
+          if (!frontDeskToken) {
+            throw new Error("Front Desk session is missing. Please log in again.");
           }
+
+          if (button) {
+            button.disabled = true;
+            button.textContent = "Completing Checkout...";
+          }
+
+          const response = await fetch(
+            `${API_BASE}/admin/bookings/${activeReservationId}/checkout`,
+            {
+              method: "PUT",
+              headers: {
+                Accept: "application/json",
+                Authorization: `Bearer ${frontDeskToken}`,
+              },
+            },
+          );
+
+          const data = await readJsonSafely(response);
+
+          if (!response.ok) {
+            renderSummary(data);
+            throw new Error(data.message || "Checkout is still blocked.");
+          }
+
+          const completedReservationId = activeReservationId;
+          const completedReservationCode = activeReservationCode;
+          const successMessage =
+            data.message || "Checkout completed successfully.";
+
+          notify(successMessage, "success");
+
+          /*
+            Keep the checkout modal open after successful checkout so Front Desk
+            can immediately open the final thermal receipt. The guest list still
+            refreshes in the background, so completed guests leave Already Inside.
+          */
+          showCheckoutSuccess(
+            completedReservationId,
+            completedReservationCode,
+            successMessage,
+          );
+
+          if (typeof loadGuestBookings === "function") {
+            await loadGuestBookings();
+
+            const filter = document.getElementById("arrivalFilter");
+            if (filter) {
+              filter.value = "inside";
+
+              if (typeof applyGuestFilters === "function") {
+                applyGuestFilters();
+              }
+            }
+          }
+        } catch (error) {
+          console.error("completeFinalCheckout error:", error);
+          notify(error.message || "Failed to complete checkout.", "error");
+
+          if (activeReservationId) {
+            await loadSummary();
+          }
+          throw error;
+        } finally {
+          isCompleting = false;
         }
       }
-    } catch (error) {
-      console.error("completeFinalCheckout error:", error);
-      notify(error.message || "Failed to complete checkout.", "error");
-
-      if (activeReservationId) {
-        await loadSummary();
-      }
-    } finally {
-      isCompleting = false;
-    }
+    });
   }
 
   function bindEvents() {

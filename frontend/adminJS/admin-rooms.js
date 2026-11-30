@@ -420,39 +420,41 @@ async function createCategory() {
 async function seedDefaults() {
   // Only seed during intentional setup. Existing inventory may already represent
   // real resort accommodations, so never write example rows with one accidental tap.
-  const approved = confirm(
-    "Seed Default Accommodations will add example records if their names are missing. " +
-    "It will not replace your existing accommodations, but it can add sample items " +
-    "to the database. Continue?"
-  );
-  if (!approved) return;
+  await window.ArvicConfirm.run({
+    title: "Seed default accommodations?",
+    message: "This will add example records if their names are missing. It will not replace existing accommodations, but it can add sample items to the database.",
+    confirmLabel: "Seed Defaults",
+    danger: true,
+    action: async () => {
+      try {
+        const response = await fetch(`${API_BASE}/rooms/seed-defaults`, {
+          method: "POST",
+          headers: adminInventoryHeaders(false),
+        });
 
-  try {
-    const response = await fetch(`${API_BASE}/rooms/seed-defaults`, {
-      method: "POST",
-      headers: adminInventoryHeaders(false),
-    });
+        const data = await response.json();
 
-    const data = await response.json();
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to seed default accommodations.");
+        }
 
-    if (!response.ok) {
-      throw new Error(data.message || "Failed to seed default accommodations.");
+        showMessage(
+          data.message || "Default accommodations seeded successfully.",
+          "success"
+        );
+
+        loadRooms();
+      } catch (error) {
+        console.error("seedDefaults error:", error);
+
+        showMessage(
+          error.message || "Failed to seed default accommodations.",
+          "error"
+        );
+        throw error;
+      }
     }
-
-    showMessage(
-      data.message || "Default accommodations seeded successfully.",
-      "success"
-    );
-
-    loadRooms();
-  } catch (error) {
-    console.error("seedDefaults error:", error);
-
-    showMessage(
-      error.message || "Failed to seed default accommodations.",
-      "error"
-    );
-  }
+  });
 }
 
 // ============================================================
@@ -970,30 +972,33 @@ async function editRoom(roomId) {
 // ============================================================
 
 async function deleteRoom(roomId) {
-  const confirmed = confirm(
-    "Are you sure you want to delete this accommodation?\n\nNote: If it already has reservation history, it may only be set to unavailable."
-  );
+  await window.ArvicConfirm.run({
+    title: "Delete this accommodation?",
+    message: "If it already has reservation history, it may only be set to unavailable.",
+    confirmLabel: "Delete Accommodation",
+    danger: true,
+    action: async () => {
+      try {
+        const response = await fetch(`${API_BASE}/rooms/${roomId}`, {
+          method: "DELETE",
+          headers: adminInventoryHeaders(false),
+        });
 
-  if (!confirmed) return;
+        const data = await response.json();
 
-  try {
-    const response = await fetch(`${API_BASE}/rooms/${roomId}`, {
-      method: "DELETE",
-      headers: adminInventoryHeaders(false),
-    });
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to delete accommodation.");
+        }
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "Failed to delete accommodation.");
+        showMessage(data.message || "Accommodation deleted successfully.", "success");
+        loadRooms();
+      } catch (error) {
+        console.error("deleteRoom error:", error);
+        showMessage(error.message || "Failed to delete accommodation.", "error");
+        throw error;
+      }
     }
-
-    showMessage(data.message || "Accommodation deleted successfully.", "success");
-    loadRooms();
-  } catch (error) {
-    console.error("deleteRoom error:", error);
-    showMessage(error.message || "Failed to delete accommodation.", "error");
-  }
+  });
 }
 
 // ============================================================

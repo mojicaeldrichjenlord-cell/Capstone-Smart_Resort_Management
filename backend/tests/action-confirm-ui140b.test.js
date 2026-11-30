@@ -60,3 +60,21 @@ test("UI-140B confirmation executes callback once, locks controls, and does not 
   cancel.events.click();
   assert.equal(await done,false);
 });
+
+test("UI-140B2 active reservation, accommodation, payment and guest actions load shared confirmation", () => {
+  for (const [html,js,count] of [
+    ["adminHTML/admin","adminJS/admin",2],
+    ["adminHTML/admin-rooms","adminJS/admin-rooms",2],
+    ["frontdeskHTML/frontdeskGuests","frontdeskJS/frontdeskGuests",3],
+    ["frontdeskHTML/frontdeskGuests","frontdeskJS/frontdeskCheckout",1],
+    ["frontdeskHTML/frontdeskPayments","frontdeskJS/frontdeskPayments",1]
+  ]) {
+    const page=read(html+".html"),source=read(js+".js");
+    assert.ok(page.indexOf("action-confirm.js") >= 0);
+    assert.ok(page.indexOf("action-confirm.js") < page.indexOf(js+".js"));
+    assert.match(page,/action-confirm\.css/);
+    assert.doesNotMatch(source,/\b(?:window\.)?confirm\s*\(/);
+    assert.equal((source.match(/ArvicConfirm\.run\(/g)||[]).length,count);
+    new vm.Script(source);
+  }
+});

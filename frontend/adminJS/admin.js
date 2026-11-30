@@ -1262,29 +1262,29 @@ async function cancelReservation(
     return;
   }
 
-  const confirmed = confirm(
-    "Cancel this reservation? Existing payment and transaction history will be preserved for audit purposes.",
-  );
+  await window.ArvicConfirm.run({
+    title: "Cancel this reservation?",
+    message: "Existing payment and transaction history will be preserved for audit purposes. Cancellation does not issue a refund.",
+    confirmLabel: "Cancel Reservation",
+    danger: true,
+    action: async () => {
+      await runAdminAction(
+        button,
+        "Cancelling...",
+        async () => {
+          await updateReservationStatusOnly(
+            bookingId,
+            "cancelled",
+          );
 
-  if (!confirmed) {
-    return;
-  }
-
-  await runAdminAction(
-    button,
-    "Cancelling...",
-    async () => {
-      await updateReservationStatusOnly(
-        bookingId,
-        "cancelled",
+          showMessage(
+            "Reservation cancelled. Existing payment history was preserved.",
+            "success",
+          );
+        },
       );
-
-      showMessage(
-        "Reservation cancelled. Existing payment history was preserved.",
-        "success",
-      );
-    },
-  );
+    }
+  });
 }
 
 // QA #017: Only a signed Admin can mark a verified non-arrival as No-Show.
@@ -1296,22 +1296,26 @@ async function markReservationNoShow(bookingId, button) {
     return;
   }
   const code = reservation.reservation_code || `#${bookingId}`;
-  if (!confirm(
-    `Mark reservation ${code} as NO-SHOW? Confirm the guest did NOT arrive and the final scheduled checkout has passed. This is an audited action; existing payments and receipts will be preserved.`
-  )) return;
-
-  await runAdminAction(button, "Marking No-Show...", async () => {
-    const adminToken = sessionStorage.getItem("adminToken");
-    if (!adminToken) throw new Error("Administrator session expired. Please log in again.");
-    const response = await fetch(`${API_BASE}/bookings/${bookingId}/no-show`, {
-      method: "PUT",
-      headers: { Authorization: `Bearer ${adminToken}`, Accept: "application/json" },
-    });
-    const data = await response.json();
-    if (!response.ok || !data.success) {
-      throw new Error(data.message || "Could not mark reservation No-Show.");
+  await window.ArvicConfirm.run({
+    title: "Mark reservation as No-Show?",
+    message: `Reservation ${code}: Confirm the guest did NOT arrive and the final scheduled checkout has passed. This is an audited action; existing payments and receipts will be preserved.`,
+    confirmLabel: "Mark No-Show",
+    danger: true,
+    action: async () => {
+      await runAdminAction(button, "Marking No-Show...", async () => {
+        const adminToken = sessionStorage.getItem("adminToken");
+        if (!adminToken) throw new Error("Administrator session expired. Please log in again.");
+        const response = await fetch(`${API_BASE}/bookings/${bookingId}/no-show`, {
+          method: "PUT",
+          headers: { Authorization: `Bearer ${adminToken}`, Accept: "application/json" },
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || "Could not mark reservation No-Show.");
+        }
+        showMessage("Reservation marked No-Show. Existing payment history was preserved.", "success");
+      });
     }
-    showMessage("Reservation marked No-Show. Existing payment history was preserved.", "success");
   });
 }
 
@@ -1347,6 +1351,7 @@ async function runAdminAction(
         "Failed to process action.",
       "error",
     );
+    throw error;
   } finally {
     if (
       button &&

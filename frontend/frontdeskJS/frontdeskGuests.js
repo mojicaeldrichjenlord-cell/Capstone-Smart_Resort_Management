@@ -1327,107 +1327,100 @@ async function checkInGuest(
         .estimated_entrance_fee,
     );
 
-  const confirmed = confirm(
-    [
-      "Check in this guest and allow entry?",
-      "",
-      `Current remaining accommodation balance: ₱${formatMoney(
-        remainingBalance,
-      )}`,
-      `Estimated entrance fee: ₱${formatMoney(
-        entranceFee,
-      )} (finalized after guest/entrance adjustment)`,
-      "",
-      "Check In / Allow Entry does NOT collect or mark the remaining accommodation balance as paid.",
-      remainingBalance > 0
-        ? "After entry, use Accommodation Balance to collect the remaining accommodation payment."
-        : "Accommodation is already fully paid.",
-      "Entrance fee collection remains separate after Guest Adjustment and Entrance Adjustment.",
-    ].join("\n"),
-  );
+  await window.ArvicConfirm.run({
+    title: "Check in this guest and allow entry?",
+    message: [
+        `Current remaining accommodation balance: ₱${formatMoney(remainingBalance)}`,
+        `Estimated entrance fee: ₱${formatMoney(entranceFee)} (finalized after guest/entrance adjustment)`,
+        "",
+        "Check In / Allow Entry does NOT collect or mark the remaining accommodation balance as paid.",
+        remainingBalance > 0 ? "After entry, use Accommodation Balance to collect the remaining accommodation payment." : "Accommodation is already fully paid.",
+        "Entrance fee collection remains separate after Guest Adjustment and Entrance Adjustment."
+      ].join("\n"),
+    confirmLabel: "Check In / Allow Entry",
+    danger: false,
+    action: async () => {
+      const originalText =
+        button?.textContent ||
+        "Check In / Allow Entry";
 
-  if (!confirmed) {
-    return;
-  }
+      try {
+        if (button) {
+          button.disabled = true;
+          button.textContent =
+            "Checking In...";
+        }
 
-  const originalText =
-    button?.textContent ||
-    "Check In / Allow Entry";
+        const response =
+          await fetch(
+            `${API_BASE}/bookings/${bookingId}/check-in`,
+            {
+              method: "PUT",
+              headers: {
+                "Content-Type":
+                  "application/json",
+                Authorization: `Bearer ${frontDeskToken}`,
+              },
+            },
+          );
 
-  try {
-    if (button) {
-      button.disabled = true;
-      button.textContent =
-        "Checking In...";
+        const data =
+          await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            data.message ||
+              "Failed to check in guest.",
+          );
+        }
+
+        showMessage(
+          remainingBalance > 0
+            ? "Guest checked in successfully. Remaining accommodation balance is still unpaid and can now be collected through Accommodation Balance."
+            : "Guest checked in successfully. The reservation is now inside the resort.",
+          "success",
+        );
+
+        await loadGuestBookings();
+
+        const filter =
+          document.getElementById(
+            "arrivalFilter",
+          );
+
+        if (filter) {
+          filter.value =
+            "inside";
+          applyGuestFilters();
+        }
+      } catch (error) {
+        console.error(
+          "frontdesk checkInGuest error:",
+          error,
+        );
+
+        showMessage(
+          error.message ||
+            "Failed to check in guest.",
+          "error",
+        );
+        throw error;
+      } finally {
+        if (
+          button &&
+          document.body.contains(
+            button,
+          )
+        ) {
+          button.disabled =
+            false;
+
+          button.textContent =
+            originalText;
+        }
+      }
     }
-
-    const response =
-      await fetch(
-        `${API_BASE}/bookings/${bookingId}/check-in`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type":
-              "application/json",
-            Authorization: `Bearer ${frontDeskToken}`,
-          },
-        },
-      );
-
-    const data =
-      await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        data.message ||
-          "Failed to check in guest.",
-      );
-    }
-
-    showMessage(
-      remainingBalance > 0
-        ? "Guest checked in successfully. Remaining accommodation balance is still unpaid and can now be collected through Accommodation Balance."
-        : "Guest checked in successfully. The reservation is now inside the resort.",
-      "success",
-    );
-
-    await loadGuestBookings();
-
-    const filter =
-      document.getElementById(
-        "arrivalFilter",
-      );
-
-    if (filter) {
-      filter.value =
-        "inside";
-      applyGuestFilters();
-    }
-  } catch (error) {
-    console.error(
-      "frontdesk checkInGuest error:",
-      error,
-    );
-
-    showMessage(
-      error.message ||
-        "Failed to check in guest.",
-      "error",
-    );
-  } finally {
-    if (
-      button &&
-      document.body.contains(
-        button,
-      )
-    ) {
-      button.disabled =
-        false;
-
-      button.textContent =
-        originalText;
-    }
-  }
+  });
 }
 
 // ============================================================
@@ -3531,100 +3524,100 @@ async function removeEntranceAdjustment() {
     return;
   }
 
-  const confirmed =
-    confirm(
-      "Remove all Senior Citizen, PWD, and qualified kid entrance adjustments for this reservation?",
-    );
+  await window.ArvicConfirm.run({
+    title: "Remove entrance adjustments?",
+    message: "This removes all Senior Citizen, PWD, and qualified kid entrance adjustments for this reservation.",
+    confirmLabel: "Remove Adjustments",
+    danger: true,
+    action: async () => {
+      const removeBtn =
+        document.getElementById(
+          "removeEntranceAdjustmentBtn",
+        );
 
-  if (!confirmed) {
-    return;
-  }
+      const originalText =
+        removeBtn?.textContent ||
+        "Remove Adjustment";
 
-  const removeBtn =
-    document.getElementById(
-      "removeEntranceAdjustmentBtn",
-    );
+      try {
+        if (removeBtn) {
+          removeBtn.disabled =
+            true;
 
-  const originalText =
-    removeBtn?.textContent ||
-    "Remove Adjustment";
+          removeBtn.textContent =
+            "Removing...";
+        }
 
-  try {
-    if (removeBtn) {
-      removeBtn.disabled =
-        true;
+        const response =
+          await fetch(
+            `${API_BASE}/bookings/${Number(
+              selectedEntranceAdjustmentBookingId,
+            )}/discounts`,
+            {
+              method:
+                "DELETE",
+              headers: {
+                Authorization: requireFrontDeskFinancialAuthorization(),
+                Accept:
+                  "application/json",
+              },
+            },
+          );
 
-      removeBtn.textContent =
-        "Removing...";
+        const data =
+          await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            data.message ||
+              "Failed to remove entrance adjustment.",
+          );
+        }
+
+        showMessage(
+          data.message ||
+            "Entrance adjustments removed successfully.",
+          "success",
+        );
+
+        closeEntranceAdjustmentModal();
+
+        await loadGuestBookings();
+
+        const filter =
+          document.getElementById(
+            "arrivalFilter",
+          );
+
+        if (filter) {
+          filter.value =
+            "inside";
+
+          applyGuestFilters();
+        }
+      } catch (error) {
+        console.error(
+          "removeEntranceAdjustment error:",
+          error,
+        );
+
+        showMessage(
+          error.message ||
+            "Failed to remove entrance adjustment.",
+          "error",
+        );
+        throw error;
+      } finally {
+        if (removeBtn) {
+          removeBtn.disabled =
+            false;
+
+          removeBtn.textContent =
+            originalText;
+        }
+      }
     }
-
-    const response =
-      await fetch(
-        `${API_BASE}/bookings/${Number(
-          selectedEntranceAdjustmentBookingId,
-        )}/discounts`,
-        {
-          method:
-            "DELETE",
-          headers: {
-            Authorization: requireFrontDeskFinancialAuthorization(),
-            Accept:
-              "application/json",
-          },
-        },
-      );
-
-    const data =
-      await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        data.message ||
-          "Failed to remove entrance adjustment.",
-      );
-    }
-
-    showMessage(
-      data.message ||
-        "Entrance adjustments removed successfully.",
-      "success",
-    );
-
-    closeEntranceAdjustmentModal();
-
-    await loadGuestBookings();
-
-    const filter =
-      document.getElementById(
-        "arrivalFilter",
-      );
-
-    if (filter) {
-      filter.value =
-        "inside";
-
-      applyGuestFilters();
-    }
-  } catch (error) {
-    console.error(
-      "removeEntranceAdjustment error:",
-      error,
-    );
-
-    showMessage(
-      error.message ||
-        "Failed to remove entrance adjustment.",
-      "error",
-    );
-  } finally {
-    if (removeBtn) {
-      removeBtn.disabled =
-        false;
-
-      removeBtn.textContent =
-        originalText;
-    }
-  }
+  });
 }
 
 // ------------------------------------------------------------
@@ -3711,118 +3704,110 @@ async function reconcileEntranceOverpayment() {
       ? "Refunded to Guest"
       : "Payment Correction / Void";
 
-  const confirmed =
-    confirm(
-      [
-        "Confirm entrance overpayment reconciliation?",
-        "",
-        `Type: ${label}`,
-        `Current server-calculated overpayment: ₱${formatMoney(amount)}`,
-        "",
-        "The original entrance collection will be preserved for audit history.",
-        "A separate reconciliation record will reduce the net entrance collected amount.",
-      ].join("\n"),
-    );
+  await window.ArvicConfirm.run({
+    title: "Confirm entrance overpayment reconciliation?",
+    message: [`Type: ${label}`, `Current server-calculated overpayment: ₱${formatMoney(amount)}`, "", "The original entrance collection will be preserved for audit history.", "A separate reconciliation record will reduce the net entrance collected amount."].join("\n"),
+    confirmLabel: "Confirm Reconciliation",
+    danger: true,
+    action: async () => {
+      const button =
+        document.getElementById(
+          "reconcileEntranceOverpaymentBtn",
+        );
 
-  if (!confirmed) {
-    return;
-  }
+      const originalText =
+        button?.textContent ||
+        "Confirm Overpayment Reconciliation";
 
-  const button =
-    document.getElementById(
-      "reconcileEntranceOverpaymentBtn",
-    );
+      try {
+        if (button) {
+          button.disabled = true;
+          button.textContent =
+            "Reconciling...";
+        }
 
-  const originalText =
-    button?.textContent ||
-    "Confirm Overpayment Reconciliation";
+        const response =
+          await fetch(
+            `${API_BASE}/bookings/${Number(
+              selectedEntranceAdjustmentBookingId,
+            )}/entrance-reconciliation`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: requireFrontDeskFinancialAuthorization(),
+                "Content-Type":
+                  "application/json",
+              },
+              body: JSON.stringify({
+                reconciliation_type:
+                  reconciliationType,
+                note,
+              }),
+            },
+          );
 
-  try {
-    if (button) {
-      button.disabled = true;
-      button.textContent =
-        "Reconciling...";
+        const data =
+          await readJsonResponseSafely(
+            response,
+          );
+
+        if (!response.ok) {
+          throw new Error(
+            data.message ||
+              "Failed to reconcile entrance overpayment.",
+          );
+        }
+
+        showMessage(
+          data.message ||
+            "Entrance overpayment reconciled successfully.",
+          "success",
+        );
+
+        const noteInput =
+          document.getElementById(
+            "entranceReconciliationNote",
+          );
+
+        if (noteInput) {
+          noteInput.value = "";
+        }
+
+        await loadEntranceAdjustment();
+        await loadGuestBookings();
+
+        const filter =
+          document.getElementById(
+            "arrivalFilter",
+          );
+
+        if (filter) {
+          filter.value = "inside";
+          applyGuestFilters();
+        }
+      } catch (error) {
+        console.error(
+          "reconcileEntranceOverpayment error:",
+          error,
+        );
+
+        showMessage(
+          error.message ||
+            "Failed to reconcile entrance overpayment.",
+          "error",
+        );
+        throw error;
+      } finally {
+        if (button) {
+          button.disabled = false;
+          button.textContent =
+            originalText;
+        }
+
+        updateEntranceAdjustmentPreview();
+      }
     }
-
-    const response =
-      await fetch(
-        `${API_BASE}/bookings/${Number(
-          selectedEntranceAdjustmentBookingId,
-        )}/entrance-reconciliation`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: requireFrontDeskFinancialAuthorization(),
-            "Content-Type":
-              "application/json",
-          },
-          body: JSON.stringify({
-            reconciliation_type:
-              reconciliationType,
-            note,
-          }),
-        },
-      );
-
-    const data =
-      await readJsonResponseSafely(
-        response,
-      );
-
-    if (!response.ok) {
-      throw new Error(
-        data.message ||
-          "Failed to reconcile entrance overpayment.",
-      );
-    }
-
-    showMessage(
-      data.message ||
-        "Entrance overpayment reconciled successfully.",
-      "success",
-    );
-
-    const noteInput =
-      document.getElementById(
-        "entranceReconciliationNote",
-      );
-
-    if (noteInput) {
-      noteInput.value = "";
-    }
-
-    await loadEntranceAdjustment();
-    await loadGuestBookings();
-
-    const filter =
-      document.getElementById(
-        "arrivalFilter",
-      );
-
-    if (filter) {
-      filter.value = "inside";
-      applyGuestFilters();
-    }
-  } catch (error) {
-    console.error(
-      "reconcileEntranceOverpayment error:",
-      error,
-    );
-
-    showMessage(
-      error.message ||
-        "Failed to reconcile entrance overpayment.",
-      "error",
-    );
-  } finally {
-    if (button) {
-      button.disabled = false;
-      button.textContent =
-        originalText;
-    }
-
-    updateEntranceAdjustmentPreview();
-  }
+  });
 }
 
 // ============================================================
