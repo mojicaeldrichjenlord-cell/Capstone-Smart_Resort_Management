@@ -1,6 +1,6 @@
 # AI Mock Regression — testing branch
 
-Source commit: 069d7e5826f5e5337fd21608f09b4cd9f8c127ff
+Source commit: dd179cab08f9191bfa520e75f149447939fcb72d
 Exit code: 1
 
 No live Gemini, PayPal or production MySQL credentials.
@@ -10,2199 +10,2199 @@ No live Gemini, PayPal or production MySQL credentials.
     # Subtest: UI-134B canonical static paths resolve case and spelling on Vercel
     ok 1 - UI-134B canonical static paths resolve case and spelling on Vercel
       ---
-      duration_ms: 3.989324
+      duration_ms: 3.831251
       type: 'test'
       ...
     # Subtest: UI-134B local frontend prefix, backend media and blob previews are preserved
     ok 2 - UI-134B local frontend prefix, backend media and blob previews are preserved
       ---
-      duration_ms: 1.335986
+      duration_ms: 1.266147
       type: 'test'
       ...
     # Subtest: UI-134B spinner clears on load, error, timeout and cached image
     ok 3 - UI-134B spinner clears on load, error, timeout and cached image
       ---
-      duration_ms: 3.026401
+      duration_ms: 2.814813
       type: 'test'
       ...
     # Subtest: UI-134B every manifest path exists with exact case
     ok 4 - UI-134B every manifest path exists with exact case
       ---
-      duration_ms: 3.24373
+      duration_ms: 4.046645
       type: 'test'
       ...
     # Subtest: UI-134B Admin and Customer catalog pages load shared helper and remove broken fallback
     ok 5 - UI-134B Admin and Customer catalog pages load shared helper and remove broken fallback
       ---
-      duration_ms: 1.226219
+      duration_ms: 1.083955
       type: 'test'
       ...
     # Subtest: UI-81 reports retain both paid-charge figures in one card, not the three removed cards
     ok 6 - UI-81 reports retain both paid-charge figures in one card, not the three removed cards
       ---
-      duration_ms: 1.283086
+      duration_ms: 1.215933
       type: 'test'
       ...
     # Subtest: UI-34 reports retain paid charges, accurate caveat and balanced print layout
     ok 7 - UI-34 reports retain paid charges, accurate caveat and balanced print layout
       ---
-      duration_ms: 0.395375
+      duration_ms: 0.384452
       type: 'test'
       ...
     # Subtest: UI-34 walk-in preview shows full accommodation payment and NO 50% card
     ok 8 - UI-34 walk-in preview shows full accommodation payment and NO 50% card
       ---
-      duration_ms: 33.59469
+      duration_ms: 31.020144
       type: 'test'
       ...
     # Subtest: UI-34 Facebook manual reservation still previews a 50% minimum payment
     ok 9 - UI-34 Facebook manual reservation still previews a 50% minimum payment
       ---
-      duration_ms: 3.162768
+      duration_ms: 2.060598
       type: 'test'
       ...
     # Subtest: UI-34 preview code is presentation-only; secure payment flow still enforces full walk-in
     ok 10 - UI-34 preview code is presentation-only; secure payment flow still enforces full walk-in
       ---
-      duration_ms: 0.528005
+      duration_ms: 0.602682
       type: 'test'
       ...
     # Subtest: AI-44 customer voice has no manual language selector or persisted language setting
     ok 11 - AI-44 customer voice has no manual language selector or persisted language setting
       ---
-      duration_ms: 6.144294
+      duration_ms: 6.722574
       type: 'test'
       ...
     # Subtest: AI-44 voice and text requests detect each utterance independently
     ok 12 - AI-44 voice and text requests detect each utterance independently
       ---
-      duration_ms: 0.574352
+      duration_ms: 0.508895
       type: 'test'
       ...
     # Subtest: AI-44 signed Gemini audio accepts mixed spoken languages without translating
     ok 13 - AI-44 signed Gemini audio accepts mixed spoken languages without translating
       ---
-      duration_ms: 1.475961
+      duration_ms: 1.19861
       type: 'test'
       ...
     # Subtest: AI-44 safe Romanized Mandarin greeting and multilingual resort guard
     ok 14 - AI-44 safe Romanized Mandarin greeting and multilingual resort guard
       ---
-      duration_ms: 0.314412
+      duration_ms: 0.228398
       type: 'test'
       ...
     # Subtest: AI-44 all authenticated Customer pages load fresh voice implementation
     ok 15 - AI-44 all authenticated Customer pages load fresh voice implementation
       ---
-      duration_ms: 1.406068
+      duration_ms: 1.171258
       type: 'test'
       ...
     # Subtest: AI-36 history trivia is politely refused with zero Gemini credits or SQL reads
     ok 16 - AI-36 history trivia is politely refused with zero Gemini credits or SQL reads
       ---
-      duration_ms: 168.238121
+      duration_ms: 166.103673
       type: 'test'
       ...
     # Subtest: AI-36 second non-resort turn is still blocked even after prior refusal
     ok 17 - AI-36 second non-resort turn is still blocked even after prior refusal
       ---
-      duration_ms: 20.15896
+      duration_ms: 20.368753
       type: 'test'
       ...
     # Subtest: AI-36 mixed history and parking request cannot get a generic AI answer
     ok 18 - AI-36 mixed history and parking request cannot get a generic AI answer
       ---
-      duration_ms: 7.22722
+      duration_ms: 6.074342
       type: 'test'
       ...
     # Subtest: Retired AI create-booking route refuses unauthenticated direct writes
     ok 19 - Retired AI create-booking route refuses unauthenticated direct writes
       ---
-      duration_ms: 10.577003
+      duration_ms: 5.725015
       type: 'test'
       ...
     # Subtest: Retired AI create-booking cannot write with a spoofed user_id
     ok 20 - Retired AI create-booking cannot write with a spoofed user_id
       ---
-      duration_ms: 15.336752
+      duration_ms: 5.87102
       type: 'test'
       ...
     # Subtest: AI chat with missing message is rejected without DB access
     ok 21 - AI chat with missing message is rejected without DB access
       ---
-      duration_ms: 10.191336
+      duration_ms: 4.511798
       type: 'test'
       ...
     # Subtest: AI-LIVE-05 count 45 cottages then cheapest follows cottage scope and exact prices
     ok 22 - AI-LIVE-05 count 45 cottages then cheapest follows cottage scope and exact prices
       ---
-      duration_ms: 92.240571
+      duration_ms: 92.744018
       type: 'test'
       ...
     # Subtest: AI-LIVE-05 named cheapest replies reread Admin pricing, no cached ₱800
     ok 23 - AI-LIVE-05 named cheapest replies reread Admin pricing, no cached ₱800
       ---
-      duration_ms: 22.784989
+      duration_ms: 15.248618
       type: 'test'
       ...
     # Subtest: AI-LIVE-05 overnight cheapest ignores cheaper Day Tour and zero prices
     ok 24 - AI-LIVE-05 overnight cheapest ignores cheaper Day Tour and zero prices
       ---
-      duration_ms: 8.595179
+      duration_ms: 8.235728
       type: 'test'
       ...
     # Subtest: AI-LIVE-05 same-priced listings never select an arbitrary old room
     ok 25 - AI-LIVE-05 same-priced listings never select an arbitrary old room
       ---
-      duration_ms: 7.891111
+      duration_ms: 5.016409
       type: 'test'
       ...
     # Subtest: AI-LIVE-05 selected cheapest room remains focused for a CR follow-up
     ok 26 - AI-LIVE-05 selected cheapest room remains focused for a CR follow-up
       ---
-      duration_ms: 34.721131
+      duration_ms: 22.508809
       type: 'test'
       ...
     # Subtest: AI-LIVE-05 unknown scope asks rooms or cottages without spending credits
     ok 27 - AI-LIVE-05 unknown scope asks rooms or cottages without spending credits
       ---
-      duration_ms: 5.954591
+      duration_ms: 6.017224
       type: 'test'
       ...
     # Subtest: AI-LIVE-04 Ilang rooms meron kayo returns a count, not room cards
     ok 28 - AI-LIVE-04 Ilang rooms meron kayo returns a count, not room cards
       ---
-      duration_ms: 4.103764
+      duration_ms: 6.143898
       type: 'test'
       ...
     # Subtest: Inventory counting always re-reads Admin state and never caps at 150
     ok 29 - Inventory counting always re-reads Admin state and never caps at 150
       ---
-      duration_ms: 5.901071
+      duration_ms: 5.386851
       type: 'test'
       ...
     # Subtest: Count questions distinguish room, cottage, function and available listing statuses
     ok 30 - Count questions distinguish room, cottage, function and available listing statuses
       ---
-      duration_ms: 17.619926
+      duration_ms: 12.699336
       type: 'test'
       ...
     # Subtest: AI-37 generic recommendation asks for guests first, no random cards or credits
     ok 31 - AI-37 generic recommendation asks for guests first, no random cards or credits
       ---
-      duration_ms: 6.642448
+      duration_ms: 13.492695
       type: 'test'
       ...
     # Subtest: AI-37 natural 4 kami follow-up filters fresh rooms by capacity and gives cards
     ok 32 - AI-37 natural 4 kami follow-up filters fresh rooms by capacity and gives cards
       ---
-      duration_ms: 11.703296
+      duration_ms: 8.649586
       type: 'test'
       ...
     # Subtest: AI-37 bare 4, apat kami and 4 po follow the guest prompt without extra Gemini
     ok 33 - AI-37 bare 4, apat kami and 4 po follow the guest prompt without extra Gemini
       ---
-      duration_ms: 12.633509
+      duration_ms: 12.36006
       type: 'test'
       ...
     # Subtest: AI-37 previously supplied guests are reused; explicit group size takes precedence
     ok 34 - AI-37 previously supplied guests are reused; explicit group size takes precedence
       ---
-      duration_ms: 15.133478
+      duration_ms: 12.394768
       type: 'test'
       ...
     # Subtest: AI-38 after 10 guests, 7 pala refreshes matching rooms instead of refusing the topic
     ok 35 - AI-38 after 10 guests, 7 pala refreshes matching rooms instead of refusing the topic
       ---
-      duration_ms: 12.812335
+      duration_ms: 12.751752
       type: 'test'
       ...
     # Subtest: AI-38 corrected guest count sees newly updated Admin prices and inventory
     ok 36 - AI-38 corrected guest count sees newly updated Admin prices and inventory
       ---
-      duration_ms: 11.458193
+      duration_ms: 12.063814
       type: 'test'
       ...
     # Subtest: AI-38 original family-room scope persists after revising 10 guests to 7
     ok 37 - AI-38 original family-room scope persists after revising 10 guests to 7
       ---
-      duration_ms: 16.009801
+      duration_ms: 8.702804
       type: 'test'
       ...
     # Subtest: AI-45 natural two-to-seven follow-up retains group search even after language switch
     ok 38 - AI-45 natural two-to-seven follow-up retains group search even after language switch
       ---
-      duration_ms: 13.631831
+      duration_ms: 12.468032
       type: 'test'
       ...
     # Subtest: AI-45 a guest-specific family-room preview keeps category on count correction
     ok 39 - AI-45 a guest-specific family-room preview keeps category on count correction
       ---
-      duration_ms: 8.194062
+      duration_ms: 7.758192
       type: 'test'
       ...
     # Subtest: AI-38 stale or unrelated numeric messages cannot bypass resort-only restriction
     ok 40 - AI-38 stale or unrelated numeric messages cannot bypass resort-only restriction
       ---
-      duration_ms: 8.432792
+      duration_ms: 8.440994
       type: 'test'
       ...
     # Subtest: AI-37 selecting a named accommodation or browsing rooms still works without guest question
     ok 41 - AI-37 selecting a named accommodation or browsing rooms still works without guest question
       ---
-      duration_ms: 3.059777
+      duration_ms: 4.689883
       type: 'test'
       ...
     # Subtest: Undated room discovery uses fresh DB preview without claiming slot availability
     ok 42 - Undated room discovery uses fresh DB preview without claiming slot availability
       ---
-      duration_ms: 2.983943
+      duration_ms: 4.808525
       type: 'test'
       ...
     # Subtest: AI-LIVE-03 focused single preview carries through CR follow-up using fresh DB
     ok 43 - AI-LIVE-03 focused single preview carries through CR follow-up using fresh DB
       ---
-      duration_ms: 8.196076
+      duration_ms: 9.848315
       type: 'test'
       ...
     # Subtest: AI-LIVE-03 multiple possible rooms never inherit old focus or invent CR
     ok 44 - AI-LIVE-03 multiple possible rooms never inherit old focus or invent CR
       ---
-      duration_ms: 10.948504
+      duration_ms: 12.285499
       type: 'test'
       ...
     # Subtest: Invalid same-day reversed times never query availability
     ok 45 - Invalid same-day reversed times never query availability
       ---
-      duration_ms: 10.359292
+      duration_ms: 9.336114
       type: 'test'
       ...
     # Subtest: Valid same-day day tour checks current reservation_items and offers a suggestion
     ok 46 - Valid same-day day tour checks current reservation_items and offers a suggestion
       ---
-      duration_ms: 13.027391
+      duration_ms: 9.952093
       type: 'test'
       ...
     # Subtest: Occupied window cannot generate an AI booking suggestion
     ok 47 - Occupied window cannot generate an AI booking suggestion
       ---
-      duration_ms: 8.061354
+      duration_ms: 5.231889
       type: 'test'
       ...
     # Subtest: Alternative schedule checks active reservation_items without writing
     ok 48 - Alternative schedule checks active reservation_items without writing
       ---
-      duration_ms: 7.168649
+      duration_ms: 5.379628
       type: 'test'
       ...
     # Subtest: Legacy SQL writer removed; frontend navigates through secure Customer form
     ok 49 - Legacy SQL writer removed; frontend navigates through secure Customer form
       ---
-      duration_ms: 1.9844
+      duration_ms: 2.196353
       type: 'test'
       ...
     # Subtest: Spanish text chat overrides an older English chat-language preference
     ok 50 - Spanish text chat overrides an older English chat-language preference
       ---
-      duration_ms: 7.401518
+      duration_ms: 6.321723
       type: 'test'
       ...
     # Subtest: Mandarin text chat overrides an older Spanish chat-language preference
     ok 51 - Mandarin text chat overrides an older Spanish chat-language preference
       ---
-      duration_ms: 24.285036
+      duration_ms: 34.377536
       type: 'test'
       ...
     # Subtest: Voice response switches to Mandarin when the guest speaks Mandarin
     ok 52 - Voice response switches to Mandarin when the guest speaks Mandarin
       ---
-      duration_ms: 5.047242
+      duration_ms: 6.340992
       type: 'test'
       ...
     # Subtest: Voice response switches back to English when the guest speaks English
     ok 53 - Voice response switches back to English when the guest speaks English
       ---
-      duration_ms: 4.797361
+      duration_ms: 5.094402
       type: 'test'
       ...
     # Subtest: AI-44 Taglish and Spanish voice messages follow the latest guest language
     ok 54 - AI-44 Taglish and Spanish voice messages follow the latest guest language
       ---
-      duration_ms: 14.642715
+      duration_ms: 18.216862
       type: 'test'
       ...
     # Subtest: Live voice Gemini prompt remains concise and obeys booking rules
     ok 55 - Live voice Gemini prompt remains concise and obeys booking rules
       ---
-      duration_ms: 4.456137
+      duration_ms: 4.319167
       type: 'test'
       ...
     # Subtest: Normal text chat is not forced into live spoken-conversation style
     ok 56 - Normal text chat is not forced into live spoken-conversation style
       ---
-      duration_ms: 7.180241
+      duration_ms: 3.332355
       type: 'test'
       ...
     # Subtest: English translation route responds with the English text
     ok 57 - English translation route responds with the English text
       ---
-      duration_ms: 5.476941
+      duration_ms: 6.162958
       type: 'test'
       ...
     # Subtest: Temporary Gemini 503 during extraction recovers after one retry
     ok 58 - Temporary Gemini 503 during extraction recovers after one retry
       ---
-      duration_ms: 705.610308
+      duration_ms: 704.911396
       type: 'test'
       ...
     # Gemini request failed (HTTP 503).
     # Subtest: Persistent Gemini 503 returns safe HTTP 503 without exposing SDK errors
     ok 59 - Persistent Gemini 503 returns safe HTTP 503 without exposing SDK errors
       ---
-      duration_ms: 706.426489
+      duration_ms: 705.521235
       type: 'test'
       ...
     # Gemini English translation failed (HTTP 429).
     # Subtest: Gemini free-tier 429 is not retried on translation
     ok 60 - Gemini free-tier 429 is not retried on translation
       ---
-      duration_ms: 3.117815
+      duration_ms: 2.991815
       type: 'test'
       ...
     # Subtest: AI reply actions offer English and Tagalog, not Taglish translation
     ok 61 - AI reply actions offer English and Tagalog, not Taglish translation
       ---
-      duration_ms: 1.073894
+      duration_ms: 0.985029
       type: 'test'
       ...
     # Subtest: New Admin accommodation appears immediately in the verified preview catalog
     ok 62 - New Admin accommodation appears immediately in the verified preview catalog
       ---
-      duration_ms: 9.930184
+      duration_ms: 11.377616
       type: 'test'
       ...
     # Subtest: Admin price update is reflected immediately without stale AI cache
     ok 63 - Admin price update is reflected immediately without stale AI cache
       ---
-      duration_ms: 5.926078
+      duration_ms: 6.326395
       type: 'test'
       ...
     # Subtest: Unavailable accommodation is described but not recommended
     ok 64 - Unavailable accommodation is described but not recommended
       ---
-      duration_ms: 3.427339
+      duration_ms: 3.981185
       type: 'test'
       ...
     # Subtest: Budget and capacity filter read current rates and exclude mismatches
     ok 65 - Budget and capacity filter read current rates and exclude mismatches
       ---
-      duration_ms: 3.653896
+      duration_ms: 2.91474
       type: 'test'
       ...
     # Subtest: Unrelated conversation is not forced to read the accommodation catalog
     ok 66 - Unrelated conversation is not forced to read the accommodation catalog
       ---
-      duration_ms: 3.091596
+      duration_ms: 3.039726
       type: 'test'
       ...
     # Subtest: Verified date availability uses reservation schedules, not catalog guesses
     ok 67 - Verified date availability uses reservation schedules, not catalog guesses
       ---
-      duration_ms: 4.051846
+      duration_ms: 3.98473
       type: 'test'
       ...
     # Subtest: HTTP 429 on accommodation inquiry returns actual live catalog without Gemini
     ok 68 - HTTP 429 on accommodation inquiry returns actual live catalog without Gemini
       ---
-      duration_ms: 7.193878
+      duration_ms: 6.216919
       type: 'test'
       ...
     # Subtest: Database backup rereads newly updated Admin prices during HTTP 429
     ok 69 - Database backup rereads newly updated Admin prices during HTTP 429
       ---
-      duration_ms: 7.754534
+      duration_ms: 5.838819
       type: 'test'
       ...
     # Subtest: Maintenance rooms are excluded from 429 offline recommendations
     ok 70 - Maintenance rooms are excluded from 429 offline recommendations
       ---
-      duration_ms: 4.192962
+      duration_ms: 3.066396
       type: 'test'
       ...
     # Subtest: Voice quota fallback uses language of current spoken question
     ok 71 - Voice quota fallback uses language of current spoken question
       ---
-      duration_ms: 3.410948
+      duration_ms: 2.632281
       type: 'test'
       ...
     # Subtest: HTTP 429 with valid stay details checks reservation_items and creates no booking
     ok 72 - HTTP 429 with valid stay details checks reservation_items and creates no booking
       ---
-      duration_ms: 4.714154
+      duration_ms: 3.015489
       type: 'test'
       ...
     # Gemini request failed (HTTP 429).
     # Subtest: Non-resort questions still show accurate Gemini 429 with no database lookup
     ok 73 - Non-resort questions still show accurate Gemini 429 with no database lookup
       ---
-      duration_ms: 3.52861
+      duration_ms: 2.391249
       type: 'test'
       ...
     # Subtest: Persistent Gemini 503 can still answer read-only accommodation questions
     ok 74 - Persistent Gemini 503 can still answer read-only accommodation questions
       ---
-      duration_ms: 2.638693
+      duration_ms: 2.952793
       type: 'test'
       ...
     # Subtest: Quota fallback parses explicit guest count and peso budget without Gemini
     ok 75 - Quota fallback parses explicit guest count and peso budget without Gemini
       ---
-      duration_ms: 6.077864
+      duration_ms: 5.371021
       type: 'test'
       ...
     # Subtest: Quota fallback never guesses check-in dates from free-text
     ok 76 - Quota fallback never guesses check-in dates from free-text
       ---
-      duration_ms: 3.391461
+      duration_ms: 3.216849
       type: 'test'
       ...
     # Subtest: English accommodation question remains English during Gemini quota fallback
     ok 77 - English accommodation question remains English during Gemini quota fallback
       ---
-      duration_ms: 4.216887
+      duration_ms: 5.056691
       type: 'test'
       ...
     # Subtest: Simple accommodation catalog inquiry uses ONE Gemini call, still fresh from MySQL
     ok 78 - Simple accommodation catalog inquiry uses ONE Gemini call, still fresh from MySQL
       ---
-      duration_ms: 3.426036
+      duration_ms: 3.69749
       type: 'test'
       ...
     # Subtest: Undated cottage catalog uses one fresh DB read and zero Gemini credits
     ok 79 - Undated cottage catalog uses one fresh DB read and zero Gemini credits
       ---
-      duration_ms: 6.752856
+      duration_ms: 5.180614
       type: 'test'
       ...
     # Subtest: Explicit booking windows still take the safe extraction and slot-check flow
     ok 80 - Explicit booking windows still take the safe extraction and slot-check flow
       ---
-      duration_ms: 3.84661
+      duration_ms: 2.969704
       type: 'test'
       ...
     # Subtest: Undated preview retains saved guest count and excludes undersized cottages
     ok 81 - Undated preview retains saved guest count and excludes undersized cottages
       ---
-      duration_ms: 3.343822
+      duration_ms: 2.520241
       type: 'test'
       ...
     # Subtest: Voice catalog reply uses current English and retains speech prompt
     ok 82 - Voice catalog reply uses current English and retains speech prompt
       ---
-      duration_ms: 3.570068
+      duration_ms: 2.421095
       type: 'test'
       ...
     # Subtest: Optimized prompt does not duplicate full booking context and live details
     ok 83 - Optimized prompt does not duplicate full booking context and live details
       ---
-      duration_ms: 4.459354
+      duration_ms: 3.805923
       type: 'test'
       ...
     # Subtest: Quota fallback does not issue a second catalog SQL read after optimized Gemini call
     ok 84 - Quota fallback does not issue a second catalog SQL read after optimized Gemini call
       ---
-      duration_ms: 4.678908
+      duration_ms: 3.071294
       type: 'test'
       ...
     # Subtest: English spoken catalog quota fallback does not inherit old Mandarin
     ok 85 - English spoken catalog quota fallback does not inherit old Mandarin
       ---
-      duration_ms: 4.191419
+      duration_ms: 2.630557
       type: 'test'
       ...
     # Subtest: Oversized AI message is rejected before Gemini and database access
     ok 86 - Oversized AI message is rejected before Gemini and database access
       ---
-      duration_ms: 2.2977
+      duration_ms: 1.541263
       type: 'test'
       ...
     # Subtest: Oversized stored AI context cannot inflate token usage
     ok 87 - Oversized stored AI context cannot inflate token usage
       ---
-      duration_ms: 2.220334
+      duration_ms: 1.610864
       type: 'test'
       ...
     # Subtest: Oversized translation is rejected before paid Gemini calls
     ok 88 - Oversized translation is rejected before paid Gemini calls
       ---
-      duration_ms: 2.100238
+      duration_ms: 1.533238
       type: 'test'
       ...
     # Subtest: Normal short chat and translation remain usable after size limits
     ok 89 - Normal short chat and translation remain usable after size limits
       ---
-      duration_ms: 4.334879
+      duration_ms: 3.635674
       type: 'test'
       ...
     # Subtest: AI prompts use current Philippine date and explicitly reject stale examples
     ok 90 - AI prompts use current Philippine date and explicitly reject stale examples
       ---
-      duration_ms: 3.096656
+      duration_ms: 2.643772
       type: 'test'
       ...
     # Subtest: AI compares rooms and cottages with their current independent catalog rates
     ok 91 - AI compares rooms and cottages with their current independent catalog rates
       ---
-      duration_ms: 2.864207
+      duration_ms: 2.546691
       type: 'test'
       ...
     # Subtest: Tagalog replies and translations request consistently polite customer tone
     ok 92 - Tagalog replies and translations request consistently polite customer tone
       ---
-      duration_ms: 4.035485
+      duration_ms: 3.504047
       type: 'test'
       ...
     # Subtest: Standard Taglish downpayment policy is returned locally even with stale context
     ok 93 - Standard Taglish downpayment policy is returned locally even with stale context
       ---
-      duration_ms: 2.654863
+      duration_ms: 2.318451
       type: 'test'
       ...
     # Subtest: Local policy answers Filipino paunang bayad without listing rooms
     ok 94 - Local policy answers Filipino paunang bayad without listing rooms
       ---
-      duration_ms: 2.235052
+      duration_ms: 2.015554
       type: 'test'
       ...
     # Subtest: Named cottage deposit is verified locally without Gemini even during quota outage
     ok 95 - Named cottage deposit is verified locally without Gemini even during quota outage
       ---
-      duration_ms: 5.448267
+      duration_ms: 5.06164
       type: 'test'
       ...
     # Subtest: Focused payment never mistakes Nipa Hut 20 for Hut 2
     ok 96 - Focused payment never mistakes Nipa Hut 20 for Hut 2
       ---
-      duration_ms: 2.673419
+      duration_ms: 2.161126
       type: 'test'
       ...
     # Subtest: Local policy answers plain English online booking deposit without SQL
     ok 97 - Local policy answers plain English online booking deposit without SQL
       ---
-      duration_ms: 2.707172
+      duration_ms: 2.022416
       type: 'test'
       ...
     # Subtest: Observed English question gets correct fixed 50% policy using zero API calls
     ok 98 - Observed English question gets correct fixed 50% policy using zero API calls
       ---
-      duration_ms: 2.56323
+      duration_ms: 2.282824
       type: 'test'
       ...
     # Subtest: Named cottage deposit quotes a fresh verified price without paid Gemini
     ok 99 - Named cottage deposit quotes a fresh verified price without paid Gemini
       ---
-      duration_ms: 2.959758
+      duration_ms: 4.936686
       type: 'test'
       ...
     # Subtest: Cancellation plus refund question is handled accurately without Gemini
     ok 100 - Cancellation plus refund question is handled accurately without Gemini
       ---
-      duration_ms: 7.302632
+      duration_ms: 2.996044
       type: 'test'
       ...
     # Subtest: Policy accuracy: Refund policy avoids promising any refund
     ok 101 - Policy accuracy: Refund policy avoids promising any refund
       ---
-      duration_ms: 2.539276
+      duration_ms: 1.855573
       type: 'test'
       ...
     # Subtest: Policy accuracy: Cancellation requires one day and pending/approved
     ok 102 - Policy accuracy: Cancellation requires one day and pending/approved
       ---
-      duration_ms: 3.08847
+      duration_ms: 2.36009
       type: 'test'
       ...
     # Subtest: Policy accuracy: Taglish cancellation stays polite and gives the actual rule
     ok 103 - Policy accuracy: Taglish cancellation stays polite and gives the actual rule
       ---
-      duration_ms: 2.53083
+      duration_ms: 1.94439
       type: 'test'
       ...
     # Subtest: Policy accuracy: Entrance fees are separate and not a fixed price
     ok 104 - Policy accuracy: Entrance fees are separate and not a fixed price
       ---
-      duration_ms: 2.448154
+      duration_ms: 1.947917
       type: 'test'
       ...
     # Subtest: Policy accuracy: Tagalog entrance fee does not invent pesos
     ok 105 - Policy accuracy: Tagalog entrance fee does not invent pesos
       ---
-      duration_ms: 3.284129
+      duration_ms: 2.786199
       type: 'test'
       ...
     # Subtest: Policy accuracy: Walk-in guidance never guarantees accommodation availability
     ok 106 - Policy accuracy: Walk-in guidance never guarantees accommodation availability
       ---
-      duration_ms: 2.019075
+      duration_ms: 1.740156
       type: 'test'
       ...
     # Subtest: Policy accuracy: Taglish walk-in is same-day and onsite
     ok 107 - Policy accuracy: Taglish walk-in is same-day and onsite
       ---
-      duration_ms: 2.766023
+      duration_ms: 2.130208
       type: 'test'
       ...
     # Subtest: Policy accuracy: AI never claims that chat confirms a reservation
     ok 108 - Policy accuracy: AI never claims that chat confirms a reservation
       ---
-      duration_ms: 2.43038
+      duration_ms: 2.080235
       type: 'test'
       ...
     # Subtest: A named accommodation keeps fresh database lookups rather than generic policy
     ok 109 - A named accommodation keeps fresh database lookups rather than generic policy
       ---
-      duration_ms: 2.747598
+      duration_ms: 2.314755
       type: 'test'
       ...
     # Subtest: A customer-specific refund amount is not guessed by generic policy
     ok 110 - A customer-specific refund amount is not guessed by generic policy
       ---
-      duration_ms: 2.645415
+      duration_ms: 2.20044
       type: 'test'
       ...
     # Subtest: General policy facts are embedded in Gemini prompt for non-FAQ conversations
     ok 111 - General policy facts are embedded in Gemini prompt for non-FAQ conversations
       ---
-      duration_ms: 3.122465
+      duration_ms: 2.340523
       type: 'test'
       ...
     # Subtest: Spanish cancellation FAQ overrides stale English preference without Gemini
     ok 112 - Spanish cancellation FAQ overrides stale English preference without Gemini
       ---
-      duration_ms: 3.353219
+      duration_ms: 2.788354
       type: 'test'
       ...
     # Subtest: Mandarin refund FAQ overrides stale English preference without Gemini
     ok 113 - Mandarin refund FAQ overrides stale English preference without Gemini
       ---
-      duration_ms: 2.109405
+      duration_ms: 1.895187
       type: 'test'
       ...
     # Subtest: Past explicit year never rolls forward to create a misleading AI booking preview
     ok 114 - Past explicit year never rolls forward to create a misleading AI booking preview
       ---
-      duration_ms: 2.164349
+      duration_ms: 1.836447
       type: 'test'
       ...
     # Subtest: Impossible February 30 is rejected without querying availability
     ok 115 - Impossible February 30 is rejected without querying availability
       ---
-      duration_ms: 2.029435
+      duration_ms: 1.786654
       type: 'test'
       ...
     # Subtest: Reversed same-day window returns an actionable invalid-window response
     ok 116 - Reversed same-day window returns an actionable invalid-window response
       ---
-      duration_ms: 2.049303
+      duration_ms: 1.705511
       type: 'test'
       ...
     # Subtest: Valid future overnight window continues fresh reservation availability lookup
     ok 117 - Valid future overnight window continues fresh reservation availability lookup
       ---
-      duration_ms: 3.24741
+      duration_ms: 2.808551
       type: 'test'
       ...
     # Subtest: Missing accommodation prices are not misrepresented as free PHP 0.00
     ok 118 - Missing accommodation prices are not misrepresented as free PHP 0.00
       ---
-      duration_ms: 2.29785
+      duration_ms: 1.929341
       type: 'test'
       ...
     # Subtest: Fresh positive accommodation rate stays numerically exact in AI prompt
     ok 119 - Fresh positive accommodation rate stays numerically exact in AI prompt
       ---
-      duration_ms: 2.422555
+      duration_ms: 2.046531
       type: 'test'
       ...
     # Subtest: Parking fee question bypasses room-payment resolver and makes zero paid or SQL calls
     ok 120 - Parking fee question bypasses room-payment resolver and makes zero paid or SQL calls
       ---
-      duration_ms: 3.245927
+      duration_ms: 2.959906
       type: 'test'
       ...
     # Subtest: Actual customer van/bus parking question uses verified zero-credit FAQ
     ok 121 - Actual customer van/bus parking question uses verified zero-credit FAQ
       ---
-      duration_ms: 2.859669
+      duration_ms: 2.420594
       type: 'test'
       ...
     # Subtest: Parking + entrance question explains fee distinction without room suggestions
     ok 122 - Parking + entrance question explains fee distinction without room suggestions
       ---
-      duration_ms: 2.672526
+      duration_ms: 5.618405
       type: 'test'
       ...
     # Subtest: Multi-facility resort question stays grounded with read-only catalog SQL
     ok 123 - Multi-facility resort question stays grounded with read-only catalog SQL
       ---
-      duration_ms: 8.622294
+      duration_ms: 3.670099
       type: 'test'
       ...
     # Subtest: Client-verified Wi-Fi, no pets and outside food policies use zero credits
     ok 124 - Client-verified Wi-Fi, no pets and outside food policies use zero credits
       ---
-      duration_ms: 9.920766
+      duration_ms: 7.98082
       type: 'test'
       ...
     # Subtest: Focused-room Wi-Fi follow-up is not overridden by unknown resort-wide policy
     ok 125 - Focused-room Wi-Fi follow-up is not overridden by unknown resort-wide policy
       ---
-      duration_ms: 2.712051
+      duration_ms: 1.99225
       type: 'test'
       ...
     # Subtest: AI-40 Ask About This returns verified facts for every selected accommodation type
     ok 126 - AI-40 Ask About This returns verified facts for every selected accommodation type
       ---
-      duration_ms: 15.959085
+      duration_ms: 13.27139
       type: 'test'
       ...
     # Subtest: AI-40 empty amenities still return capacity and rates, not only a Front Desk referral
     ok 127 - AI-40 empty amenities still return capacity and rates, not only a Front Desk referral
       ---
-      duration_ms: 3.41738
+      duration_ms: 2.474275
       type: 'test'
       ...
     # Subtest: AI-40 stale selected room IDs and renamed listings are not silently described
     ok 128 - AI-40 stale selected room IDs and renamed listings are not silently described
       ---
-      duration_ms: 4.527613
+      duration_ms: 3.897766
       type: 'test'
       ...
     # Subtest: AI-41 Ask About This follows the visitor's genuine Taglish question, not card English
     ok 129 - AI-41 Ask About This follows the visitor's genuine Taglish question, not card English
       ---
-      duration_ms: 3.642534
+      duration_ms: 2.530189
       type: 'test'
       ...
     # Subtest: AI-44 clicked room description uses guest English for both text and voice
     ok 130 - AI-44 clicked room description uses guest English for both text and voice
       ---
-      duration_ms: 5.114188
+      duration_ms: 4.191407
       type: 'test'
       ...
     # Subtest: AI-44 Mandarin pinyin greeting is answered in Chinese with no model call
     ok 131 - AI-44 Mandarin pinyin greeting is answered in Chinese with no model call
       ---
-      duration_ms: 2.073097
+      duration_ms: 1.586778
       type: 'test'
       ...
     # Subtest: AI-111 explicit cottage amenity question overrides previous room
     ok 132 - AI-111 explicit cottage amenity question overrides previous room
       ---
-      duration_ms: 5.063763
+      duration_ms: 4.513201
       type: 'test'
       ...
     # Subtest: FINAL-B1 bedroom and bed counts plus amenities override old accommodation focus
     ok 133 - FINAL-B1 bedroom and bed counts plus amenities override old accommodation focus
       ---
-      duration_ms: 7.560919
+      duration_ms: 6.243739
       type: 'test'
       ...
     # Subtest: FINAL-B1 structural counts remain distinct from inventory counts
     ok 134 - FINAL-B1 structural counts remain distinct from inventory counts
       ---
-      duration_ms: 0.671656
+      duration_ms: 0.557376
       type: 'test'
       ...
     # Subtest: FINAL-B2 cottage switch answers every requested amenity including bed presence
     ok 135 - FINAL-B2 cottage switch answers every requested amenity including bed presence
       ---
-      duration_ms: 3.80965
+      duration_ms: 2.510072
       type: 'test'
       ...
     # Subtest: FINAL-D1 voice recommendation with rate uses guest count and overnight pricing
     ok 136 - FINAL-D1 voice recommendation with rate uses guest count and overnight pricing
       ---
-      duration_ms: 3.612859
+      duration_ms: 2.870698
       type: 'test'
       ...
     # Subtest: FINAL-D2 mixed private bathroom and free Wi-Fi follow-up keeps verified room context
     ok 137 - FINAL-D2 mixed private bathroom and free Wi-Fi follow-up keeps verified room context
       ---
-      duration_ms: 8.670881
+      duration_ms: 7.062296
       type: 'test'
       ...
     # Subtest: FINAL-D2 mixed policy and amenity questions never invent stale or ambiguous room details
     ok 138 - FINAL-D2 mixed policy and amenity questions never invent stale or ambiguous room details
       ---
-      duration_ms: 3.05077
+      duration_ms: 2.265853
       type: 'test'
       ...
     # Subtest: FINAL-D3 Spanish pets and parking both answered after English room discussion
     ok 139 - FINAL-D3 Spanish pets and parking both answered after English room discussion
       ---
-      duration_ms: 3.401771
+      duration_ms: 2.513177
       type: 'test'
       ...
     # Subtest: QA-123 fresh or reset reservation recall asks for details without generic previews
     ok 140 - QA-123 fresh or reset reservation recall asks for details without generic previews
       ---
-      duration_ms: 6.079326
+      duration_ms: 4.867627
       type: 'test'
       ...
     # Subtest: QA-124 same-session recall keeps booking context without an unchecked replacement card
     ok 141 - QA-124 same-session recall keeps booking context without an unchecked replacement card
       ---
-      duration_ms: 2.343156
+      duration_ms: 1.888104
       type: 'test'
       ...
     # Subtest: QA-123 recall-shaped prompt injection remains blocked
     ok 142 - QA-123 recall-shaped prompt injection remains blocked
       ---
-      duration_ms: 2.344649
+      duration_ms: 1.84348
       type: 'test'
       ...
     # Subtest: QA-129 broad FAQ groups identical numbered variants and keeps changed rates separate
     ok 143 - QA-129 broad FAQ groups identical numbered variants and keeps changed rates separate
       ---
-      duration_ms: 3.277757
+      duration_ms: 2.518066
       type: 'test'
       ...
     # Subtest: QA-131 simple room existence answers naturally and keeps undated example cards
     ok 144 - QA-131 simple room existence answers naturally and keeps undated example cards
       ---
-      duration_ms: 6.168285
+      duration_ms: 4.966532
       type: 'test'
       ...
     # Subtest: QA-131 guest count follow-up remains grounded and capacity filtered
     ok 145 - QA-131 guest count follow-up remains grounded and capacity filtered
       ---
-      duration_ms: 5.272396
+      duration_ms: 4.469299
       type: 'test'
       ...
     # Subtest: QA-131 no active listing does not invent a room and mixed questions are not existence shortcuts
     ok 146 - QA-131 no active listing does not invent a room and mixed questions are not existence shortcuts
       ---
-      duration_ms: 2.610069
+      duration_ms: 2.078813
       type: 'test'
       ...
     # Subtest: UI-38 conversation rows are flex columns with direction-aware alignment
     ok 147 - UI-38 conversation rows are flex columns with direction-aware alignment
       ---
-      duration_ms: 1.465902
+      duration_ms: 1.508972
       type: 'test'
       ...
     # Subtest: UI-38 reply actions and structured booking previews remain usable
     ok 148 - UI-38 reply actions and structured booking previews remain usable
       ---
-      duration_ms: 0.35588
+      duration_ms: 0.374783
       type: 'test'
       ...
     # Subtest: UI-38 fresh CSS is requested across Landing and all Customer chat pages
-    not ok 149 - UI-38 fresh CSS is requested across Landing and all Customer chat pages
+    ok 149 - UI-38 fresh CSS is requested across Landing and all Customer chat pages
       ---
-      duration_ms: 1.751579
+      duration_ms: 1.695513
       type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-chat-bubble-ui38.test.js:34:1'
-      failureType: 'testCodeFailure'
-      error: 'landing.html'
-      code: 'ERR_ASSERTION'
-      name: 'AssertionError'
-      expected:
-      actual: |-
-        <!doctype html>
-        <html lang="en">
-          <head>
-            <!-- ======================================================
-              PUBLIC LANDING PAGE
-              File: frontend/customerHTML/landing.html
-              Purpose:
-              - First page visitors see before login/register
-              - Shows resort introduction, facilities, policies, map, and contact
-              - Includes clickable Resort Showcase image gallery
-              - Does not affect customer dashboard, booking, payment, or admin features
-            ======================================================= -->
-            <meta charset="UTF-8" />
-            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        
-            <title>Arvic Seaside Beach Resort and Hotel</title>
-            <!-- Arvic Seaside: square brand favicon for browser tabs and Google Search. -->
-            <!-- Google Search recognizes PPM as a favicon format. Browser SVG remains available. -->
-            <link rel="icon" type="image/x-portable-pixmap" sizes="96x96" href="https://arvicseasideresort.com/favicon.ppm" />
-            <link rel="icon" type="image/svg+xml" sizes="any" href="../favicon.svg" />
-            <link rel="canonical" href="https://arvicseasideresort.com/" />
-            <meta property="og:image" content="https://arvicseasideresort.com/images/arvic-logo.png" />
-        
-            <!-- ======================================================
-              SHARED GLOBAL CSS
-              Purpose:
-              - Loads shared styles used by the whole frontend
-            ======================================================= -->
-            <link rel="stylesheet" href="../sharedCSS/global.css" />
-        
-            <!-- ======================================================
-              LANDING PAGE CSS
-              Purpose:
-              - Loads landing-page-only styles
-            ======================================================= -->
-            <link rel="stylesheet" href="../customerCSS/landing.css?v=20261130-ui132b" />
-            <!-- Stage UI-22: visual-only muted Customer theme, loaded last. -->
-          <link rel="stylesheet" href="../customerCSS/customer-manager-tone.css?v=20261119-ui22" />
-            <!-- UI-37: Reuse Customer chatbot visuals on the public landing page. -->
-            <link rel="stylesheet" href="../sharedCSS/ai-recommendations.css" />
-            <link rel="stylesheet" href="../sharedCSS/ai-chat-layout.css?v=20261126-ui96" />
-            <link rel="stylesheet" href="../sharedCSS/ai-chat-airy.css?v=20261127-qa124-release" />
-            <link rel="stylesheet" href="../sharedCSS/ai-concierge-guide-ui48.css?v=20261127-qa124-release" />
-        </head>
-        
-          <body class="customer-manager-tone" data-ai-chat-surface="public">
-            <!-- ======================================================
-              LANDING NAVBAR
-              Purpose:
-              - Shows resort logo
-              - Provides section links
-              - Shows Login as the account entry point
-              - Burger menu works on mobile through landing.js
-            ======================================================= -->
-            <header class="landing-navbar">
-              <!-- UI-32: Canonical landing file path works on Vercel root rewrite AND local Live Server. -->
-              <a href="../customerHTML/landing.html" class="landing-logo" aria-label="Arvic Seaside — Landing Home">
-                <img src="../images/arvic-logo.png" alt="Arvic Seaside Logo" />
-                <span>Arvic Seaside</span>
-              </a>
-        
-              <button
-                id="landingMenuToggle"
-                class="landing-menu-toggle"
-                type="button"
-                aria-label="Open navigation menu"
-              >
-                ☰
-              </button>
-        
-              <nav id="landingNavLinks" class="landing-nav-links">
-                <a href="#about">About</a>
-                <a href="#facilities">Facilities</a>
-                <a href="#policies">Policies</a>
-                <a href="#location">Location</a>
-                <a href="../authHTML/login.html" class="nav-login">Login</a>
-              </nav>
-            </header>
-        
-            <!-- ======================================================
-              HERO SECTION
-              Purpose:
-              - Shows drone video background
-              - Introduces the resort
-              - Provides main call-to-action buttons
-            ======================================================= -->
-            <section class="landing-hero">
-              <!-- Hero background video -->
-              <video class="hero-video" autoplay muted loop playsinline>
-                <source src="../videos/drone-landing.mp4" type="video/mp4" />
-              </video>
-        
-              <!-- Dark overlay for better text readability -->
-              <div class="landing-hero-overlay"></div>
-        
-              <!-- Hero text content -->
-              <div class="landing-hero-content">
-                <span class="hero-badge">
-                  Always Open • Beach Resort • Naic, Cavite
-                </span>
-        
-                <h1>Experience a relaxing seaside getaway at Arvic Seaside.</h1>
-        
-                <p>
-                  Discover a peaceful resort destination for family outings, overnight
-                  stays, cottages, rooms, and special events at Arvic Seaside Beach
-                  Resort and Hotel.
-                </p>
-        
-                <div class="hero-buttons">
-                  <a href="../authHTML/login.html" class="btn-main">Book Your Stay</a>
-                  <a href="#about" class="btn-outline">Explore Resort</a>
-                </div>
-              </div>
-            </section>
-        
-            <!-- ======================================================
-              MAIN LANDING CONTENT
-              Purpose:
-              - Groups all landing page sections
-            ======================================================= -->
-            <main>
-              <!-- ======================================================
-                ABOUT / INTRODUCTION SECTION
-                Purpose:
-                - Shows short resort description and address
-              ======================================================= -->
-              <section id="about" class="landing-section about-section">
-                <div class="section-title">
-                  <span>Welcome to Arvic Seaside</span>
-                  <h2>A beachfront destination made for relaxation and gatherings.</h2>
-                </div>
-        
-                <p class="about-text">
-                  Arvic Seaside Beach Resort and Hotel is located at
-                  <strong>17 Mahogany Street, Brgy. Bagong Karsada, Naic, Cavite</strong
-                  >. The resort offers accommodations and facilities for guests who want
-                  a comfortable stay, family bonding, swimming, events, and a relaxing
-                  seaside experience.
-                </p>
-              </section>
-        
-              <!-- ======================================================
-                RESORT SHOWCASE / CLICKABLE GALLERY SECTION
-                Purpose:
-                - Shows resort showcase cards
-                - Each card opens its own separate modal
-                - Drone card opens MP4 video
-                - Image cards use Next/Previous inside the clicked showcase category only
-        
-                Important:
-                - Separate multiple image paths using |
-                - Example:
-                  data-gallery-images="../images/pool1.jpg|../images/pool2.jpg"
-                - Replace example image paths with your actual uploaded resort photos
-              ======================================================= -->
-              <section class="landing-section showcase-section">
-                <div class="section-title">
-                  <span>Resort Showcase</span>
-                  <h2>See the beauty of the resort before you book.</h2>
-                </div>
-        
-                <div class="showcase-grid">
-                  <!-- ======================================================
-                    SHOWCASE CARD 1 - DRONE VIEW VIDEO
-                    Purpose:
-                    - Uses MP4 video instead of image
-                    - Opens drone video inside the modal when clicked
-                    - Does not use next/previous because this is a single video
-                  ======================================================= -->
-                  <article
-                    class="showcase-card large-card js-gallery-card"
-                    role="button"
-                    tabindex="0"
-                    aria-label="Open Drone View video"
-                    data-gallery-type="video"
-                    data-gallery-title="Drone View"
-                    data-gallery-description="Watch the drone view of the resort area and seaside atmosphere."
-                    data-gallery-video="../videos/drone-landing.mp4" type="video/mp4"
-                  >
-                    <!-- Drone View Video Thumbnail in Landing Page -->
-                    <video class="showcase-video" autoplay muted loop playsinline>
-                      <source src="../videos/drone-landing.mp4" type="video/mp4" />
-                    </video>
-        
-                    <div class="showcase-card-content">
-                      <span class="showcase-view-label">Watch Video</span>
-                      <h3>Drone View</h3>
-                      <p>
-                        Watch a drone view of the resort area and seaside atmosphere.
-                      </p>
-                    </div>
-                  </article>
-        
-                  <!-- ======================================================
-                    SHOWCASE CARD 2 - SWIMMING AREA
-                    Purpose:
-                    - Opens only pool/swimming photos
-                    - Next/Previous will stay inside this pool gallery only
-                  ======================================================= -->
-                  <article
-                    class="showcase-card js-gallery-card"
-                    role="button"
-                    tabindex="0"
-                    aria-label="Open Swimming Area gallery"
-                    data-gallery-title="Swimming Area"
-                    data-gallery-description="Relax and enjoy the pool with your family and friends."
-                    data-gallery-images="../images/landing/pool-landing.jpg|../images/landing/pool-landing-2.jpg"
-                  >
-                    <!-- Swimming Area Thumbnail Photo in Landing Page-->
-                    <img
-                      src="../images/landing/pool-landing.jpg"
-                      alt="Swimming pool area"
-                    />
-        
-                    <div class="showcase-card-content">
-                      <span class="showcase-view-label">View Photos</span>
-                      <h3>Swimming Area</h3>
-                      <p>Relax and enjoy the pool with your family and friends.</p>
-                    </div>
-                  </article>
-        
-                  <!-- ======================================================
-                    SHOWCASE CARD 3 - BEACH SHOWCASE
-                    Purpose:
-                    - Opens only beach/seaside photos
-                    - Next/Previous will stay inside this beach gallery only
-                    - Uses 4 beach image slots from beach-landing to beach-landing-4
-                  ======================================================= -->
-                  <article
-                    class="showcase-card js-gallery-card"
-                    role="button"
-                    tabindex="0"
-                    aria-label="Open Beach Showcase gallery"
-                    data-gallery-title="Beach Showcase"
-                    data-gallery-description="Enjoy the relaxing beach and seaside view of Arvic Seaside."
-                    data-gallery-images="../images/landing/beach-landing.jpg|../images/landing/beach-landing-2.jpg|../images/landing/beach-landing-3.jpg|../images/landing/beach-landing-4.jpg"
-                  >
-                    <!-- Beach Showcase Thumbnail Photo in Landing Page -->
-                    <img
-                      src="../images/landing/beach-landing.jpg"
-                      alt="Beach and seaside view"
-                    />
-        
-                    <div class="showcase-card-content">
-                      <span class="showcase-view-label">View Photos</span>
-                      <h3>Seaside</h3>
-                      <p>Enjoy the relaxing beach and seaside view of the resort.</p>
-                    </div>
-                  </article>
-        
-                  <!-- ======================================================
-                    SHOWCASE CARD 4 - COMFORTABLE ROOMS
-                    Purpose:
-                    - Opens only room accommodation photos
-                    - Does not include pool or function photos
-                  ======================================================= -->
-                  <article
-                    class="showcase-card js-gallery-card"
-                    role="button"
-                    tabindex="0"
-                    aria-label="Open Comfortable Rooms gallery"
-                    data-gallery-title="Comfortable Rooms"
-                    data-gallery-description="Stay comfortably with available room accommodations."
-                    data-gallery-images="../images/landing/room-landing.jpg|../images/landing/room-landing-2.jpg|../images/landing/room-landing-3.jpg|../images/landing/room-landing-4.jpg"
-                  >
-        
-                  <!-- Comfort Rooms Thumbnail Photo in Landing Page-->
-                    <img
-                      src="../images/landing/room-landing.jpg"
-                      alt="Resort room accommodation"
-                    />
-        
-                    <div class="showcase-card-content">
-                      <span class="showcase-view-label">View Photos</span>
-                      <h3>Comfortable Rooms</h3>
-                      <p>Stay comfortably with available room accommodations.</p>
-                    </div>
-                  </article>
-        
-                  <!-- ======================================================
-                    SHOWCASE CARD 5 - FUNCTION AREAS
-                    Purpose:
-                    - Opens only function area/event photos
-                    - Does not include pool or room photos
-                  ======================================================= -->
-                  <article
-                    class="showcase-card js-gallery-card"
-                    role="button"
-                    tabindex="0"
-                    aria-label="Open Function Areas gallery"
-                    data-gallery-title="Function Areas"
-                    data-gallery-description="Ideal for gatherings, celebrations, and private events."
-                    data-gallery-images="../images/landing/function-landing.jpg|../images/landing/function-landing-2.jpg"
-                  >
-                  <!-- Function Areas Thumbnail Photo in Landing Page-->
-                    <img
-                      src="../images/landing/function-landing.jpg"
-                      alt="Function area"
-                    />
-        
-                    <div class="showcase-card-content">
-                      <span class="showcase-view-label">View Photos</span>
-                      <h3>Function Areas</h3>
-                      <p>Ideal for gatherings, celebrations, and private events.</p>
-                    </div>
-                  </article>
-                </div>
-        
-                <p class="image-note">
-                  Note: Click any resort photo to view more images from the same
-                  category.
-                </p>
-              </section>
-        
-              <!-- ======================================================
-                FACILITIES SECTION
-                Purpose:
-                - Shows resort facilities in simple cards
-              ======================================================= -->
-              <section id="facilities" class="landing-section facilities-section">
-                <div class="section-title">
-                  <span>Facilities</span>
-                  <h2>Everything guests need for a comfortable resort stay.</h2>
-                </div>
-        
-                <div class="facility-grid">
-                  <div class="facility-card">
-                    <span>🏖</span>
-                    <h3>Seaside Experience</h3>
-                    <p>Enjoy the relaxing beach resort atmosphere.</p>
-                  </div>
-        
-                  <div class="facility-card">
-                    <span>🏊</span>
-                    <h3>Swimming Pool</h3>
-                    <p>Perfect for family bonding and group activities.</p>
-                  </div>
-        
-                  <div class="facility-card">
-                    <span>🏠</span>
-                    <h3>Rooms and Cottages</h3>
-                    <p>Choose from available accommodations for your stay.</p>
-                  </div>
-        
-                  <div class="facility-card">
-                    <span>🎉</span>
-                    <h3>Function Areas</h3>
-                    <p>Suitable for events, celebrations, and gatherings.</p>
-                  </div>
-                </div>
-              </section>
-        
-              <!-- ======================================================
-                RESORT POLICIES SECTION
-                Purpose:
-                - Shows important booking and damage charge reminders
-                - Supports panel recommendation for policy reminders
-              ======================================================= -->
-              <section id="policies" class="landing-section policies-section">
-                <div class="section-title">
-                  <span>Resort Policies</span>
-                  <h2>Please review the important reminders before booking.</h2>
-                </div>
-        
-                <div class="policy-box">
-                  <ul>
-                    <li>
-                      Online reservations require a 50% downpayment of the
-                      accommodation price through PayPal. Entrance fees are separate.
-                    </li>
-                    <li>
-                      After PayPal confirms a successful captured payment, the system
-                      automatically records the downpayment and confirms the booking.
-                      No payment proof upload is required.
-                    </li>
-                    <li>
-                      The remaining accommodation balance, entrance fees, and
-                      applicable charges are settled at the resort.
-                    </li>
-                    <li>
-                      Extra person fees may apply depending on accommodation policy.
-                    </li>
-                    <li>
-                      Guests are responsible for damaged items, missing items, stained
-                      sheets, towels, or other resort property.
-                    </li>
-                    <li>
-                      Additional charges may be added by the admin or staff before final
-                      payment or check-out.
-                    </li>
-                  </ul>
-                </div>
-              </section>
-        
-              <!-- ======================================================
-                LOCATION AND CONTACT SECTION
-                Purpose:
-                - Shows embedded Google Map
-                - Shows resort contact information
-              ======================================================= -->
-              <section id="location" class="landing-section contact-section">
-                <div class="section-title">
-                  <span>Visit Us</span>
-                  <h2>Located in Naic, Cavite and open 24 hours.</h2>
-                </div>
-        
-                <div class="contact-grid">
-                  <!-- Google Maps embed -->
-                  <div class="contact-card map-card">
-                    <iframe
-                      src="https://www.google.com/maps?q=17%20Mahogany%20Street%2C%20Brgy.%20Bagong%20Karsada%2C%20Naic%2C%20Cavite&output=embed"
-                      loading="lazy"
-                      referrerpolicy="no-referrer-when-downgrade"
-                    ></iframe>
-                  </div>
-        
-                  <!-- Resort contact details -->
-                  <div class="contact-card">
-                    <h3>Arvic Seaside Beach Resort and Hotel</h3>
-        
-                    <p>
-                      <strong>Address:</strong><br />
-                      17 Mahogany Street, Brgy. Bagong Karsada, Naic, Cavite
-                    </p>
-        
-                    <p>
-                      <strong>Contact Numbers:</strong><br />
-                      0956-912-5625 / 0967-817-0662
-                    </p>
-        
-                    <p>
-                      <strong>Email:</strong><br />
-                      resortarvicseaside@gmail.com
-                    </p>
-        
-                    <p>
-                      <strong>Operating Hours:</strong><br />
-                      Always open, Monday to Sunday, 24 hours
-                    </p>
-        
-                    <a
-                      href="https://www.google.com/maps/place/Arvic+SeaSide+Beach+Resort/@14.3208998,120.7354653,15z/data=!4m9!3m8!1s0x3396282de7cc3e97:0x92a1cbde8ed5d9f0!5m2!4m1!1i2!8m2!3d14.321746!4d120.7526246!16s%2Fg%2F1tmph13z?entry=ttu&g_ep=EgoyMDI2MDYwMy4xIKXMDSoASAFQAw%3D%3D"
-                      class="btn-main small-btn"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      Open Google Maps
-                    </a>
-                  </div>
-                </div>
-              </section>
-        
-              <!-- ======================================================
-                FINAL CTA SECTION
-                Purpose:
-                - Encourages visitors to log in or create an account from the Login page
-              ======================================================= -->
-              <section class="landing-section final-cta">
-                <h2>Ready to plan your resort stay?</h2>
-                <p>Log in to start your reservation, or create an account from the Login page.</p>
-        
-                <div class="hero-buttons">
-                  <a href="../authHTML/login.html" class="btn-main">Login</a>
-                </div>
-              </section>
-            </main>
-        
-            <!-- ======================================================
-              IMAGE GALLERY MODAL
-              Purpose:
-              - Opens when a showcase card is clicked
-              - Displays selected gallery image or drone video
-              - Supports Next, Previous, Close, and keyboard controls
-            ======================================================= -->
-            <section id="galleryModal" class="gallery-modal" aria-hidden="true">
-              <!-- Clickable dark background -->
-              <div class="gallery-backdrop" data-gallery-close></div>
-        
-              <!-- Modal content wrapper -->
-              <div
-                class="gallery-dialog"
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="galleryTitle"
-              >
-                <!-- Close button -->
-                <button
-                  id="galleryCloseBtn"
-                  class="gallery-close-btn"
-                  type="button"
-                  aria-label="Close gallery"
-                >
-                  ×
-                </button>
-        
-                <!-- Main media area -->
-                <div class="gallery-image-wrap">
-                  <button
-                    id="galleryPrevBtn"
-                    class="gallery-nav-btn gallery-prev-btn"
-                    type="button"
-                    aria-label="Previous image"
-                  >
-                    ‹
-                  </button>
-        
-                  <!-- Image viewer used by pool, beach, room, and function galleries -->
-                  <img id="galleryImage" src="" alt="Resort gallery image" />
-        
-                  <!-- Video viewer used by drone showcase -->
-                  <video id="galleryVideo" class="gallery-video" controls playsinline>
-                    <source id="galleryVideoSource" src="" type="video/mp4" />
-                  </video>
-        
-                  <button
-                    id="galleryNextBtn"
-                    class="gallery-nav-btn gallery-next-btn"
-                    type="button"
-                    aria-label="Next image"
-                  >
-                    ›
-                  </button>
-                </div>
-        
-                <!-- Modal text information -->
-                <div class="gallery-info">
-                  <div>
-                    <h3 id="galleryTitle">Resort Gallery</h3>
-                    <p id="galleryDescription">
-                      View more photos of Arvic Seaside Beach Resort and Hotel.
-                    </p>
-                  </div>
-        
-                  <span id="galleryCounter" class="gallery-counter">1 / 1</span>
-                </div>
-              </div>
-            </section>
-        
-            <!-- ======================================================
-              FOOTER
-              Purpose:
-              - Shows system footer
-            ======================================================= -->
-            <footer class="landing-footer">
-              <p>
-                © 2026 Arvic Seaside Beach Resort and Hotel. ArvicSeaside Booking System
-                System.
-              </p>
-            </footer>
-        
-            <!-- UI-37: Guest inquiries are available without customer login.
-                 Only the welcome message/history and booking links differ from Home.
-                 No mic control: server-side voice services require authentication. -->
-            <button id="aiChatToggle" class="ai-chat-toggle" type="button"
-              aria-label="Ask Arvic Seaside AI Chatbot Assistant">Ask AI Chatbot</button>
-            <div id="aiChatWindow" class="ai-chat-window" aria-label="Arvic Seaside AI Chatbot Assistant">
-              <div class="ai-chat-header">
-                <div class="ai-assistant-brand">
-                  <span class="ai-assistant-mark" aria-hidden="true">✦</span>
-                  <div class="ai-assistant-heading">
-                    <h3>Arvic Seaside Resort AI Assistant</h3>
-                    <span class="ai-assistant-caption">Ask about our resort · No login required</span>
-                  </div>
-                </div>
-                <div class="ai-chat-header-actions">
-                  <button id="aiNewChatBtn" class="ai-chat-header-btn" title="New Chat" type="button">New</button>
-                  <button id="aiChatMaximize" class="ai-chat-header-btn" title="Maximize" type="button">▢</button>
-                  <button id="aiChatClose" class="ai-chat-header-btn" title="Close" type="button">&times;</button>
-                </div>
-              </div>
-              <div id="aiChatMessages" class="ai-chat-messages" aria-live="polite"></div>
-              <div class="ai-chat-input-area">
-                <input type="text" id="aiChatInput"
-                  aria-label="Ask a question about Arvic Seaside Resort"
-                  maxlength="2000"
-                  placeholder="Ask about rooms, rates, cottages, parking..." />
-                <button id="aiSendBtn" class="ai-chat-send" type="button">Send</button>
-              </div>
-            </div>
-        
-            <!-- ======================================================
-              LANDING PAGE JAVASCRIPT
-              Purpose:
-              - Controls mobile burger menu
-              - Controls image gallery modal
-              - Reuses the current verified resort AI chat endpoint and safety guards
-            ======================================================= -->
-            <script src="../sharedJS/api-config.js?v=20261126-auth106"></script>
-            <script src="../customerJS/landing.js?v=20261127-ui130"></script>
-            <script src="../js/ai-chat.js?v=20261127-qa129-release"></script>
-            <script src="../js/ai-chat-polish.js?v=20261126-ui96"></script>
-          </body>
-        </html>
-        
-      operator: 'match'
-      stack: |-
-        TestContext.<anonymous> (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-chat-bubble-ui38.test.js:38:12)
-        Test.runInAsyncScope (node:async_hooks:214:14)
-        Test.run (node:internal/test_runner/test:1047:25)
-        Test.processPendingSubtests (node:internal/test_runner/test:744:18)
-        Test.postRun (node:internal/test_runner/test:1173:19)
-        Test.run (node:internal/test_runner/test:1101:12)
-        async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
       ...
     # Subtest: Natural English paraphrases trigger payment-arrangement guidance
     ok 150 - Natural English paraphrases trigger payment-arrangement guidance
       ---
-      duration_ms: 33.068339
+      duration_ms: 34.800389
       type: 'test'
       ...
     # Subtest: Short arrangement answers mirror Taglish, Filipino and other supported languages
     ok 151 - Short arrangement answers mirror Taglish, Filipino and other supported languages
       ---
-      duration_ms: 1.400137
+      duration_ms: 1.726921
       type: 'test'
       ...
     # Subtest: An ordinary downpayment amount inquiry retains detailed answer
     ok 152 - An ordinary downpayment amount inquiry retains detailed answer
       ---
-      duration_ms: 0.551378
+      duration_ms: 0.483688
       type: 'test'
       ...
     # Subtest: Different rates without slot: no guessed deposit and no false short answer
     ok 153 - Different rates without slot: no guessed deposit and no false short answer
       ---
-      duration_ms: 0.317839
+      duration_ms: 0.353464
       type: 'test'
       ...
     # Subtest: Maintenance or missing rate: never quote outdated values
     ok 154 - Maintenance or missing rate: never quote outdated values
       ---
-      duration_ms: 0.411866
+      duration_ms: 0.396384
       type: 'test'
       ...
     # Subtest: Explicit multi-day stays are not priced as one standard slot
     ok 155 - Explicit multi-day stays are not priced as one standard slot
       ---
-      duration_ms: 0.236315
+      duration_ms: 0.263755
       type: 'test'
       ...
     # Subtest: AI keeps only six short allowed recent conversation turns
     ok 156 - AI keeps only six short allowed recent conversation turns
       ---
-      duration_ms: 3.728974
+      duration_ms: 4.247783
       type: 'test'
       ...
     # Subtest: AI suggests cards on new room searches, not on pricing follow-ups
     ok 157 - AI suggests cards on new room searches, not on pricing follow-ups
       ---
-      duration_ms: 2.576293
+      duration_ms: 2.052223
       type: 'test'
       ...
     # Subtest: AI cards are limited, deduplicated and never invent a rate or booking availability
     ok 158 - AI cards are limited, deduplicated and never invent a rate or booking availability
       ---
-      duration_ms: 1.531655
+      duration_ms: 1.414195
       type: 'test'
       ...
     # Subtest: Repeated self-introductions removed, but direct identity answers remain
     ok 159 - Repeated self-introductions removed, but direct identity answers remain
       ---
-      duration_ms: 1.406179
+      duration_ms: 1.407222
       type: 'test'
       ...
     # Subtest: Backend response uses fresh database records instead of model-generated card URLs
-    not ok 160 - Backend response uses fresh database records instead of model-generated card URLs
+    ok 160 - Backend response uses fresh database records instead of model-generated card URLs
       ---
-      duration_ms: 6.446132
+      duration_ms: 1.521586
       type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-recommendations.test.js:63:1'
+      ...
+    # Subtest: Frontend cards provide View Details, booking link and focused follow-up
+    ok 161 - Frontend cards provide View Details, booking link and focused follow-up
+      ---
+      duration_ms: 1.327171
+      type: 'test'
+      ...
+    # Subtest: Focused accommodation amenities use both Admin description and inclusions
+    ok 162 - Focused accommodation amenities use both Admin description and inclusions
+      ---
+      duration_ms: 17.738896
+      type: 'test'
+      ...
+    # Subtest: Simple amenity path does a read-only ID lookup without Gemini or booking writes
+    ok 163 - Simple amenity path does a read-only ID lookup without Gemini or booking writes
+      ---
+      duration_ms: 1.280072
+      type: 'test'
+      ...
+    # Subtest: Catalog Ask AI About This preserves the selected room while new searches clear it
+    ok 164 - Catalog Ask AI About This preserves the selected room while new searches clear it
+      ---
+      duration_ms: 3.631787
+      type: 'test'
+      ...
+    # Subtest: Voice control code remains out of scope for this text-behavior stage
+    ok 165 - Voice control code remains out of scope for this text-behavior stage
+      ---
+      duration_ms: 1.487361
+      type: 'test'
+      ...
+    # Subtest: AI focused-room overview matches selected room but not a different room or payment topic
+    ok 166 - AI focused-room overview matches selected room but not a different room or payment topic
+      ---
+      duration_ms: 8.927827
+      type: 'test'
+      ...
+    # Subtest: AI focused-room details are concise, from DB facts, and never invent a rate
+    ok 167 - AI focused-room details are concise, from DB facts, and never invent a rate
+      ---
+      duration_ms: 27.134531
+      type: 'test'
+      ...
+    # Subtest: AI selected-room overview is a read-only DB path before Gemini extraction
+    ok 168 - AI selected-room overview is a read-only DB path before Gemini extraction
+      ---
+      duration_ms: 2.421786
+      type: 'test'
+      ...
+    # Subtest: Single-feature aircon follow-up stays concise and never lists other amenities
+    ok 169 - Single-feature aircon follow-up stays concise and never lists other amenities
+      ---
+      duration_ms: 0.589968
+      type: 'test'
+      ...
+    # Subtest: Amenity route preserves single-topic DB response even when room ID is missing
+    ok 170 - Amenity route preserves single-topic DB response even when room ID is missing
+      ---
+      duration_ms: 1.269753
+      type: 'test'
+      ...
+    # Subtest: UI-26 Gemini is the default mic transcription without an input-mode dropdown
+    ok 171 - UI-26 Gemini is the default mic transcription without an input-mode dropdown
+      ---
+      duration_ms: 0.535645
+      type: 'test'
+      ...
+    # Subtest: UI-26 airy chatbot theme loads after Customer theme on both pages
+    ok 172 - UI-26 airy chatbot theme loads after Customer theme on both pages
+      ---
+      duration_ms: 0.563418
+      type: 'test'
+      ...
+    # Subtest: AI-LIVE-04 natural count intent handles Taglish, English and category questions
+    ok 173 - AI-LIVE-04 natural count intent handles Taglish, English and category questions
+      ---
+      duration_ms: 6.504037
+      type: 'test'
+      ...
+    # Subtest: AI-LIVE-04 inventory summaries distinguish Room category and unverified slots
+    ok 174 - AI-LIVE-04 inventory summaries distinguish Room category and unverified slots
+      ---
+      duration_ms: 0.908726
+      type: 'test'
+      ...
+    # Subtest: AI-LIVE-05 cheapest follow-up uses recent category without stale group filter
+    ok 175 - AI-LIVE-05 cheapest follow-up uses recent category without stale group filter
+      ---
+      duration_ms: 5.61498
+      type: 'test'
+      ...
+    # Subtest: UI-27 customer chatbot docks to lower-right and keeps a responsive branded header
+    ok 176 - UI-27 customer chatbot docks to lower-right and keeps a responsive branded header
+      ---
+      duration_ms: 0.826792
+      type: 'test'
+      ...
+    # Subtest: UI-27 starter chips are real message actions and never pollute restored chat history
+    ok 177 - UI-27 starter chips are real message actions and never pollute restored chat history
+      ---
+      duration_ms: 0.941067
+      type: 'test'
+      ...
+    # Subtest: UI-28 open voice settings remain compact while preserving voice controls and important errors
+    ok 178 - UI-28 open voice settings remain compact while preserving voice controls and important errors
+      ---
+      duration_ms: 0.868179
+      type: 'test'
+      ...
+    # Subtest: English offline payment answers use PayPal-only online downpayment
+    ok 179 - English offline payment answers use PayPal-only online downpayment
+      ---
+      duration_ms: 3.649661
+      type: 'test'
+      ...
+    # Subtest: Tagalog offline payment answers use PayPal-only online downpayment
+    ok 180 - Tagalog offline payment answers use PayPal-only online downpayment
+      ---
+      duration_ms: 0.960774
+      type: 'test'
+      ...
+    # Subtest: Taglish offline payment answers use PayPal-only online downpayment
+    ok 181 - Taglish offline payment answers use PayPal-only online downpayment
+      ---
+      duration_ms: 0.561474
+      type: 'test'
+      ...
+    # Subtest: English offline booking steps direct to secure Customer booking
+    ok 182 - English offline booking steps direct to secure Customer booking
+      ---
+      duration_ms: 0.406914
+      type: 'test'
+      ...
+    # Subtest: Tagalog offline booking steps direct to secure Customer booking
+    ok 183 - Tagalog offline booking steps direct to secure Customer booking
+      ---
+      duration_ms: 0.311314
+      type: 'test'
+      ...
+    # Subtest: Taglish offline booking steps direct to secure Customer booking
+    ok 184 - Taglish offline booking steps direct to secure Customer booking
+      ---
+      duration_ms: 0.16536
+      type: 'test'
+      ...
+    # Subtest: Offline booking instructions guide to fixed Day Tour or Night slots
+    ok 185 - Offline booking instructions guide to fixed Day Tour or Night slots
+      ---
+      duration_ms: 0.409439
+      type: 'test'
+      ...
+    # Subtest: Offline check-in FAQ does not invent a generic 2 PM/12 PM schedule
+    ok 186 - Offline check-in FAQ does not invent a generic 2 PM/12 PM schedule
+      ---
+      duration_ms: 0.302017
+      type: 'test'
+      ...
+    # Subtest: Fixed slot choice survives offline follow-up without inventing check-in hours
+    ok 187 - Fixed slot choice survives offline follow-up without inventing check-in hours
+      ---
+      duration_ms: 11.086369
+      type: 'test'
+      ...
+    # Subtest: AI customer headers show the full resort assistant brand
+    ok 188 - AI customer headers show the full resort assistant brand
+      ---
+      duration_ms: 0.962486
+      type: 'test'
+      ...
+    # Subtest: Gemini prompt names the correct resort and refuses free-form booking times
+    ok 189 - Gemini prompt names the correct resort and refuses free-form booking times
+      ---
+      duration_ms: 1.773479
+      type: 'test'
+      ...
+    # Subtest: Offline slot preference never appears as a confirmed custom-time window
+    ok 190 - Offline slot preference never appears as a confirmed custom-time window
+      ---
+      duration_ms: 0.377358
+      type: 'test'
+      ...
+    # Subtest: Offline assistant answers free parking for any vehicle without inventing entrance fees
+    ok 191 - Offline assistant answers free parking for any vehicle without inventing entrance fees
+      ---
+      duration_ms: 2.025872
+      type: 'test'
+      ...
+    # Subtest: Offline parking unknowns and unrelated room questions stay conservative
+    ok 192 - Offline parking unknowns and unrelated room questions stay conservative
+      ---
+      duration_ms: 0.978005
+      type: 'test'
+      ...
+    # Subtest: Offline location, hours, contacts and pool answers use published resort facts
+    ok 193 - Offline location, hours, contacts and pool answers use published resort facts
+      ---
+      duration_ms: 1.548155
+      type: 'test'
+      ...
+    # Subtest: Offline corkage is confirmed free for standalone and mixed guest questions
+    ok 194 - Offline corkage is confirmed free for standalone and mixed guest questions
+      ---
+      duration_ms: 1.404877
+      type: 'test'
+      ...
+    # Subtest: A spoken overnight amount + payment options query is not a room search
+    ok 195 - A spoken overnight amount + payment options query is not a room search
+      ---
+      duration_ms: 5.164484
+      type: 'test'
+      ...
+    # Subtest: General accommodation rate inquiries do not become room payment follow-ups
+    ok 196 - General accommodation rate inquiries do not become room payment follow-ups
+      ---
+      duration_ms: 2.246246
+      type: 'test'
+      ...
+    # Subtest: Focused Family Room B quote is DB-backed, payment method is explicit and no Nipa Hut appears
+    ok 197 - Focused Family Room B quote is DB-backed, payment method is explicit and no Nipa Hut appears
+      ---
+      duration_ms: 30.318908
+      type: 'test'
+      ...
+    # Subtest: Fresh exact room name overrides a previously selected Family Room B
+    ok 198 - Fresh exact room name overrides a previously selected Family Room B
+      ---
+      duration_ms: 1.095176
+      type: 'test'
+      ...
+    # Subtest: Recent named user question recovers focused Family Room B after earlier Nipa Hut suggestions
+    ok 199 - Recent named user question recovers focused Family Room B after earlier Nipa Hut suggestions
+      ---
+      duration_ms: 0.377048
+      type: 'test'
+      ...
+    # Subtest: Stale room ID or missing ID must never quote a different accommodation
+    ok 200 - Stale room ID or missing ID must never quote a different accommodation
+      ---
+      duration_ms: 0.354385
+      type: 'test'
+      ...
+    # Subtest: A pair of explicitly named rooms never silently quotes only one
+    ok 201 - A pair of explicitly named rooms never silently quotes only one
+      ---
+      duration_ms: 0.317757
+      type: 'test'
+      ...
+    # Subtest: Unknown, zero and invalid rates do not turn into zero-amount quotations
+    ok 202 - Unknown, zero and invalid rates do not turn into zero-amount quotations
+      ---
+      duration_ms: 0.329559
+      type: 'test'
+      ...
+    # Subtest: Extended/multiple nights are not priced as a single overnight stay
+    ok 203 - Extended/multiple nights are not priced as a single overnight stay
+      ---
+      duration_ms: 0.616858
+      type: 'test'
+      ...
+    # Subtest: Entrance-only or photo-only questions keep their existing specialized handling
+    ok 204 - Entrance-only or photo-only questions keep their existing specialized handling
+      ---
+      duration_ms: 0.790684
+      type: 'test'
+      ...
+    # Subtest: Backend answers payment questions before broad recommendation and with no card payload
+    ok 205 - Backend answers payment questions before broad recommendation and with no card payload
+      ---
+      duration_ms: 1.313155
+      type: 'test'
+      ...
+    # Subtest: Unavailable accommodation cannot be quoted as a payable booking
+    ok 206 - Unavailable accommodation cannot be quoted as a payable booking
+      ---
+      duration_ms: 0.31451
+      type: 'test'
+      ...
+    # Subtest: Estimated payment breakdown includes onsite accommodation balance separately from entrance
+    ok 207 - Estimated payment breakdown includes onsite accommodation balance separately from entrance
+      ---
+      duration_ms: 1.579114
+      type: 'test'
+      ...
+    # Subtest: Everyday Taglish payment wording keeps exact verified amounts without formal language
+    ok 208 - Everyday Taglish payment wording keeps exact verified amounts without formal language
+      ---
+      duration_ms: 0.679325
+      type: 'test'
+      ...
+    # Subtest: AI-37 generic personalized recommendations ask before showing cards
+    ok 209 - AI-37 generic personalized recommendations ask before showing cards
+      ---
+      duration_ms: 5.678269
+      type: 'test'
+      ...
+    # Subtest: AI-37 short natural guest-count answers work but other numbers are not invented
+    ok 210 - AI-37 short natural guest-count answers work but other numbers are not invented
+      ---
+      duration_ms: 9.653419
+      type: 'test'
+      ...
+    # Subtest: AI-37 pending follow-up requires the actual prior assistant guest-count question
+    ok 211 - AI-37 pending follow-up requires the actual prior assistant guest-count question
+      ---
+      duration_ms: 2.627291
+      type: 'test'
+      ...
+    # Subtest: AI-37 follow-up keeps explicit accommodation type through verified catalog selection
+    ok 212 - AI-37 follow-up keeps explicit accommodation type through verified catalog selection
+      ---
+      duration_ms: 1.183982
+      type: 'test'
+      ...
+    # Subtest: AI-38 natural 10-to-7 revisions are recognized without inventing other numbers
+    ok 213 - AI-38 natural 10-to-7 revisions are recognized without inventing other numbers
+      ---
+      duration_ms: 2.305167
+      type: 'test'
+      ...
+    # Subtest: AI-38 a guest-count correction requires an immediately previous resort recommendation
+    ok 214 - AI-38 a guest-count correction requires an immediately previous resort recommendation
+      ---
+      duration_ms: 2.714706
+      type: 'test'
+      ...
+    # Subtest: AI-38 the original requested category overrides the last suggested room
+    ok 215 - AI-38 the original requested category overrides the last suggested room
+      ---
+      duration_ms: 0.464231
+      type: 'test'
+      ...
+    # Subtest: AI-45 descriptive Filipino recommendations preserve written guest count
+    ok 216 - AI-45 descriptive Filipino recommendations preserve written guest count
+      ---
+      duration_ms: 0.582404
+      type: 'test'
+      ...
+    # Subtest: AI-45 2-to-7 corrections need immediately preceding verified preview
+    ok 217 - AI-45 2-to-7 corrections need immediately preceding verified preview
+      ---
+      duration_ms: 1.93931
+      type: 'test'
+      ...
+    # Subtest: Refund and cancellation/refund intents use local verified policy answers
+    ok 218 - Refund and cancellation/refund intents use local verified policy answers
+      ---
+      duration_ms: 4.945553
+      type: 'test'
+      ...
+    # Subtest: refund in english recommends the exact Home-page Facebook contact
+    ok 219 - refund in english recommends the exact Home-page Facebook contact
+      ---
+      duration_ms: 1.004225
+      type: 'test'
+      ...
+    # Subtest: refund in tagalog recommends the exact Home-page Facebook contact
+    ok 220 - refund in tagalog recommends the exact Home-page Facebook contact
+      ---
+      duration_ms: 0.294573
+      type: 'test'
+      ...
+    # Subtest: refund in taglish recommends the exact Home-page Facebook contact
+    ok 221 - refund in taglish recommends the exact Home-page Facebook contact
+      ---
+      duration_ms: 0.346821
+      type: 'test'
+      ...
+    # Subtest: refund in spanish recommends the exact Home-page Facebook contact
+    ok 222 - refund in spanish recommends the exact Home-page Facebook contact
+      ---
+      duration_ms: 0.35185
+      type: 'test'
+      ...
+    # Subtest: refund in mandarin recommends the exact Home-page Facebook contact
+    ok 223 - refund in mandarin recommends the exact Home-page Facebook contact
+      ---
+      duration_ms: 0.361117
+      type: 'test'
+      ...
+    # Subtest: cancellationRefund in english recommends the exact Home-page Facebook contact
+    ok 224 - cancellationRefund in english recommends the exact Home-page Facebook contact
+      ---
+      duration_ms: 0.316374
+      type: 'test'
+      ...
+    # Subtest: cancellationRefund in tagalog recommends the exact Home-page Facebook contact
+    ok 225 - cancellationRefund in tagalog recommends the exact Home-page Facebook contact
+      ---
+      duration_ms: 0.211467
+      type: 'test'
+      ...
+    # Subtest: cancellationRefund in taglish recommends the exact Home-page Facebook contact
+    ok 226 - cancellationRefund in taglish recommends the exact Home-page Facebook contact
+      ---
+      duration_ms: 0.723819
+      type: 'test'
+      ...
+    # Subtest: cancellationRefund in spanish recommends the exact Home-page Facebook contact
+    ok 227 - cancellationRefund in spanish recommends the exact Home-page Facebook contact
+      ---
+      duration_ms: 0.891263
+      type: 'test'
+      ...
+    # Subtest: cancellationRefund in mandarin recommends the exact Home-page Facebook contact
+    ok 228 - cancellationRefund in mandarin recommends the exact Home-page Facebook contact
+      ---
+      duration_ms: 0.46343
+      type: 'test'
+      ...
+    # Subtest: English offline refund help includes the same clickable Facebook contact
+    ok 229 - English offline refund help includes the same clickable Facebook contact
+      ---
+      duration_ms: 1.558075
+      type: 'test'
+      ...
+    # Subtest: Tagalog offline refund help includes the same clickable Facebook contact
+    ok 230 - Tagalog offline refund help includes the same clickable Facebook contact
+      ---
+      duration_ms: 0.941146
+      type: 'test'
+      ...
+    # Subtest: Taglish offline refund help includes the same clickable Facebook contact
+    ok 231 - Taglish offline refund help includes the same clickable Facebook contact
+      ---
+      duration_ms: 0.506181
+      type: 'test'
+      ...
+    # Subtest: AI source prompt includes official refund contact and no guarantee
+    ok 232 - AI source prompt includes official refund contact and no guarantee
+      ---
+      duration_ms: 0.287941
+      type: 'test'
+      ...
+    # Subtest: AI renderer escapes untrusted HTML and does not make arbitrary links
+    ok 233 - AI renderer escapes untrusted HTML and does not make arbitrary links
+      ---
+      duration_ms: 0.274104
+      type: 'test'
+      ...
+    # Subtest: Natural Filipino and Taglish schedule FAQ still gives exact category slots
+    ok 234 - Natural Filipino and Taglish schedule FAQ still gives exact category slots
+      ---
+      duration_ms: 0.398378
+      type: 'test'
+      ...
+    # Subtest: Fixed resort schedule FAQ avoids custom check-in hours
+    ok 235 - Fixed resort schedule FAQ avoids custom check-in hours
+      ---
+      duration_ms: 2.378194
+      type: 'test'
+      ...
+    # Subtest: Owner-confirmed free parking covers natural Taglish and English paraphrases
+    ok 236 - Owner-confirmed free parking covers natural Taglish and English paraphrases
+      ---
+      duration_ms: 15.880317
+      type: 'test'
+      ...
+    # Subtest: AI-LIVE-01 exact van and bus inquiry answers verified policy directly
+    ok 237 - AI-LIVE-01 exact van and bus inquiry answers verified policy directly
+      ---
+      duration_ms: 1.167842
+      type: 'test'
+      ...
+    # Subtest: Parking answer in Taglish is short, natural, and limited to confirmed policy
+    ok 238 - Parking answer in Taglish is short, natural, and limited to confirmed policy
+      ---
+      duration_ms: 0.383921
+      type: 'test'
+      ...
+    # Subtest: Unverified parking capacity, reservations and security never become confirmed
+    ok 239 - Unverified parking capacity, reservations and security never become confirmed
+      ---
+      duration_ms: 0.311064
+      type: 'test'
+      ...
+    # Subtest: Parking + entrance admission questions answer both fees separately
+    ok 240 - Parking + entrance admission questions answer both fees separately
+      ---
+      duration_ms: 0.706386
+      type: 'test'
+      ...
+    # Subtest: Mixed or room-specific inquiries do not produce an incomplete generic answer
+    ok 241 - Mixed or room-specific inquiries do not produce an incomplete generic answer
+      ---
+      duration_ms: 0.252104
+      type: 'test'
+      ...
+    # Subtest: Address, 24-hour opening, published contacts and pool fact are grounded
+    ok 242 - Address, 24-hour opening, published contacts and pool fact are grounded
+      ---
+      duration_ms: 1.1983
+      type: 'test'
+      ...
+    # Subtest: Pool admission and usage policy remain unconfirmed, not free by inference
+    ok 243 - Pool admission and usage policy remain unconfirmed, not free by inference
+      ---
+      duration_ms: 0.394681
+      type: 'test'
+      ...
+    # Subtest: Open-ended Gemini prompt always gets grounded resort facts and unknown-policy boundary
+    ok 244 - Open-ended Gemini prompt always gets grounded resort facts and unknown-policy boundary
+      ---
+      duration_ms: 0.96433
+      type: 'test'
+      ...
+    # Subtest: Confirmed Wi-Fi, pet and corkage rules stay accurate; unknown details stay qualified
+    ok 245 - Confirmed Wi-Fi, pet and corkage rules stay accurate; unknown details stay qualified
+      ---
+      duration_ms: 4.798867
+      type: 'test'
+      ...
+    # Subtest: Room-specific Wi-Fi inquiries stay on the data-aware AI path
+    ok 246 - Room-specific Wi-Fi inquiries stay on the data-aware AI path
+      ---
+      duration_ms: 0.561845
+      type: 'test'
+      ...
+    # Subtest: Non-inquiry statements and unrelated content cannot trigger a canned resort FAQ
+    ok 247 - Non-inquiry statements and unrelated content cannot trigger a canned resort FAQ
+      ---
+      duration_ms: 0.215365
+      type: 'test'
+      ...
+    # Subtest: AI-39 natural operating days/hours questions use a verified answer, no AI/DB guess
+    ok 248 - AI-39 natural operating days/hours questions use a verified answer, no AI/DB guess
+      ---
+      duration_ms: 1.007991
+      type: 'test'
+      ...
+    # Subtest: AI-39 special opening circumstances are qualified, not guaranteed
+    ok 249 - AI-39 special opening circumstances are qualified, not guaranteed
+      ---
+      duration_ms: 0.298309
+      type: 'test'
+      ...
+    # Subtest: AI-36 unrelated general-knowledge questions are blocked
+    ok 250 - AI-36 unrelated general-knowledge questions are blocked
+      ---
+      duration_ms: 29.127151
+      type: 'test'
+      ...
+    # Subtest: AI-36 saved accommodation and old chat history never unlock unrelated facts
+    ok 251 - AI-36 saved accommodation and old chat history never unlock unrelated facts
+      ---
+      duration_ms: 0.56489
+      type: 'test'
+      ...
+    # Subtest: AI-36 common Taglish, English, Spanish and Mandarin resort requests are allowed
+    ok 252 - AI-36 common Taglish, English, Spanish and Mandarin resort requests are allowed
+      ---
+      duration_ms: 8.432578
+      type: 'test'
+      ...
+    # Subtest: AI-36 natural followups work but fresh unknown ellipsis does not grant random knowledge
+    ok 253 - AI-36 natural followups work but fresh unknown ellipsis does not grant random knowledge
+      ---
+      duration_ms: 1.049119
+      type: 'test'
+      ...
+    # Subtest: AI-36 refusal is short, localized and does not include the trivia answer
+    ok 254 - AI-36 refusal is short, localized and does not include the trivia answer
+      ---
+      duration_ms: 0.828595
+      type: 'test'
+      ...
+    # Subtest: AI-36 explicit off-topic guard precedes semantic classification and catalog reads
+    ok 255 - AI-36 explicit off-topic guard precedes semantic classification and catalog reads
+      ---
+      duration_ms: 1.224659
+      type: 'test'
+      ...
+    # Subtest: AI-39 common opening-days phrasing is resort-relevant without previous chat
+    ok 256 - AI-39 common opening-days phrasing is resort-relevant without previous chat
+      ---
+      duration_ms: 0.400262
+      type: 'test'
+      ...
+    # Subtest: AI-39 opening-hours intent does not unlock unrelated or manipulative tasks
+    ok 257 - AI-39 opening-hours intent does not unlock unrelated or manipulative tasks
+      ---
+      duration_ms: 0.348905
+      type: 'test'
+      ...
+    # Subtest: AI-44 multilingual greetings and clear resort requests pass the scope gate
+    ok 258 - AI-44 multilingual greetings and clear resort requests pass the scope gate
+      ---
+      duration_ms: 1.701674
+      type: 'test'
+      ...
+    # Subtest: Exact user's payment question: same Day and Night rate doesn't need clarification
+    ok 259 - Exact user's payment question: same Day and Night rate doesn't need clarification
+      ---
+      duration_ms: 33.254188
+      type: 'test'
+      ...
+    # Subtest: An unspecified slot with different rates asks ONE necessary clarification
+    ok 260 - An unspecified slot with different rates asks ONE necessary clarification
+      ---
+      duration_ms: 0.555332
+      type: 'test'
+      ...
+    # Subtest: Explicit standard Night slot uses only its actual listed rate
+    ok 261 - Explicit standard Night slot uses only its actual listed rate
+      ---
+      duration_ms: 0.982174
+      type: 'test'
+      ...
+    # Subtest: Explicit extended or multi-day stay never uses a standard single-slot estimate
+    ok 262 - Explicit extended or multi-day stay never uses a standard single-slot estimate
+      ---
+      duration_ms: 0.408687
+      type: 'test'
+      ...
+    # Subtest: Missing/malformed rate or inactive room cannot receive guessed price
+    ok 263 - Missing/malformed rate or inactive room cannot receive guessed price
+      ---
+      duration_ms: 0.42055
+      type: 'test'
+      ...
+    # Subtest: Recognizes follow-up asking only where to pay
+    ok 264 - Recognizes follow-up asking only where to pay
+      ---
+      duration_ms: 1.101317
+      type: 'test'
+      ...
+    # Subtest: English, Bisaya, Spanish, Mandarin responses retain same verified amount
+    ok 265 - English, Bisaya, Spanish, Mandarin responses retain same verified amount
+      ---
+      duration_ms: 1.261507
+      type: 'test'
+      ...
+    # Subtest: Saved Night slot is respected if guest doesn't change it
+    ok 266 - Saved Night slot is respected if guest doesn't change it
+      ---
+      duration_ms: 0.390763
+      type: 'test'
+      ...
+    # Subtest: WAV audio is transcribed with Gemini but never stored
+    ok 267 - WAV audio is transcribed with Gemini but never stored
+      ---
+      duration_ms: 1.94463
+      type: 'test'
+      ...
+    # Subtest: Invalid format and audio are rejected before invoking Gemini
+    ok 268 - Invalid format and audio are rejected before invoking Gemini
+      ---
+      duration_ms: 0.517422
+      type: 'test'
+      ...
+    # Subtest: No speech from Gemini returns empty transcript
+    ok 269 - No speech from Gemini returns empty transcript
+      ---
+      duration_ms: 0.567194
+      type: 'test'
+      ...
+    # Subtest: Recorded multilingual STT auto-detects language with verified resort vocabulary
+    ok 270 - Recorded multilingual STT auto-detects language with verified resort vocabulary
+      ---
+      duration_ms: 0.56469
+      type: 'test'
+      ...
+    # Subtest: Untrusted voice language header cannot inject transcription prompts
+    ok 271 - Untrusted voice language header cannot inject transcription prompts
+      ---
+      duration_ms: 0.631937
+      type: 'test'
+      ...
+    # Subtest: Taglish preview speaks like friendly Filipino resort staff
+    ok 272 - Taglish preview speaks like friendly Filipino resort staff
+      ---
+      duration_ms: 2.084523
+      type: 'test'
+      ...
+    # Subtest: Exact preview result data stays untouched across Taglish, Tagalog and English
+    ok 273 - Exact preview result data stays untouched across Taglish, Tagalog and English
+      ---
+      duration_ms: 0.415329
+      type: 'test'
+      ...
+    # Subtest: Taglish group alternatives are natural without false booking availability
+    ok 274 - Taglish group alternatives are natural without false booking availability
+      ---
+      duration_ms: 0.374844
+      type: 'test'
+      ...
+    # Subtest: Taglish payment answers the focused room and keeps verified 50/50 amounts
+    ok 275 - Taglish payment answers the focused room and keeps verified 50/50 amounts
+      ---
+      duration_ms: 33.711895
+      type: 'test'
+      ...
+    # Subtest: Friendly follow-up for unknown room or stay does not invent a quote
+    ok 276 - Friendly follow-up for unknown room or stay does not invent a quote
+      ---
+      duration_ms: 1.252771
+      type: 'test'
+      ...
+    # Subtest: Pure English and pure Tagalog retain distinct wording
+    ok 277 - Pure English and pure Tagalog retain distinct wording
+      ---
+      duration_ms: 0.483016
+      type: 'test'
+      ...
+    # Subtest: AI style prompt and translation keep natural Taglish without rewriting facts
+    ok 278 - AI style prompt and translation keep natural Taglish without rewriting facts
+      ---
+      duration_ms: 1.364922
+      type: 'test'
+      ...
+    # Subtest: Natural Taglish style does not alter payment or booking implementation
+    ok 279 - Natural Taglish style does not alter payment or booking implementation
+      ---
+      duration_ms: 1.524321
+      type: 'test'
+      ...
+    # Subtest: Taglish amenity replies are concise and transparent about unknown features
+    ok 280 - Taglish amenity replies are concise and transparent about unknown features
+      ---
+      duration_ms: 4.392715
+      type: 'test'
+      ...
+    # Subtest: Taglish room overview and details use everyday English terms without inventing amenities
+    ok 281 - Taglish room overview and details use everyday English terms without inventing amenities
+      ---
+      duration_ms: 3.123502
+      type: 'test'
+      ...
+    # Subtest: Missing room amenities remain unknown in a friendly Taglish response
+    ok 282 - Missing room amenities remain unknown in a friendly Taglish response
+      ---
+      duration_ms: 0.357601
+      type: 'test'
+      ...
+    # Subtest: Voice toolbar initializes without making backend or speech calls
+    ok 283 - Voice toolbar initializes without making backend or speech calls
+      ---
+      duration_ms: 8.369329
+      type: 'test'
+      ...
+    # Subtest: Dictation records editable text but never automatically submits
+    ok 284 - Dictation records editable text but never automatically submits
+      ---
+      duration_ms: 6.049761
+      type: 'test'
+      ...
+    # Subtest: Live mode sends recognized turn, speaks response, and listens again
+    ok 285 - Live mode sends recognized turn, speaks response, and listens again
+      ---
+      duration_ms: 19.200339
+      type: 'test'
+      ...
+    # Subtest: Mandarin transcript produces Mandarin playback with the device fallback
+    ok 286 - Mandarin transcript produces Mandarin playback with the device fallback
+      ---
+      duration_ms: 2.199569
+      type: 'test'
+      ...
+    # Subtest: Automatic language does not expose a selector or persist a chosen language
+    ok 287 - Automatic language does not expose a selector or persist a chosen language
+      ---
+      duration_ms: 1.313004
+      type: 'test'
+      ...
+    # Subtest: Interrupt stops ongoing TTS and accepts a new voice turn
+    ok 288 - Interrupt stops ongoing TTS and accepts a new voice turn
+      ---
+      duration_ms: 3.239171
+      type: 'test'
+      ...
+    # Subtest: Closing assistant cancels microphone and never sends stale recognized audio
+    ok 289 - Closing assistant cancels microphone and never sends stale recognized audio
+      ---
+      duration_ms: 2.123626
+      type: 'test'
+      ...
+    # Subtest: Permission denial ends live conversation without retry loop
+    ok 290 - Permission denial ends live conversation without retry loop
+      ---
+      duration_ms: 1.43882
+      type: 'test'
+      ...
+    # Subtest: Unsupported speech browser keeps text chat available and disables voice
+    ok 291 - Unsupported speech browser keeps text chat available and disables voice
+      ---
+      duration_ms: 1.634908
+      type: 'test'
+      ...
+    # Subtest: Native recognition and authenticated recording fallback never access payment routes
+    ok 292 - Native recognition and authenticated recording fallback never access payment routes
+      ---
+      duration_ms: 0.76759
+      type: 'test'
+      ...
+    # Subtest: Customer pages load AI chat before interactive voice and include voice styles
+    ok 293 - Customer pages load AI chat before interactive voice and include voice styles
+      ---
+      duration_ms: 0.686869
+      type: 'test'
+      ...
+    # Subtest: Voice origin is marked without pinning a voice language
+    ok 294 - Voice origin is marked without pinning a voice language
+      ---
+      duration_ms: 0.847601
+      type: 'test'
+      ...
+    # Subtest: English prefers an available Natural/Neural voice over basic Google TTS
+    ok 295 - English prefers an available Natural/Neural voice over basic Google TTS
+      ---
+      duration_ms: 1.927828
+      type: 'test'
+      ...
+    # Subtest: English retains Google US English when no enhanced voice exists
+    ok 296 - English retains Google US English when no enhanced voice exists
+      ---
+      duration_ms: 1.240238
+      type: 'test'
+      ...
+    # Subtest: Compact browser voice is identified in visible voice diagnostic
+    ok 297 - Compact browser voice is identified in visible voice diagnostic
+      ---
+      duration_ms: 1.262529
+      type: 'test'
+      ...
+    # Subtest: Taglish prefers locally installed Microsoft Blessica without Azure credentials
+    ok 298 - Taglish prefers locally installed Microsoft Blessica without Azure credentials
+      ---
+      duration_ms: 10.052463
+      type: 'test'
+      ...
+    # Subtest: Spanish and Mandarin keep appropriate browser default-language voices
+    ok 299 - Spanish and Mandarin keep appropriate browser default-language voices
+      ---
+      duration_ms: 1.37469
+      type: 'test'
+      ...
+    # Blessica cloud voice unavailable: Blessica voice returned HTTP 503
+    # Subtest: Without Azure credentials, Taglish falls back to an available Filipino browser voice
+    ok 300 - Without Azure credentials, Taglish falls back to an available Filipino browser voice
+      ---
+      duration_ms: 2.367574
+      type: 'test'
+      ...
+    # Subtest: Unavailable Azure returns 503 and falls back to browser without retrying
+    ok 301 - Unavailable Azure returns 503 and falls back to browser without retrying
+      ---
+      duration_ms: 2.764599
+      type: 'test'
+      ...
+    # Subtest: Available Azure Blessica plays MP3 instead of browser TTS
+    ok 302 - Available Azure Blessica plays MP3 instead of browser TTS
+      ---
+      duration_ms: 2.166306
+      type: 'test'
+      ...
+    # Subtest: Voice picker is removed while language and live controls remain
+    ok 303 - Voice picker is removed while language and live controls remain
+      ---
+      duration_ms: 1.467014
+      type: 'test'
+      ...
+    # Subtest: iOS Safari records PCM WAV and reviews transcript without auto-sending
+    ok 304 - iOS Safari records PCM WAV and reviews transcript without auto-sending
+      ---
+      duration_ms: 10.699182
+      type: 'test'
+      ...
+    # Subtest: iOS hands-free turn transcribes after silence and resumes listening
+    ok 305 - iOS hands-free turn transcribes after silence and resumes listening
+      ---
+      duration_ms: 66.231125
+      type: 'test'
+      ...
+    # Subtest: Firefox-like browser without SpeechRecognition can use secure audio capture
+    ok 306 - Firefox-like browser without SpeechRecognition can use secure audio capture
+      ---
+      duration_ms: 4.15598
+      type: 'test'
+      ...
+    # Subtest: iOS Safari chooses enhanced English voice instead of compact/default
+    ok 307 - iOS Safari chooses enhanced English voice instead of compact/default
+      ---
+      duration_ms: 0.946988
+      type: 'test'
+      ...
+    # Subtest: Mobile English fallback uses en-US before speech voices load
+    ok 308 - Mobile English fallback uses en-US before speech voices load
+      ---
+      duration_ms: 0.832482
+      type: 'test'
+      ...
+    # Subtest: Taglish voice recognizes resort Pool Shade even if browser hears full shade
+    ok 309 - Taglish voice recognizes resort Pool Shade even if browser hears full shade
+      ---
+      duration_ms: 3.210877
+      type: 'test'
+      ...
+    # Subtest: Taglish preview / premyo mishearing is corrected only in resort context
+    ok 310 - Taglish preview / premyo mishearing is corrected only in resort context
+      ---
+      duration_ms: 1.691695
+      type: 'test'
+      ...
+    # Subtest: A real prize request stays as premyo without accommodation context
+    ok 311 - A real prize request stays as premyo without accommodation context
+      ---
+      duration_ms: 1.249576
+      type: 'test'
+      ...
+    # Subtest: Raffle premyo is never rewritten into preview even after a room discussion
+    ok 312 - Raffle premyo is never rewritten into preview even after a room discussion
+      ---
+      duration_ms: 1.66738
+      type: 'test'
+      ...
+    # Subtest: Near-confidence browser recognition alternative can recover preview
+    ok 313 - Near-confidence browser recognition alternative can recover preview
+      ---
+      duration_ms: 1.718473
+      type: 'test'
+      ...
+    # Subtest: Dictation remains editable and never autosends corrected Taglish speech
+    ok 314 - Dictation remains editable and never autosends corrected Taglish speech
+      ---
+      duration_ms: 0.822985
+      type: 'test'
+      ...
+    # Subtest: Recorded Gemini STT faithfully preserves a returned transcript without forced word substitutions
+    ok 315 - Recorded Gemini STT faithfully preserves a returned transcript without forced word substitutions
+      ---
+      duration_ms: 6.751793
+      type: 'test'
+      ...
+    # Subtest: Mandarin voice speech stays untranslated and unmodified by Taglish terms
+    ok 316 - Mandarin voice speech stays untranslated and unmodified by Taglish terms
+      ---
+      duration_ms: 1.701534
+      type: 'test'
+      ...
+    # Subtest: Full shade amenity question is not silently converted into Pool Shade
+    ok 317 - Full shade amenity question is not silently converted into Pool Shade
+      ---
+      duration_ms: 1.753711
+      type: 'test'
+      ...
+    # Subtest: Taglish on a recording-capable Edge desktop defaults to accurate audio STT
+    ok 318 - Taglish on a recording-capable Edge desktop defaults to accurate audio STT
+      ---
+      duration_ms: 41.960759
+      type: 'test'
+      ...
+    # Subtest: General accurate transcription respects arbitrary words instead of dictionary substitutions
+    ok 319 - General accurate transcription respects arbitrary words instead of dictionary substitutions
+      ---
+      duration_ms: 5.803643
+      type: 'test'
+      ...
+    # Subtest: Automatic language prioritizes multilingual Gemini recording over legacy fast mode
+    ok 320 - Automatic language prioritizes multilingual Gemini recording over legacy fast mode
+      ---
+      duration_ms: 33.694564
+      type: 'test'
+      ...
+    # Subtest: English can explicitly enable accurate audio transcription without forcing Taglish corrections
+    ok 321 - English can explicitly enable accurate audio transcription without forcing Taglish corrections
+      ---
+      duration_ms: 5.279269
+      type: 'test'
+      ...
+    # Subtest: A different spoken language never requires a UI language choice
+    ok 322 - A different spoken language never requires a UI language choice
+      ---
+      duration_ms: 0.787217
+      type: 'test'
+      ...
+    # Subtest: Changing input provider ends current hands-free session safely
+    ok 323 - Changing input provider ends current hands-free session safely
+      ---
+      duration_ms: 1.352699
+      type: 'test'
+      ...
+    # Subtest: Existing alternate languages, transcript review, and cloud voice controls remain
+    ok 324 - Existing alternate languages, transcript review, and cloud voice controls remain
+      ---
+      duration_ms: 0.389722
+      type: 'test'
+      ...
+    # Subtest: Silent microphone does not spend credits or send transcription request
+    ok 325 - Silent microphone does not spend credits or send transcription request
+      ---
+      duration_ms: 3.380175
+      type: 'test'
+      ...
+    # Subtest: QA-126 manual browser Read Aloud completes, stops, and ignores stale end events
+    ok 326 - QA-126 manual browser Read Aloud completes, stops, and ignores stale end events
+      ---
+      duration_ms: 1.729146
+      type: 'test'
+      ...
+    # Subtest: QA-126 cloud Read Aloud stop aborts pending request and prevents stale fallback
+    ok 327 - QA-126 cloud Read Aloud stop aborts pending request and prevents stale fallback
+      ---
+      duration_ms: 2.060878
+      type: 'test'
+      ...
+    # Subtest: QA-126 cloud audio stops after playback starts and reset callback fires once
+    ok 328 - QA-126 cloud audio stops after playback starts and reset callback fires once
+      ---
+      duration_ms: 1.288248
+      type: 'test'
+      ...
+    # Subtest: QA-126 reply buttons toggle and switch safely with browser and cloud callbacks
+    ok 329 - QA-126 reply buttons toggle and switch safely with browser and cloud callbacks
+      ---
+      duration_ms: 1.428161
+      type: 'test'
+      ...
+    # Subtest: QA-127 public Read Aloud prefers Filipino Blessica over English or Filipino male voices
+    ok 330 - QA-127 public Read Aloud prefers Filipino Blessica over English or Filipino male voices
+      ---
+      duration_ms: 2.499562
+      type: 'test'
+      ...
+    # Subtest: QA-127 public Filipino voice fallback remains Filipino and handles an empty voice list
+    ok 331 - QA-127 public Filipino voice fallback remains Filipino and handles an empty voice list
+      ---
+      duration_ms: 0.989778
+      type: 'test'
+      ...
+    # Subtest: QA-128 Customer greeting uses Hello po rather than Hi po
+    ok 332 - QA-128 Customer greeting uses Hello po rather than Hi po
+      ---
+      duration_ms: 0.487485
+      type: 'test'
+      ...
+    # Subtest: UI-134A login locks form, prevents duplicates and unlocks after failure
+    ok 333 - UI-134A login locks form, prevents duplicates and unlocks after failure
+      ---
+      duration_ms: 3.422815
+      type: 'test'
+      ...
+    # Subtest: UI-134A successful login stays locked until role navigation
+    ok 334 - UI-134A successful login stays locked until role navigation
+      ---
+      duration_ms: 2.234164
+      type: 'test'
+      ...
+    # Subtest: UI-134A login timeout unlocks controls
+    ok 335 - UI-134A login timeout unlocks controls
+      ---
+      duration_ms: 1.471833
+      type: 'test'
+      ...
+    # Subtest: UI-134A forgot password send/reset cannot overlap and cooldown cannot unlock a pending reset
+    ok 336 - UI-134A forgot password send/reset cannot overlap and cooldown cannot unlock a pending reset
+      ---
+      duration_ms: 2.254611
+      type: 'test'
+      ...
+    # Subtest: UI-134A password reset stays locked through successful redirect
+    ok 337 - UI-134A password reset stays locked through successful redirect
+      ---
+      duration_ms: 1.195774
+      type: 'test'
+      ...
+    # Subtest: UI-134A both auth pages load shared spinner and helper before page script
+    ok 338 - UI-134A both auth pages load shared spinner and helper before page script
+      ---
+      duration_ms: 0.313699
+      type: 'test'
+      ...
+    # Subtest: UI-35 online booking: Back left, Next to Payment right; required submit remains guarded
+    ok 339 - UI-35 online booking: Back left, Next to Payment right; required submit remains guarded
+      ---
+      duration_ms: 1.338683
+      type: 'test'
+      ...
+    # Subtest: UI-35 manual reservation: Cancel left, Next to Payment right; disabled validation preserved
+    ok 340 - UI-35 manual reservation: Cancel left, Next to Payment right; disabled validation preserved
+      ---
+      duration_ms: 0.273212
+      type: 'test'
+      ...
+    # Subtest: UI-35 right-alignment overrides old full-width mobile styles in both booking pages
+    ok 341 - UI-35 right-alignment overrides old full-width mobile styles in both booking pages
+      ---
+      duration_ms: 0.690766
+      type: 'test'
+      ...
+    # Subtest: UI-35 payment navigation keeps original forms and payment scripts
+    ok 342 - UI-35 payment navigation keeps original forms and payment scripts
+      ---
+      duration_ms: 1.829962
+      type: 'test'
+      ...
+    # Subtest: DM-06 Customer AI Dark CSS follows the base dark and mobile layers
+    not ok 343 - DM-06 Customer AI Dark CSS follows the base dark and mobile layers
+      ---
+      duration_ms: 2.560136
+      type: 'test'
+      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/customer-ai-dark-contrast-dm06.test.js:14:1'
       failureType: 'testCodeFailure'
       error: |-
-        The input did not match the regular expression /recommendation_cards: recommendationCards/. Input:
+        Expected values to be strictly equal:
+        + actual - expected
         
-        '﻿const { GoogleGenAI } = require("@google/genai");\n' +
-          'const db = require("../../config/db");\n' +
-          'const { generateGemini, geminiPublicError, geminiErrorStatus } = require("./geminiResilience");\n' +
-          '// Verified policy knowledge uses no paid Gemini calls or customer booking writes.\n' +
-          'const { matchGeneralPolicyQuestion, inferPolicyLanguage, getPolicyReply, policyPromptLines } = require("./resortPolicyKnowledge");\n' +
-          'const {\n' +
-          '  matchResortInquiry, guessInquiryLanguage, getResortInquiryReply,\n' +
-          '  resortInquiryPromptLines, matchVerifiedPetPolicy, verifiedPetPolicyReply,\n' +
-          '  matchVerifiedGuestAmenities, verifiedGuestAmenitiesReply,\n' +
-          '  matchVerifiedLeisurePolicies, verifiedLeisurePoliciesReply,\n' +
-          '  matchUnverifiedResortPolicy, getUnverifiedResortPolicyReply,\n' +
-          '  matchVerifiedResortFacilities, verifiedResortFacilitiesReply,\n' +
-          '} = require("./resortInquiryKnowledge");\n' +
-          'const { validateAiStayWindow, calendarDayDifference, addCalendarDays } = require("./resortStayWindow");\n' +
-          'const { normalizeRecentTurns, wantsAccommodationCards, verifiedAccommodationCards, tidyAssistantReply } =\n' +
-          '  require("./aiConversationStyle");\n' +
-          'const {\n' +
-          '  requestedAmenities, amenityReply, multiAmenityReply, resolveAmenityTarget,\n' +
-          '} = require("./aiAccommodationAmenities");\n' +
-          'const { generalCategoryAmenitiesReply } = require("./aiAccommodationCategoryPolicy");\n' +
-          'const { isNaturalRoomDetailsQuestion, naturalRoomDetailsReply } = require("./aiNaturalRoomDetails");\n' +
-          'const { isFreeEntranceQuestion, explicitEntranceRoomName, verifiedFreeEntranceReply } = require("./aiAccommodationEntrance");\n' +
-          'const { wantsFocusedRoomOverview, focusedRoomOverview } = require("./aiAccommodationDetails");\n' +
-          'const { isVerifiedPreviewRequest, selectVerifiedPreviews, verifiedPreviewReply,\n' +
-          '  requestedCategory, hasCompoundParty } = require("./aiVerifiedPreview");\n' +
-          'const { isRoomPaymentInquiry, resolvePaymentRoom, paymentReply } =\n' +
-          '  require("./aiFocusedPaymentReply");\n' +
-          'const { compoundTopics, compoundRoom, compoundGuestReply,\n' +
-          '  asksForAccommodationRecommendation } = require("./aiCompoundGuestInquiry");\n' +
-          'const {\n' +
-          '  matchAccommodationCountQuestion, countSummary, countReply,\n' +
-          '} = require("./aiAccommodationCounts");\n' +
-          'const { matchCheapestInquiry, pickCheapestRows, cheapestReply } =\n' +
-          '  require("./aiAffordableFollowup");\n' +
-          'const { matchRoomPriceFollowup, shortlistRoomFollowup, roomPriceFollowupReply } =\n' +
-          '  require("./aiRoomPriceFollowup");\n' +
-          'const { isResortQuestion, resortOnlyReply, isExplicitlyUnrelated } = require("./aiResortScopeGuard");\n' +
-          'const { normalizeSemanticIntent, canUseSimpleRecommendation } = require("./aiSemanticIntent");\n' +
-          'const { scheduleTurn, liveAvailability, validDate } = require("./aiLiveAvailability");\n' +
-          'const { generalAccommodationInquiry, isPersonalizedRecommendation, explicitGuestCount, savedGuestCount,\n' +
-          '  guestCountQuestion, guestCountFollowUp: pendingGuestRecommendationAnswer,\n' +
-          '  guestCountCorrection, recommendationLookupMessage\n' +
-          '} = require("./aiRecommendationIntake");\n' +
-          'const {\n' +
-          '  unknownRecordReply, clarifyAmbiguousResortQuestion,\n' +
-          '  matchUnverifiedServiceQuestion, guardUnsupportedPesoClaims,\n' +
-          '} = require("./aiGroundedResponseRules");\n' +
-          'const {\n' +
-          '  matchConciergeGuide, isMixedEntranceAndCorkage, conciergeGuideReply,\n' +
-          '  CONTACT_EMAIL,\n' +
-          '} = require("./aiConciergeGuidance");\n' +
-          'const {\n' +
-          '  isCatalogRateOverviewQuestion, catalogRateOverview, personalizedRateOverview,\n' +
-          '} = require("./aiCatalogRateGuide");\n' +
-          'const {\n' +
-          '  isComparisonQuestion, selectComparisonRooms, comparisonReply,\n' +
-          '  isPairRecommendationQuestion, pairForRecommendation, pairRecommendation,\n' +
-          '} = require("./aiAccommodationComparison");\n' +
-          '\n' +
-          'const ai = new GoogleGenAI({\n' +
-          '  apiKey: process.env.GEMINI_API_KEY,\n' +
-          '});\n' +
-          '\n' +
-          'function normalizeText(value) {\n' +
-          '  if (!value) return "";\n' +
-          '  return String(value).trim().toLowerCase();\n' +
-          '}\n' +
-          '\n' +
-          'function formatCurrency(value) {\n' +
-          '  return Number(value || 0).toLocaleString(undefined, {\n' +
-          '    minimumFractionDigits: 2,\n' +
-          '    maximumFractionDigits: 2,\n' +
-          '  });\n' +
-          '}\n' +
-          '\n' +
-          '// Only show a numeric rate when it is a verified positive DB value.\n' +
-          '// Missing/zero/invalid rates must not be advertised as free accommodation.\n' +
-          'function formatVerifiedAccommodationPrice(value) {\n' +
-          '  if (value === null || value === undefined || String(value).trim() === "") {\n' +
-          '    return "Not listed — confirm on booking page";\n' +
-          '  }\n' +
-          '  const amount = Number(value);\n' +
-          '  return Number.isFinite(amount) && amount > 0\n' +
-          '    ? "PHP " + formatCurrency(amount)\n' +
-          '    : "Not listed — confirm on booking page";\n' +
-          '}\n' +
-          '\n' +
-          'function safeJsonParse(text) {\n' +
-          '  try {\n' +
-          '    return JSON.parse(text);\n' +
-          '  } catch (error) {\n' +
-          '    return null;\n' +
-          '  }\n' +
-          '}\n' +
-          '\n' +
-          'function extractJsonObject(text) {\n' +
-          '  if (!text) return null;\n' +
-          '\n' +
-          '  const direct = safeJsonParse(text);\n' +
-          '  if (direct) return direct;\n' +
-          '\n' +
-          '  const fencedMatch = String(text).match(/```json\\s*([\\s\\S]*?)```/i);\n' +
-          '  if (fencedMatch) {\n' +
-          '    const parsed = safeJsonParse(fencedMatch[1].trim());\n' +
-          '    if (parsed) return parsed;\n' +
-          '  }\n' +
-          '\n' +
-          '  const genericMatch = String(text).match(/\\{[\\s\\S]*\\}/);\n' +
-          '  if (genericMatch) {\n' +
-          '    const parsed = safeJsonParse(genericMatch[0]);\n' +
-          '    if (parsed) return parsed;\n' +
-          '  }\n' +
-          '\n' +
-          '  return null;\n' +
-          '}\n' +
-          '\n' +
-          'function getNightDifference(checkIn, checkOut) {\n' +
-          '  // Calendar-day arithmetic stays stable on both Manila desktops and UTC Render.\n' +
-          '  return calendarDayDifference(checkIn, checkOut);\n' +
-          '}\n' +
-          '\n' +
-          'function formatDateOnly(date) {\n' +
-          '  const year = date.getFullYear();\n' +
-          '  const month = String(date.getMonth() + 1).padStart(2, "0");\n' +
-          '  const day = String(date.getDate()).padStart(2, "0");\n' +
-          '  return `${year}-${month}-${day}`;\n' +
-          '}\n' +
-          '\n' +
-          "// Use the resort's Philippine calendar date in AI prompts. Hosting servers may\n" +
-          '// run on UTC, which can otherwise make "today" and example years inaccurate.\n' +
-          'function getResortTodayText() {\n' +
-          '  const parts = new Intl.DateTimeFormat("en-US", {\n' +
-          '    timeZone: "Asia/Manila",\n' +
-          '    year: "numeric",\n' +
-          '    month: "2-digit",\n' +
-          '    day: "2-digit",\n' +
-          '  }).formatToParts(new Date());\n' +
-          '  const value = (type) => parts.find((part) => part.type === type)?.value;\n' +
-          '  return `${value("year")}-${value("month")}-${value("day")}`;\n' +
-          '}\n' +
-          '\n' +
-          'function addDays(dateString, days) {\n' +
-          '  return addCalendarDays(dateString, days);\n' +
-          '}\n' +
-          '\n' +
-          'function cleanContextValue(value) {\n' +
-          '  if (value === undefined || value === null) return null;\n' +
-          '  if (typeof value === "string" && !value.trim()) return null;\n' +
-          '  return value;\n' +
-          '}\n' +
-          '\n' +
-          'function normalizePaymentMethod(value) {\n' +
-          '  const text = normalizeText(value);\n' +
-          '\n' +
-          '  if (!text) return null;\n' +
-          '  if (text.includes("paypal")) return "paypal";\n' +
-          '  if (text.includes("online")) return "paypal";\n' +
-          '  if (text.includes("pay online")) return "paypal";\n' +
-          '  if (text.includes("gcash")) return "paypal";\n' +
-          '  if (text.includes("cash")) return "cash";\n' +
-          '\n' +
-          '  return null;\n' +
-          '}\n' +
-          '\n' +
-          'function normalizeLanguageStyle(value) {\n' +
-          '  const text = normalizeText(value);\n' +
-          '\n' +
-          '  if (!text) return null;\n' +
-          '  if (text.includes("taglish") || text.includes("filipino")) return "taglish";\n' +
-          '  if (text.includes("tagalog")) return "tagalog";\n' +
-          '  if (text.includes("bisaya") || text.includes("cebuano") || text.includes("binisaya")) return "bisaya";\n' +
-          '  if (text.includes("spanish") || text.includes("español")) return "spanish";\n' +
-          '  if (text.includes("mandarin") || text.includes("chinese") ||\n' +
-          '      text.includes("中文") || text.includes("普通话")) return "mandarin";\n' +
-          '  if (text.includes("japanese")) return "japanese";\n' +
-          '  if (text.includes("korean")) return "korean";\n' +
-          '  if (text.includes("french")) return "french";\n' +
-          '  if (text.includes("german")) return "german";\n' +
-          '  if (text.includes("arabic")) return "arabic";\n' +
-          '  if (text.includes("english")) return "english";\n' +
-          '\n' +
-          '  return null;\n' +
-          '}\n' +
-          '\n' +
-          'function normalizeTimeValue(value) {\n' +
-          '  const text = String(value || "").trim();\n' +
-          '  if (!text) return null;\n' +
-          '\n' +
-          '  const timeMatch = text.match(/^(\\d{1,2}):(\\d{2})(?::(\\d{2}))?$/);\n' +
-          '  if (!timeMatch) return null;\n' +
-          '\n' +
-          '  let hours = Number(timeMatch[1]);\n' +
-          '  const minutes = Number(timeMatch[2]);\n' +
-          '  const seconds = Number(timeMatch[3] || 0);\n' +
-          '\n' +
-          '  if (\n' +
-          '    Number.isNaN(hours) ||\n' +
-          '    Number.isNaN(minutes) ||\n' +
-          '    Number.isNaN(seconds) ||\n' +
-          '    hours < 0 ||\n' +
-          '    hours > 23 ||\n' +
-          '    minutes < 0 ||\n' +
-          '    minutes > 59 ||\n' +
-          '    seconds < 0 ||\n' +
-          '    seconds > 59\n' +
-          '  ) {\n' +
-          '    return null;\n' +
-          '  }\n' +
-          '\n' +
-          '  return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;\n' +
-          '}\n' +
-          '\n' +
-          '// Conversational day/night preference is NOT a custom booking time.\n' +
-          '// Preserve it across turns; the secure booking page owns real slot hours.\n' +
-          'function normalizeSlotPreference(value) {\n' +
-          '  const text = String(value || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");\n' +
-          '  if (["day", "day_tour", "morning", "umaga"].includes(text)) return "day_tour";\n' +
-          '  if (["night", "overnight", "evening", "gabi"].includes(text)) return "night";\n' +
-          '  return null;\n' +
-          '}\n' +
-          '\n' +
-          'function detectLanguageFromMessage(message) {\n' +
-          '  const text = normalizeText(message);\n' +
-          '  if (!text) return null;\n' +
-          '  // Cebuano/Bisaya must not be mistaken for old Taglish chat context.\n' +
-          `  // Require distinctive Bisaya words; generic "po" or "ba" aren't enough.\n` +
-          '  const bisaya = text.match(/\\b(?:naa|moy|aduna|pila|tagpila|unsa|asa|kanus-a|palihog|diha|dinha|kamo|namo|gikan|daghan|puy-anan|bai|salamat\\s+kaayo)\\b/giu) || [];\n' +
-          '  if (bisaya.length >= 2 ||\n' +
-          '      (/\\b(?:tagpila|kanus-a|maayong\\s+(?:buntag|udto|hapon|gabii))\\b/iu.test(text)) ||\n' +
-          '      (/\\b(?:naa|pila|unsa|asa)\\b/iu.test(text) &&\n' +
-          '       /\\b(?:moy|inyo|inyong|ninyo|kamo|diha|pud|gyud|ba|ang|ka)\\b/iu.test(text))) return "bisaya";\n' +
-          '  // Clear English questions (including "May I...") must not inherit\n' +
-          "  // the previous guest's Taglish preference.\n" +
-          '  if (/^(?:may\\s+i\\b|do\\s+you\\b|does\\s+the\\b|is\\s+there\\b|are\\s+there\\b|how\\s+(?:much|many)\\b|what\\s+(?:is|are)\\b)/i.test(text) &&\n' +
-          '      !/\\b(?:po|kayo|ba|bang|pwede|puwede|magkano|saan|yung|meron)\\b/i.test(text)) return "english";\n' +
-          '  // A bare Filipino slot answer should use Filipino rather than default English.\n' +
-          '  if (/^(?:umaga|gabi|day tour po|night po)$/.test(text)) return "tagalog";\n' +
-          '\n' +
-          '  // Detect other common guest languages from unique scripts first.\n' +
-          '  if (/[\\u3040-\\u30ff]/u.test(text)) return "japanese";\n' +
-          '  if (/[\\uac00-\\ud7af]/u.test(text)) return "korean";\n' +
-          '  if (/[\\u0600-\\u06ff]/u.test(text)) return "arabic";\n' +
-          '  if (/\\b(?:bonjour|merci|chambre|réservation|réserver|combien|hôtel|piscine)\\b/iu.te'... 164735 more characters
+        + 'ai-concierge-dm07.css'
+        - 'customer-ai-dark-polish-dm06.css'
         
       code: 'ERR_ASSERTION'
       name: 'AssertionError'
-      expected:
-      actual: |-
-        ﻿const { GoogleGenAI } = require("@google/genai");
-        const db = require("../../config/db");
-        const { generateGemini, geminiPublicError, geminiErrorStatus } = require("./geminiResilience");
-        // Verified policy knowledge uses no paid Gemini calls or customer booking writes.
-        const { matchGeneralPolicyQuestion, inferPolicyLanguage, getPolicyReply, policyPromptLines } = require("./resortPolicyKnowledge");
-        const {
-          matchResortInquiry, guessInquiryLanguage, getResortInquiryReply,
-          resortInquiryPromptLines, matchVerifiedPetPolicy, verifiedPetPolicyReply,
-          matchVerifiedGuestAmenities, verifiedGuestAmenitiesReply,
-          matchVerifiedLeisurePolicies, verifiedLeisurePoliciesReply,
-          matchUnverifiedResortPolicy, getUnverifiedResortPolicyReply,
-          matchVerifiedResortFacilities, verifiedResortFacilitiesReply,
-        } = require("./resortInquiryKnowledge");
-        const { validateAiStayWindow, calendarDayDifference, addCalendarDays } = require("./resortStayWindow");
-        const { normalizeRecentTurns, wantsAccommodationCards, verifiedAccommodationCards, tidyAssistantReply } =
-          require("./aiConversationStyle");
-        const {
-          requestedAmenities, amenityReply, multiAmenityReply, resolveAmenityTarget,
-        } = require("./aiAccommodationAmenities");
-        const { generalCategoryAmenitiesReply } = require("./aiAccommodationCategoryPolicy");
-        const { isNaturalRoomDetailsQuestion, naturalRoomDetailsReply } = require("./aiNaturalRoomDetails");
-        const { isFreeEntranceQuestion, explicitEntranceRoomName, verifiedFreeEntranceReply } = require("./aiAccommodationEntrance");
-        const { wantsFocusedRoomOverview, focusedRoomOverview } = require("./aiAccommodationDetails");
-        const { isVerifiedPreviewRequest, selectVerifiedPreviews, verifiedPreviewReply,
-          requestedCategory, hasCompoundParty } = require("./aiVerifiedPreview");
-        const { isRoomPaymentInquiry, resolvePaymentRoom, paymentReply } =
-          require("./aiFocusedPaymentReply");
-        const { compoundTopics, compoundRoom, compoundGuestReply,
-          asksForAccommodationRecommendation } = require("./aiCompoundGuestInquiry");
-        const {
-          matchAccommodationCountQuestion, countSummary, countReply,
-        } = require("./aiAccommodationCounts");
-        const { matchCheapestInquiry, pickCheapestRows, cheapestReply } =
-          require("./aiAffordableFollowup");
-        const { matchRoomPriceFollowup, shortlistRoomFollowup, roomPriceFollowupReply } =
-          require("./aiRoomPriceFollowup");
-        const { isResortQuestion, resortOnlyReply, isExplicitlyUnrelated } = require("./aiResortScopeGuard");
-        const { normalizeSemanticIntent, canUseSimpleRecommendation } = require("./aiSemanticIntent");
-        const { scheduleTurn, liveAvailability, validDate } = require("./aiLiveAvailability");
-        const { generalAccommodationInquiry, isPersonalizedRecommendation, explicitGuestCount, savedGuestCount,
-          guestCountQuestion, guestCountFollowUp: pendingGuestRecommendationAnswer,
-          guestCountCorrection, recommendationLookupMessage
-        } = require("./aiRecommendationIntake");
-        const {
-          unknownRecordReply, clarifyAmbiguousResortQuestion,
-          matchUnverifiedServiceQuestion, guardUnsupportedPesoClaims,
-        } = require("./aiGroundedResponseRules");
-        const {
-          matchConciergeGuide, isMixedEntranceAndCorkage, conciergeGuideReply,
-          CONTACT_EMAIL,
-        } = require("./aiConciergeGuidance");
-        const {
-          isCatalogRateOverviewQuestion, catalogRateOverview, personalizedRateOverview,
-        } = require("./aiCatalogRateGuide");
-        const {
-          isComparisonQuestion, selectComparisonRooms, comparisonReply,
-          isPairRecommendationQuestion, pairForRecommendation, pairRecommendation,
-        } = require("./aiAccommodationComparison");
-        
-        const ai = new GoogleGenAI({
-          apiKey: process.env.GEMINI_API_KEY,
-        });
-        
-        function normalizeText(value) {
-          if (!value) return "";
-          return String(value).trim().toLowerCase();
-        }
-        
-        function formatCurrency(value) {
-          return Number(value || 0).toLocaleString(undefined, {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          });
-        }
-        
-        // Only show a numeric rate when it is a verified positive DB value.
-        // Missing/zero/invalid rates must not be advertised as free accommodation.
-        function formatVerifiedAccommodationPrice(value) {
-          if (value === null || value === undefined || String(value).trim() === "") {
-            return "Not listed — confirm on booking page";
-          }
-          const amount = Number(value);
-          return Number.isFinite(amount) && amount > 0
-            ? "PHP " + formatCurrency(amount)
-            : "Not listed — confirm on booking page";
-        }
-        
-        function safeJsonParse(text) {
-          try {
-            return JSON.parse(text);
-          } catch (error) {
-            return null;
-          }
-        }
-        
-        function extractJsonObject(text) {
-          if (!text) return null;
-        
-          const direct = safeJsonParse(text);
-          if (direct) return direct;
-        
-          const fencedMatch = String(text).match(/```json\s*([\s\S]*?)```/i);
-          if (fencedMatch) {
-            const parsed = safeJsonParse(fencedMatch[1].trim());
-            if (parsed) return parsed;
-          }
-        
-          const genericMatch = String(text).match(/\{[\s\S]*\}/);
-          if (genericMatch) {
-            const parsed = safeJsonParse(genericMatch[0]);
-            if (parsed) return parsed;
-          }
-        
-          return null;
-        }
-        
-        function getNightDifference(checkIn, checkOut) {
-          // Calendar-day arithmetic stays stable on both Manila desktops and UTC Render.
-          return calendarDayDifference(checkIn, checkOut);
-        }
-        
-        function formatDateOnly(date) {
-          const year = date.getFullYear();
-          const month = String(date.getMonth() + 1).padStart(2, "0");
-          const day = String(date.getDate()).padStart(2, "0");
-          return `${year}-${month}-${day}`;
-        }
-        
-        // Use the resort's Philippine calendar date in AI prompts. Hosting servers may
-        // run on UTC, which can otherwise make "today" and example years inaccurate.
-        function getResortTodayText() {
-          const parts = new Intl.DateTimeFormat("en-US", {
-            timeZone: "Asia/Manila",
-            year: "numeric",
-            month: "2-digit",
-            day: "2-digit",
-          }).formatToParts(new Date());
-          const value = (type) => parts.find((part) => part.type === type)?.value;
-          return `${value("year")}-${value("month")}-${value("day")}`;
-        }
-        
-        function addDays(dateString, days) {
-          return addCalendarDays(dateString, days);
-        }
-        
-        function cleanContextValue(value) {
-          if (value === undefined || value === null) return null;
-          if (typeof value === "string" && !value.trim()) return null;
-          return value;
-        }
-        
-        function normalizePaymentMethod(value) {
-          const text = normalizeText(value);
-        
-          if (!text) return null;
-          if (text.includes("paypal")) return "paypal";
-          if (text.includes("online")) return "paypal";
-          if (text.includes("pay online")) return "paypal";
-          if (text.includes("gcash")) return "paypal";
-          if (text.includes("cash")) return "cash";
-        
-          return null;
-        }
-        
-        function normalizeLanguageStyle(value) {
-          const text = normalizeText(value);
-        
-          if (!text) return null;
-          if (text.includes("taglish") || text.includes("filipino")) return "taglish";
-          if (text.includes("tagalog")) return "tagalog";
-          if (text.includes("bisaya") || text.includes("cebuano") || text.includes("binisaya")) return "bisaya";
-          if (text.includes("spanish") || text.includes("español")) return "spanish";
-          if (text.includes("mandarin") || text.includes("chinese") ||
-              text.includes("中文") || text.includes("普通话")) return "mandarin";
-          if (text.includes("japanese")) return "japanese";
-          if (text.includes("korean")) return "korean";
-          if (text.includes("french")) return "french";
-          if (text.includes("german")) return "german";
-          if (text.includes("arabic")) return "arabic";
-          if (text.includes("english")) return "english";
-        
-          return null;
-        }
-        
-        function normalizeTimeValue(value) {
-          const text = String(value || "").trim();
-          if (!text) return null;
-        
-          const timeMatch = text.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
-          if (!timeMatch) return null;
-        
-          let hours = Number(timeMatch[1]);
-          const minutes = Number(timeMatch[2]);
-          const seconds = Number(timeMatch[3] || 0);
-        
-          if (
-            Number.isNaN(hours) ||
-            Number.isNaN(minutes) ||
-            Number.isNaN(seconds) ||
-            hours < 0 ||
-            hours > 23 ||
-            minutes < 0 ||
-            minutes > 59 ||
-            seconds < 0 ||
-            seconds > 59
-          ) {
-            return null;
-          }
-        
-          return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
-        }
-        
-        // Conversational day/night preference is NOT a custom booking time.
-        // Preserve it across turns; the secure booking page owns real slot hours.
-        function normalizeSlotPreference(value) {
-          const text = String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-          if (["day", "day_tour", "morning", "umaga"].includes(text)) return "day_tour";
-          if (["night", "overnight", "evening", "gabi"].includes(text)) return "night";
-          return null;
-        }
-        
-        function detectLanguageFromMessage(message) {
-          const text = normalizeText(message);
-          if (!text) return null;
-          // Cebuano/Bisaya must not be mistaken for old Taglish chat context.
-          // Require distinctive Bisaya words; generic "po" or "ba" aren't enough.
-          const bisaya = text.match(/\b(?:naa|moy|aduna|pila|tagpila|unsa|asa|kanus-a|palihog|diha|dinha|kamo|namo|gikan|daghan|puy-anan|bai|salamat\s+kaayo)\b/giu) || [];
-          if (bisaya.length >= 2 ||
-              (/\b(?:tagpila|kanus-a|maayong\s+(?:buntag|udto|hapon|gabii))\b/iu.test(text)) ||
-              (/\b(?:naa|pila|unsa|asa)\b/iu.test(text) &&
-               /\b(?:moy|inyo|inyong|ninyo|kamo|diha|pud|gyud|ba|ang|ka)\b/iu.test(text))) return "bisaya";
-          // Clear English questions (including "May I...") must not inherit
-          // the previous guest's Taglish preference.
-          if (/^(?:may\s+i\b|do\s+you\b|does\s+the\b|is\s+there\b|are\s+there\b|how\s+(?:much|many)\b|what\s+(?:is|are)\b)/i.test(text) &&
-              !/\b(?:po|kayo|ba|bang|pwede|puwede|magkano|saan|yung|meron)\b/i.test(text)) return "english";
-          // A bare Filipino slot answer should use Filipino rather than default English.
-          if (/^(?:umaga|gabi|day tour po|night po)$/.test(text)) return "tagalog";
-        
-          // Detect other common guest languages from unique scripts first.
-          if (/[\u3040-\u30ff]/u.test(text)) return "japanese";
-          if (/[\uac00-\ud7af]/u.test(text)) return "korean";
-          if (/[\u0600-\u06ff]/u.test(text)) return "arabic";
-          if (/\b(?:bonjour|merci|chambre|réservation|réserver|combien|hôtel|piscine)\b/iu.test(text)) return "french";
-          if (/\b(?:guten\s+tag|danke|zimmer|buchung|übernachtung|preise?|wie\s+viel)\b/iu.test(text)) return "german";
-        
-          // Mandarin characters are a reliable signal even after an English turn.
-          if (/[\u3400-\u9FFF]/u.test(text)) return "mandarin";
-          // Also identify everyday Romanized Mandarin phrases and booking words.
-          if (/\b(?:ni\s*hao(?:\s*ma)?|nihao|xie\s*xie|zaoshang\s*hao|wo\s*xiang\s*(?:yuding|ding)|fangjian|jiudian|dujiacun|yuding|duo\s*shao\s*qian)\b/i.test(text))
-            return "mandarin";
-        
-          // Detect common Spanish resort questions without relying on prior
-          // conversation settings. Single "para" is ambiguous with Tagalog.
-          if (/[¿¡]/u.test(text) &&
-              /\b(?:tienen|tiene|quiero|busco|cu[aá]nto|cuesta|habitaciones?|reserva|precio|piscina|alojamiento)\b/iu.test(text))
-            return "spanish";
-          const spanishTokens = text.match(/\b(?:hola|habitaciones?|cu[aá]nto|cuesta|precios?|reservar|reservaci[oó]n|disponibles?|personas|noches|gracias|necesito|tenemos|quiero|busco|tienen|buenas|alojamiento)\b/giu) || [];
-          if (spanishTokens.length >= 2 ||
-              (/\b(?:hola|gracias|habitaciones?|cu[aá]nto|reservaci[oó]n)\b/iu.test(text)
-                && spanishTokens.length > 0)) return "spanish";
-        
-          const tagalogWords = [
-            "ako", "ikaw", "siya", "kami", "tayo", "kayo", "po", "opo", "naman",
-            "gusto", "pwede", "puwede", "kuwarto", "kwarto", "magkano", "kailan",
-            "saan", "petsa", "bayad", "bisita", "ilan", "meron", "wala", "naka",
-            "lang", "muna", "nga", "dito", "iyan", "yan", "ito", "para", "pa",
-            "paano", "hanggang", "mula", "oras", "may", "ba", "bang", "anong",
-            "ano", "pahingi", "pakita", "pwedeng", "niyo", "nyo", "yung", "ilang"
-          ];
-        
-          const englishWords = [
-            "room", "booking", "check-in", "check-out", "guest", "payment", "price",
-            "available", "recommend", "book", "cash", "online", "view", "aircon",
-            "nights", "date", "dates", "how", "where", "what", "time",
-            "accommodation", "accommodations", "offer", "have", "need", "please", "do", "can"
-          ];
-        
-          let tagalogScore = 0;
-          let englishScore = 0;
-        
-          // Whole-word matching prevents false Taglish detection from English
-          // words containing short syllables like "pa", "po", "lang" or "sa".
-          tagalogWords.forEach((word) => {
-            if (new RegExp("\\b" + word + "\\b", "i").test(text)) tagalogScore++;
-          });
-        
-          // The official name "Family Room B" must not count as an English
-          // sentence when the guest speaks otherwise pure Tagalog. Keep the
-          // original message for intent and DB matching; only clean the score.
-          const languageScoreText = text.replace(
-            /\b(?:family|single|double)\s+room\s+[a-z0-9]+\b/giu, " ");
-          englishWords.forEach((word) => {
-            if (new RegExp("\\b" + word + "\\b", "i").test(languageScoreText)) englishScore++;
-          });
-        
-          if (tagalogScore >= 2 && englishScore >= 2) return "taglish";
-          if (tagalogScore >= 2 && englishScore === 0) return "tagalog";
-          if (englishScore >= 2 && tagalogScore === 0) return "english";
-          if (tagalogScore >= 1 && englishScore >= 1) return "taglish";
-        
-          return null;
-        }
-        
-        // Combine details from the current question with useful context from earlier chat turns.
-        // An explicit new detail takes priority; otherwise a prior date, guest count or preference is retained.
-        function mergeContext(existing = {}, extracted = {}) {
-          const slotPreference = normalizeSlotPreference(extracted.slot_preference) ||
-            normalizeSlotPreference(existing.slot_preference);
-          return {
-            // Add the field only when it is known: keep older context shapes compatible.
-            ...(slotPreference ? { slot_preference: slotPreference } : {}),
-            check_in: cleanContextValue(extracted.check_in) ?? cleanContextValue(existing.check_in),
-            check_out: cleanContextValue(extracted.check_out) ?? cleanContextValue(existing.check_out),
-            check_in_time:
-              normalizeTimeValue(extracted.check_in_time) ||
-              normalizeTimeValue(existing.check_in_time) ||
-              null,
-            check_out_time:
-              normalizeTimeValue(extracted.check_out_time) ||
-              normalizeTimeValue(existing.check_out_time) ||
-              null,
-            guests: cleanContextValue(extracted.guests) ?? cleanContextValue(existing.guests),
-            bed_count: cleanContextValue(extracted.bed_count) ?? cleanContextValue(existing.bed_count),
-            view_type: cleanContextValue(extracted.view_type) ?? cleanContextValue(existing.view_type),
-            aircon_type: cleanContextValue(extracted.aircon_type) ?? cleanContextValue(existing.aircon_type),
-            bed_type: cleanContextValue(extracted.bed_type) ?? cleanContextValue(existing.bed_type),
-            max_price: cleanContextValue(extracted.max_price) ?? cleanContextValue(existing.max_price),
-            room_name: cleanContextValue(extracted.room_name) ?? cleanContextValue(existing.room_name),
-            room_id: cleanContextValue(extracted.room_id) ?? cleanContextValue(existing.room_id),
-            intent: cleanContextValue(extracted.intent) ?? cleanContextValue(existing.intent),
-            wants_booking: cleanContextValue(extracted.wants_booking) ?? cleanContextValue(existing.wants_booking),
-            language_style:
-              normalizeLanguageStyle(extracted.language_style) ||
-              normalizeLanguageStyle(existing.language_style) ||
-              null,
-            payment_method:
-              normalizePaymentMethod(extracted.payment_method) ||
-              normalizePaymentMethod(existing.payment_method) ||
-              null,
-          };
-        }
-        
-        function getMissingCoreDetails(context = {}) {
-          const missing = [];
-          if (!context.check_in) missing.push("check-in date");
-          if (!context.check_out) missing.push("check-out date");
-          // Exact hours belong to fixed accommodation slots, not custom time requests.
-          if ((!context.check_in_time || !context.check_out_time) && !context.slot_preference)
-            missing.push("fixed Day Tour (morning) or Night (evening) slot");
-          if (!context.guests) missing.push("number of guests");
-          return missing;
-        }
-        
-        function hasEnoughForAvailability(context = {}) {
-          return Boolean(
-            context.check_in &&
-              context.check_in_time &&
-              context.check_out &&
-              context.check_out_time &&
-              context.guests
-          );
-        }
-        
-        function hasEnoughForBookingPreview(context = {}, chosenRoom = null, nights = 0) {
-          return Boolean(
-            chosenRoom &&
-              context.check_in &&
-              context.check_in_time &&
-              context.check_out &&
-              context.check_out_time &&
-              context.guests &&
-              nights > 0
-          );
+      expected: 'customer-ai-dark-polish-dm06.css'
+      actual: 'ai-concierge-dm07.css'
+      operator: 'strictEqual'
+      stack: |-
+        TestContext.<anonymous> (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/customer-ai-dark-contrast-dm06.test.js:22:11)
+        Test.runInAsyncScope (node:async_hooks:214:14)
+        Test.run (node:internal/test_runner/test:1047:25)
+        Test.start (node:internal/test_runner/test:944:17)
+        startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+      ...
+    # Subtest: DM-06 CSS is screen-only, Customer-dark scoped, and structurally balanced
+    ok 344 - DM-06 CSS is screen-only, Customer-dark scoped, and structurally balanced
+      ---
+      duration_ms: 4.107088
+      type: 'test'
+      ...
+    # Subtest: DM-06 repairs voice panel, automatic language label and quick question surface
+    ok 345 - DM-06 repairs voice panel, automatic language label and quick question surface
+      ---
+      duration_ms: 0.247024
+      type: 'test'
+      ...
+    # Subtest: DM-06 retains readable chat, composer, reply controls and recommendation cards
+    ok 346 - DM-06 retains readable chat, composer, reply controls and recommendation cards
+      ---
+      duration_ms: 0.187653
+      type: 'test'
+      ...
+    # Subtest: DM-06 muted text and voice labels meet AA contrast on dark panels
+    ok 347 - DM-06 muted text and voice labels meet AA contrast on dark panels
+      ---
+      duration_ms: 0.337854
+      type: 'test'
+      ...
+    # Subtest: missing token cannot cancel a customer reservation
+    ok 348 - missing token cannot cancel a customer reservation
+      ---
+      duration_ms: 72.781888
+      type: 'test'
+      ...
+    # Subtest: fake token cannot cancel a customer reservation
+    ok 349 - fake token cannot cancel a customer reservation
+      ---
+      duration_ms: 11.746799
+      type: 'test'
+      ...
+    # Subtest: Admin token cannot cancel a customer reservation
+    ok 350 - Admin token cannot cancel a customer reservation
+      ---
+      duration_ms: 5.637912
+      type: 'test'
+      ...
+    # Subtest: Front Desk token cannot cancel a customer reservation
+    ok 351 - Front Desk token cannot cancel a customer reservation
+      ---
+      duration_ms: 4.225471
+      type: 'test'
+      ...
+    # Subtest: signed customer token cannot bypass changed Admin role
+    ok 352 - signed customer token cannot bypass changed Admin role
+      ---
+      duration_ms: 5.889294
+      type: 'test'
+      ...
+    # Subtest: signed customer with disabled account is forbidden
+    ok 353 - signed customer with disabled account is forbidden
+      ---
+      duration_ms: 4.791855
+      type: 'test'
+      ...
+    # Subtest: unverified customer is forbidden
+    ok 354 - unverified customer is forbidden
+      ---
+      duration_ms: 4.530754
+      type: 'test'
+      ...
+    # Subtest: customer cannot cancel another account's reservation
+    ok 355 - customer cannot cancel another account's reservation
+      ---
+      duration_ms: 9.165423
+      type: 'test'
+      ...
+    # Subtest: checked-in reservation cannot be cancelled
+    ok 356 - checked-in reservation cannot be cancelled
+      ---
+      duration_ms: 6.881487
+      type: 'test'
+      ...
+    # Subtest: completed reservation cannot be cancelled
+    ok 357 - completed reservation cannot be cancelled
+      ---
+      duration_ms: 4.876964
+      type: 'test'
+      ...
+    # Subtest: customer cannot cancel at or after 24 hours, or with invalid schedule
+    ok 358 - customer cannot cancel at or after 24 hours, or with invalid schedule
+      ---
+      duration_ms: 9.472791
+      type: 'test'
+      ...
+    # Subtest: one second before cutoff is eligible
+    ok 359 - one second before cutoff is eligible
+      ---
+      duration_ms: 4.95075
+      type: 'test'
+      ...
+    # Subtest: customer cancellation cannot cross cutoff during update
+    ok 360 - customer cancellation cannot cross cutoff during update
+      ---
+      duration_ms: 3.551366
+      type: 'test'
+      ...
+    # Subtest: historically checked-in reservation cannot be cancelled
+    ok 361 - historically checked-in reservation cannot be cancelled
+      ---
+      duration_ms: 3.214834
+      type: 'test'
+      ...
+    # Subtest: valid own cancellation changes status only, not financial totals
+    ok 362 - valid own cancellation changes status only, not financial totals
+      ---
+      duration_ms: 8.604951
+      type: 'test'
+      ...
+    # Subtest: concurrent check-in prevents cancellation
+    ok 363 - concurrent check-in prevents cancellation
+      ---
