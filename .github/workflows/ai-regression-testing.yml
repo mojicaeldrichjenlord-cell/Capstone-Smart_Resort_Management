@@ -51,6 +51,8 @@ jobs:
             tests/ai-offline-policy.test.js \
             tests/ai-booking-security.test.js \
             tests/ai-payment-followup.test.js \
+            tests/ai-same-rate-payment.test.js \
+            tests/ai-natural-payment-followup.test.js \
             tests/ai-refund-facebook-contact.test.js \
             tests/ai-natural-recommendations.test.js \
             tests/ai-taglish-tone.test.js \

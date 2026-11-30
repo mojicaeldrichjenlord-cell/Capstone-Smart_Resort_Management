@@ -135,8 +135,8 @@ test("Offline parking unknowns and unrelated room questions stay conservative", 
   const mixed = context.getOfflineVerifiedResortReply(
     "May parking at dogs allowed?", "taglish", {});
   assert.match(mixed.reply, /Free po ang parking/);
-  assert.match(mixed.reply, /hindi pa confirmed/i);
-  assert.doesNotMatch(mixed.reply, /dogs? allowed|pet-friendly po/i);
+  assert.match(mixed.reply, /Bawal magdala ng pets/i);
+  assert.doesNotMatch(mixed.reply, /pets? (?:are )?allowed|hindi pa confirmed.*pet/i);
 });
 
 test("Offline location, hours, contacts and pool answers use published resort facts", () => {
@@ -144,11 +144,21 @@ test("Offline location, hours, contacts and pool answers use published resort fa
     ["Where is the resort located?", /Mahogany Street/],
     ["Are you open 24 hours?", /fixed booking slots/],
     ["What is your contact number?", /0956-912-5625/],
-    ["Do you have a swimming pool?", /has a swimming pool/],
+    ["Do you have a swimming pool?", /swimming pool is always open/i],
   ];
   for (const [question, expected] of asks) {
     const result = context.getOfflineVerifiedResortReply(question, "english", {});
     assert.ok(result, question);
     assert.match(result.reply, expected);
   }
+});
+
+test("Offline corkage is confirmed free for standalone and mixed guest questions", () => {
+ for (const q of ["May corkage fee?", "Pwede magdala ng food?", "May corkage fee at dogs allowed?", "Pwede magdala ng alcoholic drinks at food, may corkage fee?"]) {
+  for (const locale of ["english","tagalog","taglish"]) {
+   const reply=context.getOfflineVerifiedResortReply(q,locale,{}).reply;
+   assert.match(reply,/no corkage fee|walang corkage fee/i,q);
+   assert.doesNotMatch(reply,/corkage fees? (?:are|have) not|hindi pa (?:confirmed|kumpirmado).*corkage/i,q);
+  }
+ }
 });

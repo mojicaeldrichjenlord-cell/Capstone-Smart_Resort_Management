@@ -210,6 +210,21 @@ function paymentReply(message, context, room, language = "taglish") {
     if (line) return line;
   }
 
+  // A missing selected rate is not evidence that Day Tour and Night rates
+  // differ. Ask for the current verified price rather than a redundant slot.
+  if (room && listed && !verified && !nonStandard &&
+      (stay === "day" ? day === null : stay === "overnight" ? night === null : day === null || night === null)) {
+    const missingRate = {
+      english: "The applicable listed rate for " + name + " is not confirmed, so I cannot estimate the deposit. Please check the booking page or ask Front Desk. The online downpayment is 50% via PayPal; the balance and separate entrance fees are paid at the resort.",
+      taglish: "Hindi pa confirmed ang applicable listed rate ng " + name + ", kaya hindi pa ako makapagbigay ng estimate. Check po sa booking page o Front Desk. 50% ang online downpayment via PayPal; remaining accommodation balance at separate entrance fees ay onsite.",
+      tagalog: "Hindi pa kumpirmado ang kaukulang presyo ng " + name + ", kaya hindi pa ako makapagbigay ng tantiya. Tingnan po sa booking page o magtanong sa Front Desk. 50% ang paunang bayad sa PayPal; ang natitira at hiwalay na entrance fees ay sa resort.",
+      bisaya: "Wala pa makumpirma ang rate sa " + name + ". I-check sa booking page o Front Desk. 50% ang downpayment sa PayPal; ang nahibilin ug entrance fees sa resort.",
+      spanish: "La tarifa aplicable de " + name + " no está confirmada. Consulta la página de reservas o recepción. El anticipo es del 50 % por PayPal; el saldo y las entradas se pagan en el resort.",
+      mandarin: name + " 的适用价格尚未确认，请查看预订页面或咨询前台。线上订金为50%，通过PayPal支付；余款和单独入场费在度假村支付。"
+    };
+    return missingRate[language] || missingRate.english;
+  }
+
   if (language === "bisaya") {
     const intro = !room ? "Unsang accommodation ang inyong plano i-book?" :
       !listed ? "Wala sa current available listing ang " + name + ", busa dili ko makahatag og booking estimate." :

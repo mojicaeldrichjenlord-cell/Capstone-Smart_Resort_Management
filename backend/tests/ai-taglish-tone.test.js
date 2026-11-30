@@ -48,7 +48,7 @@ test("Taglish payment answers the focused room and keeps verified 50/50 amounts"
   assert.match(reply,/Family Room B/);
   assert.match(reply,/₱8,000\.00/);
   assert.match(reply,/₱4,000\.00/);
-  assert.match(reply,/remaining room balance/);
+  assert.match(reply,/remaining accommodation balance/);
   assert.match(reply,/PayPal/);
   assert.match(reply,/entrance fees/);
   assert.match(reply,/slot availability/);
@@ -59,16 +59,19 @@ test("Taglish payment answers the focused room and keeps verified 50/50 amounts"
 
 test("Friendly follow-up for unknown room or stay does not invent a quote", () => {
   const unknown=paymentReply("payment options",{},null,"taglish");
-  assert.match(unknown,/Anong room po/);
+  assert.match(unknown,/Anong accommodation po/);
   assert.doesNotMatch(unknown,/₱|confirmed booking/);
-  const missing=paymentReply("magkano po",{},family,"taglish");
-  assert.match(missing,/day tour or overnight/);
-  assert.doesNotMatch(missing,/₱8,000|₱4,000/);
+  const missing=paymentReply("magkano po",{},{...family,day_price:5000},"taglish");
+  assert.match(missing,/Day Tour or Night ba ang plan niyo/);
+  assert.doesNotMatch(missing,/₱8,000|₱4,000|₱2,500/);
+  const equal=paymentReply("magkano po",{},family,"taglish");
+  assert.match(equal,/parehong ₱8,000\.00/);
+  assert.match(equal,/50% downpayment: ₱4,000\.00/);
 });
 
 test("Pure English and pure Tagalog retain distinct wording", () => {
   const en=paymentReply("overnight payment options",{},family,"english");
-  assert.match(en,/The current online checkout uses PayPal/);
+  assert.match(en,/Pay the online downpayment via PayPal/);
   const tl=verifiedPreviewReply({targetKnown:false,rows:[]},"tagalog");
   assert.match(tl,/Anong accommodation po/);
 });

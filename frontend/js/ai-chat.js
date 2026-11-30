@@ -1449,9 +1449,9 @@ function getOfflineVerifiedResortReply(message, language, context) {
       "Sa rooms lang po may free Wi-Fi, hindi sa cottages o common areas."
     ));
     if (food) answer.push(reply(
-      "Guests may bring food and drinks. Corkage fees are not yet confirmed.",
-      "Maaaring magdala ng pagkain at inumin. Hindi pa kumpirmado ang corkage fee.",
-      "Puwede magdala ng food at drinks; hindi pa confirmed ang corkage fee."
+      "Guests may bring food and drinks with no corkage fee.",
+      "Maaaring magdala ng pagkain at inumin nang walang corkage fee.",
+      "Puwede magdala ng food at drinks; walang corkage fee."
     ));
     if (pool) answer.push(reply(
       "The pool is always open, with no specific swimwear restrictions.",
@@ -1481,21 +1481,20 @@ function getOfflineVerifiedResortReply(message, language, context) {
       " Sa rooms lang po may free Wi-Fi, hindi sa cottages o common areas."
     ) : "";
     const foodNote = food ? reply(
-      " Guests may bring their own food and drinks. Corkage fees have not been confirmed.",
-      " Maaari pong magdala ng pagkain at inumin. Hindi pa kumpirmado ang corkage fee.",
-      " Puwede magdala ng sariling food at drinks; hindi pa confirmed ang corkage fee."
+      " Guests may bring their own food and drinks with no corkage fee.",
+      " Maaari pong magdala ng pagkain at inumin nang walang corkage fee.",
+      " Puwede magdala ng sariling food at drinks; walang corkage fee."
     ) : "";
     return withReply(policy + parkingNote + wifiNote + foodNote);
   }
 
-  // AI-61: Offline facts mirror the verified backend; don't guess corkage,
+  // AI-61: Offline facts mirror the verified backend; don't guess
   // Wi-Fi credentials, pool entrance price or unrelated safety rules.
   const alcoholRule = /\b(?:alcohol(?:ic)?|beer|liquor|wine|alak|smoking|vaping|yosi|sigarilyo|videoke|karaoke)\b/i.test(t);
   const otherBooking= /\b(?:downpayment|deposit|paypal|refund|booking\s+status|room\s+rate|magkano\s+(?:ang\s+)?(?:room|kwarto))\b/i.test(t);
   if ((wifi || food || pool) && !alcoholRule && !otherBooking) {
     const cottage = /\b(?:cottages?|kubo|nipa\s+hut|pavilions?|function\s+areas?|lobby|common\s+areas?|poolside)\b/i.test(t) &&
       !/\bsingle\s+room\s+cottage\b/i.test(t);
-    const asksCorkage = food && /\b(?:corkage|charge|fee|free|libre|bayad|magkano|how\s+much)\b/i.test(t);
     const asksPoolFee = pool && (
       /\b(?:pool|swimming|piscina)\b.{0,55}\b(?:entrance|admission|fees?|ticket|price|cost|libre|free|magkano|how\s+much|bayad)\b/i.test(t) ||
       /\b(?:entrance|admission|fees?|ticket|price|cost|magkano|how\s+much|bayad)\b.{0,55}\b(?:pool|swimming|piscina)\b/i.test(t)
@@ -1521,10 +1520,10 @@ function getOfflineVerifiedResortReply(message, language, context) {
       "Opo, maaari pong magdala ng sariling pagkain at inumin.",
       "Yes po, puwede magdala ng sariling food at drinks."
     ));
-    if (asksCorkage) answer.push(reply(
-      "Whether any corkage fee applies hasn't been confirmed; please ask Front Desk.",
-      "Hindi pa kumpirmado kung may corkage fee; pakitanong sa Front Desk.",
-      "Hindi pa confirmed kung may corkage fee; pa-check sa Front Desk."
+    if (food) answer.push(reply(
+      "There is no corkage fee for bringing your own food and drinks.",
+      "Walang corkage fee sa sariling pagkain at inumin.",
+      "Walang corkage fee po sa sariling food at drinks."
     ));
     if (pool) answer.push(reply(
       "The swimming pool is always open, including at night, with no specific swimwear restrictions.",
@@ -1549,7 +1548,7 @@ function getOfflineVerifiedResortReply(message, language, context) {
   }
 
   // Unsupported general policies are handled conservatively even offline.
-  // Parking being free does not imply that Wi-Fi or corkage is also free.
+  // Do not infer unknown fees or policies from free parking.
   const unknownPolicy = /\b(?:alcohol(?:ic)?|beer|liquor|wine|alak|smoking|vaping|yosi|sigarilyo)\b/i.test(t);
   if (unknownPolicy) return withReply(reply(
     (park ? "Parking is free for all vehicles. " : "") +

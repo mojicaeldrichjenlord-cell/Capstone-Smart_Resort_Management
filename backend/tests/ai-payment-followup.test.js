@@ -90,7 +90,7 @@ test("Stale room ID or missing ID must never quote a different accommodation", (
   assert.equal(resolvePaymentRoom(catalog,paymentQuestion,
     {room_id:999,room_name:"Missing Room"}),null);
   const reply=paymentReply(paymentQuestion,{},null,"taglish");
-  assert.match(reply,/Anong room po/);
+  assert.match(reply,/Anong accommodation po/);
   assert.doesNotMatch(reply,/₱|Small Nipa/);
 });
 
@@ -104,7 +104,7 @@ test("Unknown, zero and invalid rates do not turn into zero-amount quotations", 
   const room={id:100,room_name:"Family Room B",overnight_price:null};
   const reply=paymentReply(paymentQuestion,{},room,"taglish");
   assert.doesNotMatch(reply,/₱0|₱4,000/);
-  assert.match(reply,/day tour or overnight/);
+  assert.match(reply,/Hindi pa confirmed ang applicable listed rate/);
 });
 
 test("Extended/multiple nights are not priced as a single overnight stay", () => {
@@ -132,7 +132,7 @@ test("Backend answers payment questions before broad recommendation and with no 
   assert.ok(pathPosition>0);
   // AI-45: Preview shortcut now includes a booking-window safety guard.
   const previewPosition = source.indexOf(
-    "if (isVerifiedPreviewRequest(message) && !previewMustUseBookingFlow)"
+    "if ((isVerifiedPreviewRequest(message) || semanticSimple || simplePersonal) && !previewMustUseBookingFlow"
   );
   assert.ok(previewPosition > pathPosition);
   assert.match(source, /req\.body\.check_in \|\| req\.body\.check_out/);
@@ -148,7 +148,7 @@ test("Unavailable accommodation cannot be quoted as a payable booking", () => {
   const room={id:100,room_name:"Family Room B",status:"maintenance",
     day_price:8000,overnight_price:8000};
   const reply=paymentReply(paymentQuestion,{},room,"taglish");
-  assert.match(reply,/hindi currently available sa listing/);
+  assert.match(reply,/hindi currently available sa listing/i);
   assert.doesNotMatch(reply,/₱8,000|₱4,000/);
 });
 
@@ -156,7 +156,7 @@ test("Estimated payment breakdown includes onsite accommodation balance separate
   const room=resolvePaymentRoom(catalog,paymentQuestion,
     {room_id:100,room_name:"Family Room B"});
   const reply=paymentReply(paymentQuestion,{},room,"taglish");
-  assert.match(reply,/₱4,000\.00 yung remaining room balance/);
+  assert.match(reply,/remaining accommodation balance: ₱4,000\.00/);
   assert.match(reply,/entrance fees/);
 });
 
@@ -164,11 +164,11 @@ test("Everyday Taglish payment wording keeps exact verified amounts without form
   const room=resolvePaymentRoom(catalog,paymentQuestion,
     {room_id:100,room_name:"Family Room B"});
   const reply=paymentReply(paymentQuestion,{},room,"taglish");
-  assert.match(reply,/yung listed overnight rate/);
-  assert.match(reply,/remaining room balance/);
+  assert.match(reply,/listed Night rate/);
+  assert.match(reply,/remaining accommodation balance/);
   assert.match(reply,/₱8,000\.00/);
   assert.match(reply,/₱4,000\.00/);
   assert.doesNotMatch(reply,/maipapaliwanag|ninyo|inyong|pamagitan|natitirang halaga/);
   const english=paymentReply(paymentQuestion,{},room,"english");
-  assert.match(english,/The current online checkout uses PayPal/);
+  assert.match(english,/Pay the online downpayment via PayPal/);
 });
