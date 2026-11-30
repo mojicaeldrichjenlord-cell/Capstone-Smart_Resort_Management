@@ -4,14 +4,21 @@ const {validateMapImage,parseVersion,MAX_MAP_BYTES}=require("../utils/resortMapV
 const root=path.resolve(__dirname,"../..");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 function png(w=200,h=150){
- const chunk=(type,data)=>{const b=Buffer.alloc(12+data.length);b.writeUInt32BE(data.length);b.write(type,4);data.copy(b,8);return b;};
+ const chunk=(type,data)=>{const b=Buffer.alloc(12+data.length);b.writeUInt32BE(data.length);b.write(type,4);data.copy(b,8);let crc=0xffffffff;for(const c of b.subarray(4,b.length-4)){crc^=c;for(let n=0;n<8;n++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}b.writeUInt32BE((crc^0xffffffff)>>>0,b.length-4);return b;};
  const header=Buffer.alloc(13);header.writeUInt32BE(w);header.writeUInt32BE(h,4);header[8]=8;header[9]=2;
- return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk("IHDR",header),chunk("IDAT",Buffer.alloc(80,1)),chunk("IEND",Buffer.alloc(0))]);
+ return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk("IHDR",header),chunk("IDAT",require("node:zlib").deflateSync(Buffer.alloc(w>600||h>600?20000:(w*3+1)*h))),chunk("IEND",Buffer.alloc(0))]);
 }
 test("UI-144 binary map validator rejects spoofed, truncated, oversized and excessive dimension files",()=>{
  assert.deepEqual(validateMapImage(png()),{mime:"image/png",width:200,height:150});
  for(const x of [Buffer.from("<svg>fake</svg>"),Buffer.alloc(MAX_MAP_BYTES+1),png(6001,200),png(6000,6000),png(99,200),png().subarray(0,105),Buffer.concat([png(),Buffer.from("extra")])])assert.equal(validateMapImage(x),null);
  for(const x of ["-1","01","1.5","abc","4294967295",undefined])assert.equal(parseVersion(x),null);
+ const jpeg=Buffer.from("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCACWAMgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCDAUEMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB//2Q==","base64");
+ const webp=Buffer.from("UklGRoQAAABXRUJQVlA4IHgAAABQCgCdASrIAJYAPm02mUmkIqKhIEgAgA2JaW7hdqlwAAC0ty16KuEGQQ1VJrttFwgyCGqpNdtouEGQQ1VJrttFwgyCGqpNdtouEGQQ1VJrttFwgyCGqpNdtmgAAP7/e9f/yKRYyt//4DdfFs5pI9IxwAAAAAAAAAA=","base64");
+ assert.deepEqual(validateMapImage(jpeg),{mime:"image/jpeg",width:200,height:150});
+ assert.deepEqual(validateMapImage(webp),{mime:"image/webp",width:200,height:150});
+ assert.equal(validateMapImage(jpeg.subarray(0,-2)),null);
+ assert.equal(validateMapImage(webp.subarray(0,-1)),null);
+ const corrupt=png();corrupt[42]^=1;assert.equal(validateMapImage(corrupt),null);
  assert.equal(parseVersion("0"),0);assert.equal(parseVersion("15"),15);
 });
 let row,missing=false,account={id:1,role:"admin",account_status:"active",is_verified:1},queries=[];
@@ -53,6 +60,10 @@ test("UI-144 public metadata defaults safely when migration is missing, writes r
  assert.equal((await upload(0)).status,503);
 });
 test("UI-144 publish stores bytes, stale version rejected, restore original and prior custom image without marker writes",async()=>{
+ const bad=new FormData();bad.append("image",new Blob([png()]),"one.png");bad.append("image",new Blob([png()]),"two.png");
+ assert.equal((await fetch(base,{method:"POST",headers:{"X-Map-Version":"0",Authorization:"Bearer "+token},body:bad})).status,400);
+ const extra=new FormData();extra.append("image",new Blob([png()]),"map.png");extra.append("extra","not allowed");
+ assert.equal((await fetch(base,{method:"POST",headers:{"X-Map-Version":"0",Authorization:"Bearer "+token},body:extra})).status,400);
  assert.equal((await upload(0)).status,200);
  assert.deepEqual(await (await fetch(base)).json(),{ready:true,version:1,custom:true,canRestore:true});
  const image=await fetch(base+"/image/1");assert.equal(image.status,200);assert.equal(image.headers.get("content-type"),"image/png");assert.equal(image.headers.get("cache-control"),"no-store");assert.deepEqual(Buffer.from(await image.arrayBuffer()),png());

@@ -3,13 +3,19 @@ const {detectImageMime}=require("./accommodationMediaValidation");
 const MAX_MAP_BYTES=3*1024*1024;
 const MAX_DIMENSION=6000, MAX_PIXELS=18000000;
 function validDimensions(w,h){return Number.isInteger(w)&&Number.isInteger(h)&&w>=100&&h>=100&&w<=MAX_DIMENSION&&h<=MAX_DIMENSION&&w*h<=MAX_PIXELS;}
+// PNG chunks include a CRC over type + payload; reject corrupt containers.
+function crc32(buffer,start,end){
+ let crc=0xffffffff;
+ for(let i=start;i<end;i++){crc^=buffer[i];for(let bit=0;bit<8;bit++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}
+ return (crc^0xffffffff)>>>0;
+}
 function png(b){
  if(b.length<45)return null;
  let p=8,w,h,hasData=false;
  while(p+12<=b.length){
   const size=b.readUInt32BE(p), type=b.toString("ascii",p+4,p+8),end=p+12+size;
-  if(end>b.length)return null;
-  if(p===8){if(type!=="IHDR"||size!==13)return null;w=b.readUInt32BE(p+8);h=b.readUInt32BE(p+12);}
+  if(end>b.length||crc32(b,p+4,end-4)!==b.readUInt32BE(end-4))return null;
+  if(p===8){if(type!=="IHDR"||size!==13)return null;w=b.readUInt32BE(p+8);h=b.readUInt32BE(p+12);if(!validDimensions(w,h)||b[p+18]!==0||b[p+19]!==0||b[p+20]>1)return null;}
   if(type==="IDAT"&&size>0)hasData=true;
   if(type==="acTL")return null;
   if(type==="IEND")return size===0&&end===b.length&&hasData?[w,h]:null;
