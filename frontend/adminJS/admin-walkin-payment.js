@@ -184,13 +184,13 @@ function checkStaffAccess() {
 // ============================================================
 
 function getManualReservationSuccessDestination() {
-  return "/frontend/frontdeskHTML/frontdeskGuests.html";
+  return "../frontdeskHTML/frontdeskGuests.html";
 }
 
 function buildManualReservationSuccessUrl(data = {}) {
   const target = new URL(
     getManualReservationSuccessDestination(),
-    window.location.origin,
+    window.location.href,
   );
 
   target.searchParams.set("created", "1");
@@ -243,7 +243,7 @@ function redirectFromCompletedManualReservation() {
 
   const target = new URL(
     getManualReservationSuccessDestination(),
-    window.location.origin,
+    window.location.href,
   ).href;
 
   // This is running during a fresh page load, so there is no submit click
