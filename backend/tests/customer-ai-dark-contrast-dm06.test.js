@@ -34,7 +34,7 @@ test("DM-06 Customer AI Dark CSS follows the base dark and mobile layers", () =>
      "resort-map.html":["ai-concierge-dm07.css"],
      "accommodation-details.html":["ai-concierge-dm07.css","catalog-ui95.css"],
    };
-   assert.deepEqual(following.slice(1), expected[name], name+" dark layer order changed");
+   assert.deepEqual(following.slice(1), [...expected[name], "customer-compact-ui143e.css"], name+" dark layer order changed");
    assert.ok(head.indexOf("customer-mobile-nav-dm05.css") < head.indexOf(link), name);
  }
  for(const path of [

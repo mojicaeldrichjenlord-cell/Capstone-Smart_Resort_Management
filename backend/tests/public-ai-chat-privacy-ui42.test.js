@@ -98,7 +98,7 @@ function browserEnvironment(surface, sharedStorage, tabStorage = new Map(), iden
 test("UI-42 full chat script remains valid JavaScript and landing fetches fresh version", () => {
   assert.doesNotThrow(() => new vm.Script(chat));
   assert.match(landing, /data-ai-chat-surface="public"/);
-  assert.match(landing, /js\/ai-chat\.js\?v=20261127-qa129-release/);
+  assert.match(landing, /js\/ai-chat\.js\?v=20261130-ui143e/);
   assert.doesNotMatch(home, /data-ai-chat-surface="public"/);
 });
 

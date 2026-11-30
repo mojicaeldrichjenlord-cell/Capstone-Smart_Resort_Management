@@ -406,6 +406,26 @@ function clearChatMessagesUI() {
   }
 }
 
+// UI-143E: use only the current tab's matched Customer profile, never a
+// public visitor's stored identity or a previous account's name. DOM-only;
+// the greeting is not saved in history or sent in AI request payloads.
+function customerAiGreeting() {
+  const fallback = "Hello po! Anong accommodation o booking details ang maitutulong ko sa inyo?";
+  if (AI_IS_PUBLIC_LANDING) return fallback;
+  try {
+    const user = JSON.parse(localStorage.getItem("user") || "null");
+    if (user?.role !== "customer") return fallback;
+    const identity = window.ArvicAccountSession?.tabInfo(user)?.identity;
+    if (!identity || identity !== AI_ACCOUNT_SCOPE || identity !== "customer:" + Number(user.id)) return fallback;
+    const raw = String(user.first_name || user.firstName || user.fullname || "").trim();
+    const first = raw.split(/\s+/u)[0];
+    if (!first || first.length > 40 || !/^\p{L}[\p{L}\p{M}'’-]*$/u.test(first)) return fallback;
+    return "Hello, " + first + "! Anong accommodation o booking details ang maitutulong ko sa inyo?";
+  } catch (_) {
+    return fallback;
+  }
+}
+
 function restoreChatHistory() {
   const messages = document.getElementById("aiChatMessages");
   if (!messages) return;
@@ -419,7 +439,7 @@ function restoreChatHistory() {
       "assistant",
       AI_IS_PUBLIC_LANDING
         ? "Magandang araw po! Welcome sa Arvic Seaside Beach Resort and Hotel. Tulungan ko kayong mag-check ng rooms, rates at booking options. Ano pong gusto niyong malaman?"
-        : "Hello po! Anong accommodation o booking details ang maitutulong ko sa inyo?",
+        : customerAiGreeting(),
       false
     );
 
