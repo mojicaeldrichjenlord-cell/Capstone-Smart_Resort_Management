@@ -1315,3 +1315,54 @@
   #registerForm .password-requirement,
   #registerForm .requirement-icon { transition: none !important; }
 }
+
+
+/* UI-135: Match the Login module's 1080px desktop footprint.
+   Keep the existing mobile layout and compact, separate OTP step. */
+@media (min-width: 951px) {
+  #registerContainer:not(.is-verifying) {
+    width: min(1080px, 100%);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    align-items: stretch;
+  }
+  #registerContainer:not(.is-verifying) .register-showcase {
+    padding: 42px 34px;
+    border-radius: 30px;
+  }
+  #registerContainer:not(.is-verifying) .register-card {
+    max-width: none;
+    justify-self: stretch;
+    padding: 30px;
+    border-radius: 30px;
+  }
+  #registerContainer:not(.is-verifying) .register-card h2 { font-size: 1.85rem; }
+  #registerContainer:not(.is-verifying) .register-subtext { font-size: .95rem; margin-bottom: 16px; }
+  #registerForm .register-form-grid { gap: 12px 14px; }
+  #registerForm .register-form-group label:not(.premium-floating-label) { font-size: .9rem; }
+  #registerForm .register-form-group input { min-height: 46px; font-size: .94rem; }
+  #registerForm .register-submit { min-height: 46px; font-size: .95rem; }
+}
+
+/* UI-133: Inline, theme-inheriting spinner; no full-page overlay. */
+#registerForm button[aria-busy="true"]::before,
+#registerOtpForm button[aria-busy="true"]::before {
+  content: "";
+  display: inline-block;
+  width: .9em;
+  height: .9em;
+  box-sizing: border-box;
+  margin-inline-end: .55em;
+  vertical-align: -.08em;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: register-action-spin .75s linear infinite;
+}
+@keyframes register-action-spin { to { transform: rotate(360deg); } }
+#registerForm[aria-busy="true"] :disabled,
+#registerOtpForm[aria-busy="true"] :disabled { cursor: not-allowed; }
+@media (prefers-reduced-motion: reduce) {
+  #registerForm button[aria-busy="true"]::before,
+  #registerOtpForm button[aria-busy="true"]::before { animation: none; }
+}
