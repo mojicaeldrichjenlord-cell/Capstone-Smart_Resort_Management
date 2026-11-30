@@ -10,6 +10,7 @@ const { test } = require("node:test");
 
 const root = path.resolve(__dirname, "../../frontend");
 const script = fs.readFileSync(path.join(root, "authJS/login.js"), "utf8");
+const loading = fs.readFileSync(path.join(root, "sharedJS/action-loading.js"), "utf8");
 const html = fs.readFileSync(path.join(root, "authHTML/login.html"), "utf8");
 const key = "arvic_customer_remembered_email_v1";
 
@@ -22,11 +23,12 @@ function mount({ initial = {}, role = "customer", checked = false, valid = true 
       id, value: "", checked: false, type: "password", textContent: "",
       disabled: false, hidden: false, className: "", listeners: {},
       addEventListener(event, handler) { this.listeners[event] = handler; },
-      setAttribute() {}, querySelector() { return nodes.submit; },
+      setAttribute() {}, removeAttribute() {}, querySelector() { return nodes.submit; },
     };
   }
   for (const id of ["loginForm", "loginMessage", "email", "password",
     "rememberMe", "togglePassword", "passwordEyeIcon", "submit"]) element(id);
+  nodes.loginForm.elements = [nodes.email, nodes.password, nodes.rememberMe, nodes.togglePassword, nodes.submit];
   nodes.email.value = "example@resort.test";
   nodes.password.value = "Synthetic-Password!123";
   nodes.rememberMe.checked = checked;
@@ -43,9 +45,9 @@ function mount({ initial = {}, role = "customer", checked = false, valid = true 
   const context = {
     document: { getElementById: id => nodes[id] || null },
     localStorage: store, sessionStorage: sessions,
-    window: { location: { href: "" } },
+    window: { location: { href: "" }, ArvicAccountSession: { async establish(user, token) { sessions.setItem(user.role === "customer" ? "customerToken" : user.role === "frontdesk" ? "frontDeskToken" : "adminToken", token); } } },
     API_BASE: "/api",
-    showToast() {}, setTimeout() {},
+    showToast() {}, setTimeout() {}, clearTimeout() {}, AbortController,
     fetch: async () => ({
       ok: valid,
       async json() {
@@ -61,7 +63,9 @@ function mount({ initial = {}, role = "customer", checked = false, valid = true 
     }),
     console: { error() {} },
   };
-  vm.runInNewContext(script, context, { filename: "login.js" });
+  vm.createContext(context);
+  vm.runInContext(loading, context);
+  vm.runInContext(script, context, { filename: "login.js" });
   return {
     storage, nodes, session,
     submit: async () => nodes.loginForm.listeners.submit({ preventDefault() {} }),

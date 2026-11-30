@@ -1,0 +1,20 @@
+/* UI-134A: Theme-inheriting inline loading indicator. */
+button[aria-busy="true"]::before {
+  content: "";
+  display: inline-block;
+  width: .9em;
+  height: .9em;
+  box-sizing: border-box;
+  margin-inline-end: .55em;
+  vertical-align: -.08em;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: arvic-action-spin .75s linear infinite;
+}
+form[aria-busy="true"] :disabled { cursor: not-allowed; }
+button[aria-busy="true"] { cursor: wait; }
+@keyframes arvic-action-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  button[aria-busy="true"]::before { animation: none; }
+}
