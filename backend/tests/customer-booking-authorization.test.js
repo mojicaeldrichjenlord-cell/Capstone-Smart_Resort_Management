@@ -11,6 +11,7 @@ let reservation;
 let queries = [];
 let writes = [];
 let changeDuringUpdate = false;
+let expireDuringUpdate = false;
 
 function replaceModule(relativePath, exportsObject) {
   const filename = require.resolve(relativePath);
@@ -46,6 +47,9 @@ const fakeDb = {
           assert.match(sql, /AND user_id = \?/i);
           assert.match(sql, /COALESCE\(is_checked_in, 0\) = 0/i);
           assert.match(sql, /AND reservation_status = \?/i);
+          assert.match(sql, /86400 - TIMESTAMPDIFF\(SECOND, reservations\.reserved_at, NOW\(\)\)/i);
+          assert.match(sql, /checked_in_at IS NULL/i);
+          if (expireDuringUpdate) return [{affectedRows:0}];
           if (changeDuringUpdate) reservation.is_checked_in = 1;
           if (Number(id) !== reservation.id ||
               Number(owner) !== reservation.user_id ||
@@ -117,13 +121,14 @@ beforeEach(() => {
   user = { password: STAFF_TEST_HASH, id: 1, role: "customer", account_status: "active", is_verified: 1 };
   reservation = {
     id: 101, user_id: 1, reservation_status: "pending",
-    is_checked_in: 0, check_in_date: "2099-03-01",
+    is_checked_in: 0, checked_in_at: null, check_in_date: "2099-03-01", cancellation_seconds_remaining: 86399,
     accommodation_total: 1000, paid_amount: 500,
     remaining_balance: 500, required_downpayment: 500
   };
   queries = [];
   writes = [];
   changeDuringUpdate = false;
+  expireDuringUpdate = false;
 });
 
 async function request(path, method, token, body) {
@@ -189,9 +194,26 @@ test("completed reservation cannot be cancelled", async () => {
   assert.equal((await cancel()).status, 400);
   assert.equal(writes.length, 0);
 });
-test("customer cannot cancel without advance notice", async () => {
-  reservation.check_in_date = "2020-01-01";
-  assert.equal((await cancel()).status, 400);
+test("customer cannot cancel at or after 24 hours, or with invalid schedule", async () => {
+  for (const remaining of [0, -1, null]) {
+    reservation.cancellation_seconds_remaining = remaining;
+    assert.equal((await cancel()).status, 400);
+    assert.equal(writes.length, 0);
+  }
+});
+test("one second before cutoff is eligible", async () => {
+  reservation.cancellation_seconds_remaining = 1;
+  assert.equal((await cancel()).status, 200);
+  assert.equal(writes.length, 1);
+});
+test("customer cancellation cannot cross cutoff during update", async () => {
+  expireDuringUpdate = true;
+  assert.equal((await cancel()).status, 409);
+  assert.equal(writes.length, 0);
+});
+test("historically checked-in reservation cannot be cancelled", async () => {
+  reservation.checked_in_at = "2026-11-30 10:00:00";
+  assert.equal((await cancel()).status, 409);
   assert.equal(writes.length, 0);
 });
 test("valid own cancellation changes status only, not financial totals", async () => {
