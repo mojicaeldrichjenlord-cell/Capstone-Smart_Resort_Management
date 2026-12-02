@@ -3,3 +3,7 @@ QA-150-02.03 paused for UI finding. Equal-width guest fields and 44px controls, 
 
 ## UI-149F.2 — Add accommodation from every item
 Each dynamically generated item now has a bottom Add Accommodation button, alongside the retained header action. Both call the same guarded append-and-scroll function. Existing availability, form submission and removal logic retained. The button appends at the end (not between existing cards), then uses the existing scroll/highlight behavior. Verify adding from first/middle/last item, removing and re-adding, mobile and dark mode, and disabled state during availability submission. No backend or database changes.
+
+
+## UI-149F.3 — Show per-item add action from Item 2 onward
+Owner requested that Item 1 use only the existing section-header add button. A booking-scoped first-child CSS selector hides the entire footer (including spacing and focusable button) on the current first card; all following cards retain the add action. Because visibility follows DOM position, removal and draft restoration do not require changes to JS or numbering. Verify one item, multiple items, remove/re-add, draft restore and mobile. CSS and cache version only in application source; no booking or payment logic changes.

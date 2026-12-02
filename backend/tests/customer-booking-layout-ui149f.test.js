@@ -46,3 +46,12 @@ test("UI-149F.2 shared append action creates one item and scrolls once, but resp
  ctx.addItemBtn.disabled=false;ctx.customerBookingSubmissionChecking=true;ctx.addAnotherBookingItem();assert.equal(calls.length,2);
  ctx.customerBookingSubmissionChecking=false;ctx.addAnotherBookingItem();assert.deepEqual(calls,["add","scroll","add","scroll"]);
 });
+
+test("UI-149F.3 hides the entire add footer only on the current first booking item",()=>{
+ assert.match(css,/#bookingItemsWrap > \.booking-item-card:first-child > \.booking-item-footer\s*\{\s*display: none;/);
+ assert.match(css,/\.booking-item-footer\s*\{\s*display: flex;/);
+ assert.match(html,/booking-layout-ui149f\.css\?v=20261202-ui149f\.3/);
+ assert.match(html,/type="button" class="btn-primary" id="addItemBtn"/);
+ assert.match(js,/bookingItemsWrap\.appendChild\(card\)/);
+ assert.match(js,/card\.remove\(\)/);
+});

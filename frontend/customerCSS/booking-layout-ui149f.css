@@ -226,6 +226,12 @@
   body.customer-manager-tone[data-customer-compact="booking"] .booking-item-footer {
     display: flex; justify-content: flex-end; margin-top: 10px;
   }
+  /* UI-149F.3: the first item uses the existing section-header add action.
+     DOM position automatically updates after removal or draft restoration.
+     Hide the whole footer, including its spacing and keyboard focus target. */
+  body.customer-manager-tone[data-customer-compact="booking"] #bookingItemsWrap > .booking-item-card:first-child > .booking-item-footer {
+    display: none;
+  }
   body.customer-manager-tone[data-customer-compact="booking"] .booking-add-item-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     min-height: 44px; max-width: 100%; padding: 8px 13px; box-sizing: border-box;
