@@ -414,7 +414,7 @@ function addBookingItem(preselectedId = null) {
     </div>
 
     <div class="booking-form-grid">
-      <div class="booking-form-group">
+      <div class="booking-form-group full-width">
         <label>Accommodation</label>
 
         <div class="custom-accommodation-picker" data-item-id="${itemId}" style="position:relative;">
@@ -542,13 +542,18 @@ function addBookingItem(preselectedId = null) {
 
       <div class="booking-form-group">
         <label>Maximum Capacity (display only)</label>
-        <input
-          type="text"
-          class="capacity-display"
-          data-item-id="${itemId}"
-          value="-"
-          readonly
-        />
+        <div class="booking-capacity-wrap">
+          <input
+            type="text"
+            class="capacity-display"
+            data-item-id="${itemId}"
+            value="-"
+            aria-label="Maximum capacity in guests"
+            readonly disabled tabindex="-1"
+          />
+          <svg class="booking-capacity-lock" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3.5" y="7" width="9" height="7" rx="1.5"/><path d="M5.5 7V4.5a2.5 2.5 0 0 1 5 0V7"/></svg>
+        </div>
+        <small class="field-help">Guests · capacity reference only</small>
       </div>
     </div>
 
@@ -1118,14 +1123,14 @@ function updateItemPreview(itemId, cardOverride = null) {
     : "Fixed schedule only";
 
   preview.innerHTML = `
-    <strong>${escapeHtml(accommodation.name)}</strong><br>
-    Category: ${escapeHtml(accommodation.category_name)}<br>
-    Map Label: ${escapeHtml(accommodation.map_label || "Not set")}<br>
-    Schedule: ${escapeHtml(slot.label)} (${formatTimeDisplay(slot.start)} - ${formatTimeDisplay(slot.end)})<br>
-    Stay Duration: ${escapeHtml(durationLabel)}<br>
-    Reservation Date: ${formatDateDisplay(dateInput.value)}<br>
-    Check-out Date: ${formatDateDisplay(checkOutDate)}<br>
-    Price: ₱${formatMoney(slot.price)}${isLongStaySlot ? ` × ${stayDuration} = ₱${formatMoney(totalPrice)}` : ""}
+    <strong>${escapeHtml(accommodation.name)}</strong>
+    <div class="booking-preview-meta">Category: ${escapeHtml(accommodation.category_name)} · Map Label: ${escapeHtml(accommodation.map_label || "Not set")}</div>
+    <div class="booking-schedule-grid">
+      <div><small>Check-in</small><strong>${formatDateDisplay(dateInput.value)} · ${formatTimeDisplay(slot.start)}</strong></div>
+      <div><small>Check-out</small><strong>${formatDateDisplay(checkOutDate)} · ${formatTimeDisplay(slot.end)}</strong></div>
+      <div><small>Price</small><strong>₱${formatMoney(slot.price)}${isLongStaySlot ? ` × ${stayDuration} = ₱${formatMoney(totalPrice)}` : ""}</strong></div>
+    </div>
+    <div class="booking-preview-meta">Schedule: ${escapeHtml(slot.label)} · Stay Duration: ${escapeHtml(durationLabel)}</div>
   `;
 }
 

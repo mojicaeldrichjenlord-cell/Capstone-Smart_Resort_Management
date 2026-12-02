@@ -47,6 +47,7 @@
   <link rel="stylesheet" href="../sharedCSS/ai-concierge-dm07.css?v=20261121-dm08" />
     <link rel="stylesheet" href="../sharedCSS/reservation-preview.css?v=20261124-ui76" />
   <link rel="stylesheet" href="../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e" />
+  <link rel="stylesheet" href="../customerCSS/booking-layout-ui149f.css?v=20261202-ui149f" />
 </head>
 
   <body class="customer-manager-tone" data-customer-compact="booking">
@@ -78,11 +79,10 @@
     <!-- ======================================================
        PAGE HEADER
     ======================================================= -->
-    <section class="page-header">
+    <section class="page-header booking-page-heading">
       <h1>Create a Reservation</h1>
       <p>
-        Fill in your basic information and choose your accommodation before
-        proceeding to payment.
+        Plan your stay and review your booking details.
       </p>
     </section>
 
@@ -90,38 +90,24 @@
        BOOKING CONTENT
     ======================================================= -->
     <main class="booking-page-wrapper">
+      <ol class="booking-progress" aria-label="Reservation progress">
+        <li aria-current="step"><span>1</span> Reservation</li>
+        <li><span>2</span> Payment</li>
+        <li><span>3</span> Confirmation</li>
+      </ol>
       <div class="booking-top-actions">
         <a href="rooms.html" class="back-btn confirm-transaction-exit">
           ← Back to Accommodations
         </a>
+        <button type="button" class="pricing-guide-btn" id="openPricingGuideBtn">View Pricing Guide</button>
       </div>
-
-      <!-- ======================================================
-         PRICING GUIDE CARD
-      ======================================================= -->
-      <section class="pricing-guide-card">
-        <div class="pricing-guide-content">
-          <div>
-            <p class="pricing-kicker">Arvic Seaside Rates</p>
-            <h2>Pricing Guide</h2>
-            <p>
-              Check the entrance fees, cottages, rooms, and function area rates
-              before completing your reservation.
-            </p>
-          </div>
-
-          <button type="button" class="pricing-guide-btn" id="openPricingGuideBtn">
-            View Pricing Guide
-          </button>
-        </div>
-      </section>
 
       <!-- ======================================================
          PRICING GUIDE MODAL
       ======================================================= -->
       <div class="pricing-modal" id="pricingModal">
         <div class="pricing-modal-box">
-          <button type="button" class="pricing-modal-close" id="closePricingGuideBtn">
+          <button type="button" class="pricing-modal-close" id="closePricingGuideBtn" aria-label="Close pricing guide">
             &times;
           </button>
 
@@ -139,6 +125,7 @@
       ======================================================= -->
       <div class="booking-card">
         <form id="bookingForm">
+          <div class="booking-main-column">
           <section class="section-box">
             <h2>Guest Information</h2>
 
@@ -174,14 +161,11 @@
                   <option value="pool_beach">Pool &amp; Beach Entrance</option>
                   <option value="beach_only">Beach Entrance Only</option>
                 </select>
-                <small class="field-help">
-                  Entrance fee is estimated only and will be finalized at the
-                  front desk.
-                </small>
               </div>
+              <p class="field-help booking-entrance-help full-width">Entrance fee is estimated only and will be finalized at the front desk.</p>
 
               <div class="booking-form-group full-width">
-                <label for="customerNote">Note / Concern</label>
+                <label for="customerNote">Note / Concern <span class="booking-optional">(Optional)</span></label>
                 <textarea
                   id="customerNote"
                   placeholder="Enter any requests or concerns. Please mention any children, senior citizens, or persons with disabilities (PWDs) for Front Desk verification."
@@ -206,10 +190,10 @@
             <div id="bookingItemsWrap" class="booking-items-wrap"></div>
           </section>
 
-          <!-- ======================================================
-             RESERVATION PREVIEW
-          ======================================================= -->
-          <section class="section-box">
+          </div>
+          <!-- Reservation summary remains inside the original form. -->
+          <aside class="booking-summary-column" aria-label="Reservation summary">
+          <section class="section-box booking-summary-panel">
             <h2>Reservation Preview</h2>
 
             <div class="reservation-preview-breakdown">
@@ -236,11 +220,7 @@
             </div>
             <p class="reservation-preview-note">Entrance fee is estimated and finalized at the front desk.</p>
 
-            <p class="field-help" style="margin-top: 14px">
-              On the next screen, you will review your payment details and
-              submit your reservation.
-            </p>
-          </section>
+            <p class="field-help booking-payment-help">Pay online via PayPal. Remaining accommodation balance and entrance fees are payable onsite.</p>
 
           <!-- Stage 95-J: live availability must be confirmed before payment. -->
           <p id="bookingAvailabilitySummary" class="booking-availability-summary"
@@ -251,16 +231,17 @@
                Tab order follows the visible order on desktop and mobile. -->
           <div class="booking-form-actions">
             <a href="rooms.html" class="back-btn-full confirm-transaction-exit">
-              Back to Accommodations
+              Back
             </a>
 
             <button type="submit" class="btn-primary full-btn" id="nextToPaymentBtn" disabled>
               Next to Payment
             </button>
           </div>
+          <p id="bookingMessage" class="message" aria-live="polite"></p>
+          </section>
+          </aside>
         </form>
-
-        <p id="bookingMessage" class="message"></p>
       </div>
     </main>
 
@@ -297,7 +278,7 @@
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../sharedJS/guest-name-validation.js?v=20261124-auth71"></script>
     <script src="../sharedJS/action-loading.js?v=20261130-ui134a"></script>
-    <script src="../customerJS/booking.js?v=20261130-ui134c-qa149e"></script>
+    <script src="../customerJS/booking.js?v=20261202-ui149f"></script>
     <!-- Mount existing Customer AI behavior with shared visual styling. -->
     <script src="../js/ai-chat-widget.js?v=20261116-chatv2"></script>
     <script src="../js/ai-chat.js?v=20261130-ui143e-qa149e"></script>
