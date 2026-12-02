@@ -1,6 +1,6 @@
 # Isolated System Regression — testing branch
 
-Source commit: 5b26f94fe6bf20f0aa66a6f2f83e7c195889e5d0
+Source commit: 42e4090b3c122adcaa58c59c5b27cbb2d839e6ad
 Exit code: 1
 
 Discovered ordinary test files: 154
@@ -8,23 +8,23 @@ Network isolated (loopback only); real database integration and standalone smoke
 
 ---
 Summary:
-      duration_ms: 0.60547
+      duration_ms: 0.791012
       type: 'test'
       ...
     1..1552
     # tests 1552
     # suites 0
-    # pass 1521
-    # fail 31
+    # pass 1532
+    # fail 20
     # cancelled 0
     # skipped 0
     # todo 0
-    # duration_ms 6165.342826
+    # duration_ms 7861.97306
 
 Failed subtests (if any):
     not ok 25 - UI-143B compact styling is scoped to five active Admin pages and screen only
       ---
-      duration_ms: 6.505489
+      duration_ms: 4.78583
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/admin-compact-ui143b.test.js:8:1'
       failureType: 'testCodeFailure'
@@ -48,7 +48,7 @@ Failed subtests (if any):
     --
     not ok 190 - The report makes all financial sources visible as estimates
       ---
-      duration_ms: 1.933594
+      duration_ms: 2.079858
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/admin-report-paid-charges.test.js:98:1'
       failureType: 'testCodeFailure'
@@ -72,7 +72,7 @@ Failed subtests (if any):
     --
     not ok 192 - Adjusted estimate subtracts refunds and voided entrance collections
       ---
-      duration_ms: 2.820624
+      duration_ms: 3.22767
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/admin-report-paid-charges.test.js:123:1'
       failureType: 'testCodeFailure'
@@ -96,7 +96,7 @@ Failed subtests (if any):
     --
     not ok 193 - Without verified refund totals the UI must not show net collections
       ---
-      duration_ms: 0.799608
+      duration_ms: 1.51154
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/admin-report-paid-charges.test.js:145:1'
       failureType: 'testCodeFailure'
@@ -120,7 +120,7 @@ Failed subtests (if any):
     --
     not ok 197 - Report makes estimated collection semantics explicit on screen and print
       ---
-      duration_ms: 3.74081
+      duration_ms: 4.265418
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/admin-report-revenue-disclosure.test.js:28:1'
       failureType: 'testCodeFailure'
@@ -144,7 +144,7 @@ Failed subtests (if any):
     --
     not ok 206 - report page loads scoped compact stylesheet and presentation module
       ---
-      duration_ms: 2.128683
+      duration_ms: 5.053255
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/admin-reports-minimal-ui.test.js:87:1'
       failureType: 'testCodeFailure'
@@ -166,273 +166,9 @@ Failed subtests (if any):
           '\n' +
           '    <!-- ======================================================\n' +
     --
-    not ok 248 - AI-68: new controller path is BEFORE compound/legacy preview and uses fresh DB
-      ---
-      duration_ms: 7.324547
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-68-room-price-followup.test.js:192:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The expression evaluated to a falsy value:
-        
-          assert.ok(followup>0 && followup<compound && compound<preview)
-        
-      code: 'ERR_ASSERTION'
-      name: 'AssertionError'
-      expected: true
-      actual: false
-      operator: '=='
-      stack: |-
-        TestContext.<anonymous> (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-68-room-price-followup.test.js:198:10)
-        Test.runInAsyncScope (node:async_hooks:214:14)
-        Test.run (node:internal/test_runner/test:1047:25)
-        Test.processPendingSubtests (node:internal/test_runner/test:744:18)
-        Test.postRun (node:internal/test_runner/test:1173:19)
-        Test.run (node:internal/test_runner/test:1101:12)
-    --
-    not ok 261 - Stale single-room focus cannot replace comparison request
-      ---
-      duration_ms: 4.899825
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-accommodation-comparison.test.js:76:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The expression evaluated to a falsy value:
-        
-          assert.ok(backend.indexOf('if (isComparisonQuestion(message))') <
-        
-      code: 'ERR_ASSERTION'
-      name: 'AssertionError'
-      expected: true
-      actual: false
-      operator: '=='
-      stack: |-
-        TestContext.<anonymous> (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-accommodation-comparison.test.js:81:10)
-        Test.runInAsyncScope (node:async_hooks:214:14)
-        Test.run (node:internal/test_runner/test:1047:25)
-        Test.processPendingSubtests (node:internal/test_runner/test:744:18)
-        Test.postRun (node:internal/test_runner/test:1173:19)
-        Test.run (node:internal/test_runner/test:1101:12)
-    --
-    not ok 475 - Compound-policy handler executes BEFORE preview and attaches only verified cards
-      ---
-      duration_ms: 5.527192
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-compound-guest-inquiry.test.js:119:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The expression evaluated to a falsy value:
-        
-          assert.ok(compound>0 && preview>compound)
-        
-      code: 'ERR_ASSERTION'
-      name: 'AssertionError'
-      expected: true
-      actual: false
-      operator: '=='
-      stack: |-
-        TestContext.<anonymous> (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-compound-guest-inquiry.test.js:124:10)
-        Test.runInAsyncScope (node:async_hooks:214:14)
-        Test.run (node:internal/test_runner/test:1047:25)
-        Test.processPendingSubtests (node:internal/test_runner/test:744:18)
-        Test.postRun (node:internal/test_runner/test:1173:19)
-        Test.run (node:internal/test_runner/test:1101:12)
-    --
-    not ok 581 - Controller routes exact read-only DB facts before Gemini
-      ---
-      duration_ms: 4.491446
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-room-details.test.js:112:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The expression evaluated to a falsy value:
-        
-          assert.ok(start > 0 && end > start)
-        
-      code: 'ERR_ASSERTION'
-      name: 'AssertionError'
-      expected: true
-      actual: false
-      operator: '=='
-      stack: |-
-        TestContext.<anonymous> (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-room-details.test.js:118:10)
-        Test.runInAsyncScope (node:async_hooks:214:14)
-        Test.run (node:internal/test_runner/test:1047:25)
-        Test.processPendingSubtests (node:internal/test_runner/test:744:18)
-        Test.postRun (node:internal/test_runner/test:1173:19)
-        Test.run (node:internal/test_runner/test:1101:12)
-    --
-    not ok 582 - Named CR question about B overrides older selected A with exact DB lookup
-      ---
-      duration_ms: 0.683486
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-room-details.test.js:160:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The expression evaluated to a falsy value:
-        
-          assert.ok(begin > 0 && end > begin)
-        
-      code: 'ERR_ASSERTION'
-      name: 'AssertionError'
-      expected: true
-      actual: false
-      operator: '=='
-      stack: |-
-        extractFastHandler (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-room-details.test.js:136:10)
-        TestContext.<anonymous> (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-room-details.test.js:165:9)
-        Test.runInAsyncScope (node:async_hooks:214:14)
-        Test.run (node:internal/test_runner/test:1047:25)
-        Test.processPendingSubtests (node:internal/test_runner/test:744:18)
-        Test.postRun (node:internal/test_runner/test:1173:19)
-    --
-    not ok 583 - Pronoun CR question honors selected room, not previous other room
-      ---
-      duration_ms: 0.59921
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-room-details.test.js:181:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The expression evaluated to a falsy value:
-        
-          assert.ok(begin > 0 && end > begin)
-        
-      code: 'ERR_ASSERTION'
-      name: 'AssertionError'
-      expected: true
-      actual: false
-      operator: '=='
-      stack: |-
-        extractFastHandler (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-room-details.test.js:136:10)
-        TestContext.<anonymous> (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-room-details.test.js:186:9)
-        Test.runInAsyncScope (node:async_hooks:214:14)
-        Test.run (node:internal/test_runner/test:1047:25)
-        Test.processPendingSubtests (node:internal/test_runner/test:744:18)
-        Test.postRun (node:internal/test_runner/test:1173:19)
-    --
-    not ok 584 - Unrecognized Family Room C does not get A's amenities as an answer
-      ---
-      duration_ms: 0.400815
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-room-details.test.js:197:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The expression evaluated to a falsy value:
-        
-          assert.ok(begin > 0 && end > begin)
-        
-      code: 'ERR_ASSERTION'
-      name: 'AssertionError'
-      expected: true
-      actual: false
-      operator: '=='
-      stack: |-
-        extractFastHandler (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-room-details.test.js:136:10)
-        TestContext.<anonymous> (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-room-details.test.js:202:9)
-        Test.runInAsyncScope (node:async_hooks:214:14)
-        Test.run (node:internal/test_runner/test:1047:25)
-        Test.processPendingSubtests (node:internal/test_runner/test:744:18)
-        Test.postRun (node:internal/test_runner/test:1173:19)
-    --
-    not ok 585 - Natural named B details override older selected A and list DB-factual 8 pax
-      ---
-      duration_ms: 0.382239
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-room-details.test.js:213:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The expression evaluated to a falsy value:
-        
-          assert.ok(begin > 0 && end > begin)
-        
-      code: 'ERR_ASSERTION'
-      name: 'AssertionError'
-      expected: true
-      actual: false
-      operator: '=='
-      stack: |-
-        extractFastHandler (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-room-details.test.js:136:10)
-        TestContext.<anonymous> (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-room-details.test.js:219:9)
-        Test.runInAsyncScope (node:async_hooks:214:14)
-        Test.run (node:internal/test_runner/test:1047:25)
-        Test.processPendingSubtests (node:internal/test_runner/test:744:18)
-        Test.postRun (node:internal/test_runner/test:1173:19)
-    --
-    not ok 586 - Two named rooms require comparison instead of arbitrary A or B
-      ---
-      duration_ms: 0.315769
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-room-details.test.js:239:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The expression evaluated to a falsy value:
-        
-          assert.ok(begin > 0 && end > begin)
-        
-      code: 'ERR_ASSERTION'
-      name: 'AssertionError'
-      expected: true
-      actual: false
-      operator: '=='
-      stack: |-
-        extractFastHandler (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-room-details.test.js:136:10)
-        TestContext.<anonymous> (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-natural-room-details.test.js:244:9)
-        Test.runInAsyncScope (node:async_hooks:214:14)
-        Test.run (node:internal/test_runner/test:1047:25)
-        Test.processPendingSubtests (node:internal/test_runner/test:744:18)
-        Test.postRun (node:internal/test_runner/test:1173:19)
-    --
-    not ok 611 - Pair route precedes single-room preview in API
-      ---
-      duration_ms: 4.789048
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-pair-recommendation.test.js:74:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The expression evaluated to a falsy value:
-        
-          assert.ok(source.indexOf("if (isPairRecommendationQuestion(message))")<
-        
-      code: 'ERR_ASSERTION'
-      name: 'AssertionError'
-      expected: true
-      actual: false
-      operator: '=='
-      stack: |-
-        TestContext.<anonymous> (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-pair-recommendation.test.js:77:10)
-        Test.runInAsyncScope (node:async_hooks:214:14)
-        Test.run (node:internal/test_runner/test:1047:25)
-        Test.processPendingSubtests (node:internal/test_runner/test:744:18)
-        Test.postRun (node:internal/test_runner/test:1173:19)
-        Test.run (node:internal/test_runner/test:1101:12)
-    --
-    not ok 781 - Controller routes explicit previews before generic Gemini and cards remain DB-owned
-      ---
-      duration_ms: 3.439743
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-verified-preview.test.js:132:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The expression evaluated to a falsy value:
-        
-          assert.ok(direct > 0 && model > direct)
-        
-      code: 'ERR_ASSERTION'
-      name: 'AssertionError'
-      expected: true
-      actual: false
-      operator: '=='
-      stack: |-
-        TestContext.<anonymous> (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-verified-preview.test.js:136:10)
-        Test.runInAsyncScope (node:async_hooks:214:14)
-        Test.run (node:internal/test_runner/test:1047:25)
-        Test.processPendingSubtests (node:internal/test_runner/test:744:18)
-        Test.postRun (node:internal/test_runner/test:1173:19)
-        Test.run (node:internal/test_runner/test:1101:12)
-    --
     not ok 1034 - All eight Customer pages load fresh CSS and direction-aware JS
       ---
-      duration_ms: 0.856493
+      duration_ms: 1.025832
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/customer-sticky-navbar.test.js:25:1'
       failureType: 'testCodeFailure'
@@ -456,7 +192,7 @@ Failed subtests (if any):
     --
     not ok 1035 - Downward scroll hides; very small upward scroll immediately reveals
       ---
-      duration_ms: 1.514682
+      duration_ms: 2.162794
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/customer-sticky-navbar.test.js:83:1'
       failureType: 'testCodeFailure'
@@ -478,7 +214,7 @@ Failed subtests (if any):
     # Subtest: Top of page and expanded hamburger always keep navbar visible
     not ok 1036 - Top of page and expanded hamburger always keep navbar visible
       ---
-      duration_ms: 1.490785
+      duration_ms: 1.917283
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/customer-sticky-navbar.test.js:100:1'
       failureType: 'testCodeFailure'
@@ -500,7 +236,7 @@ Failed subtests (if any):
     # Subtest: Safari pageshow, resizing, and menu actions reset hidden navigation
     not ok 1037 - Safari pageshow, resizing, and menu actions reset hidden navigation
       ---
-      duration_ms: 0.775673
+      duration_ms: 1.033984
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/customer-sticky-navbar.test.js:117:1'
       failureType: 'testCodeFailure'
@@ -524,7 +260,7 @@ Failed subtests (if any):
     --
     not ok 1084 - Five Front Desk pages use the scoped theme as their last stylesheet
       ---
-      duration_ms: 1.207495
+      duration_ms: 1.420992
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/frontdesk-muted-manager-theme.test.js:23:1'
       failureType: 'testCodeFailure'
@@ -548,7 +284,7 @@ Failed subtests (if any):
     --
     not ok 1085 - Role-aware manual reservation and payment pages use matching colors
       ---
-      duration_ms: 0.227398
+      duration_ms: 0.315293
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/frontdesk-muted-manager-theme.test.js:34:1'
       failureType: 'testCodeFailure'
@@ -572,7 +308,7 @@ Failed subtests (if any):
     --
     not ok 1086 - Front Desk theme is purely screen-only and does not change layouts or printing
       ---
-      duration_ms: 0.681283
+      duration_ms: 0.897783
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/frontdesk-muted-manager-theme.test.js:50:1'
       failureType: 'testCodeFailure'
@@ -596,7 +332,7 @@ Failed subtests (if any):
     --
     not ok 1098 - UI-78 keeps two reservation summary cards without payment counters
       ---
-      duration_ms: 3.516196
+      duration_ms: 6.833987
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/frontdesk-reservation-overview-ui78.test.js:15:1'
       failureType: 'testCodeFailure'
@@ -620,7 +356,7 @@ Failed subtests (if any):
     --
     not ok 1101 - UI-78 dedicated payment page retains all three counters
       ---
-      duration_ms: 0.931935
+      duration_ms: 1.172473
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/frontdesk-reservation-overview-ui78.test.js:52:1'
       failureType: 'testCodeFailure'
@@ -644,7 +380,7 @@ Failed subtests (if any):
     --
     not ok 1281 - Admin cards use explicit online/manual reservation labels without changing IDs
       ---
-      duration_ms: 3.519501
+      duration_ms: 3.462572
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/manager-admin-revenue-visibility.test.js:12:1'
       failureType: 'testCodeFailure'
@@ -668,7 +404,7 @@ Failed subtests (if any):
     --
     not ok 1381 - Manager reservation approval keeps a visible result after list refresh
       ---
-      duration_ms: 12.746997
+      duration_ms: 19.750751
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/manager-ui-polish.test.js:200:1'
       failureType: 'testCodeFailure'
@@ -687,7 +423,7 @@ Failed subtests (if any):
     # Subtest: Manager reservation conflict remains visible after list refresh
     not ok 1382 - Manager reservation conflict remains visible after list refresh
       ---
-      duration_ms: 6.0613
+      duration_ms: 5.171357
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/manager-ui-polish.test.js:210:1'
       failureType: 'testCodeFailure'
@@ -706,7 +442,7 @@ Failed subtests (if any):
     # Subtest: Manager and Housekeeping task screens disable actions during pending API requests
     not ok 1383 - Manager and Housekeeping task screens disable actions during pending API requests
       ---
-      duration_ms: 1.521201
+      duration_ms: 2.144984
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/manager-ui-polish.test.js:220:1'
       failureType: 'testCodeFailure'
@@ -730,7 +466,7 @@ Failed subtests (if any):
     --
     not ok 1394 - minimal stylesheet loads last, is page-scoped, and role navbar is intact
       ---
-      duration_ms: 2.580145
+      duration_ms: 3.482359
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/manual-payment-minimal-ui.test.js:18:1'
       failureType: 'testCodeFailure'
@@ -757,151 +493,151 @@ First 1200 lines of TAP output (full output in workflow artifact):
     # Subtest: UI-134B canonical static paths resolve case and spelling on Vercel
     ok 1 - UI-134B canonical static paths resolve case and spelling on Vercel
       ---
-      duration_ms: 1.98492
+      duration_ms: 3.643478
       type: 'test'
       ...
     # Subtest: UI-134B local frontend prefix, backend media and blob previews are preserved
     ok 2 - UI-134B local frontend prefix, backend media and blob previews are preserved
       ---
-      duration_ms: 0.668484
+      duration_ms: 1.227932
       type: 'test'
       ...
     # Subtest: UI-134B spinner clears on load, error, timeout and cached image
     ok 3 - UI-134B spinner clears on load, error, timeout and cached image
       ---
-      duration_ms: 1.700728
+      duration_ms: 3.197033
       type: 'test'
       ...
     # Subtest: UI-134B every manifest path exists with exact case
     ok 4 - UI-134B every manifest path exists with exact case
       ---
-      duration_ms: 3.50552
+      duration_ms: 3.465982
       type: 'test'
       ...
     # Subtest: UI-134B Admin and Customer catalog pages load shared helper and remove broken fallback
     ok 5 - UI-134B Admin and Customer catalog pages load shared helper and remove broken fallback
       ---
-      duration_ms: 0.562266
+      duration_ms: 3.16371
       type: 'test'
       ...
     # Subtest: accepts valid JPEG, PNG, WebP signatures
     ok 6 - accepts valid JPEG, PNG, WebP signatures
       ---
-      duration_ms: 1.160725
+      duration_ms: 1.170197
       type: 'test'
       ...
     # Subtest: rejects scripts, renamed files and arbitrary bytes
     ok 7 - rejects scripts, renamed files and arbitrary bytes
       ---
-      duration_ms: 0.187118
+      duration_ms: 0.205438
       type: 'test'
       ...
     # Subtest: prevents malformed media identifiers
     ok 8 - prevents malformed media identifiers
       ---
-      duration_ms: 0.2696
+      duration_ms: 0.248055
       type: 'test'
       ...
     # Subtest: enforces bounded photo size
     ok 9 - enforces bounded photo size
       ---
-      duration_ms: 0.143213
+      duration_ms: 0.116138
       type: 'test'
       ...
     # Subtest: UI-140B Admin staff and map actions use shared confirmation before write
     ok 10 - UI-140B Admin staff and map actions use shared confirmation before write
       ---
-      duration_ms: 2.296543
+      duration_ms: 2.075316
       type: 'test'
       ...
     # Subtest: UI-140B confirmation executes callback once, locks controls, and does not replay failures
     ok 11 - UI-140B confirmation executes callback once, locks controls, and does not replay failures
       ---
-      duration_ms: 2.253899
+      duration_ms: 1.961426
       type: 'test'
       ...
     # Subtest: UI-140B2 active reservation, accommodation, payment and guest actions load shared confirmation
     ok 12 - UI-140B2 active reservation, accommodation, payment and guest actions load shared confirmation
       ---
-      duration_ms: 7.091761
+      duration_ms: 8.962287
       type: 'test'
       ...
     # Subtest: UI-140B3 active financial and housekeeping actions use the shared confirmation
     ok 13 - UI-140B3 active financial and housekeeping actions use the shared confirmation
       ---
-      duration_ms: 6.15002
+      duration_ms: 9.052004
       type: 'test'
       ...
     # Subtest: Cancel seed confirmation never sends a database-writing request
     ok 14 - Cancel seed confirmation never sends a database-writing request
       ---
-      duration_ms: 2.153241
+      duration_ms: 2.889773
       type: 'test'
       ...
     # Subtest: Confirmed seed makes one request and refreshes inventory
     ok 15 - Confirmed seed makes one request and refreshes inventory
       ---
-      duration_ms: 1.606177
+      duration_ms: 2.183152
       type: 'test'
       ...
     # Subtest: Busy inventory blocks seeding before confirmation or request
     ok 16 - Busy inventory blocks seeding before confirmation or request
       ---
-      duration_ms: 0.748152
+      duration_ms: 1.207101
       type: 'test'
       ...
     # Subtest: allows approved future reservation to be cancelled by Admin
     ok 17 - allows approved future reservation to be cancelled by Admin
       ---
-      duration_ms: 1.50102
+      duration_ms: 1.999207
       type: 'test'
       ...
     # Subtest: rejects cancellation after scheduled check-in time
     ok 18 - rejects cancellation after scheduled check-in time
       ---
-      duration_ms: 0.420485
+      duration_ms: 0.541785
       type: 'test'
       ...
     # Subtest: rejects cancellation exactly at check-in start
     ok 19 - rejects cancellation exactly at check-in start
       ---
-      duration_ms: 0.985705
+      duration_ms: 1.711879
       type: 'test'
       ...
     # Subtest: rejects cancellation of a previously checked-in stay
     ok 20 - rejects cancellation of a previously checked-in stay
       ---
-      duration_ms: 0.193157
+      duration_ms: 0.277545
       type: 'test'
       ...
     # Subtest: rejects cancellation when any accommodation item has invalid schedule
     ok 21 - rejects cancellation when any accommodation item has invalid schedule
       ---
-      duration_ms: 0.312245
+      duration_ms: 0.411027
       type: 'test'
       ...
     # Subtest: rejects cancellation for completed or No-Show records
     ok 22 - rejects cancellation for completed or No-Show records
       ---
-      duration_ms: 0.232045
+      duration_ms: 0.320546
       type: 'test'
       ...
     # Subtest: Admin UI hides cancellation after first check-in and retains No-Show option
     ok 23 - Admin UI hides cancellation after first check-in and retains No-Show option
       ---
-      duration_ms: 0.503689
+      duration_ms: 0.687821
       type: 'test'
       ...
     # Subtest: Booking availability gives different explanations for booked vs ended
     ok 24 - Booking availability gives different explanations for booked vs ended
       ---
-      duration_ms: 0.725097
+      duration_ms: 0.929569
       type: 'test'
       ...
     # Subtest: UI-143B compact styling is scoped to five active Admin pages and screen only
     not ok 25 - UI-143B compact styling is scoped to five active Admin pages and screen only
       ---
-      duration_ms: 6.505489
+      duration_ms: 4.78583
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/admin-compact-ui143b.test.js:8:1'
       failureType: 'testCodeFailure'
@@ -1373,583 +1109,583 @@ First 1200 lines of TAP output (full output in workflow artifact):
     # Subtest: UI-143B retains form controls and existing access boundaries
     ok 26 - UI-143B retains form controls and existing access boundaries
       ---
-      duration_ms: 1.945632
+      duration_ms: 3.112912
       type: 'test'
       ...
     # Subtest: UI-145 report categorical charts use real existing counts and collection estimates, trends stay bar/line
     ok 27 - UI-145 report categorical charts use real existing counts and collection estimates, trends stay bar/line
       ---
-      duration_ms: 3.852255
+      duration_ms: 3.690862
       type: 'test'
       ...
     # Subtest: UI-145 shared donut totals, percentages, exact peso values and reduced motion
     ok 28 - UI-145 shared donut totals, percentages, exact peso values and reduced motion
       ---
-      duration_ms: 36.128055
+      duration_ms: 188.90627
       type: 'test'
       ...
     # Subtest: UI-145 accessible legends, retained print data, fixed chart scope and valid scripts
     ok 29 - UI-145 accessible legends, retained print data, fixed chart scope and valid scripts
       ---
-      duration_ms: 2.525213
+      duration_ms: 2.430538
       type: 'test'
       ...
     # Subtest: POST /api/rooms/categories: no token denied before DB access
     ok 30 - POST /api/rooms/categories: no token denied before DB access
       ---
-      duration_ms: 85.25871
+      duration_ms: 129.039135
       type: 'test'
       ...
     # Subtest: POST /api/rooms/categories: fake Admin token denied
     ok 31 - POST /api/rooms/categories: fake Admin token denied
       ---
-      duration_ms: 23.102105
+      duration_ms: 11.509954
       type: 'test'
       ...
     # Subtest: POST /api/rooms/categories: Front Desk token denied
     ok 32 - POST /api/rooms/categories: Front Desk token denied
       ---
-      duration_ms: 12.567969
+      duration_ms: 20.672082
       type: 'test'
       ...
     # Subtest: POST /api/rooms/categories: Customer token denied
     ok 33 - POST /api/rooms/categories: Customer token denied
       ---
-      duration_ms: 9.468793
+      duration_ms: 20.446236
       type: 'test'
       ...
     # Subtest: POST /api/rooms/categories: valid Admin can reach handler
     ok 34 - POST /api/rooms/categories: valid Admin can reach handler
       ---
-      duration_ms: 5.952807
+      duration_ms: 13.914163
       type: 'test'
       ...
     # Subtest: POST /api/rooms/seed-defaults: no token denied before DB access
     ok 35 - POST /api/rooms/seed-defaults: no token denied before DB access
       ---
-      duration_ms: 4.078937
+      duration_ms: 8.716036
       type: 'test'
       ...
     # Subtest: POST /api/rooms/seed-defaults: fake Admin token denied
     ok 36 - POST /api/rooms/seed-defaults: fake Admin token denied
       ---
-      duration_ms: 2.721444
+      duration_ms: 5.664259
       type: 'test'
       ...
     # Subtest: POST /api/rooms/seed-defaults: Front Desk token denied
     ok 37 - POST /api/rooms/seed-defaults: Front Desk token denied
       ---
-      duration_ms: 3.045256
+      duration_ms: 12.919498
       type: 'test'
       ...
     # Subtest: POST /api/rooms/seed-defaults: Customer token denied
     ok 38 - POST /api/rooms/seed-defaults: Customer token denied
       ---
-      duration_ms: 5.268971
+      duration_ms: 17.075876
       type: 'test'
       ...
     # Subtest: POST /api/rooms/seed-defaults: valid Admin can reach handler
     ok 39 - POST /api/rooms/seed-defaults: valid Admin can reach handler
       ---
-      duration_ms: 3.66708
+      duration_ms: 9.704473
       type: 'test'
       ...
     # Subtest: POST /api/rooms: no token denied before DB access
     ok 40 - POST /api/rooms: no token denied before DB access
       ---
-      duration_ms: 2.780552
+      duration_ms: 7.137765
       type: 'test'
       ...
     # Subtest: POST /api/rooms: fake Admin token denied
     ok 41 - POST /api/rooms: fake Admin token denied
       ---
-      duration_ms: 2.757849
+      duration_ms: 7.092092
       type: 'test'
       ...
     # Subtest: POST /api/rooms: Front Desk token denied
     ok 42 - POST /api/rooms: Front Desk token denied
       ---
-      duration_ms: 2.857607
+      duration_ms: 10.98489
       type: 'test'
       ...
     # Subtest: POST /api/rooms: Customer token denied
     ok 43 - POST /api/rooms: Customer token denied
       ---
-      duration_ms: 2.463832
+      duration_ms: 8.035946
       type: 'test'
       ...
     # Subtest: POST /api/rooms: valid Admin can reach handler
     ok 44 - POST /api/rooms: valid Admin can reach handler
       ---
-      duration_ms: 1.875948
+      duration_ms: 7.590787
       type: 'test'
       ...
     # Subtest: PUT /api/rooms/7: no token denied before DB access
     ok 45 - PUT /api/rooms/7: no token denied before DB access
       ---
-      duration_ms: 5.477155
+      duration_ms: 8.455479
       type: 'test'
       ...
     # Subtest: PUT /api/rooms/7: fake Admin token denied
     ok 46 - PUT /api/rooms/7: fake Admin token denied
       ---
-      duration_ms: 2.582224
+      duration_ms: 4.234239
       type: 'test'
       ...
     # Subtest: PUT /api/rooms/7: Front Desk token denied
     ok 47 - PUT /api/rooms/7: Front Desk token denied
       ---
-      duration_ms: 2.804488
+      duration_ms: 11.379902
       type: 'test'
       ...
     # Subtest: PUT /api/rooms/7: Customer token denied
     ok 48 - PUT /api/rooms/7: Customer token denied
       ---
-      duration_ms: 2.588555
+      duration_ms: 4.053343
       type: 'test'
       ...
     # Subtest: PUT /api/rooms/7: valid Admin can reach handler
     ok 49 - PUT /api/rooms/7: valid Admin can reach handler
       ---
-      duration_ms: 3.076643
+      duration_ms: 4.045879
       type: 'test'
       ...
     # Subtest: DELETE /api/rooms/7: no token denied before DB access
     ok 50 - DELETE /api/rooms/7: no token denied before DB access
       ---
-      duration_ms: 4.813966
+      duration_ms: 10.644707
       type: 'test'
       ...
     # Subtest: DELETE /api/rooms/7: fake Admin token denied
     ok 51 - DELETE /api/rooms/7: fake Admin token denied
       ---
-      duration_ms: 4.155058
+      duration_ms: 4.240201
       type: 'test'
       ...
     # Subtest: DELETE /api/rooms/7: Front Desk token denied
     ok 52 - DELETE /api/rooms/7: Front Desk token denied
       ---
-      duration_ms: 5.45866
+      duration_ms: 4.595892
       type: 'test'
       ...
     # Subtest: DELETE /api/rooms/7: Customer token denied
     ok 53 - DELETE /api/rooms/7: Customer token denied
       ---
-      duration_ms: 3.632402
+      duration_ms: 5.800334
       type: 'test'
       ...
     # Subtest: DELETE /api/rooms/7: valid Admin can reach handler
     ok 54 - DELETE /api/rooms/7: valid Admin can reach handler
       ---
-      duration_ms: 5.621546
+      duration_ms: 6.863504
       type: 'test'
       ...
     # Subtest: POST /api/map-markers: no token denied before DB access
     ok 55 - POST /api/map-markers: no token denied before DB access
       ---
-      duration_ms: 5.861129
+      duration_ms: 6.050836
       type: 'test'
       ...
     # Subtest: POST /api/map-markers: fake Admin token denied
     ok 56 - POST /api/map-markers: fake Admin token denied
       ---
-      duration_ms: 5.234794
+      duration_ms: 4.939635
       type: 'test'
       ...
     # Subtest: POST /api/map-markers: Front Desk token denied
     ok 57 - POST /api/map-markers: Front Desk token denied
       ---
-      duration_ms: 1.929827
+      duration_ms: 3.839351
       type: 'test'
       ...
     # Subtest: POST /api/map-markers: Customer token denied
     ok 58 - POST /api/map-markers: Customer token denied
       ---
-      duration_ms: 2.419859
+      duration_ms: 6.480812
       type: 'test'
       ...
     # Subtest: POST /api/map-markers: valid Admin can reach handler
     ok 59 - POST /api/map-markers: valid Admin can reach handler
       ---
-      duration_ms: 2.150413
+      duration_ms: 4.025295
       type: 'test'
       ...
     # Subtest: PUT /api/map-markers/7: no token denied before DB access
     ok 60 - PUT /api/map-markers/7: no token denied before DB access
       ---
-      duration_ms: 1.449241
+      duration_ms: 3.260731
       type: 'test'
       ...
     # Subtest: PUT /api/map-markers/7: fake Admin token denied
     ok 61 - PUT /api/map-markers/7: fake Admin token denied
       ---
-      duration_ms: 1.978156
+      duration_ms: 3.831956
       type: 'test'
       ...
     # Subtest: PUT /api/map-markers/7: Front Desk token denied
     ok 62 - PUT /api/map-markers/7: Front Desk token denied
       ---
-      duration_ms: 2.422844
+      duration_ms: 3.151769
       type: 'test'
       ...
     # Subtest: PUT /api/map-markers/7: Customer token denied
     ok 63 - PUT /api/map-markers/7: Customer token denied
       ---
-      duration_ms: 2.340069
+      duration_ms: 3.100953
       type: 'test'
       ...
     # Subtest: PUT /api/map-markers/7: valid Admin can reach handler
     ok 64 - PUT /api/map-markers/7: valid Admin can reach handler
       ---
-      duration_ms: 2.057576
+      duration_ms: 3.512407
       type: 'test'
       ...
     # Subtest: DELETE /api/map-markers/7: no token denied before DB access
     ok 65 - DELETE /api/map-markers/7: no token denied before DB access
       ---
-      duration_ms: 2.075175
+      duration_ms: 3.762484
       type: 'test'
       ...
     # Subtest: DELETE /api/map-markers/7: fake Admin token denied
     ok 66 - DELETE /api/map-markers/7: fake Admin token denied
       ---
-      duration_ms: 1.990641
+      duration_ms: 4.707547
       type: 'test'
       ...
     # Subtest: DELETE /api/map-markers/7: Front Desk token denied
     ok 67 - DELETE /api/map-markers/7: Front Desk token denied
       ---
-      duration_ms: 2.161211
+      duration_ms: 6.707992
       type: 'test'
       ...
     # Subtest: DELETE /api/map-markers/7: Customer token denied
     ok 68 - DELETE /api/map-markers/7: Customer token denied
       ---
-      duration_ms: 2.412587
+      duration_ms: 5.386001
       type: 'test'
       ...
     # Subtest: DELETE /api/map-markers/7: valid Admin can reach handler
     ok 69 - DELETE /api/map-markers/7: valid Admin can reach handler
       ---
-      duration_ms: 2.490895
+      duration_ms: 5.285232
       type: 'test'
       ...
     # Subtest: Public browsing stays read-only: GET /api/rooms/categories
     ok 70 - Public browsing stays read-only: GET /api/rooms/categories
       ---
-      duration_ms: 2.248007
+      duration_ms: 4.974324
       type: 'test'
       ...
     # Subtest: Public browsing stays read-only: GET /api/rooms
     ok 71 - Public browsing stays read-only: GET /api/rooms
       ---
-      duration_ms: 1.643589
+      duration_ms: 3.785836
       type: 'test'
       ...
     # Subtest: Public browsing stays read-only: GET /api/rooms/available
     ok 72 - Public browsing stays read-only: GET /api/rooms/available
       ---
-      duration_ms: 1.431863
+      duration_ms: 3.266991
       type: 'test'
       ...
     # Subtest: Public browsing stays read-only: GET /api/rooms/7
     ok 73 - Public browsing stays read-only: GET /api/rooms/7
       ---
-      duration_ms: 1.270829
+      duration_ms: 2.57729
       type: 'test'
       ...
     # Subtest: Public browsing stays read-only: GET /api/map-markers
     ok 74 - Public browsing stays read-only: GET /api/map-markers
       ---
-      duration_ms: 1.200524
+      duration_ms: 2.210642
       type: 'test'
       ...
     # Subtest: Admin token cannot bypass current Front Desk database role
     ok 75 - Admin token cannot bypass current Front Desk database role
       ---
-      duration_ms: 1.546319
+      duration_ms: 3.751338
       type: 'test'
       ...
     # Subtest: Disabled Admin token cannot modify Map Editor data
     ok 76 - Disabled Admin token cannot modify Map Editor data
       ---
-      duration_ms: 5.677258
+      duration_ms: 3.820885
       type: 'test'
       ...
     # Subtest: Unverified Admin token cannot change accommodation prices
     ok 77 - Unverified Admin token cannot change accommodation prices
       ---
-      duration_ms: 2.693877
+      duration_ms: 5.253198
       type: 'test'
       ...
     # Subtest: Admin Accommodation UI sends bearer token on mutations
     ok 78 - Admin Accommodation UI sends bearer token on mutations
       ---
-      duration_ms: 1.14962
+      duration_ms: 1.688875
       type: 'test'
       ...
     # Subtest: Admin Map Editor UI sends bearer token on mutations
     ok 79 - Admin Map Editor UI sends bearer token on mutations
       ---
-      duration_ms: 0.731166
+      duration_ms: 1.20668
       type: 'test'
       ...
     # Subtest: UI-134E scoped lock preserves prior disabled states, blocks duplicates and releases after nested refresh
     ok 80 - UI-134E scoped lock preserves prior disabled states, blocks duplicates and releases after nested refresh
       ---
-      duration_ms: 1.686957
+      duration_ms: 2.320522
       type: 'test'
       ...
     # Subtest: UI-134E actual Admin password handler locks entire form, recovers on error and collapses after success
     ok 81 - UI-134E actual Admin password handler locks entire form, recovers on error and collapses after success
       ---
-      duration_ms: 1.428873
+      duration_ms: 1.872361
       type: 'test'
       ...
     # Subtest: UI-134E report controls guard changing filter/print while requests run and retain paid-charge inputs
     ok 82 - UI-134E report controls guard changing filter/print while requests run and retain paid-charge inputs
       ---
-      duration_ms: 1.006275
+      duration_ms: 1.334656
       type: 'test'
       ...
     # Subtest: UI-134E map save and image publishing share mutual exclusion, retain marker percentages and reload partial writes
     ok 83 - UI-134E map save and image publishing share mutual exclusion, retain marker percentages and reload partial writes
       ---
-      duration_ms: 0.336691
+      duration_ms: 0.421469
       type: 'test'
       ...
     # Subtest: UI-134E all seven active Admin pages use scoped loading helper and valid scripts
     ok 84 - UI-134E all seven active Admin pages use scoped loading helper and valid scripts
       ---
-      duration_ms: 4.352308
+      duration_ms: 6.273463
       type: 'test'
       ...
     # Subtest: map and marker layer use the same scrollable mobile viewport
     ok 85 - map and marker layer use the same scrollable mobile viewport
       ---
-      duration_ms: 1.025274
+      duration_ms: 0.887933
       type: 'test'
       ...
     # Subtest: mobile screen scrolls enlarged map horizontally instead of shrinking markers
     ok 86 - mobile screen scrolls enlarged map horizontally instead of shrinking markers
       ---
-      duration_ms: 0.332224
+      duration_ms: 0.396659
       type: 'test'
       ...
     # Subtest: existing percentage calculation remains correct when canvas scrolls
     ok 87 - existing percentage calculation remains correct when canvas scrolls
       ---
-      duration_ms: 1.314374
+      duration_ms: 1.223219
       type: 'test'
       ...
     # Subtest: UI-148 Manage Map is collapsed by default, retains controls and visible status
     ok 88 - UI-148 Manage Map is collapsed by default, retains controls and visible status
       ---
-      duration_ms: 1.000336
+      duration_ms: 1.023936
       type: 'test'
       ...
     # Subtest: UI-148 desktop fits available height, map and marker layer share canvas, mobile panning remains
     ok 89 - UI-148 desktop fits available height, map and marker layer share canvas, mobile panning remains
       ---
-      duration_ms: 0.404431
+      duration_ms: 0.414206
       type: 'test'
       ...
     # Subtest: UI-148 presentation tracks new image aspect ratios and filters only list entries after rerenders
     ok 90 - UI-148 presentation tracks new image aspect ratios and filters only list entries after rerenders
       ---
-      duration_ms: 1.207665
+      duration_ms: 1.569621
       type: 'test'
       ...
     # Subtest: UI-148B styled file chooser keeps native accessible input, requirements, and validated filename
     ok 91 - UI-148B styled file chooser keeps native accessible input, requirements, and validated filename
       ---
-      duration_ms: 0.984182
+      duration_ms: 1.239991
       type: 'test'
       ...
     # Subtest: UI-148B landscape map uses wider desktop layout and intrinsic height rather than empty stretched card
     ok 92 - UI-148B landscape map uses wider desktop layout and intrinsic height rather than empty stretched card
       ---
-      duration_ms: 0.20864
+      duration_ms: 0.220559
       type: 'test'
       ...
     # Subtest: UI-148C coordinate inputs and list labels are removed; movement remains available
     ok 93 - UI-148C coordinate inputs and list labels are removed; movement remains available
       ---
-      duration_ms: 0.41045
+      duration_ms: 0.385141
       type: 'test'
       ...
     # Subtest: UI-148C marker movement clamps values, obeys locks and preserves non-position edits
     ok 94 - UI-148C marker movement clamps values, obeys locks and preserves non-position edits
       ---
-      duration_ms: 1.041528
+      duration_ms: 1.1947
       type: 'test'
       ...
     # Subtest: all Admin navbar pages load mobile navigation and a valid favicon path
     ok 95 - all Admin navbar pages load mobile navigation and a valid favicon path
       ---
-      duration_ms: 1.777852
+      duration_ms: 2.431682
       type: 'test'
       ...
     # Subtest: responsive CSS makes the mobile toggle and open menu visible
     ok 96 - responsive CSS makes the mobile toggle and open menu visible
       ---
-      duration_ms: 0.237102
+      duration_ms: 0.328313
       type: 'test'
       ...
     # Subtest: mobile menu supports open, Escape, link selection and desktop reset
     ok 97 - mobile menu supports open, Escape, link selection and desktop reset
       ---
-      duration_ms: 1.579637
+      duration_ms: 1.737343
       type: 'test'
       ...
     # Subtest: Seven Admin-only pages load the same theme last and opt in via body class
     ok 98 - Seven Admin-only pages load the same theme last and opt in via body class
       ---
-      duration_ms: 1.310608
+      duration_ms: 1.730399
       type: 'test'
       ...
     # Subtest: Shared Front Desk pages and Admin redirects are not visually modified
     ok 99 - Shared Front Desk pages and Admin redirects are not visually modified
       ---
-      duration_ms: 0.919036
+      duration_ms: 1.195287
       type: 'test'
       ...
     # Subtest: Muted Admin palette uses Manager navy/teal colors and neutral cards
     ok 100 - Muted Admin palette uses Manager navy/teal colors and neutral cards
       ---
-      duration_ms: 0.290992
+      duration_ms: 0.282424
       type: 'test'
       ...
     # Subtest: Screen-only, scoped stylesheet never changes printed reports or booking logic
     ok 101 - Screen-only, scoped stylesheet never changes printed reports or booking logic
       ---
-      duration_ms: 0.344002
+      duration_ms: 0.35686
       type: 'test'
       ...
     # Subtest: Theme does not remove Admin operational and financial controls
     ok 102 - Theme does not remove Admin operational and financial controls
       ---
-      duration_ms: 0.388448
+      duration_ms: 0.327708
       type: 'test'
       ...
     # Subtest: /api/bookings: missing token cannot cancel
     ok 103 - /api/bookings: missing token cannot cancel
       ---
-      duration_ms: 73.891973
+      duration_ms: 97.599703
       type: 'test'
       ...
     # Subtest: /api/bookings: fake token cannot cancel
     ok 104 - /api/bookings: fake token cannot cancel
       ---
-      duration_ms: 18.058532
+      duration_ms: 16.578409
       type: 'test'
       ...
     # Subtest: /api/bookings: Front Desk token cannot cancel
     ok 105 - /api/bookings: Front Desk token cannot cancel
       ---
-      duration_ms: 10.781573
+      duration_ms: 8.702692
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current frontdesk role
     ok 106 - /api/bookings: signed token cannot bypass current frontdesk role
       ---
-      duration_ms: 3.43571
+      duration_ms: 14.216625
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current staff role
     ok 107 - /api/bookings: signed token cannot bypass current staff role
       ---
-      duration_ms: 4.262212
+      duration_ms: 8.047776
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current manager role
     ok 108 - /api/bookings: signed token cannot bypass current manager role
       ---
-      duration_ms: 2.827275
+      duration_ms: 5.542823
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current owner role
     ok 109 - /api/bookings: signed token cannot bypass current owner role
       ---
-      duration_ms: 8.700163
+      duration_ms: 9.514312
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current housekeeping role
     ok 110 - /api/bookings: signed token cannot bypass current housekeeping role
       ---
-      duration_ms: 3.085879
+      duration_ms: 8.291886
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current customer role
     ok 111 - /api/bookings: signed token cannot bypass current customer role
       ---
-      duration_ms: 9.857456
+      duration_ms: 9.218495
       type: 'test'
       ...
     # Subtest: /api/bookings: disabled Admin is blocked
     ok 112 - /api/bookings: disabled Admin is blocked
       ---
-      duration_ms: 4.586243
+      duration_ms: 4.71528
       type: 'test'
       ...
     # Subtest: /api/bookings: unverified Admin is blocked
     ok 113 - /api/bookings: unverified Admin is blocked
       ---
-      duration_ms: 18.954128
+      duration_ms: 14.985046
       type: 'test'
       ...
     # Subtest: /api/bookings: direct completion is blocked before reading a reservation
     ok 114 - /api/bookings: direct completion is blocked before reading a reservation
       ---
-      duration_ms: 4.275685
+      duration_ms: 15.937374
       type: 'test'
       ...
     # Subtest: /api/bookings: checked-in guest cannot be set to pending
     ok 115 - /api/bookings: checked-in guest cannot be set to pending
       ---
-      duration_ms: 3.766853
+      duration_ms: 7.498573
       type: 'test'
       ...
     # Subtest: /api/bookings: checked-in guest cannot be set to approved
     ok 116 - /api/bookings: checked-in guest cannot be set to approved
       ---
-      duration_ms: 2.277095
+      duration_ms: 6.532309
       type: 'test'
       ...
     # Subtest: /api/bookings: checked-in guest cannot be set to rejected
     ok 117 - /api/bookings: checked-in guest cannot be set to rejected
       ---
-      duration_ms: 8.218966
+      duration_ms: 14.319499
       type: 'test'
       ...
     # Subtest: /api/bookings: checked-in guest cannot be set to cancelled
     ok 118 - /api/bookings: checked-in guest cannot be set to cancelled
       ---
-      duration_ms: 10.010557
+      duration_ms: 6.746891
       type: 'test'
       ...
     # Subtest: /api/bookings: terminal reservation 103 cannot be reopened
     ok 119 - /api/bookings: terminal reservation 103 cannot be reopened
       ---
-      duration_ms: 2.289685
+      duration_ms: 4.97559
       type: 'test'
       ...
     # Subtest: /api/bookings: terminal reservation 104 cannot be reopened
     ok 120 - /api/bookings: terminal reservation 104 cannot be reopened
       ---
-      duration_ms: 8.575604
+      duration_ms: 3.42996
       type: 'test'
       ...
     # Subtest: /api/bookings: terminal reservation 105 cannot be reopened
     ok 121 - /api/bookings: terminal reservation 105 cannot be reopened
       ---
-      duration_ms: 2.807953
+      duration_ms: 2.081928
       type: 'test'
       ...
     # Subtest: /api/bookings: valid pre-check-in cancellation preserves every financial field (101)
     ok 122 - /api/bookings: valid pre-check-in cancellation preserves every financial field (101)
       ---
-      duration_ms: 20.47149
+      duration_ms: 35.346793
       type: 'test'
       ...
     # Subtest: /api/bookings: valid pre-check-in cancellation preserves every financial field (106)
