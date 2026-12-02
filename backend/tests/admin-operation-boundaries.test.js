@@ -11,6 +11,7 @@ let adminAccount;
 let queries;
 let writes;
 let concurrentChange;
+let scheduleWindows;
 
 function replaceModule(relativePath, exports) {
   const filename = require.resolve(relativePath);
@@ -34,6 +35,10 @@ const fakeDb = {
           const row = reservations.get(Number(params[0]));
           return [row ? [{ ...row }] : []];
         }
+        if (/^SELECT\b/i.test(sql) && /FROM reservation_items WHERE reservation_id = \?/i.test(sql)) {
+          const window = scheduleWindows.get(Number(params[0]));
+          return [[window || {item_count:0, invalid_items:0, earliest_checkin:null}]];
+        }
         if (/^UPDATE reservations SET reservation_status = \?/i.test(sql)) {
           const [status, id, expectedStatus] = params;
           const row = reservations.get(Number(id));
@@ -45,6 +50,7 @@ const fakeDb = {
           if (/COALESCE\(is_checked_in, 0\) = 0/i.test(sql) && row.is_checked_in !== 0) {
             return [{ affectedRows: 0 }];
           }
+          if (/AND checked_in_at IS NULL/i.test(sql) && row.checked_in_at != null) return [{affectedRows:0}];
           if (/AND reservation_status = \?/i.test(sql) && row.reservation_status !== expectedStatus) {
             return [{ affectedRows: 0 }];
           }
@@ -101,6 +107,8 @@ beforeEach(() => {
   queries = [];
   writes = [];
   concurrentChange = null;
+  // Far-future fixture remains valid regardless of runner date/time zone.
+  scheduleWindows = new Map([101,106].map(id => [id,{item_count:1,invalid_items:0,earliest_checkin:"2099-01-01 07:00:00"}]));
   reservations = new Map([
     [101, "pending", 0], [102, "approved", 1], [103, "completed", 0],
     [104, "cancelled", 0], [105, "rejected", 0], [106, "approved", 0],
@@ -182,6 +190,13 @@ for (const prefix of ["/api/bookings", "/api/admin/bookings"]) {
       assert.match(writes[0].sql, /^UPDATE reservations SET reservation_status = \? WHERE/);
     });
   }
+  test(`${prefix}: expired or missing cancellation schedule cannot change reservation`, async () => {
+    scheduleWindows.set(101,{item_count:1,invalid_items:0,earliest_checkin:"2000-01-01 07:00:00"});
+    assert.equal((await request(endpoint(101),{status:"cancelled"})).status,409);
+    scheduleWindows.delete(101);
+    assert.equal((await request(endpoint(101),{status:"cancelled"})).status,409);
+    assert.equal(writes.length,0);
+  });
   test(`${prefix}: retrying an unchanged pre-check-in status does not write`, async () => {
     assert.equal((await request(endpoint(106), { status: "approved" })).status, 200);
     assert.equal(writes.length, 0);

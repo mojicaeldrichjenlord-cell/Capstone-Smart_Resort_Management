@@ -17,10 +17,10 @@ const end = source.indexOf("// =================================================
 assert.ok(start >= 0 && end > start, "seed function must exist");
 const body = source.slice(start, end);
 
-async function runScenario(approved) {
+async function runScenario(approved, busy=false) {
   const calls = [];
   const ctx = {
-    window: { ArvicConfirm: { async run({message, action}) {
+    window: { ArvicAdminLoading:{isBusy(key){assert.equal(key,"inventory-write");return busy;}}, ArvicConfirm: { async run({message, action}) {
       calls.push({ type: "confirm", message });
       if (approved) await action();
       return approved;
@@ -51,4 +51,8 @@ test("Confirmed seed makes one request and refreshes inventory", async () => {
   assert.deepEqual(calls.map(c => c.type), ["confirm", "fetch", "toast", "refresh"]);
   assert.equal(calls[1].url, "/api/rooms/seed-defaults");
   assert.equal(calls[1].options.method, "POST");
+});
+
+test("Busy inventory blocks seeding before confirmation or request",async()=>{
+  assert.deepEqual(await runScenario(true,true),[]);
 });
