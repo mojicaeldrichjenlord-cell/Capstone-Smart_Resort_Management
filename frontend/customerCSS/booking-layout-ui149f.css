@@ -182,4 +182,40 @@
     body.customer-manager-tone[data-customer-compact="booking"] .booking-item-header { gap: 8px; }
     body.customer-manager-tone[data-customer-compact="booking"] .pricing-modal { align-items: center; }
   }
+
+  /* UI-149F.1: consistent soft corners, including the visible heading banner.
+     Explicit theme specificity beats shared legacy pill/header overrides. */
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-page-heading,
+  html[data-customer-theme="dark"] body.customer-manager-tone[data-customer-compact="booking"] .booking-page-heading {
+    background: linear-gradient(135deg, var(--customer-nav-start), var(--customer-nav-end)) !important;
+    color: var(--customer-contrast-on-accent, #fff) !important;
+    border-radius: 18px !important;
+    margin: 14px auto 0;
+    padding: 18px 20px;
+    box-sizing: border-box;
+  }
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-page-heading :is(h1,p) {
+    color: var(--customer-contrast-on-accent, #fff) !important;
+  }
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-page-heading p { opacity: .9; }
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-top-actions :is(.back-btn,.pricing-guide-btn),
+  html[data-customer-theme="dark"] body.customer-manager-tone[data-customer-compact="booking"] .booking-top-actions :is(.back-btn,.pricing-guide-btn) {
+    border-radius: 16px !important;
+  }
+  body.customer-manager-tone[data-customer-compact="booking"] :is(.section-box,.booking-summary-panel,.pricing-modal-box,.reservation-preview-breakdown) {
+    border-radius: 18px !important;
+  }
+  body.customer-manager-tone[data-customer-compact="booking"] :is(.booking-item-card,.booking-availability-summary,.booking-availability-note,.booking-slot-status,.slot-preview) {
+    border-radius: 12px !important;
+  }
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-form-group :is(input:not([type="hidden"]),select,textarea,.accommodation-picker-button),
+  body.customer-manager-tone[data-customer-compact="booking"] :is(#addItemBtn,.booking-form-actions .back-btn-full,#nextToPaymentBtn) {
+    border-radius: 10px !important;
+  }
+  @media (max-width: 720px) {
+    body.customer-manager-tone[data-customer-compact="booking"] .booking-page-heading,
+    html[data-customer-theme="dark"] body.customer-manager-tone[data-customer-compact="booking"] .booking-page-heading {
+      padding: 14px 16px;
+    }
+  }
 }
