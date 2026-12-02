@@ -34,6 +34,8 @@ const fakeDb={
       }
       if(/^UPDATE users SET is_verified\s*=\s*1\b/i.test(sql)) {
         assert.equal(Number(params[0]),account.id);
+        assert.match(sql,/AND register_otp_hash = \?/);
+        if(account.is_verified||account.account_status!=="active"||account.role!=="customer"||account.register_otp_hash!==params[1])return [{affectedRows:0}];
         account.is_verified=1;
         account.register_otp_hash=null;
         account.register_otp_expires=null;
