@@ -437,7 +437,7 @@ function showAccommodationDetails(room, marker) {
   const status = String(room.status || "available").toLowerCase();
   const isAvailable = status === "available";
 
-  setImage("infoImage", room.image || "images/no-image.jpg");
+  setImage("infoImage", room.image || "");
 
   setText(
     "infoName",
@@ -469,7 +469,7 @@ function showAccommodationDetails(room, marker) {
 }
 
 function showMarkerOnlyDetails(marker) {
-  setImage("infoImage", "images/no-image.jpg");
+  setImage("infoImage", "");
   setText("infoName", marker.name || "Map Marker");
 
   setText(
@@ -501,7 +501,7 @@ function renderNoFilteredMarkersMessage() {
 
   updateMapFilterCount(0);
 
-  setImage("infoImage", "images/no-image.jpg");
+  setImage("infoImage", "");
   setText("infoName", `No ${getFilterLabel(currentMapFilter)} markers found`);
 
   setText(
@@ -530,7 +530,7 @@ function renderNoMarkersMessage() {
 
   updateMapFilterCount(0);
 
-  setImage("infoImage", "images/no-image.jpg");
+  setImage("infoImage", "");
   setText("infoName", "No map markers yet");
 
   setText(
@@ -559,7 +559,7 @@ function renderFallbackMessage() {
 
   updateMapFilterCount(0);
 
-  setImage("infoImage", "images/no-image.jpg");
+  setImage("infoImage", "");
   setText("infoName", "Map details unavailable");
 
   setText(
@@ -635,51 +635,14 @@ function setText(id, value) {
 }
 
 // ============================================================
-// SECTION 14: Image resolver
-// Fixes image paths because resort-map.html is now inside customerHTML.
+// SECTION 14: Accommodation photo loading
+// Keep the map background independent of the selected marker's preview.
 // ============================================================
 
 function setImage(id, src) {
   const img = document.getElementById(id);
-
   if (!img) return;
-
-  img.src = resolveImagePath(src || "images/no-image.jpg");
-
-  img.onerror = () => {
-    img.src = "../images/no-image.jpg";
-  };
-}
-
-function resolveImagePath(value) {
-  const imagePath = String(value || "").trim();
-
-  if (!imagePath) {
-    return "../images/no-image.jpg";
-  }
-
-  if (
-    imagePath.startsWith("http://") ||
-    imagePath.startsWith("https://") ||
-    imagePath.startsWith("data:") ||
-    imagePath.startsWith("blob:")
-  ) {
-    return imagePath;
-  }
-
-  if (imagePath.startsWith("../")) {
-    return imagePath;
-  }
-
-  if (imagePath.startsWith("/uploads/")) {
-    return `http://127.0.0.1:5000${imagePath}`;
-  }
-
-  if (imagePath.startsWith("uploads/")) {
-    return `http://127.0.0.1:5000/${imagePath}`;
-  }
-
-  return `../${imagePath}`;
+  window.ArvicAccommodationImages.load(img, src);
 }
 
 function formatMoney(value) {
