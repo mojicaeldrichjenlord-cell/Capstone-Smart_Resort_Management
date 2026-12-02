@@ -1768,7 +1768,7 @@ test("Cancellation plus refund question is handled accurately without Gemini", a
   assert.equal(result.status, 200);
   assert.equal(result.body.mode, "policy_answer");
   assert.equal(result.body.policy_topic, "cancellationRefund");
-  assert.match(result.body.reply, /1 day before check-in/);
+  assert.match(result.body.reply, /within 24 hours of making the booking and before scheduled check-in begins/i);
   assert.match(result.body.reply, /manual|management/i);
   assert.doesNotMatch(result.body.reply, /automatic.*refund.*yes/i);
   assert.equal(queries.length, 0);
@@ -1786,17 +1786,17 @@ const policyAccuracyCases = [
     verify: /resort management/i,
   },
   {
-    name: "Cancellation requires one day and pending/approved",
+    name: "Cancellation requires 24 hours from booking, before scheduled check-in and pending/approved",
     question: "How do I cancel my reservation?",
     topic: "cancellation", response: /pending or approved/i,
-    verify: /at least 1 day before check-in/i,
+    verify: /within 24 hours of making the booking and before scheduled check-in begins/i,
   },
   {
     name: "Taglish cancellation stays polite and gives the actual rule",
     question: "Pwede po ba mag-cancel ng booking?",
     voice_language: "taglish",
     topic: "cancellation", response: /po/,
-    verify: /at least 1 day before check-in/i,
+    verify: /within 24 hours of booking at bago magsimula ang scheduled check-in/i,
   },
   {
     name: "Entrance fees are separate and not a fixed price",
@@ -1887,7 +1887,7 @@ test("Spanish cancellation FAQ overrides stale English preference without Gemini
   assert.equal(result.body.mode, "policy_answer");
   assert.equal(result.body.policy_topic, "cancellation");
   assert.equal(result.body.extracted_context.language_style, "spanish");
-  assert.match(result.body.reply, /al menos un día/i);
+  assert.match(result.body.reply, /24 horas posteriores a la reserva y antes del inicio del check-in programado/i);
   assert.equal(modelCalls, 0);
   assert.equal(queries.length, 0);
 });
