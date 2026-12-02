@@ -10,23 +10,32 @@ const OFFICIAL_RESORT_FACEBOOK_URL = "https://www.facebook.com/share/1E1kZLtrV4/
 const OFFICIAL_RESORT_PHONE_PRIMARY = "0956-912-5625";
 const OFFICIAL_RESORT_PHONE_ALTERNATIVE = "0967-817-0662";
 
+const CANCELLATION_GUIDANCE = Object.freeze({
+  "english": "You can cancel an eligible pending or approved booking in My Bookings within 24 hours of making the booking and before scheduled check-in begins, provided you have not checked in. Cancellation does not automatically refund a payment.",
+  "tagalog": "Maaari po ninyong i-cancel sa My Bookings ang eligible na pending o approved reservation sa loob ng 24 oras mula nang mag-book at bago magsimula ang nakatakdang check-in, basta hindi pa naka-check-in. Hindi po automatic ang refund.",
+  "taglish": "Puwede po mag-cancel sa My Bookings ng eligible pending or approved booking within 24 hours of booking at bago magsimula ang scheduled check-in, basta hindi pa naka-check-in. Hindi automatic ang refund.",
+  "spanish": "Puede cancelar una reserva pendiente o aprobada que cumpla los requisitos en My Bookings dentro de las 24 horas posteriores a la reserva y antes del inicio del check-in programado, si aún no ha ingresado. Cancelar no genera un reembolso automático.",
+  "mandarin": "符合条件且尚未入住的待处理或已批准订单，可在预订后24小时内且在预定入住时间开始前通过 My Bookings 取消。取消预订不会自动退款。"
+});
+const CANCELLATION_REFUND_GUIDANCE = Object.freeze({
+  "english": "You can cancel an eligible pending or approved booking in My Bookings within 24 hours of making the booking and before scheduled check-in begins, provided you have not checked in. Cancellation does not automatically refund a payment. Refund requests are reviewed manually by resort management; contact them about your specific case.",
+  "tagalog": "Maaari po ninyong i-cancel sa My Bookings ang eligible na pending o approved reservation sa loob ng 24 oras mula nang mag-book at bago magsimula ang nakatakdang check-in, basta hindi pa naka-check-in. Hindi po automatic ang refund. Mano-manong sinusuri ng resort management ang refund requests; makipag-ugnayan po sa kanila.",
+  "taglish": "Puwede po mag-cancel sa My Bookings ng eligible pending or approved booking within 24 hours of booking at bago magsimula ang scheduled check-in, basta hindi pa naka-check-in. Hindi automatic ang refund. Manual po itong nire-review ng resort management; contact them for your specific case.",
+  "spanish": "Puede cancelar una reserva pendiente o aprobada que cumpla los requisitos en My Bookings dentro de las 24 horas posteriores a la reserva y antes del inicio del check-in programado, si aún no ha ingresado. Cancelar no genera un reembolso automático. La administración revisa manualmente las solicitudes de reembolso; consulte su caso con el resort.",
+  "mandarin": "符合条件且尚未入住的待处理或已批准订单，可在预订后24小时内且在预定入住时间开始前通过 My Bookings 取消。取消预订不会自动退款。 退款申请由度假村管理人员人工审核，请联系度假村了解具体情况。"
+});
+
 const POLICY_FACTS = Object.freeze({
-  cancellation: "Customers may cancel their own pending/approved reservations in My Bookings at least one calendar day before check-in, provided they have not checked in. Front Desk handles checked-in reservations. Cancelling does not automatically reverse any payment.",
+  cancellation: "Customers may cancel their own pending/approved reservations in My Bookings within 24 hours of making the booking and before scheduled check-in begins, provided they have not checked in. Front Desk handles checked-in reservations. Cancelling does not automatically reverse any payment.",
   refund: `Automated refunds and dispute decisions are outside the current system scope. Management handles refund requests manually and determines eligibility according to resort policy and verified payment records. Do not promise a refund or quote an amount. After explaining the manual process, suggest contacting the resort using its official Facebook page (${OFFICIAL_RESORT_FACEBOOK_URL}), Front Desk (${OFFICIAL_RESORT_PHONE_PRIMARY}), or alternative number (${OFFICIAL_RESORT_PHONE_ALTERNATIVE}).`,
   entrance: "Entrance fees are separate from the 50% online accommodation downpayment. The booking page may show an estimate; actual entrance fees, guest adjustments and applicable verified discounts are finalized and collected onsite by Front Desk. Do not quote a fixed entrance price.",
   walkin: "Front Desk can create same-day manual walk-in reservations. Full accommodation payment is handled onsite for walk-ins. Actual slots and charges must be checked before confirming.",
-  booking: "The AI provides information and preliminary suggestions only. A confirmed booking requires the Customer booking page, fixed slot validation and the applicable payment process.",
+  booking: "Customer online reservations require at least two calendar days ahead in Asia/Manila, fixed slot validation, and a 50% accommodation downpayment through PayPal only. Successful capture confirms the booking. The remaining balance and separate entrance fees are paid onsite. The AI provides information and preliminary suggestions only; it cannot confirm or pay for bookings.",
   schedule: "Customer booking uses preset Day Tour and Night slots rather than custom check-in or checkout times. Rooms: Day 7 AM-5 PM, Night 7 PM-5 AM; cottages/huts/shades: Day 6 AM-5 PM, Night 6 PM-5 AM; pavilions/function areas: Day 8 AM-6 PM, Night 8 PM-6 AM. Day/Night 22- or 23-hour extended slots are separate fixed options by category. The secure booking page shows final times and availability.",
 });
 
 const ANSWERS = Object.freeze({
-  cancellation: {
-    english: "You can cancel an eligible pending or approved reservation through My Bookings at least 1 day before check-in, as long as you have not checked in. Checked-in or ineligible reservations need Front Desk assistance. Cancellation does not automatically refund a payment.",
-    tagalog: "Maaari po ninyong i-cancel sa My Bookings ang pending o approved reservation nang hindi bababa sa 1 araw bago ang check-in, basta hindi pa naka-check-in. Kung naka-check-in na o hindi na eligible, makipag-ugnayan po sa Front Desk. Hindi po automatic ang refund kapag nag-cancel.",
-    taglish: "Puwede po kayong mag-cancel sa My Bookings ng eligible pending o approved reservation at least 1 day before check-in, kung hindi pa naka-check-in. Kung hindi na eligible, Front Desk po ang makakatulong. Hindi automatic ang refund kapag nag-cancel.",
-    spanish: "Puede cancelar una reserva pendiente o aprobada desde My Bookings al menos un día antes del check-in si aún no ha ingresado. Consulte a recepción si no cumple estas condiciones. Cancelar no genera un reembolso automático.",
-    mandarin: "若尚未入住，待处理或已批准的订单可在入住至少一天前通过 My Bookings 取消。其他情况请联系前台。取消预订不代表自动退款。",
-  },
+  cancellation: CANCELLATION_GUIDANCE,
   refund: {
     english: "Refunds are not processed automatically by this booking system. Resort management reviews refund requests and disputes manually, based on the resort's policies and verified payments. Cancellation alone does not guarantee a refund. Please contact resort management for your specific case.",
     tagalog: "Hindi po automatic ang refund sa booking system. Mano-manong sinusuri ng resort management ang refund requests at disputes batay sa policies at verified payments. Hindi po garantisadong may refund kapag nag-cancel. Makipag-ugnayan po sa management para sa inyong request.",
@@ -34,13 +43,7 @@ const ANSWERS = Object.freeze({
     spanish: "El sistema no procesa reembolsos automáticamente. La administración del resort revisa cada solicitud según sus políticas y los pagos verificados. Cancelar no garantiza un reembolso. Consulte con la administración.",
     mandarin: "本系统不会自动退款。度假村管理人员会根据政策和已核实的付款记录人工审核退款或争议。取消预订不保证退款，请联系管理人员。",
   },
-  cancellationRefund: {
-    english: "You may cancel an eligible pending or approved reservation in My Bookings at least 1 day before check-in, if you have not checked in. But cancellation does not automatically refund the payment. Refund requests are reviewed manually by resort management, so please contact them about your specific case.",
-    tagalog: "Maaari po ninyong i-cancel ang eligible pending o approved reservation sa My Bookings nang hindi bababa sa 1 araw bago ang check-in, kung hindi pa naka-check-in. Pero hindi po automatic ang refund. Mano-manong sinusuri ito ng resort management, kaya makipag-ugnayan po sa kanila.",
-    taglish: "Puwede po kayong mag-cancel sa My Bookings at least 1 day before check-in kung eligible at hindi pa naka-check-in. Pero hindi automatic ang refund. Manual po itong nirereview ng resort management, kaya sila ang dapat i-contact para sa case ninyo.",
-    spanish: "Puede cancelar una reserva elegible desde My Bookings al menos un día antes del check-in, si no ha ingresado. El reembolso no es automático; consulte a la administración del resort.",
-    mandarin: "符合条件且尚未入住的待处理或已批准订单，可在入住至少一天前通过 My Bookings 取消。但不会自动退款；请联系度假村管理人员审核具体情况。",
-  },
+  cancellationRefund: CANCELLATION_REFUND_GUIDANCE,
   entrance: {
     english: "The entrance fee is separate from the accommodation downpayment. The booking page shows an estimate, while Front Desk finalizes entrance fees, guest adjustments and applicable discounts onsite. Please check your booking details for the estimate; I cannot quote one fixed entrance price.",
     tagalog: "Hiwalay po ang entrance fee sa accommodation downpayment. Estimate lang po ang nasa booking page; fina-finalize ng Front Desk ang entrance fees, actual guests at applicable discounts onsite. Pakitingnan po ang estimate sa booking details.",
@@ -97,11 +100,7 @@ const NATURAL_POLICY_REPLIES = Object.freeze({
     tagalog: "Opo, puwedeng same-day walk-in basta may available na slot. Sa Front Desk po ang accommodation payment.",
     taglish: "Yes po, puwedeng same-day walk-in, subject to availability. Onsite po ang accommodation payment sa Front Desk; pa-confirm po muna ang slot.",
   },
-  cancellation: {
-    english: "You can cancel a pending or approved booking in My Bookings at least 1 day before check-in, if you haven't checked in. Cancellation doesn't automatically refund a payment.",
-    tagalog: "Puwede po kayong mag-cancel ng pending o approved booking sa My Bookings at least 1 day before check-in, basta hindi pa naka-check-in. Hindi po automatic ang refund.",
-    taglish: "Puwede po mag-cancel ng pending or approved booking sa My Bookings at least 1 day before check-in, kung hindi pa naka-check-in. Hindi po automatic ang refund.",
-  },
+  cancellation: CANCELLATION_GUIDANCE,
 });
 
 // Fixed-policy language correction: a prior English conversation preference
@@ -157,7 +156,10 @@ function getPolicyReply(kind, language) {
 function matchGeneralPolicyQuestion(message) {
   const t = String(message || "").normalize("NFKC").trim().toLowerCase();
   if (!t || t.length > 350) return null;
-  if (/\b\d{2,}\b|₱|\bphp\b|\b(?:nipa|hut|villa|pavilion|cottages?|rooms?|accommodation\s+(?:a|b|c)|transaction|receipt|reference|booking\s+code|status\s+of|already\s+paid|paid\s+already|payment\s+status|available\s+(?:on|for)|price\s+of)\b/i.test(t)) return null;
+  // A duration of 24 hours in a generic cancellation FAQ is not a booking ID.
+  const scopeText = /cancel|kansela|取消|退订/i.test(t)
+    ? t.replace(/\b24\s*(?:hours?|hrs?|h|oras|horas)\b|24\s*小时/gi, "") : t;
+  if (/\b\d{2,}\b|₱|\bphp\b|\b(?:nipa|hut|villa|pavilion|cottages?|rooms?|accommodation\s+(?:a|b|c)|transaction|receipt|reference|booking\s+code|status\s+of|already\s+paid|paid\s+already|payment\s+status|available\s+(?:on|for)|price\s+of)\b/i.test(scopeText)) return null;
   const refund = /\b(?:refunds?|refundable|money back|refund\s+request|return.*payment|reembolsos?)\b|ibalik.*(?:pera|bayad)|balik.*(?:pera|bayad)|marefund|ma-refund|退款|退费/i.test(t);
   const cancel = /\b(?:cancel|cancellation|cancelled|canceled|cancelling|cancelar|cancelaci[oó]n)\b|(?:i|mag|pa)?kansela|mag-?cancel|取消|退订/i.test(t);
   const entrance = /\bentrance(?:\s+fees?|\s+payment|\s+charges?)?\b|bayad.*(?:entrance|pasok)|\b(?:tarifa\s+de\s+entrada|precio\s+de\s+entrada)\b|入场费|门票/i.test(t);

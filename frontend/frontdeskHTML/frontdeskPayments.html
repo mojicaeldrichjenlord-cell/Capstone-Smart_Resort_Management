@@ -56,8 +56,8 @@
           <h1>Payment Management</h1>
 
           <p>
-            Review GCash/Maya payment references and proof screenshots, verify
-            submitted 50% online downpayments, and monitor remaining balances.
+            Review PayPal payment records, historical GCash/Maya proofs that still need verification,
+            and outstanding accommodation balances.
           </p>
         </div>
 
@@ -98,11 +98,11 @@
         <strong>Front Desk Payment Rule:</strong>
 
         <span>
-          Verify only payment proof that matches the customer's submitted
-          GCash/Maya reference. Verification records the required 50%
-          accommodation downpayment as partially paid and confirms the
-          reservation. Remaining accommodation balance and entrance fee are
-          collected during the guest check-in flow.
+          Current customer online reservations use PayPal only. Successful PayPal capture
+          confirms the 50% accommodation downpayment automatically; no proof upload or manual
+          verification is required. Review outstanding historical online GCash/Maya proofs only
+          against their verified payment reference and amount. Remaining accommodation balance
+          and entrance fees are collected onsite during check-in.
         </span>
       </section>
 
@@ -150,6 +150,7 @@
               <option value="gcash">GCash</option>
               <option value="paymaya">Maya</option>
               <option value="cash">Cash</option>
+              <option value="paypal">PayPal</option>
             </select>
           </div>
 

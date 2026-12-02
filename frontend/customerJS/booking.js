@@ -1565,9 +1565,13 @@ async function verifyCustomerAvailabilityBeforePayment() {
 // Provides the earliest date allowed by the current Customer booking UI settings.
 // The server remains responsible for enforcing its own booking-date rules.
 function getCustomerEarliestBookingDate() {
-  const today = getDateOnlyLocal();
-  today.setDate(today.getDate() + CUSTOMER_MIN_BOOKING_DAYS_AHEAD);
-  return toInputDateValue(today);
+  // Match the server's resort calendar, even for customers overseas.
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return new Date(Date.UTC(Number(values.year), Number(values.month) - 1,
+    Number(values.day) + CUSTOMER_MIN_BOOKING_DAYS_AHEAD)).toISOString().slice(0, 10);
 }
 
 function getDateOnlyLocal() {
