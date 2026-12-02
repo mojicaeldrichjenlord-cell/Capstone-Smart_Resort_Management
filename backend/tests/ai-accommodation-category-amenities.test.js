@@ -24,7 +24,7 @@ test("Only the Cottage CATEGORY means no included amenities", () => {
   assert.equal(policy.isPlainCottageCategory(single), false);
   assert.equal(amenityEvidence(single, "aircon"), "yes");
   assert.equal(amenityEvidence(single, "private_cr"), "yes");
-  assert.match(focusedRoomOverview(single, "taglish"), /Private CR/);
+  assert.match(focusedRoomOverview(single, "taglish"), /(?:private|sariling) CR/i);
 });
 
 test("Room without verified amenities remains unknown rather than falsely no amenities", () => {

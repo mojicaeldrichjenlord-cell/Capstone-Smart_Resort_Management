@@ -50,7 +50,7 @@ test("Feature and booking questions are not hijacked by generic details flow", (
   assert.equal(requestedAmenity("may sarili ba itong CR?"), "private_cr");
   assert.equal(requestedAmenity("May sarili ba po itong CR?"), "private_cr");
   assert.equal(requestedAmenity("May CR at sariling kitchen ba?"), null);
-  assert.match(amenityReply({room_name:"Test Room",category_name:"Room",amenities:"CR"},"private_cr","May sarili ba itong CR?","english"),/not confirm|not specify|doesn.t confirm|not verified|not clear|not stated|cannot confirm|doesn.t say/i);
+  assert.match(amenityReply({room_name:"Test Room",category_name:"Room",amenities:"CR"},"private_cr","May sarili ba itong CR?","english"),/don't specify whether it's private/i);
 });
 
 test("Family A and B answer from their own verified amenities and free pax", () => {
