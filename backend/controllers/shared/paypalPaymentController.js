@@ -650,6 +650,12 @@ exports.createOrderForReservation = lockedPaymentOperation(async (req, reservati
       });
     }
 
+    // Manual PayPal checkout was retired. Existing compatible orders may
+    // be reused/reconciled above, but no new or replacement order is allowed.
+    if (normalizeStatus(reservation.booking_source) === "manual") {
+      throw paymentConflict("New manual PayPal orders are no longer supported. Contact Front Desk to review any existing payment before collecting again.");
+    }
+
     const existingAttempts =
       await countPayPalTransactions(reservationId, connection);
 

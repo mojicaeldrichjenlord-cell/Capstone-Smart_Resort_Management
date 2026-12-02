@@ -45,3 +45,26 @@ test("QA-149E staff page distinguishes PayPal from legacy proof and supports Pay
  assert.equal(fn({...booking,method:"paypal"}),false);
  assert.equal(fn({...booking,method:"gcash"}),true);
 });
+
+test("QA-149E.1 actual reservation validation enforces supported payment method/type combinations before accommodation lookup",async()=>{
+ const source=read("backend/controllers/shared/bookingController.js");
+ const a=source.indexOf("async function createReservation("),b=source.indexOf("  const accommodationMap = await getAccommodationsMapByIds(",a);
+ assert.ok(a>=0&&b>a);
+ const scope={hasConsent:()=>true,BOOKING_TERMS_VERSION:"test",hasValidNameParts:()=>true,normalizeText:v=>String(v??"").trim(),normalizeNullableText:v=>v?String(v).trim():null,normalizeContactNumber:v=>v,isValidPhilippineMobileNumber:()=>true,validateManualReservationCreator:async()=>9,normalizeReferenceNumber:v=>String(v??"").trim(),validateReferenceNumberByMethod:()=>({valid:true}),toNumber:v=>Number(v)};
+ const fn=vm.runInNewContext(source.slice(a,b)+"return true;};createReservation",scope);
+ const base={first_name:"Test",last_name:"Guest",contact_no:"09123456789",guest_count:2,items:[{accommodation_id:1}],proof_reference:"1234567890123",proof_image_data:"synthetic"};
+ for(const [kind,method,type,expected] of [
+  ["walkin","cash","full",true],["walkin","gcash","full",true],["walkin","paymaya","full",true],
+  ["walkin","paypal","full",false],["walkin","cash","downpayment",false],
+  ["facebook","gcash","downpayment",true],["facebook","paymaya","full",true],
+  ["facebook","paypal","downpayment",false],["facebook","cash","full",false],["facebook","gcash","unknown",false],
+  ["online","paypal","downpayment",true],["online","gcash","downpayment",false]
+ ]){
+  const request={source:kind==="online"?"online":"manual",created_by:9,body:{...base,reservation_type:kind,payment_method:method,payment_type:type}};
+  if(expected)assert.equal(await fn(request),true);
+  else await assert.rejects(fn(request),e=>e.status===400);
+ }
+ for(const kind of ["walkin","facebook"])for(const patch of [{proof_reference:""},{proof_image_data:""}]){
+  await assert.rejects(fn({source:"manual",created_by:9,body:{...base,reservation_type:kind,payment_method:"gcash",payment_type:"full",...patch}}),e=>e.status===400);
+ }
+});

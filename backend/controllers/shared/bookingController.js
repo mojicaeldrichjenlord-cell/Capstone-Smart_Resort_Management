@@ -1010,14 +1010,14 @@ async function createReservation({
 
   if (isWalkInManualReservation) {
     if (
-      !["cash", "gcash", "paymaya", "paypal"].includes(
+      !["cash", "gcash", "paymaya"].includes(
         cleanPaymentMethod.toLowerCase(),
       )
     ) {
       throw {
         status: 400,
         message:
-          "Walk-in manual reservations only accept Cash, GCash, Maya, or PayPal.",
+          "Walk-in manual reservations only accept Cash, GCash or Maya.",
       };
     }
 
@@ -1072,15 +1072,19 @@ async function createReservation({
 
   if (isFacebookManualReservation) {
     if (
-      !["gcash", "paymaya", "paypal"].includes(
+      !["gcash", "paymaya"].includes(
         cleanPaymentMethod.toLowerCase(),
       )
     ) {
       throw {
         status: 400,
         message:
-          "Facebook/Messenger manual reservations must use GCash, Maya, or PayPal.",
+          "Facebook/Messenger manual reservations must use GCash or Maya.",
       };
+    }
+
+    if (!["downpayment", "full"].includes(cleanPaymentType)) {
+      throw { status: 400, message: "Facebook/Messenger reservations require 50% downpayment or full payment." };
     }
 
     const isFacebookManualWallet = ["gcash", "paymaya"].includes(
@@ -1090,8 +1094,8 @@ async function createReservation({
     /*
       Facebook/Messenger payment evidence rule:
       - GCash/Maya: screenshot and transaction reference are both required.
-      - PayPal: no manual screenshot/reference is required because the
-        automated PayPal capture flow will be the payment evidence.
+      - New manual PayPal reservations are not accepted. Existing PayPal
+        orders are handled separately by the recovery/capture controller.
     */
     const hasFacebookProofScreenshot =
       Boolean(cleanProofImageData) ||

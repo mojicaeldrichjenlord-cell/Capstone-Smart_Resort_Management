@@ -127,3 +127,22 @@ test("QA-149D existing manual PayPal full payment retains check-in and excludes 
  const h=mount({row:{booking_source:"manual",note:"Manual Reservation Type: Walk-in Guest"},transaction:{amount:1000}});
  const r=await h.capture();assert.equal(r.code,200);assert.equal(h.state.row.paid_amount,1000);assert.equal(h.state.row.remaining_balance,0);assert.equal(h.state.row.payment_status,"paid");assert.equal(h.state.row.is_checked_in,1);assert.equal(h.state.row.entrance_fee_paid,0);assert.equal(h.state.row.entrance_fee_collected,0);
 });
+
+test("QA-149E.1 retired manual PayPal never creates a new or replacement order",async()=>{
+ for(const options of [{empty:true},{providerStatus:"VOIDED"}]){
+  const h=mount({...options,row:{booking_source:"manual",note:"Manual Reservation Type: Walk-in Guest"},transaction:{amount:1000}});
+  assert.equal((await h.create()).code,409);
+  assert.equal(h.remote.create,0);
+  assert.equal(h.remote.capture,0);
+  assert.equal(h.state.transactions.length,options.empty?0:1);
+ }
+});
+test("QA-149E.1 an existing compatible manual PayPal order can still be recovered without new order",async()=>{
+ const h=mount({row:{booking_source:"manual",note:"Manual Reservation Type: Walk-in Guest"},transaction:{amount:1000}});
+ const result=await h.create();
+ assert.equal(result.code,200);
+ assert.equal(result.body.reused,true);
+ assert.equal(h.remote.create,0);
+ assert.equal((await h.capture()).code,200);
+ assert.equal(h.state.row.paid_amount,1000);
+});
