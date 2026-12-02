@@ -45,7 +45,10 @@ function requestedAmenities(message) {
   if (FEATURES.cr.test(text)) {
     // Privacy must explicitly modify CR; "private kitchen at CR" does not
     // prove that the CR is private.
-    kinds.push(PRIVATE_CR.test(text) ? "private_cr" : "cr");
+    // Question-only Tagalog construction: "May sarili ba itong CR?"
+    // Keep this separate from listing evidence; a generic CR remains unverified for privacy.
+    const asksOwnCr = /\bsarili(?:ng)?\s+(?:ba|bang)\s+(?:po\s+)?(?:itong|iyong|yung|ang|ito(?:ng)?|yan(?:g)?)\s+(?:cr|comfort\s*room|bathroom|restroom|toilet)\b/i.test(text);
+    kinds.push(PRIVATE_CR.test(text) || asksOwnCr ? "private_cr" : "cr");
   }
   if (FEATURES.aircon.test(text)) kinds.push("aircon");
   if (FEATURES.ref.test(text)) kinds.push("ref");

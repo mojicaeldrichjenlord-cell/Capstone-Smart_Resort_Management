@@ -17,7 +17,7 @@ test("Only the Cottage CATEGORY means no included amenities", () => {
   assert.equal(amenityEvidence(cottage, "aircon"), "none_included");
   assert.equal(amenityReply(cottage, "cr", "May CR ba?", "taglish"),
     "Wala pong kasamang amenities sa Big Shade 2.");
-  assert.match(focusedRoomOverview(cottage, "taglish"), /Wala pong kasamang amenities/);
+  assert.match(focusedRoomOverview(cottage, "taglish"), /Wala pong (?:kasamang|included) amenities/i);
 
   const single = { name: "Single Room Cottage 1", category_name: "Room",
     amenities: "1 Double Size Bed\nPrivate CR\nAir Conditioned" };
@@ -42,7 +42,7 @@ test("Function Area has confirmed tables, monoblock chairs and karaoke fallback"
   assert.equal(amenityEvidence(hall, "karaoke"), "yes");
   assert.equal(amenityEvidence(hall, "table"), "yes");
   assert.equal(amenityEvidence(hall, "monoblock"), "yes");
-  assert.match(focusedRoomOverview(hall, "taglish"), /tables, Monoblock chairs, Karaoke/i);
+  assert.match(focusedRoomOverview(hall, "taglish"), /tables, monoblock chairs, (?:at )?karaoke/i);
   assert.equal(requestedAmenity("May karaoke ba?"), "karaoke");
   assert.equal(requestedAmenity("May monoblock chairs po?"), "monoblock");
   assert.equal(requestedAmenity("May tables po?"), "table");

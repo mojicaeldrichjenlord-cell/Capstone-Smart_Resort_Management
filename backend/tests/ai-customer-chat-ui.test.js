@@ -64,7 +64,9 @@ test("existing accommodation chat context and buttons remain present", () => {
   const room = read("customerJS/rooms.js");
   const chat = read("js/ai-chat.js");
   assert.match(room, /function openAiForRoom/);
-  assert.match(room, /savedContext\.room_id\s*=\s*roomId/);
+  assert.match(room, /window\.askAiAboutAccommodation\(\{ id: Number\(room\.id\), name: room\.name \}\)/);
+  assert.match(chat, /context\.room_id = id/);
+  assert.match(chat, /setAiFocusedAccommodation\(room\);[\s\S]*?return sendAiMessage\(/);
   assert.match(chat, /function setAiFocusedAccommodation/);
   assert.match(chat, /function appendAiRecommendationCards/);
   assert.match(chat, /View Details/);
@@ -99,10 +101,9 @@ test("AI photo cards recover listed accommodation gallery when image is missing"
   });
   const img = { src: "", onerror: null };
   methods.setAiRecommendationPhoto(img, { id: 86, name: "Single Room Cottage 1", image: "" });
-  // The async detail load is a Promise chain; no timers or network needed.
-  await Promise.resolve();
-  await Promise.resolve();
-  await Promise.resolve();
+  // The detail load uses only mocked fetch; no external requests.
+  // Allow the complete async fetch + JSON chain to settle across VM realms.
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(calls.length, 1);
   assert.equal(calls[0], "https://smartresort-backend.onrender.com/api/rooms/86");
   assert.equal(img.src, "https://smartresort-backend.onrender.com/api/rooms/media/44");
@@ -125,11 +126,14 @@ test("AI photo recovery refuses to render a different accommodation ID", async (
     }) })
   });
   const img = { src: "", onerror: null };
-  methods.setAiRecommendationPhoto(img, { id: 86, name: "Single Room Cottage 1", image: "" });
-  await Promise.resolve();
-  await Promise.resolve();
-  await Promise.resolve();
+  // Unknown static listing: a mismatched response must produce a placeholder.
+  methods.setAiRecommendationPhoto(img, { id: 86, name: "Synthetic Room Z", image: "" });
+  await new Promise(resolve => setImmediate(resolve));
   assert.equal(img.src, methods.AI_ROOM_IMAGE_FALLBACK);
+  // For a known static listing, reject the wrong ID and use ONLY its own verified asset.
+  methods.setAiRecommendationPhoto(img, { id: 86, name: "Single Room Cottage 1", image: "" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(img.src, "/images/accommodations/Single-Room-Cottage/single-room-cottage-1.jpg");
 });
 
 

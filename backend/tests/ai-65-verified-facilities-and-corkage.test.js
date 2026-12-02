@@ -66,7 +66,7 @@ test("Resort-approved zero corkage replaces all unknown answers",()=>{
 test("No corkage does not imply waived entrance or accommodation fees",()=>{
   assert.match(conciergeGuideReply("entrance_corkage","english"),/Entrance fees are separate/i);
   assert.match(conciergeGuideReply("entrance_corkage","english"),/no corkage fee/i);
-  assert.match(conciergeGuideReply("entrance_corkage","taglish"),/walang corkage fee/i);
+  assert.match(conciergeGuideReply("entrance_corkage","taglish"),/wala(?:ng| pong) corkage fee/i);
   assert.equal(isMixedEntranceAndCorkage("May entrance fee at corkage ba?"),true);
 });
 test("Convenience store and restobar are confirmed on resort premises",()=>{

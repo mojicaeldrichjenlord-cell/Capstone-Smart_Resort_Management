@@ -19,13 +19,13 @@ function answer(q,lang="taglish") {
   return verifiedGuestAmenitiesReply(match,lang);
 }
 
-test("Own food and drinks allowed, with separate unknown corkage amount",()=>{
+test("Own food and drinks allowed with verified zero corkage",()=>{
   assert.match(answer("Pwede ba magdala ng sariling pagkain at inumin?","tagalog"),/maaari po kayong magdala ng sariling pagkain at inumin/i);
   assert.match(answer("Can we bring our own food and drinks?","english"),/you may bring your own food and drinks/);
   const corkage=answer("Is there a corkage fee for outside food?","english");
   assert.match(corkage,/may bring/);
-  assert.match(corkage,/hasn't been confirmed/);
-  assert.doesNotMatch(corkage,/no corkage|corkage is free|₱\d/);
+  assert.match(corkage,/no corkage fee/i);
+  assert.doesNotMatch(corkage,/hasn't been confirmed|free entrance|free accommodation|₱\d/i);
 });
 test("Free Wi-Fi is in Rooms only; Single Room Cottage is a Room",()=>{
   assert.match(answer("May free Wi-Fi ba sa Family Room B?","taglish"),/free Wi-Fi sa rooms/);
@@ -86,7 +86,7 @@ test("Known policy is available to grounded AI in its prompt",()=>{
   assert.match(RESORT_INQUIRY_FACTS.outsideFood,/MAY bring their own food/);
   assert.match(RESORT_INQUIRY_FACTS.roomWifi,/FREE Wi-Fi.*ONLY in room/);
   assert.match(RESORT_INQUIRY_FACTS.pool,/ALWAYS OPEN/);
-  assert.match(prompt,/Corkage fees.*remain unverified/);
+  assert.match(prompt,/NO corkage fees for guests bringing their own food and drinks; Wi-Fi passwords\/speeds and parking security\/space guarantees remain unverified/i);
   assert.match(prompt,/smoking\/vaping.*OWN videoke\/speakers ARE ALLOWED/);
 });
 test("Multilingual direct answers preserve verified limitations",()=>{
