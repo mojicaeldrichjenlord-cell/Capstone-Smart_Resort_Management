@@ -78,7 +78,12 @@ test("Stale single-room focus cannot replace comparison request",()=>{
     require("node:path").join(__dirname, "../controllers/ai/geminiChatController.js"),"utf8");
   const frontend = require("node:fs").readFileSync(
     require("node:path").join(__dirname, "../../frontend/js/ai-chat.js"),"utf8");
-  assert.ok(backend.indexOf('if (isComparisonQuestion(message))') <
-    backend.indexOf('if (isVerifiedPreviewRequest(message)'));
+  const comparison=backend.indexOf('if (isComparisonQuestion(message))');
+  const preview=backend.indexOf('if ((isVerifiedPreviewRequest(message) || semanticSimple || simplePersonal) && !previewMustUseBookingFlow');
+  assert.ok(comparison>0 && preview>comparison);
+  const handler=backend.slice(comparison,backend.indexOf("// AI-37:",comparison));
+  assert.match(handler,/delete context\.room_id/);
+  assert.match(handler,/delete context\.room_name/);
+  assert.match(handler,/verifiedAccommodationCards\(cardRows, false\)/);
   assert.match(frontend,/data\.mode === "verified_accommodation_comparison"/);
 });
