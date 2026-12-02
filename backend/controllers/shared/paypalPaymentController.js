@@ -324,6 +324,9 @@ function validateReservationForPayPalOrder(reservation) {
     remaining-balance collection flow instead of creating another initial
     reservation order.
   */
+  if (!Number.isFinite(paidAmount) || paidAmount < 0) {
+    throw paymentConflict("Recorded payment amount is invalid. Contact Front Desk.");
+  }
   if (paymentStatus === "partially_paid" || paidAmount > 0) {
     const error = new Error(
       "The initial PayPal reservation payment has already been recorded. Use the Front Desk remaining-balance collection flow for any outstanding balance.",
@@ -422,7 +425,13 @@ async function tryReuseExistingOrder(transaction, expectedAmount, connection) {
   if (paypalOrder?.id !== transaction.paypal_order_id) {
     throw paymentConflict("Previous PayPal order identity could not be verified.");
   }
-  if (paypalStatus === "voided") return null;
+  if (paypalStatus === "voided") {
+    await connection.query(
+      `UPDATE payment_transactions SET paypal_order_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+      [paypalOrder.status, transaction.id],
+    );
+    return null;
+  }
   if (paypalStatus === "completed") {
     throw paymentConflict("Your previous PayPal order is completed. Do not pay again. Contact Front Desk to reconcile the payment.");
   }
@@ -538,9 +547,20 @@ function lockedPaymentOperation(operation) {
 async function findRecordedPayPalCapture(reservationId, connection) {
   const [rows] = await connection.query(
     `SELECT id FROM payment_transactions WHERE reservation_id = ? AND provider = 'paypal'
-       AND (LOWER(COALESCE(paypal_capture_status, '')) = 'completed' OR paypal_capture_id IS NOT NULL)
+       AND (LOWER(COALESCE(paypal_capture_status, '')) = 'completed' OR NULLIF(TRIM(paypal_capture_id), '') IS NOT NULL)
        LIMIT 1 FOR UPDATE`, [reservationId]);
   return rows[0] || null;
+}
+async function assertNoUnresolvedOlderOrders(reservationId, latestId, connection) {
+  if (!latestId) return;
+  const [rows] = await connection.query(
+    `SELECT id FROM payment_transactions
+       WHERE reservation_id = ? AND provider = 'paypal' AND id < ?
+       AND LOWER(COALESCE(paypal_order_status, '')) <> 'voided'
+       LIMIT 1 FOR UPDATE`, [reservationId, latestId]);
+  if (rows.length) {
+    throw paymentConflict("An older PayPal checkout needs reconciliation. Do not pay again until Front Desk reviews the payment history.");
+  }
 }
 function assertPayPalOrder(expectedAmount, order, orderId) {
   if (order?.id !== orderId || !Array.isArray(order.purchase_units) || order.purchase_units.length !== 1 ||
@@ -605,6 +625,7 @@ exports.createOrderForReservation = lockedPaymentOperation(async (req, reservati
     const latestTransaction =
       await findLatestPayPalTransaction(reservationId, connection);
 
+    await assertNoUnresolvedOlderOrders(reservationId, latestTransaction?.id, connection);
     const reusableOrder =
       await tryReuseExistingOrder(
         latestTransaction,
@@ -657,6 +678,9 @@ exports.createOrderForReservation = lockedPaymentOperation(async (req, reservati
     }
 
     assertPayPalOrder(paypalChargeAmount, paypalOrder, paypalOrder.id);
+    if (!["created", "payer_action_required", "approved"].includes(normalizeStatus(paypalOrder.status))) {
+      throw paymentConflict("PayPal returned an unexpected checkout status. Contact Front Desk before paying again.");
+    }
     let transactionId = null;
 
     try {
@@ -1231,6 +1255,7 @@ exports.captureOrderForReservation = lockedPaymentOperation(async (req, reservat
     if (!latest || Number(latest.id) !== Number(transaction.id)) {
       throw paymentConflict("This PayPal order is no longer the current checkout. Contact Front Desk if money was deducted.");
     }
+    await assertNoUnresolvedOlderOrders(reservationId, latest.id, connection);
     let paypalOrder = await getPayPalOrder(orderId);
     assertPayPalOrder(paypalChargeAmount, paypalOrder, orderId);
     let capture = getCompletedCaptureFromOrder(paypalOrder);
