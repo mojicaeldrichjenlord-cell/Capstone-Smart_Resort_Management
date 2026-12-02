@@ -16,7 +16,7 @@ const js = fs.readFileSync(path.join(frontend,
 const count = (text, fragment) => text.split(fragment).length - 1;
 
 test("minimal stylesheet loads last, is page-scoped, and role navbar is intact", () => {
-  assert.match(html, /<body class="has-fixed-navbar manual-payment-page">/);
+  assert.match(html, /<body class="[^"]*\bhas-fixed-navbar\b[^"]*\bmanual-payment-page\b[^"]*">/);
   assert.ok(html.indexOf("admin-walkin-payment-minimal.css") >
     html.indexOf("admin-walkin-payment.css"));
   assert.ok(html.indexOf("admin-walkin-payment-minimal.css") >

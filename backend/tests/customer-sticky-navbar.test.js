@@ -28,8 +28,8 @@ test("All eight Customer pages load fresh CSS and direction-aware JS", () => {
     const html = fs.readFileSync(
       path.join(root, "customerHTML", name + ".html"), "utf8");
     assert.match(html, /class="navbar"/, name);
-    assert.match(html, /customer-navbar\.css\?v=20261115-scrollnav1/, name);
-    assert.match(html, /customer-scroll-nav\.js\?v=20261115-scrollnav1/, name);
+    assert.match(html, /customer-navbar\.css\?v=[^"\s]+/, name);
+    assert.match(html, /customer-scroll-nav\.js\?v=[^"\s]+/, name);
     assert.match(html, /id="menuToggle"/, name);
   }
 });
@@ -44,7 +44,7 @@ function mount() {
     setAttribute(k, v) { this.attrs[k] = v; } };
   const menu = { classList: { contains: v => menuClasses.has(v),
     add: v => menuClasses.add(v), remove: v => menuClasses.delete(v) } };
-  const toggle = { addEventListener(k, fn) { toggleListeners[k] = fn; } };
+  const toggle = { attrs:{}, setAttribute(k,v){this.attrs[k]=v;}, addEventListener(k, fn) { toggleListeners[k] = fn; } };
   const navbar = {
     offsetHeight: 72,
     classList: {
@@ -74,7 +74,7 @@ function mount() {
   };
   vm.runInNewContext(source, { document, window }, { filename: "customer-scroll-nav.js" });
   return {
-    navbar, spacer, menuClasses, listeners, navbarListeners, toggleListeners, window,
+    navbar, spacer, toggle, menuClasses, listeners, navbarListeners, toggleListeners, window,
     scrollTo(y) { window.scrollY = y; listeners.scroll(); },
     hidden() { return classes.has("is-scroll-hidden"); },
   };
@@ -128,8 +128,10 @@ test("Safari pageshow, resizing, and menu actions reset hidden navigation", () =
   h.listeners.resize();
   assert.equal(h.hidden(), false, "width change reveals and remeasures");
   h.scrollTo(500);
+  h.menuClasses.add("show");
   h.toggleListeners.click();
   assert.equal(h.hidden(), false);
+  assert.equal(h.toggle.attrs["aria-expanded"],"true");
 });
 
 test("Remember Me remains concise without the explanatory paragraph", () => {

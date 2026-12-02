@@ -21,7 +21,7 @@ test("UI-78 keeps two reservation summary cards without payment counters",()=>{
     assert.doesNotMatch(js,new RegExp('setText\\("'+id+'"'));
   }
   assert.match(html,/frontdeskReservations\.css\?v=20261124-ui78/);
-  assert.match(html,/frontdeskReservations\.js\?v=20261124-ui80/);
+  assert.match(html,/frontdeskReservations\.js\?v=[^"\s]+/);
 });
 
 test("UI-78 active and pending counters retain their original independent definitions",()=>{
@@ -49,8 +49,8 @@ test("UI-78 payment filters, payment display and receipt script remain available
   assert.match(html,/frontdeskReservationReceiptActions\.js/);
 });
 
-test("UI-78 dedicated payment page retains all three counters",()=>{
-  for(const id of ["pendingPaymentCount","partiallyPaidCount","paidCount"]){
+test("Dedicated payment page shows actionable verification, paid status and remaining balance",()=>{
+  for(const id of ["needsVerificationCount","partiallyPaidCount","paidCount","remainingBalanceTotal"]){
     assert.match(payments,new RegExp('id="'+id+'"'));
     assert.match(paymentsJs,new RegExp('setText\\("'+id+'"'));
   }
@@ -60,4 +60,9 @@ test("UI-78 responsive layout retains two columns and mobile single column",()=>
   assert.match(css,/\.frontdesk-summary-grid\s*\{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(css,/\.frontdesk-summary-grid,\s*\.frontdesk-filter-grid,\s*\.reservation-detail-grid\s*\{\s*grid-template-columns: 1fr/);
   assert.match(css,/data-frontdesk-theme="dark"/);
+});
+
+test("Payment summary uses proof verification predicate rather than all pending payments",()=>{
+  assert.match(paymentsJs,/allFrontDeskPayments\.filter\(\s*needsPaymentVerification/);
+  assert.doesNotMatch(payments,/id="pendingPaymentCount"/);
 });

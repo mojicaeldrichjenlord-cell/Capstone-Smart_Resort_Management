@@ -117,11 +117,17 @@ class FakeNode {
     this.textContent = "";
     this.value = "";
     this.disabled = false;
+    this.inert = false;
+    this.attrs = {};
+    this.classList = {add(){}};
   }
   appendChild(child) { this.children.push(child); return child; }
   replaceChildren(...items) { this.children = items; }
   addEventListener(type, callback) { this.events[type] = callback; }
-  setAttribute(name, value) { this[name] = value; }
+  setAttribute(name, value) { this.attrs[name] = String(value); }
+  getAttribute(name) { return this.attrs[name] ?? null; }
+  removeAttribute(name) { delete this.attrs[name]; }
+  querySelector() { return null; }
 }
 async function flush() {
   await new Promise(resolve => setImmediate(resolve));
@@ -152,7 +158,8 @@ async function createReservationUI(failReview = false) {
     createElement: tag => new FakeNode(tag),
   };
   const win = {
-    confirm: () => true,
+    // Simulate confirmation, preserving the shared modal's error handling contract.
+    ArvicConfirm: {async run({action}){try{await action();return true;}catch(error){return false;}}},
     location: { replace: () => { throw new Error("Unexpected logout"); } },
   };
   const sandbox = {
@@ -178,6 +185,8 @@ async function createReservationUI(failReview = false) {
       throw new Error("Unexpected test request " + url);
     },
   };
+  vm.runInNewContext(read("sharedJS/manager-loading-ui134g.js"), sandbox);
+  vm.runInNewContext(read("sharedJS/customer-booking-note-ui90.js"), sandbox);
   vm.runInNewContext(js("managerReservations.js"), sandbox, {
     filename: "managerReservations.js", timeout: 1500,
   });
@@ -223,12 +232,28 @@ test("Manager and Housekeeping task screens disable actions during pending API r
   const housekeeping = read("housekeepingJS/housekeepingTasks.js");
   const styles = read("managerCSS/managerDashboard.css");
 
-  assert.match(manager, /function setBusy\(next\)/);
-  assert.match(manager, /control\.disabled = next/);
-  assert.match(manager, /message\.setAttribute\("aria-busy", String\(next\)\)/);
-  assert.match(housekeeping, /function setBusy\(next\)/);
-  assert.match(housekeeping, /button\.disabled = next/);
-  assert.match(housekeeping, /status\.setAttribute\("aria-busy", String\(next\)\)/);
+  for(const [source,helper,api] of [
+    [manager,"sharedJS/manager-loading-ui134g.js","ArvicManagerLoading"],
+    [housekeeping,"sharedJS/housekeeping-loading-ui134h.js","ArvicHKLoading"]
+  ]){
+    assert.match(source,/function setBusy\(next,/);
+    assert.ok(source.includes(api+".begin("));
+    assert.match(source,/releaseBusy\?\.\(\)/);
+    assert.match(source,/region:tbody/);
+    const context={window:{}};
+    vm.runInNewContext(read(helper),context);
+    const status=new FakeNode(),button=new FakeNode(),region=new FakeNode(),locked=new FakeNode();
+    locked.disabled=true;
+    const release=context.window[api].begin("tasks",{button,status,region,controls:[locked]});
+    assert.ok(button.disabled&&region.inert);
+    assert.equal(status.getAttribute("aria-busy"),"true");
+    assert.equal(context.window[api].begin("tasks"),null);
+    release();
+    assert.equal(button.disabled,false);
+    assert.equal(locked.disabled,true);
+    assert.equal(region.inert,false);
+    assert.equal(status.getAttribute("aria-busy"),null);
+  }
   assert.match(styles, /\.manager-row-actions button:disabled/);
   assert.doesNotMatch(manager, /\.innerHTML\s*=/);
   assert.doesNotMatch(housekeeping, /\.innerHTML\s*=/);
