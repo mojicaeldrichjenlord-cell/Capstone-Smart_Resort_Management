@@ -261,12 +261,16 @@ function applyAiBookingSelection(){
   scheduleAllCustomerAvailabilityChecks();
 }
 
+// UI-149F.2: the header and each card use the same append-and-scroll action.
+function addAnotherBookingItem() {
+  if (customerBookingSubmissionChecking || addItemBtn?.disabled) return;
+  addBookingItem();
+  scrollToLatestBookingItem();
+}
+
 function setupBookingForm(user) {
   if (addItemBtn) {
-    addItemBtn.addEventListener("click", () => {
-      addBookingItem();
-      scrollToLatestBookingItem();
-    });
+    addItemBtn.addEventListener("click", addAnotherBookingItem);
   }
 
   [
@@ -563,9 +567,15 @@ function addBookingItem(preselectedId = null) {
     <p class="booking-availability-note" role="status" aria-live="polite" data-state="incomplete">
       Select accommodation, date, and slot to check availability.
     </p>
+    <div class="booking-item-footer">
+      <button type="button" class="booking-add-item-btn">
+        <span aria-hidden="true">+</span> Add Accommodation
+      </button>
+    </div>
   `;
 
   bookingItemsWrap.appendChild(card);
+  card.querySelector(".booking-add-item-btn")?.addEventListener("click", addAnotherBookingItem);
 
   const removeBtn = card.querySelector(".remove-item-btn");
   const slotSelect = card.querySelector(".slot-select");

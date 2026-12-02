@@ -24,3 +24,25 @@ test("UI-149F scoped responsive layout and equal controls",()=>{
  assert.match(css,/@media \(max-width: 480px\)/);
  assert.match(css,/var\(--customer-text-secondary\)/);
 });
+
+test("UI-149F.2 each generated card has a non-submit add button using the same action as the header",()=>{
+ const start=js.indexOf("function addBookingItem("),end=js.indexOf("function scrollToLatestBookingItem(",start);
+ assert.ok(start>=0&&end>start);
+ const card=js.slice(start,end);
+ assert.match(card,/<button type="button" class="booking-add-item-btn">/);
+ assert.ok(card.indexOf("booking-add-item-btn")>card.indexOf("booking-availability-note"));
+ assert.match(card,/card\.querySelector\("\.booking-add-item-btn"\)\?\.addEventListener\("click", addAnotherBookingItem\)/);
+ assert.match(js,/addItemBtn\.addEventListener\("click", addAnotherBookingItem\)/);
+ assert.match(css,/\.booking-add-item-btn:disabled/);
+ assert.match(html,/booking\.js\?v=20261202-ui149f\.2/);
+});
+test("UI-149F.2 shared append action creates one item and scrolls once, but respects disabled or busy state",()=>{
+ const start=js.indexOf("function addAnotherBookingItem("),end=js.indexOf("function setupBookingForm(",start);
+ assert.ok(start>=0&&end>start);
+ let calls=[];const ctx={customerBookingSubmissionChecking:false,addItemBtn:{disabled:false},addBookingItem:()=>calls.push("add"),scrollToLatestBookingItem:()=>calls.push("scroll")};
+ vm.createContext(ctx);vm.runInContext(js.slice(start,end),ctx);
+ ctx.addAnotherBookingItem();assert.deepEqual(calls,["add","scroll"]);
+ ctx.addItemBtn.disabled=true;ctx.addAnotherBookingItem();assert.equal(calls.length,2);
+ ctx.addItemBtn.disabled=false;ctx.customerBookingSubmissionChecking=true;ctx.addAnotherBookingItem();assert.equal(calls.length,2);
+ ctx.customerBookingSubmissionChecking=false;ctx.addAnotherBookingItem();assert.deepEqual(calls,["add","scroll","add","scroll"]);
+});

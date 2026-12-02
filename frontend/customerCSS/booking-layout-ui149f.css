@@ -218,4 +218,35 @@
       padding: 14px 16px;
     }
   }
+
+  /* UI-149F.2: an append action at the end of every accommodation card. */
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-item-card {
+    scroll-margin-top: 86px;
+  }
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-item-footer {
+    display: flex; justify-content: flex-end; margin-top: 10px;
+  }
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-add-item-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 44px; max-width: 100%; padding: 8px 13px; box-sizing: border-box;
+    border: 1px solid var(--customer-accent); border-radius: 10px;
+    background: var(--customer-teal-tint); color: var(--customer-text-primary);
+    font: inherit; font-size: .84rem; font-weight: 700; line-height: 1.35;
+    cursor: pointer; text-align: center;
+  }
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-add-item-btn > span {
+    font-size: 1.15rem; line-height: 1;
+  }
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-add-item-btn:hover:not(:disabled) {
+    border-color: var(--customer-accent-strong-hover); background: var(--customer-card-raised);
+  }
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-add-item-btn:focus-visible {
+    outline: 3px solid var(--customer-focus); outline-offset: 2px;
+  }
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-add-item-btn:disabled {
+    opacity: .55; cursor: not-allowed;
+  }
+  @media (max-width: 480px) {
+    body.customer-manager-tone[data-customer-compact="booking"] .booking-add-item-btn { width: 100%; }
+  }
 }
