@@ -1,6 +1,6 @@
 # Isolated System Regression — testing branch
 
-Source commit: 42e4090b3c122adcaa58c59c5b27cbb2d839e6ad
+Source commit: 69e2a84cfd86c00d68fc312a9e9a40694646711f
 Exit code: 1
 
 Discovered ordinary test files: 154
@@ -8,167 +8,23 @@ Network isolated (loopback only); real database integration and standalone smoke
 
 ---
 Summary:
-      duration_ms: 0.791012
+      duration_ms: 0.599109
       type: 'test'
       ...
     1..1552
     # tests 1552
     # suites 0
-    # pass 1532
-    # fail 20
+    # pass 1539
+    # fail 13
     # cancelled 0
     # skipped 0
     # todo 0
-    # duration_ms 7861.97306
+    # duration_ms 6050.305136
 
 Failed subtests (if any):
-    not ok 25 - UI-143B compact styling is scoped to five active Admin pages and screen only
-      ---
-      duration_ms: 4.78583
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/admin-compact-ui143b.test.js:8:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The input did not match the regular expression /<body class="[^"]*admin-compact-ui143b"/. Input:
-        
-        '<!doctype html>\n' +
-          '<html lang="en">\n' +
-          '  <head>\n' +
-          '    <meta charset="UTF-8" />\n' +
-          '\n' +
-          '    <!-- ======================================================\n' +
-          '       RESPONSIVE VIEWPORT\n' +
-          '       Makes map editor responsive on smaller screens.\n' +
-          '    ======================================================= -->\n' +
-          '    <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n' +
-          '\n' +
-          '    <title>Admin Map Editor | Arvic Seaside</title>\n' +
-          '\n' +
-          '    <!-- ======================================================\n' +
-    --
-    not ok 190 - The report makes all financial sources visible as estimates
-      ---
-      duration_ms: 2.079858
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/admin-report-paid-charges.test.js:98:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The input did not match the regular expression /Adjusted Collections Estimate/. Input:
-        
-        '<!doctype html>\n' +
-          '<html lang="en">\n' +
-          '  <head>\n' +
-          '    <meta charset="UTF-8" />\n' +
-          '\n' +
-          '    <!-- ======================================================\n' +
-          '       RESPONSIVE VIEWPORT\n' +
-          '       Makes reports page mobile-friendly.\n' +
-          '    ======================================================= -->\n' +
-          '    <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n' +
-          '\n' +
-          '    <title>Admin Reports | Arvic Seaside</title>\n' +
-          '\n' +
-          '    <!-- ======================================================\n' +
-    --
-    not ok 192 - Adjusted estimate subtracts refunds and voided entrance collections
-      ---
-      duration_ms: 3.22767
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/admin-report-paid-charges.test.js:123:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        Expected values to be strictly equal:
-        + actual - expected
-        
-        + undefined
-        - '₱150.00'
-        
-      code: 'ERR_ASSERTION'
-      name: 'AssertionError'
-      expected: '₱150.00'
-      operator: 'strictEqual'
-      stack: |-
-        TestContext.<anonymous> (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/admin-report-paid-charges.test.js:138:10)
-        Test.runInAsyncScope (node:async_hooks:214:14)
-        Test.run (node:internal/test_runner/test:1047:25)
-        Test.processPendingSubtests (node:internal/test_runner/test:744:18)
-        Test.postRun (node:internal/test_runner/test:1173:19)
-    --
-    not ok 193 - Without verified refund totals the UI must not show net collections
-      ---
-      duration_ms: 1.51154
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/admin-report-paid-charges.test.js:145:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The input did not match the regular expression /Entrance refund\/correction totals are unavailable/. Input:
-        
-        '// ============================================================\n' +
-          '// ARVICSEASIDE ADMIN REPORTS SCRIPT\n' +
-          '// Purpose:\n' +
-          '// - Check admin/staff access\n' +
-          '// - Load today-only reports by default\n' +
-          '// - Load filtered reports only when admin/staff selects date range\n' +
-          '// - Render monthly meeting-friendly cards and charts using Chart.js\n' +
-          '// - Print reports\n' +
-          '// - Works from frontend/adminHTML/admin-reports.html\n' +
-          '// ============================================================\n' +
-          '\n' +
-          'let allBookings = [];\n' +
-          '// Paid charge aggregates are read independently of reservation creation dates.\n' +
-          'let paidChargeRows = [];\n' +
-    --
-    not ok 197 - Report makes estimated collection semantics explicit on screen and print
-      ---
-      duration_ms: 4.265418
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/admin-report-revenue-disclosure.test.js:28:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The input did not match the regular expression /Entrance refunds and payment corrections are deducted above/. Input:
-        
-        '<!doctype html>\n' +
-          '<html lang="en">\n' +
-          '  <head>\n' +
-          '    <meta charset="UTF-8" />\n' +
-          '\n' +
-          '    <!-- ======================================================\n' +
-          '       RESPONSIVE VIEWPORT\n' +
-          '       Makes reports page mobile-friendly.\n' +
-          '    ======================================================= -->\n' +
-          '    <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n' +
-          '\n' +
-          '    <title>Admin Reports | Arvic Seaside</title>\n' +
-          '\n' +
-          '    <!-- ======================================================\n' +
-    --
-    not ok 206 - report page loads scoped compact stylesheet and presentation module
-      ---
-      duration_ms: 5.053255
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/admin-reports-minimal-ui.test.js:87:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The input did not match the regular expression /class="has-fixed-navbar reports-minimal-page"/. Input:
-        
-        '<!doctype html>\n' +
-          '<html lang="en">\n' +
-          '  <head>\n' +
-          '    <meta charset="UTF-8" />\n' +
-          '\n' +
-          '    <!-- ======================================================\n' +
-          '       RESPONSIVE VIEWPORT\n' +
-          '       Makes reports page mobile-friendly.\n' +
-          '    ======================================================= -->\n' +
-          '    <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n' +
-          '\n' +
-          '    <title>Admin Reports | Arvic Seaside</title>\n' +
-          '\n' +
-          '    <!-- ======================================================\n' +
-    --
     not ok 1034 - All eight Customer pages load fresh CSS and direction-aware JS
       ---
-      duration_ms: 1.025832
+      duration_ms: 0.826349
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/customer-sticky-navbar.test.js:25:1'
       failureType: 'testCodeFailure'
@@ -192,7 +48,7 @@ Failed subtests (if any):
     --
     not ok 1035 - Downward scroll hides; very small upward scroll immediately reveals
       ---
-      duration_ms: 2.162794
+      duration_ms: 1.623439
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/customer-sticky-navbar.test.js:83:1'
       failureType: 'testCodeFailure'
@@ -214,7 +70,7 @@ Failed subtests (if any):
     # Subtest: Top of page and expanded hamburger always keep navbar visible
     not ok 1036 - Top of page and expanded hamburger always keep navbar visible
       ---
-      duration_ms: 1.917283
+      duration_ms: 1.685126
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/customer-sticky-navbar.test.js:100:1'
       failureType: 'testCodeFailure'
@@ -236,7 +92,7 @@ Failed subtests (if any):
     # Subtest: Safari pageshow, resizing, and menu actions reset hidden navigation
     not ok 1037 - Safari pageshow, resizing, and menu actions reset hidden navigation
       ---
-      duration_ms: 1.033984
+      duration_ms: 0.877138
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/customer-sticky-navbar.test.js:117:1'
       failureType: 'testCodeFailure'
@@ -260,7 +116,7 @@ Failed subtests (if any):
     --
     not ok 1084 - Five Front Desk pages use the scoped theme as their last stylesheet
       ---
-      duration_ms: 1.420992
+      duration_ms: 1.144311
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/frontdesk-muted-manager-theme.test.js:23:1'
       failureType: 'testCodeFailure'
@@ -284,7 +140,7 @@ Failed subtests (if any):
     --
     not ok 1085 - Role-aware manual reservation and payment pages use matching colors
       ---
-      duration_ms: 0.315293
+      duration_ms: 0.244301
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/frontdesk-muted-manager-theme.test.js:34:1'
       failureType: 'testCodeFailure'
@@ -308,7 +164,7 @@ Failed subtests (if any):
     --
     not ok 1086 - Front Desk theme is purely screen-only and does not change layouts or printing
       ---
-      duration_ms: 0.897783
+      duration_ms: 0.692071
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/frontdesk-muted-manager-theme.test.js:50:1'
       failureType: 'testCodeFailure'
@@ -332,7 +188,7 @@ Failed subtests (if any):
     --
     not ok 1098 - UI-78 keeps two reservation summary cards without payment counters
       ---
-      duration_ms: 6.833987
+      duration_ms: 2.748378
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/frontdesk-reservation-overview-ui78.test.js:15:1'
       failureType: 'testCodeFailure'
@@ -356,7 +212,7 @@ Failed subtests (if any):
     --
     not ok 1101 - UI-78 dedicated payment page retains all three counters
       ---
-      duration_ms: 1.172473
+      duration_ms: 1.096633
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/frontdesk-reservation-overview-ui78.test.js:52:1'
       failureType: 'testCodeFailure'
@@ -378,33 +234,9 @@ Failed subtests (if any):
           '    <link rel="stylesheet" href="../sharedCSS/logout-confirm.css" />\n' +
           '    <link rel="stylesheet" href="../sharedCSS/action-confirm.css?v=20261130-ui140b2" />\n' +
     --
-    not ok 1281 - Admin cards use explicit online/manual reservation labels without changing IDs
-      ---
-      duration_ms: 3.462572
-      type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/manager-admin-revenue-visibility.test.js:12:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The input did not match the regular expression /<div class="overview-label">Online Reservation Today<\/div>/. Input:
-        
-        '<!doctype html>\n' +
-          '<!-- Page structure for admin. Scripts update its interactive parts. Keep IDs aligned with the linked JavaScript. -->\n' +
-          '<html lang="en">\n' +
-          '  <head>\n' +
-          '    <meta charset="UTF-8" />\n' +
-          '    <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n' +
-          '    <title>Admin Dashboard | ArvicSeaside</title>\n' +
-          '\n' +
-          '    <link rel="stylesheet" href="../sharedCSS/global.css" />\n' +
-          '    <link rel="stylesheet" href="../css/style.css" />\n' +
-          '    <link rel="stylesheet" href="../adminCSS/admin.css" />\n' +
-          '    <!-- Resort favicon and accessible Admin mobile navigation. -->\n' +
-          '  <link rel="stylesheet" href="../adminCSS/admin-mobile-nav.css" />\n' +
-          '  <link rel="icon" type="image/png" href="../images/arvic-logo.png" />\n' +
-    --
     not ok 1381 - Manager reservation approval keeps a visible result after list refresh
       ---
-      duration_ms: 19.750751
+      duration_ms: 13.766917
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/manager-ui-polish.test.js:200:1'
       failureType: 'testCodeFailure'
@@ -423,7 +255,7 @@ Failed subtests (if any):
     # Subtest: Manager reservation conflict remains visible after list refresh
     not ok 1382 - Manager reservation conflict remains visible after list refresh
       ---
-      duration_ms: 5.171357
+      duration_ms: 3.673965
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/manager-ui-polish.test.js:210:1'
       failureType: 'testCodeFailure'
@@ -442,7 +274,7 @@ Failed subtests (if any):
     # Subtest: Manager and Housekeeping task screens disable actions during pending API requests
     not ok 1383 - Manager and Housekeeping task screens disable actions during pending API requests
       ---
-      duration_ms: 2.144984
+      duration_ms: 1.980406
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/manager-ui-polish.test.js:220:1'
       failureType: 'testCodeFailure'
@@ -466,7 +298,7 @@ Failed subtests (if any):
     --
     not ok 1394 - minimal stylesheet loads last, is page-scoped, and role navbar is intact
       ---
-      duration_ms: 3.482359
+      duration_ms: 4.802609
       type: 'test'
       location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/manual-payment-minimal-ui.test.js:18:1'
       failureType: 'testCodeFailure'
@@ -493,1199 +325,1199 @@ First 1200 lines of TAP output (full output in workflow artifact):
     # Subtest: UI-134B canonical static paths resolve case and spelling on Vercel
     ok 1 - UI-134B canonical static paths resolve case and spelling on Vercel
       ---
-      duration_ms: 3.643478
+      duration_ms: 2.944591
       type: 'test'
       ...
     # Subtest: UI-134B local frontend prefix, backend media and blob previews are preserved
     ok 2 - UI-134B local frontend prefix, backend media and blob previews are preserved
       ---
-      duration_ms: 1.227932
+      duration_ms: 0.999422
       type: 'test'
       ...
     # Subtest: UI-134B spinner clears on load, error, timeout and cached image
     ok 3 - UI-134B spinner clears on load, error, timeout and cached image
       ---
-      duration_ms: 3.197033
+      duration_ms: 2.396489
       type: 'test'
       ...
     # Subtest: UI-134B every manifest path exists with exact case
     ok 4 - UI-134B every manifest path exists with exact case
       ---
-      duration_ms: 3.465982
+      duration_ms: 4.218029
       type: 'test'
       ...
     # Subtest: UI-134B Admin and Customer catalog pages load shared helper and remove broken fallback
     ok 5 - UI-134B Admin and Customer catalog pages load shared helper and remove broken fallback
       ---
-      duration_ms: 3.16371
+      duration_ms: 0.711083
       type: 'test'
       ...
     # Subtest: accepts valid JPEG, PNG, WebP signatures
     ok 6 - accepts valid JPEG, PNG, WebP signatures
       ---
-      duration_ms: 1.170197
+      duration_ms: 0.823579
       type: 'test'
       ...
     # Subtest: rejects scripts, renamed files and arbitrary bytes
     ok 7 - rejects scripts, renamed files and arbitrary bytes
       ---
-      duration_ms: 0.205438
+      duration_ms: 0.159634
       type: 'test'
       ...
     # Subtest: prevents malformed media identifiers
     ok 8 - prevents malformed media identifiers
       ---
-      duration_ms: 0.248055
+      duration_ms: 0.181917
       type: 'test'
       ...
     # Subtest: enforces bounded photo size
     ok 9 - enforces bounded photo size
       ---
-      duration_ms: 0.116138
+      duration_ms: 0.080301
       type: 'test'
       ...
     # Subtest: UI-140B Admin staff and map actions use shared confirmation before write
     ok 10 - UI-140B Admin staff and map actions use shared confirmation before write
       ---
-      duration_ms: 2.075316
+      duration_ms: 2.326955
       type: 'test'
       ...
     # Subtest: UI-140B confirmation executes callback once, locks controls, and does not replay failures
     ok 11 - UI-140B confirmation executes callback once, locks controls, and does not replay failures
       ---
-      duration_ms: 1.961426
+      duration_ms: 1.666261
       type: 'test'
       ...
     # Subtest: UI-140B2 active reservation, accommodation, payment and guest actions load shared confirmation
     ok 12 - UI-140B2 active reservation, accommodation, payment and guest actions load shared confirmation
       ---
-      duration_ms: 8.962287
+      duration_ms: 7.704354
       type: 'test'
       ...
     # Subtest: UI-140B3 active financial and housekeeping actions use the shared confirmation
     ok 13 - UI-140B3 active financial and housekeeping actions use the shared confirmation
       ---
-      duration_ms: 9.052004
+      duration_ms: 6.312108
       type: 'test'
       ...
     # Subtest: Cancel seed confirmation never sends a database-writing request
     ok 14 - Cancel seed confirmation never sends a database-writing request
       ---
-      duration_ms: 2.889773
+      duration_ms: 2.136215
       type: 'test'
       ...
     # Subtest: Confirmed seed makes one request and refreshes inventory
     ok 15 - Confirmed seed makes one request and refreshes inventory
       ---
-      duration_ms: 2.183152
+      duration_ms: 1.671553
       type: 'test'
       ...
     # Subtest: Busy inventory blocks seeding before confirmation or request
     ok 16 - Busy inventory blocks seeding before confirmation or request
       ---
-      duration_ms: 1.207101
+      duration_ms: 0.833236
       type: 'test'
       ...
     # Subtest: allows approved future reservation to be cancelled by Admin
     ok 17 - allows approved future reservation to be cancelled by Admin
       ---
-      duration_ms: 1.999207
+      duration_ms: 1.954214
       type: 'test'
       ...
     # Subtest: rejects cancellation after scheduled check-in time
     ok 18 - rejects cancellation after scheduled check-in time
       ---
-      duration_ms: 0.541785
+      duration_ms: 0.459208
       type: 'test'
       ...
     # Subtest: rejects cancellation exactly at check-in start
     ok 19 - rejects cancellation exactly at check-in start
       ---
-      duration_ms: 1.711879
+      duration_ms: 1.328409
       type: 'test'
       ...
     # Subtest: rejects cancellation of a previously checked-in stay
     ok 20 - rejects cancellation of a previously checked-in stay
       ---
-      duration_ms: 0.277545
+      duration_ms: 0.203095
       type: 'test'
       ...
     # Subtest: rejects cancellation when any accommodation item has invalid schedule
     ok 21 - rejects cancellation when any accommodation item has invalid schedule
       ---
-      duration_ms: 0.411027
+      duration_ms: 0.305932
       type: 'test'
       ...
     # Subtest: rejects cancellation for completed or No-Show records
     ok 22 - rejects cancellation for completed or No-Show records
       ---
-      duration_ms: 0.320546
+      duration_ms: 0.244216
       type: 'test'
       ...
     # Subtest: Admin UI hides cancellation after first check-in and retains No-Show option
     ok 23 - Admin UI hides cancellation after first check-in and retains No-Show option
       ---
-      duration_ms: 0.687821
+      duration_ms: 0.440331
       type: 'test'
       ...
     # Subtest: Booking availability gives different explanations for booked vs ended
     ok 24 - Booking availability gives different explanations for booked vs ended
       ---
-      duration_ms: 0.929569
+      duration_ms: 0.767481
       type: 'test'
       ...
     # Subtest: UI-143B compact styling is scoped to five active Admin pages and screen only
-    not ok 25 - UI-143B compact styling is scoped to five active Admin pages and screen only
+    ok 25 - UI-143B compact styling is scoped to five active Admin pages and screen only
       ---
-      duration_ms: 4.78583
+      duration_ms: 1.774083
       type: 'test'
-      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/admin-compact-ui143b.test.js:8:1'
-      failureType: 'testCodeFailure'
-      error: |-
-        The input did not match the regular expression /<body class="[^"]*admin-compact-ui143b"/. Input:
-        
-        '<!doctype html>\n' +
-          '<html lang="en">\n' +
-          '  <head>\n' +
-          '    <meta charset="UTF-8" />\n' +
-          '\n' +
-          '    <!-- ======================================================\n' +
-          '       RESPONSIVE VIEWPORT\n' +
-          '       Makes map editor responsive on smaller screens.\n' +
-          '    ======================================================= -->\n' +
-          '    <meta name="viewport" content="width=device-width, initial-scale=1.0" />\n' +
-          '\n' +
-          '    <title>Admin Map Editor | Arvic Seaside</title>\n' +
-          '\n' +
-          '    <!-- ======================================================\n' +
-          '       PAGE CSS FILES\n' +
-          '       global.css = shared base styles\n' +
-          '       style.css = old navbar/button styles for now\n' +
-          '       admin-map-editor.css = map editor page only\n' +
-          '    ======================================================= -->\n' +
-          '    <link rel="stylesheet" href="../sharedCSS/global.css" />\n' +
-          '    <link rel="stylesheet" href="../css/style.css" />\n' +
-          '    <link rel="stylesheet" href="../adminCSS/admin-map-editor.css?v=20261130-ui144" />\n' +
-          '    <!-- Resort favicon and accessible Admin mobile navigation. -->\n' +
-          '  <link rel="stylesheet" href="../adminCSS/admin-mobile-nav.css" />\n' +
-          '  <link rel="icon" type="image/png" href="../images/arvic-logo.png" />\n' +
-          '    <!-- Consistent, centered confirmation for accidental logout clicks. -->\n' +
-          '    <link rel="stylesheet" href="../sharedCSS/logout-confirm.css" />\n' +
-          '    <link rel="stylesheet" href="../sharedCSS/action-confirm.css?v=20261130-ui140b1" />\n' +
-          '    <link rel="stylesheet" href="../adminCSS/admin-manager-tone.css?v=20261119-ui21" />\n' +
-          '  <link rel="stylesheet" href="../adminCSS/admin-compact-ui143b.css?v=20261130-ui143b" />\n' +
-          '  <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />\n' +
-          '  <link rel="stylesheet" href="../adminCSS/admin-map-workspace-ui148.css?v=20261130-ui148c" />\n' +
-          '</head>\n' +
-          '\n' +
-          '  <body class="has-fixed-navbar admin-manager-tone admin-compact-ui143b map-workspace-ui148">\n' +
-          '    <!-- ======================================================\n' +
-          '       ADMIN NAVBAR\n' +
-          '       This page is inside adminHTML.\n' +
-          '       Pages not yet moved still use ../ links.\n' +
-          '    ======================================================= -->\n' +
-          '    <header class="navbar">\n' +
-          '      <div class="logo">Arvic Seaside Admin</div>\n' +
-          '\n' +
-          '      <nav>\n' +
-          '        <a href="admin.html">Bookings</a>\n' +
-          '        <a href="admin-rooms.html">Accommodations</a>\n' +
-          '        <a href="admin-map-editor.html" class="active-nav">Map Editor</a>\n' +
-          '        <a href="admin-reports.html">Reports</a>\n' +
-          '        <!-- Administrator-only: staff directory, account status and secure password reset. -->\n' +
-          '        <a href="admin-staff.html">Staff Accounts</a>\n' +
-          '        <a href="admin-profile.html">Profile</a>\n' +
-          '        <a href="#" id="logoutBtn">Logout</a>\n' +
-          '      </nav>\n' +
-          '    </header>\n' +
-          '\n' +
-          '    <!-- ======================================================\n' +
-          '       MAIN MAP EDITOR\n' +
-          '       Allows admin to place and link map markers.\n' +
-          '    ======================================================= -->\n' +
-          '    <main class="map-editor-shell">\n' +
-          '      <section class="map-editor-hero">\n' +
-          '        <div class="map-workspace-heading">\n' +
-          '          <h1>Resort Map Editor</h1>\n' +
-          '          <p>Place, move and link accommodation markers.</p>\n' +
-          '          <p id="mapLayoutStatus" class="action-loading-status" aria-busy="true" role="status" aria-live="polite">Loading current map layout...</p>\n' +
-          '        </div>\n' +
-          '        <details class="map-settings-disclosure">\n' +
-          '          <summary>Manage Map</summary>\n' +
-          '          <section class="map-image-settings" aria-labelledby="mapImageSettingsTitle">\n' +
-          '            <h2 id="mapImageSettingsTitle">Resort Map Image</h2>\n' +
-          '            <label class="map-upload-picker" for="mapImageFile">\n' +
-          '              <span class="map-upload-icon" aria-hidden="true">\n' +
-          '                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></svg>\n' +
-          '              </span>\n' +
-          '              <span class="map-upload-copy">\n' +
-          '                <strong>Choose map image</strong>\n' +
-          '                <small id="mapFileRequirements">JPG, PNG or WebP · Maximum 3 MB</small>\n' +
-          '              </span>\n' +
-          '              <input type="file" id="mapImageFile" accept="image/jpeg,image/png,image/webp" aria-describedby="mapFileRequirements mapPreviewDetails" disabled />\n' +
-          '            </label>\n' +
-          '            <img id="mapImagePreview" alt="New map preview before publishing" hidden />\n' +
-          '            <p id="mapPreviewDetails" class="action-loading-status" aria-live="polite"></p>\n' +
-          '            <div class="editor-toolbar map-image-actions">\n' +
-          '              <button type="button" class="editor-btn primary" id="publishMapImageBtn" disabled>Publish Map</button>\n' +
-          '              <button type="button" class="editor-btn light" id="discardMapImageBtn" disabled>Discard Preview</button>\n' +
-          '              <button type="button" class="editor-btn light" id="restoreMapImageBtn" disabled>Restore Previous</button>\n' +
-          '            </div>\n' +
-          '            <p class="field-help">Existing markers keep their percentage positions and accommodation links. Review and reposition them after replacing the image if the layout has changed. Restore changes the image only, not marker edits.</p>\n' +
-          '          </section>\n' +
-          '        </details>\n' +
-          '      </section>\n' +
-          '\n' +
-          '      <section class="editor-layout">\n' +
-          '        <div class="editor-card">\n' +
-          '          <p id="markerEditorLoading" class="action-loading-status" role="status" aria-live="polite" hidden>Loading markers...</p>\n' +
-          '          <div class="editor-toolbar">\n' +
-          '            <button type="button" class="editor-btn primary" id="addMarkerBtn">\n' +
-          '              + Add Marker\n' +
-          '            </button>\n' +
-          '\n' +
-          '            <button type="button" class="editor-btn primary" id="saveLayoutBtn">\n' +
-          '              Save Layout\n' +
-          '            </button>\n' +
-          '\n' +
-          '            <button type="button" class="editor-btn light" id="loadDefaultBtn">\n' +
-          '              Load Default Markers\n' +
-          '            </button>\n' +
-          '\n' +
-          '            <button type="button" class="editor-btn danger" id="clearMarkersBtn">\n' +
-          '              Clear Markers\n' +
-          '            </button>\n' +
-          '          </div>\n' +
-          '\n' +
-          '          <!-- Scrollable viewport keeps the map large on phones without\n' +
-          '               changing marker coordinates or modifying the stored map. -->\n' +
-          '          <div\n' +
-          '            class="map-editor-viewport"\n' +
-          '            role="region"\n' +
-          '            aria-label="Scrollable resort map"\n' +
-          '            aria-describedby="mapMobileHint"\n' +
-          '            tabindex="0"\n' +
-          '          >\n' +
-          '            <div class="map-editor-wrap" id="mapEditorWrap">\n' +
-          '            <img\n' +
-          '              id="resortMapImage"\n' +
-          '              src="../images/resort-map-layout.jpg"\n' +
-          '              alt="Arvic Seaside Map Layout"\n' +
-          '              \n' +
-          '            />\n' +
-          '\n' +
-          '              <div id="mapMarkersLayer"></div>\n' +
-          '            </div>\n' +
-          '          </div>\n' +
-          '          <p id="mapMobileHint" class="map-mobile-hint">\n' +
-          '            Swipe sideways to explore the map. Select a marker, choose Move Marker,\n' +
-          '            then tap its new location. Choose Save Layout to save changes.\n' +
-          '          </p>\n' +
-          '\n' +
-          '          <div class="editor-note">\n' +
-          '            Select <strong>Add Marker</strong> and click the map. Drag existing markers to move them.\n' +
-          '            Link the correct accommodation and choose <strong>Save Layout</strong>.\n' +
-          '          </div>\n' +
-          '        </div>\n' +
-          '\n' +
-          '        <!-- ======================================================\n' +
-          '           RIGHT SIDE: MARKER DETAILS PANEL\n' +
-          '        ======================================================= -->\n' +
-          '        <aside class="editor-panel">\n' +
-          '          <section class="marker-details-section" aria-labelledby="markerDetailsTitle">\n' +
-          '          <h2 id="markerDetailsTitle">Marker Details</h2>\n' +
-          '          <div class="marker-detail-grid">\n' +
-          '          <div class="form-group marker-detail-wide">\n' +
-          '            <label for="linkedAccommodation">Linked Accommodation</label>\n' +
-          '\n' +
-          '            <select id="linkedAccommodation">\n' +
-          '              <option value="">No linked accommodation</option>\n' +
-          '            </select>\n' +
-          '\n' +
-          '            <small class="field-help">Choose the exact accommodation.</small>\n' +
-          '          </div>\n' +
-          '\n' +
-          '          <div class="form-group">\n' +
-          '            <label for="markerName">Marker Name</label>\n' +
-          '            <input\n' +
-          '              type="text"\n' +
-          '              id="markerName"\n' +
-          '              placeholder="Example: Small Shade 1"\n' +
-          '            />\n' +
-          '          </div>\n' +
-          '\n' +
-          '          <div class="form-group">\n' +
-          '            <label for="markerType">Marker Type</label>\n' +
-          '\n' +
-          '            <select id="markerType">\n' +
-          '              <option value="room">Room</option>\n' +
-          '              <option value="shade">Shade / Cottage</option>\n' +
-          '              <option value="pavilion">Function Area / Pavilion</option>\n' +
-          '              <option value="kubo">Kubo / Nipa Hut</option>\n' +
-          '              <option value="service">Service Area</option>\n' +
-          '            </select>\n' +
-          '          </div>\n' +
-          '\n' +
-          '          <div class="form-group marker-detail-wide marker-position-tools">\n' +
-          '            <div class="marker-color-field">\n' +
-          '              <label for="markerColor">Marker Color</label>\n' +
-          '              <input type="color" id="markerColor" value="#14b8a6" />\n' +
-          '            </div>\n' +
-          '            <div class="marker-move-field">\n' +
-          '              <button type="button" class="editor-btn light" id="moveMarkerBtn" aria-pressed="false" aria-describedby="markerMoveHint" disabled>Move Marker</button>\n' +
-          '              <small id="markerMoveHint" class="field-help" role="status" aria-live="polite">Drag a marker, or choose Move Marker and tap the map. Arrow keys work on this button.</small>\n' +
-          '            </div>\n' +
-          '          </div>\n' +
-          '\n' +
-          '          <div class="form-group marker-detail-wide">\n' +
-          '            <label for="markerInfo">Short Info</label>\n' +
-          '            <textarea id="markerInfo" rows="2" placeholder="Example: Cottage accommodation for 8-10 pax."></textarea>\n' +
-          '          </div>\n' +
-          '          </div>\n' +
-          '          <div class="editor-toolbar">\n' +
-          '            <button type="button" class="editor-btn primary" id="updateMarkerBtn">\n' +
-          '              Update Marker\n' +
-          '            </button>\n' +
-          '\n' +
-          '            <button type="button" class="editor-btn danger" id="deleteMarkerBtn">\n' +
-          '              Delete Marker\n' +
-          '            </button>\n' +
-          '          </div>\n' +
-          '\n' +
-          '          </section>\n' +
-          '          <section class="marker-list-section" aria-labelledby="markerListTitle">\n' +
-          '            <div '... 1492 more characters
-        
-      code: 'ERR_ASSERTION'
-      name: 'AssertionError'
-      expected:
-      actual: |-
-        <!doctype html>
-        <html lang="en">
-          <head>
-            <meta charset="UTF-8" />
-        
-            <!-- ======================================================
-               RESPONSIVE VIEWPORT
-               Makes map editor responsive on smaller screens.
-            ======================================================= -->
-            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        
-            <title>Admin Map Editor | Arvic Seaside</title>
-        
-            <!-- ======================================================
-               PAGE CSS FILES
-               global.css = shared base styles
-               style.css = old navbar/button styles for now
-               admin-map-editor.css = map editor page only
-            ======================================================= -->
-            <link rel="stylesheet" href="../sharedCSS/global.css" />
-            <link rel="stylesheet" href="../css/style.css" />
-            <link rel="stylesheet" href="../adminCSS/admin-map-editor.css?v=20261130-ui144" />
-            <!-- Resort favicon and accessible Admin mobile navigation. -->
-          <link rel="stylesheet" href="../adminCSS/admin-mobile-nav.css" />
-          <link rel="icon" type="image/png" href="../images/arvic-logo.png" />
-            <!-- Consistent, centered confirmation for accidental logout clicks. -->
-            <link rel="stylesheet" href="../sharedCSS/logout-confirm.css" />
-            <link rel="stylesheet" href="../sharedCSS/action-confirm.css?v=20261130-ui140b1" />
-            <link rel="stylesheet" href="../adminCSS/admin-manager-tone.css?v=20261119-ui21" />
-          <link rel="stylesheet" href="../adminCSS/admin-compact-ui143b.css?v=20261130-ui143b" />
-          <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
-          <link rel="stylesheet" href="../adminCSS/admin-map-workspace-ui148.css?v=20261130-ui148c" />
-        </head>
-        
-          <body class="has-fixed-navbar admin-manager-tone admin-compact-ui143b map-workspace-ui148">
-            <!-- ======================================================
-               ADMIN NAVBAR
-               This page is inside adminHTML.
-               Pages not yet moved still use ../ links.
-            ======================================================= -->
-            <header class="navbar">
-              <div class="logo">Arvic Seaside Admin</div>
-        
-              <nav>
-                <a href="admin.html">Bookings</a>
-                <a href="admin-rooms.html">Accommodations</a>
-                <a href="admin-map-editor.html" class="active-nav">Map Editor</a>
-                <a href="admin-reports.html">Reports</a>
-                <!-- Administrator-only: staff directory, account status and secure password reset. -->
-                <a href="admin-staff.html">Staff Accounts</a>
-                <a href="admin-profile.html">Profile</a>
-                <a href="#" id="logoutBtn">Logout</a>
-              </nav>
-            </header>
-        
-            <!-- ======================================================
-               MAIN MAP EDITOR
-               Allows admin to place and link map markers.
-            ======================================================= -->
-            <main class="map-editor-shell">
-              <section class="map-editor-hero">
-                <div class="map-workspace-heading">
-                  <h1>Resort Map Editor</h1>
-                  <p>Place, move and link accommodation markers.</p>
-                  <p id="mapLayoutStatus" class="action-loading-status" aria-busy="true" role="status" aria-live="polite">Loading current map layout...</p>
-                </div>
-                <details class="map-settings-disclosure">
-                  <summary>Manage Map</summary>
-                  <section class="map-image-settings" aria-labelledby="mapImageSettingsTitle">
-                    <h2 id="mapImageSettingsTitle">Resort Map Image</h2>
-                    <label class="map-upload-picker" for="mapImageFile">
-                      <span class="map-upload-icon" aria-hidden="true">
-                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5"/></svg>
-                      </span>
-                      <span class="map-upload-copy">
-                        <strong>Choose map image</strong>
-                        <small id="mapFileRequirements">JPG, PNG or WebP · Maximum 3 MB</small>
-                      </span>
-                      <input type="file" id="mapImageFile" accept="image/jpeg,image/png,image/webp" aria-describedby="mapFileRequirements mapPreviewDetails" disabled />
-                    </label>
-                    <img id="mapImagePreview" alt="New map preview before publishing" hidden />
-                    <p id="mapPreviewDetails" class="action-loading-status" aria-live="polite"></p>
-                    <div class="editor-toolbar map-image-actions">
-                      <button type="button" class="editor-btn primary" id="publishMapImageBtn" disabled>Publish Map</button>
-                      <button type="button" class="editor-btn light" id="discardMapImageBtn" disabled>Discard Preview</button>
-                      <button type="button" class="editor-btn light" id="restoreMapImageBtn" disabled>Restore Previous</button>
-                    </div>
-                    <p class="field-help">Existing markers keep their percentage positions and accommodation links. Review and reposition them after replacing the image if the layout has changed. Restore changes the image only, not marker edits.</p>
-                  </section>
-                </details>
-              </section>
-        
-              <section class="editor-layout">
-                <div class="editor-card">
-                  <p id="markerEditorLoading" class="action-loading-status" role="status" aria-live="polite" hidden>Loading markers...</p>
-                  <div class="editor-toolbar">
-                    <button type="button" class="editor-btn primary" id="addMarkerBtn">
-                      + Add Marker
-                    </button>
-        
-                    <button type="button" class="editor-btn primary" id="saveLayoutBtn">
-                      Save Layout
-                    </button>
-        
-                    <button type="button" class="editor-btn light" id="loadDefaultBtn">
-                      Load Default Markers
-                    </button>
-        
-                    <button type="button" class="editor-btn danger" id="clearMarkersBtn">
-                      Clear Markers
-                    </button>
-                  </div>
-        
-                  <!-- Scrollable viewport keeps the map large on phones without
-                       changing marker coordinates or modifying the stored map. -->
-                  <div
-                    class="map-editor-viewport"
-                    role="region"
-                    aria-label="Scrollable resort map"
-                    aria-describedby="mapMobileHint"
-                    tabindex="0"
-                  >
-                    <div class="map-editor-wrap" id="mapEditorWrap">
-                    <img
-                      id="resortMapImage"
-                      src="../images/resort-map-layout.jpg"
-                      alt="Arvic Seaside Map Layout"
-                      
-                    />
-        
-                      <div id="mapMarkersLayer"></div>
-                    </div>
-                  </div>
-                  <p id="mapMobileHint" class="map-mobile-hint">
-                    Swipe sideways to explore the map. Select a marker, choose Move Marker,
-                    then tap its new location. Choose Save Layout to save changes.
-                  </p>
-        
-                  <div class="editor-note">
-                    Select <strong>Add Marker</strong> and click the map. Drag existing markers to move them.
-                    Link the correct accommodation and choose <strong>Save Layout</strong>.
-                  </div>
-                </div>
-        
-                <!-- ======================================================
-                   RIGHT SIDE: MARKER DETAILS PANEL
-                ======================================================= -->
-                <aside class="editor-panel">
-                  <section class="marker-details-section" aria-labelledby="markerDetailsTitle">
-                  <h2 id="markerDetailsTitle">Marker Details</h2>
-                  <div class="marker-detail-grid">
-                  <div class="form-group marker-detail-wide">
-                    <label for="linkedAccommodation">Linked Accommodation</label>
-        
-                    <select id="linkedAccommodation">
-                      <option value="">No linked accommodation</option>
-                    </select>
-        
-                    <small class="field-help">Choose the exact accommodation.</small>
-                  </div>
-        
-                  <div class="form-group">
-                    <label for="markerName">Marker Name</label>
-                    <input
-                      type="text"
-                      id="markerName"
-                      placeholder="Example: Small Shade 1"
-                    />
-                  </div>
-        
-                  <div class="form-group">
-                    <label for="markerType">Marker Type</label>
-        
-                    <select id="markerType">
-                      <option value="room">Room</option>
-                      <option value="shade">Shade / Cottage</option>
-                      <option value="pavilion">Function Area / Pavilion</option>
-                      <option value="kubo">Kubo / Nipa Hut</option>
-                      <option value="service">Service Area</option>
-                    </select>
-                  </div>
-        
-                  <div class="form-group marker-detail-wide marker-position-tools">
-                    <div class="marker-color-field">
-                      <label for="markerColor">Marker Color</label>
-                      <input type="color" id="markerColor" value="#14b8a6" />
-                    </div>
-                    <div class="marker-move-field">
-                      <button type="button" class="editor-btn light" id="moveMarkerBtn" aria-pressed="false" aria-describedby="markerMoveHint" disabled>Move Marker</button>
-                      <small id="markerMoveHint" class="field-help" role="status" aria-live="polite">Drag a marker, or choose Move Marker and tap the map. Arrow keys work on this button.</small>
-                    </div>
-                  </div>
-        
-                  <div class="form-group marker-detail-wide">
-                    <label for="markerInfo">Short Info</label>
-                    <textarea id="markerInfo" rows="2" placeholder="Example: Cottage accommodation for 8-10 pax."></textarea>
-                  </div>
-                  </div>
-                  <div class="editor-toolbar">
-                    <button type="button" class="editor-btn primary" id="updateMarkerBtn">
-                      Update Marker
-                    </button>
-        
-                    <button type="button" class="editor-btn danger" id="deleteMarkerBtn">
-                      Delete Marker
-                    </button>
-                  </div>
-        
-                  </section>
-                  <section class="marker-list-section" aria-labelledby="markerListTitle">
-                    <div class="marker-list-heading">
-                      <h2 id="markerListTitle">Markers</h2>
-                      <span id="mapMarkerSearchStatus" role="status" aria-live="polite"></span>
-                    </div>
-                    <label class="map-search-label" for="mapMarkerSearch">Search markers</label>
-                    <input id="mapMarkerSearch" type="search" placeholder="Search name or accommodation..." autocomplete="off" />
-                    <div class="marker-list" id="markerList"></div>
-                  </section>
-                </aside>
-              </section>
-            </main>
-        
-            <!-- ======================================================
-               PAGE SCRIPTS
-            ======================================================= -->
-            <script src="../sharedJS/toast.js"></script>
-            <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
-            <script src="../js/active-nav.js"></script>
-            <script src="../sharedJS/action-confirm.js?v=20261130-ui140b1"></script>
-            <script src="../sharedJS/resort-map-layout-ui144.js?v=20261130-ui144"></script>
-            <script src="../sharedJS/admin-action-loading-ui134e.js?v=20261130-ui134e"></script>
-            <script src="../adminJS/admin-map-editor.js?v=20261130-ui148c"></script>
-            <script src="../adminJS/admin-map-layout-ui144.js?v=20261130-ui148b"></script>
-            <script src="../adminJS/admin-map-workspace-ui148.js?v=20261130-ui148"></script>
-            <script src="../adminJS/admin-mobile-nav.js"></script>
-            <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
-          </body>
-        </html>
-      operator: 'match'
-      stack: |-
-        TestContext.<anonymous> (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/admin-compact-ui143b.test.js:11:10)
-        Test.runInAsyncScope (node:async_hooks:214:14)
-        Test.run (node:internal/test_runner/test:1047:25)
-        Test.start (node:internal/test_runner/test:944:17)
-        startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
       ...
     # Subtest: UI-143B retains form controls and existing access boundaries
     ok 26 - UI-143B retains form controls and existing access boundaries
       ---
-      duration_ms: 3.112912
+      duration_ms: 2.090366
       type: 'test'
       ...
     # Subtest: UI-145 report categorical charts use real existing counts and collection estimates, trends stay bar/line
     ok 27 - UI-145 report categorical charts use real existing counts and collection estimates, trends stay bar/line
       ---
-      duration_ms: 3.690862
+      duration_ms: 3.809759
       type: 'test'
       ...
     # Subtest: UI-145 shared donut totals, percentages, exact peso values and reduced motion
     ok 28 - UI-145 shared donut totals, percentages, exact peso values and reduced motion
       ---
-      duration_ms: 188.90627
+      duration_ms: 36.4042
       type: 'test'
       ...
     # Subtest: UI-145 accessible legends, retained print data, fixed chart scope and valid scripts
     ok 29 - UI-145 accessible legends, retained print data, fixed chart scope and valid scripts
       ---
-      duration_ms: 2.430538
+      duration_ms: 4.471003
       type: 'test'
       ...
     # Subtest: POST /api/rooms/categories: no token denied before DB access
     ok 30 - POST /api/rooms/categories: no token denied before DB access
       ---
-      duration_ms: 129.039135
+      duration_ms: 67.906825
       type: 'test'
       ...
     # Subtest: POST /api/rooms/categories: fake Admin token denied
     ok 31 - POST /api/rooms/categories: fake Admin token denied
       ---
-      duration_ms: 11.509954
+      duration_ms: 10.77126
       type: 'test'
       ...
     # Subtest: POST /api/rooms/categories: Front Desk token denied
     ok 32 - POST /api/rooms/categories: Front Desk token denied
       ---
-      duration_ms: 20.672082
+      duration_ms: 13.461109
       type: 'test'
       ...
     # Subtest: POST /api/rooms/categories: Customer token denied
     ok 33 - POST /api/rooms/categories: Customer token denied
       ---
-      duration_ms: 20.446236
+      duration_ms: 9.468902
       type: 'test'
       ...
     # Subtest: POST /api/rooms/categories: valid Admin can reach handler
     ok 34 - POST /api/rooms/categories: valid Admin can reach handler
       ---
-      duration_ms: 13.914163
+      duration_ms: 24.0582
       type: 'test'
       ...
     # Subtest: POST /api/rooms/seed-defaults: no token denied before DB access
     ok 35 - POST /api/rooms/seed-defaults: no token denied before DB access
       ---
-      duration_ms: 8.716036
+      duration_ms: 5.658842
       type: 'test'
       ...
     # Subtest: POST /api/rooms/seed-defaults: fake Admin token denied
     ok 36 - POST /api/rooms/seed-defaults: fake Admin token denied
       ---
-      duration_ms: 5.664259
+      duration_ms: 5.125484
       type: 'test'
       ...
     # Subtest: POST /api/rooms/seed-defaults: Front Desk token denied
     ok 37 - POST /api/rooms/seed-defaults: Front Desk token denied
       ---
-      duration_ms: 12.919498
+      duration_ms: 9.876123
       type: 'test'
       ...
     # Subtest: POST /api/rooms/seed-defaults: Customer token denied
     ok 38 - POST /api/rooms/seed-defaults: Customer token denied
       ---
-      duration_ms: 17.075876
+      duration_ms: 12.397802
       type: 'test'
       ...
     # Subtest: POST /api/rooms/seed-defaults: valid Admin can reach handler
     ok 39 - POST /api/rooms/seed-defaults: valid Admin can reach handler
       ---
-      duration_ms: 9.704473
+      duration_ms: 4.784623
       type: 'test'
       ...
     # Subtest: POST /api/rooms: no token denied before DB access
     ok 40 - POST /api/rooms: no token denied before DB access
       ---
-      duration_ms: 7.137765
+      duration_ms: 4.41117
       type: 'test'
       ...
     # Subtest: POST /api/rooms: fake Admin token denied
     ok 41 - POST /api/rooms: fake Admin token denied
       ---
-      duration_ms: 7.092092
+      duration_ms: 8.1408
       type: 'test'
       ...
     # Subtest: POST /api/rooms: Front Desk token denied
     ok 42 - POST /api/rooms: Front Desk token denied
       ---
-      duration_ms: 10.98489
+      duration_ms: 11.966131
       type: 'test'
       ...
     # Subtest: POST /api/rooms: Customer token denied
     ok 43 - POST /api/rooms: Customer token denied
       ---
-      duration_ms: 8.035946
+      duration_ms: 4.217703
       type: 'test'
       ...
     # Subtest: POST /api/rooms: valid Admin can reach handler
     ok 44 - POST /api/rooms: valid Admin can reach handler
       ---
-      duration_ms: 7.590787
+      duration_ms: 2.371385
       type: 'test'
       ...
     # Subtest: PUT /api/rooms/7: no token denied before DB access
     ok 45 - PUT /api/rooms/7: no token denied before DB access
       ---
-      duration_ms: 8.455479
+      duration_ms: 5.549822
       type: 'test'
       ...
     # Subtest: PUT /api/rooms/7: fake Admin token denied
     ok 46 - PUT /api/rooms/7: fake Admin token denied
       ---
-      duration_ms: 4.234239
+      duration_ms: 7.554814
       type: 'test'
       ...
     # Subtest: PUT /api/rooms/7: Front Desk token denied
     ok 47 - PUT /api/rooms/7: Front Desk token denied
       ---
-      duration_ms: 11.379902
+      duration_ms: 5.581681
       type: 'test'
       ...
     # Subtest: PUT /api/rooms/7: Customer token denied
     ok 48 - PUT /api/rooms/7: Customer token denied
       ---
-      duration_ms: 4.053343
+      duration_ms: 2.65029
       type: 'test'
       ...
     # Subtest: PUT /api/rooms/7: valid Admin can reach handler
     ok 49 - PUT /api/rooms/7: valid Admin can reach handler
       ---
-      duration_ms: 4.045879
+      duration_ms: 2.411915
       type: 'test'
       ...
     # Subtest: DELETE /api/rooms/7: no token denied before DB access
     ok 50 - DELETE /api/rooms/7: no token denied before DB access
       ---
-      duration_ms: 10.644707
+      duration_ms: 7.688806
       type: 'test'
       ...
     # Subtest: DELETE /api/rooms/7: fake Admin token denied
     ok 51 - DELETE /api/rooms/7: fake Admin token denied
       ---
-      duration_ms: 4.240201
+      duration_ms: 5.430443
       type: 'test'
       ...
     # Subtest: DELETE /api/rooms/7: Front Desk token denied
     ok 52 - DELETE /api/rooms/7: Front Desk token denied
       ---
-      duration_ms: 4.595892
+      duration_ms: 4.203213
       type: 'test'
       ...
     # Subtest: DELETE /api/rooms/7: Customer token denied
     ok 53 - DELETE /api/rooms/7: Customer token denied
       ---
-      duration_ms: 5.800334
+      duration_ms: 3.075929
       type: 'test'
       ...
     # Subtest: DELETE /api/rooms/7: valid Admin can reach handler
     ok 54 - DELETE /api/rooms/7: valid Admin can reach handler
       ---
-      duration_ms: 6.863504
+      duration_ms: 5.340243
       type: 'test'
       ...
     # Subtest: POST /api/map-markers: no token denied before DB access
     ok 55 - POST /api/map-markers: no token denied before DB access
       ---
-      duration_ms: 6.050836
+      duration_ms: 3.494885
       type: 'test'
       ...
     # Subtest: POST /api/map-markers: fake Admin token denied
     ok 56 - POST /api/map-markers: fake Admin token denied
       ---
-      duration_ms: 4.939635
+      duration_ms: 4.419658
       type: 'test'
       ...
     # Subtest: POST /api/map-markers: Front Desk token denied
     ok 57 - POST /api/map-markers: Front Desk token denied
       ---
-      duration_ms: 3.839351
+      duration_ms: 2.386138
       type: 'test'
       ...
     # Subtest: POST /api/map-markers: Customer token denied
     ok 58 - POST /api/map-markers: Customer token denied
       ---
-      duration_ms: 6.480812
+      duration_ms: 3.862473
       type: 'test'
       ...
     # Subtest: POST /api/map-markers: valid Admin can reach handler
     ok 59 - POST /api/map-markers: valid Admin can reach handler
       ---
-      duration_ms: 4.025295
+      duration_ms: 4.082123
       type: 'test'
       ...
     # Subtest: PUT /api/map-markers/7: no token denied before DB access
     ok 60 - PUT /api/map-markers/7: no token denied before DB access
       ---
-      duration_ms: 3.260731
+      duration_ms: 2.197052
       type: 'test'
       ...
     # Subtest: PUT /api/map-markers/7: fake Admin token denied
     ok 61 - PUT /api/map-markers/7: fake Admin token denied
       ---
-      duration_ms: 3.831956
+      duration_ms: 2.446434
       type: 'test'
       ...
     # Subtest: PUT /api/map-markers/7: Front Desk token denied
     ok 62 - PUT /api/map-markers/7: Front Desk token denied
       ---
-      duration_ms: 3.151769
+      duration_ms: 1.970678
       type: 'test'
       ...
     # Subtest: PUT /api/map-markers/7: Customer token denied
     ok 63 - PUT /api/map-markers/7: Customer token denied
       ---
-      duration_ms: 3.100953
+      duration_ms: 1.977545
       type: 'test'
       ...
     # Subtest: PUT /api/map-markers/7: valid Admin can reach handler
     ok 64 - PUT /api/map-markers/7: valid Admin can reach handler
       ---
-      duration_ms: 3.512407
+      duration_ms: 1.888855
       type: 'test'
       ...
     # Subtest: DELETE /api/map-markers/7: no token denied before DB access
     ok 65 - DELETE /api/map-markers/7: no token denied before DB access
       ---
-      duration_ms: 3.762484
+      duration_ms: 1.939643
       type: 'test'
       ...
     # Subtest: DELETE /api/map-markers/7: fake Admin token denied
     ok 66 - DELETE /api/map-markers/7: fake Admin token denied
       ---
-      duration_ms: 4.707547
+      duration_ms: 2.702646
       type: 'test'
       ...
     # Subtest: DELETE /api/map-markers/7: Front Desk token denied
     ok 67 - DELETE /api/map-markers/7: Front Desk token denied
       ---
-      duration_ms: 6.707992
+      duration_ms: 3.48642
       type: 'test'
       ...
     # Subtest: DELETE /api/map-markers/7: Customer token denied
     ok 68 - DELETE /api/map-markers/7: Customer token denied
       ---
-      duration_ms: 5.386001
+      duration_ms: 3.967684
       type: 'test'
       ...
     # Subtest: DELETE /api/map-markers/7: valid Admin can reach handler
     ok 69 - DELETE /api/map-markers/7: valid Admin can reach handler
       ---
-      duration_ms: 5.285232
+      duration_ms: 3.695547
       type: 'test'
       ...
     # Subtest: Public browsing stays read-only: GET /api/rooms/categories
     ok 70 - Public browsing stays read-only: GET /api/rooms/categories
       ---
-      duration_ms: 4.974324
+      duration_ms: 3.263854
       type: 'test'
       ...
     # Subtest: Public browsing stays read-only: GET /api/rooms
     ok 71 - Public browsing stays read-only: GET /api/rooms
       ---
-      duration_ms: 3.785836
+      duration_ms: 2.336178
       type: 'test'
       ...
     # Subtest: Public browsing stays read-only: GET /api/rooms/available
     ok 72 - Public browsing stays read-only: GET /api/rooms/available
       ---
-      duration_ms: 3.266991
+      duration_ms: 2.120398
       type: 'test'
       ...
     # Subtest: Public browsing stays read-only: GET /api/rooms/7
     ok 73 - Public browsing stays read-only: GET /api/rooms/7
       ---
-      duration_ms: 2.57729
+      duration_ms: 2.027625
       type: 'test'
       ...
     # Subtest: Public browsing stays read-only: GET /api/map-markers
     ok 74 - Public browsing stays read-only: GET /api/map-markers
       ---
-      duration_ms: 2.210642
+      duration_ms: 2.284232
       type: 'test'
       ...
     # Subtest: Admin token cannot bypass current Front Desk database role
     ok 75 - Admin token cannot bypass current Front Desk database role
       ---
-      duration_ms: 3.751338
+      duration_ms: 2.928855
       type: 'test'
       ...
     # Subtest: Disabled Admin token cannot modify Map Editor data
     ok 76 - Disabled Admin token cannot modify Map Editor data
       ---
-      duration_ms: 3.820885
+      duration_ms: 3.338867
       type: 'test'
       ...
     # Subtest: Unverified Admin token cannot change accommodation prices
     ok 77 - Unverified Admin token cannot change accommodation prices
       ---
-      duration_ms: 5.253198
+      duration_ms: 2.153066
       type: 'test'
       ...
     # Subtest: Admin Accommodation UI sends bearer token on mutations
     ok 78 - Admin Accommodation UI sends bearer token on mutations
       ---
-      duration_ms: 1.688875
+      duration_ms: 1.406111
       type: 'test'
       ...
     # Subtest: Admin Map Editor UI sends bearer token on mutations
     ok 79 - Admin Map Editor UI sends bearer token on mutations
       ---
-      duration_ms: 1.20668
+      duration_ms: 1.077871
       type: 'test'
       ...
     # Subtest: UI-134E scoped lock preserves prior disabled states, blocks duplicates and releases after nested refresh
     ok 80 - UI-134E scoped lock preserves prior disabled states, blocks duplicates and releases after nested refresh
       ---
-      duration_ms: 2.320522
+      duration_ms: 2.211174
       type: 'test'
       ...
     # Subtest: UI-134E actual Admin password handler locks entire form, recovers on error and collapses after success
     ok 81 - UI-134E actual Admin password handler locks entire form, recovers on error and collapses after success
       ---
-      duration_ms: 1.872361
+      duration_ms: 1.695975
       type: 'test'
       ...
     # Subtest: UI-134E report controls guard changing filter/print while requests run and retain paid-charge inputs
     ok 82 - UI-134E report controls guard changing filter/print while requests run and retain paid-charge inputs
       ---
-      duration_ms: 1.334656
+      duration_ms: 1.389395
       type: 'test'
       ...
     # Subtest: UI-134E map save and image publishing share mutual exclusion, retain marker percentages and reload partial writes
     ok 83 - UI-134E map save and image publishing share mutual exclusion, retain marker percentages and reload partial writes
       ---
-      duration_ms: 0.421469
+      duration_ms: 0.402905
       type: 'test'
       ...
     # Subtest: UI-134E all seven active Admin pages use scoped loading helper and valid scripts
     ok 84 - UI-134E all seven active Admin pages use scoped loading helper and valid scripts
       ---
-      duration_ms: 6.273463
+      duration_ms: 7.438343
       type: 'test'
       ...
     # Subtest: map and marker layer use the same scrollable mobile viewport
     ok 85 - map and marker layer use the same scrollable mobile viewport
       ---
-      duration_ms: 0.887933
+      duration_ms: 0.726727
       type: 'test'
       ...
     # Subtest: mobile screen scrolls enlarged map horizontally instead of shrinking markers
     ok 86 - mobile screen scrolls enlarged map horizontally instead of shrinking markers
       ---
-      duration_ms: 0.396659
+      duration_ms: 0.23332
       type: 'test'
       ...
     # Subtest: existing percentage calculation remains correct when canvas scrolls
     ok 87 - existing percentage calculation remains correct when canvas scrolls
       ---
-      duration_ms: 1.223219
+      duration_ms: 0.944932
       type: 'test'
       ...
     # Subtest: UI-148 Manage Map is collapsed by default, retains controls and visible status
     ok 88 - UI-148 Manage Map is collapsed by default, retains controls and visible status
       ---
-      duration_ms: 1.023936
+      duration_ms: 1.233027
       type: 'test'
       ...
     # Subtest: UI-148 desktop fits available height, map and marker layer share canvas, mobile panning remains
     ok 89 - UI-148 desktop fits available height, map and marker layer share canvas, mobile panning remains
       ---
-      duration_ms: 0.414206
+      duration_ms: 0.504147
       type: 'test'
       ...
     # Subtest: UI-148 presentation tracks new image aspect ratios and filters only list entries after rerenders
     ok 90 - UI-148 presentation tracks new image aspect ratios and filters only list entries after rerenders
       ---
-      duration_ms: 1.569621
+      duration_ms: 1.589
       type: 'test'
       ...
     # Subtest: UI-148B styled file chooser keeps native accessible input, requirements, and validated filename
     ok 91 - UI-148B styled file chooser keeps native accessible input, requirements, and validated filename
       ---
-      duration_ms: 1.239991
+      duration_ms: 1.448302
       type: 'test'
       ...
     # Subtest: UI-148B landscape map uses wider desktop layout and intrinsic height rather than empty stretched card
     ok 92 - UI-148B landscape map uses wider desktop layout and intrinsic height rather than empty stretched card
       ---
-      duration_ms: 0.220559
+      duration_ms: 0.228255
       type: 'test'
       ...
     # Subtest: UI-148C coordinate inputs and list labels are removed; movement remains available
     ok 93 - UI-148C coordinate inputs and list labels are removed; movement remains available
       ---
-      duration_ms: 0.385141
+      duration_ms: 0.446751
       type: 'test'
       ...
     # Subtest: UI-148C marker movement clamps values, obeys locks and preserves non-position edits
     ok 94 - UI-148C marker movement clamps values, obeys locks and preserves non-position edits
       ---
-      duration_ms: 1.1947
+      duration_ms: 1.18213
       type: 'test'
       ...
     # Subtest: all Admin navbar pages load mobile navigation and a valid favicon path
     ok 95 - all Admin navbar pages load mobile navigation and a valid favicon path
       ---
-      duration_ms: 2.431682
+      duration_ms: 1.346023
       type: 'test'
       ...
     # Subtest: responsive CSS makes the mobile toggle and open menu visible
     ok 96 - responsive CSS makes the mobile toggle and open menu visible
       ---
-      duration_ms: 0.328313
+      duration_ms: 0.324582
       type: 'test'
       ...
     # Subtest: mobile menu supports open, Escape, link selection and desktop reset
     ok 97 - mobile menu supports open, Escape, link selection and desktop reset
       ---
-      duration_ms: 1.737343
+      duration_ms: 1.603315
       type: 'test'
       ...
     # Subtest: Seven Admin-only pages load the same theme last and opt in via body class
     ok 98 - Seven Admin-only pages load the same theme last and opt in via body class
       ---
-      duration_ms: 1.730399
+      duration_ms: 1.862112
       type: 'test'
       ...
     # Subtest: Shared Front Desk pages and Admin redirects are not visually modified
     ok 99 - Shared Front Desk pages and Admin redirects are not visually modified
       ---
-      duration_ms: 1.195287
+      duration_ms: 1.618211
       type: 'test'
       ...
     # Subtest: Muted Admin palette uses Manager navy/teal colors and neutral cards
     ok 100 - Muted Admin palette uses Manager navy/teal colors and neutral cards
       ---
-      duration_ms: 0.282424
+      duration_ms: 0.335025
       type: 'test'
       ...
     # Subtest: Screen-only, scoped stylesheet never changes printed reports or booking logic
     ok 101 - Screen-only, scoped stylesheet never changes printed reports or booking logic
       ---
-      duration_ms: 0.35686
+      duration_ms: 0.42273
       type: 'test'
       ...
     # Subtest: Theme does not remove Admin operational and financial controls
     ok 102 - Theme does not remove Admin operational and financial controls
       ---
-      duration_ms: 0.327708
+      duration_ms: 0.394716
       type: 'test'
       ...
     # Subtest: /api/bookings: missing token cannot cancel
     ok 103 - /api/bookings: missing token cannot cancel
       ---
-      duration_ms: 97.599703
+      duration_ms: 99.450491
       type: 'test'
       ...
     # Subtest: /api/bookings: fake token cannot cancel
     ok 104 - /api/bookings: fake token cannot cancel
       ---
-      duration_ms: 16.578409
+      duration_ms: 21.001311
       type: 'test'
       ...
     # Subtest: /api/bookings: Front Desk token cannot cancel
     ok 105 - /api/bookings: Front Desk token cannot cancel
       ---
-      duration_ms: 8.702692
+      duration_ms: 9.431517
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current frontdesk role
     ok 106 - /api/bookings: signed token cannot bypass current frontdesk role
       ---
-      duration_ms: 14.216625
+      duration_ms: 4.157168
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current staff role
     ok 107 - /api/bookings: signed token cannot bypass current staff role
       ---
-      duration_ms: 8.047776
+      duration_ms: 3.759326
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current manager role
     ok 108 - /api/bookings: signed token cannot bypass current manager role
       ---
-      duration_ms: 5.542823
+      duration_ms: 7.717234
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current owner role
     ok 109 - /api/bookings: signed token cannot bypass current owner role
       ---
-      duration_ms: 9.514312
+      duration_ms: 8.719826
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current housekeeping role
     ok 110 - /api/bookings: signed token cannot bypass current housekeeping role
       ---
-      duration_ms: 8.291886
+      duration_ms: 3.566297
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current customer role
     ok 111 - /api/bookings: signed token cannot bypass current customer role
       ---
-      duration_ms: 9.218495
+      duration_ms: 10.220577
       type: 'test'
       ...
     # Subtest: /api/bookings: disabled Admin is blocked
     ok 112 - /api/bookings: disabled Admin is blocked
       ---
-      duration_ms: 4.71528
+      duration_ms: 4.42353
       type: 'test'
       ...
     # Subtest: /api/bookings: unverified Admin is blocked
     ok 113 - /api/bookings: unverified Admin is blocked
       ---
-      duration_ms: 14.985046
+      duration_ms: 4.028974
       type: 'test'
       ...
     # Subtest: /api/bookings: direct completion is blocked before reading a reservation
     ok 114 - /api/bookings: direct completion is blocked before reading a reservation
       ---
-      duration_ms: 15.937374
+      duration_ms: 13.615914
       type: 'test'
       ...
     # Subtest: /api/bookings: checked-in guest cannot be set to pending
     ok 115 - /api/bookings: checked-in guest cannot be set to pending
       ---
-      duration_ms: 7.498573
+      duration_ms: 3.278573
       type: 'test'
       ...
     # Subtest: /api/bookings: checked-in guest cannot be set to approved
     ok 116 - /api/bookings: checked-in guest cannot be set to approved
       ---
-      duration_ms: 6.532309
+      duration_ms: 2.969466
       type: 'test'
       ...
     # Subtest: /api/bookings: checked-in guest cannot be set to rejected
     ok 117 - /api/bookings: checked-in guest cannot be set to rejected
       ---
-      duration_ms: 14.319499
+      duration_ms: 11.568399
       type: 'test'
       ...
     # Subtest: /api/bookings: checked-in guest cannot be set to cancelled
     ok 118 - /api/bookings: checked-in guest cannot be set to cancelled
       ---
-      duration_ms: 6.746891
+      duration_ms: 8.031313
       type: 'test'
       ...
     # Subtest: /api/bookings: terminal reservation 103 cannot be reopened
     ok 119 - /api/bookings: terminal reservation 103 cannot be reopened
       ---
-      duration_ms: 4.97559
+      duration_ms: 1.687914
       type: 'test'
       ...
     # Subtest: /api/bookings: terminal reservation 104 cannot be reopened
     ok 120 - /api/bookings: terminal reservation 104 cannot be reopened
       ---
-      duration_ms: 3.42996
+      duration_ms: 5.026683
       type: 'test'
       ...
     # Subtest: /api/bookings: terminal reservation 105 cannot be reopened
     ok 121 - /api/bookings: terminal reservation 105 cannot be reopened
       ---
-      duration_ms: 2.081928
+      duration_ms: 9.805274
       type: 'test'
       ...
     # Subtest: /api/bookings: valid pre-check-in cancellation preserves every financial field (101)
     ok 122 - /api/bookings: valid pre-check-in cancellation preserves every financial field (101)
       ---
-      duration_ms: 35.346793
+      duration_ms: 30.913153
       type: 'test'
       ...
     # Subtest: /api/bookings: valid pre-check-in cancellation preserves every financial field (106)
+    ok 123 - /api/bookings: valid pre-check-in cancellation preserves every financial field (106)
+      ---
+      duration_ms: 3.007885
+      type: 'test'
+      ...
+    # Subtest: /api/bookings: expired or missing cancellation schedule cannot change reservation
+    ok 124 - /api/bookings: expired or missing cancellation schedule cannot change reservation
+      ---
+      duration_ms: 4.003457
+      type: 'test'
+      ...
+    # Subtest: /api/bookings: retrying an unchanged pre-check-in status does not write
+    ok 125 - /api/bookings: retrying an unchanged pre-check-in status does not write
+      ---
+      duration_ms: 1.832686
+      type: 'test'
+      ...
+    # Subtest: /api/bookings: invalid IDs and status are rejected without reservation writes
+    ok 126 - /api/bookings: invalid IDs and status are rejected without reservation writes
+      ---
+      duration_ms: 8.077566
+      type: 'test'
+      ...
+    # Subtest: /api/bookings: missing reservation returns 404
+    ok 127 - /api/bookings: missing reservation returns 404
+      ---
+      duration_ms: 1.910947
+      type: 'test'
+      ...
+    # Subtest: /api/bookings: concurrent check-in cannot be overwritten
+    ok 128 - /api/bookings: concurrent check-in cannot be overwritten
+      ---
+      duration_ms: 3.223066
+      type: 'test'
+      ...
+    # Subtest: /api/bookings: concurrent completion cannot be overwritten
+    ok 129 - /api/bookings: concurrent completion cannot be overwritten
+      ---
+      duration_ms: 2.185538
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: missing token cannot cancel
+    ok 130 - /api/admin/bookings: missing token cannot cancel
+      ---
+      duration_ms: 2.005165
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: fake token cannot cancel
+    ok 131 - /api/admin/bookings: fake token cannot cancel
+      ---
+      duration_ms: 2.175768
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: Front Desk token cannot cancel
+    ok 132 - /api/admin/bookings: Front Desk token cannot cancel
+      ---
+      duration_ms: 1.745304
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: signed token cannot bypass current frontdesk role
+    ok 133 - /api/admin/bookings: signed token cannot bypass current frontdesk role
+      ---
+      duration_ms: 1.809663
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: signed token cannot bypass current staff role
+    ok 134 - /api/admin/bookings: signed token cannot bypass current staff role
+      ---
+      duration_ms: 2.19495
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: signed token cannot bypass current manager role
+    ok 135 - /api/admin/bookings: signed token cannot bypass current manager role
+      ---
+      duration_ms: 1.929422
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: signed token cannot bypass current owner role
+    ok 136 - /api/admin/bookings: signed token cannot bypass current owner role
+      ---
+      duration_ms: 2.911202
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: signed token cannot bypass current housekeeping role
+    ok 137 - /api/admin/bookings: signed token cannot bypass current housekeeping role
+      ---
+      duration_ms: 2.126795
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: signed token cannot bypass current customer role
+    ok 138 - /api/admin/bookings: signed token cannot bypass current customer role
+      ---
+      duration_ms: 2.885088
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: disabled Admin is blocked
+    ok 139 - /api/admin/bookings: disabled Admin is blocked
+      ---
+      duration_ms: 2.21746
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: unverified Admin is blocked
+    ok 140 - /api/admin/bookings: unverified Admin is blocked
+      ---
+      duration_ms: 1.994674
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: direct completion is blocked before reading a reservation
+    ok 141 - /api/admin/bookings: direct completion is blocked before reading a reservation
+      ---
+      duration_ms: 2.023052
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: checked-in guest cannot be set to pending
+    ok 142 - /api/admin/bookings: checked-in guest cannot be set to pending
+      ---
+      duration_ms: 2.010494
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: checked-in guest cannot be set to approved
+    ok 143 - /api/admin/bookings: checked-in guest cannot be set to approved
+      ---
+      duration_ms: 5.403462
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: checked-in guest cannot be set to rejected
+    ok 144 - /api/admin/bookings: checked-in guest cannot be set to rejected
+      ---
+      duration_ms: 3.479049
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: checked-in guest cannot be set to cancelled
+    ok 145 - /api/admin/bookings: checked-in guest cannot be set to cancelled
+      ---
+      duration_ms: 1.94005
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: terminal reservation 103 cannot be reopened
+    ok 146 - /api/admin/bookings: terminal reservation 103 cannot be reopened
+      ---
+      duration_ms: 1.913015
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: terminal reservation 104 cannot be reopened
+    ok 147 - /api/admin/bookings: terminal reservation 104 cannot be reopened
+      ---
+      duration_ms: 1.883864
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: terminal reservation 105 cannot be reopened
+    ok 148 - /api/admin/bookings: terminal reservation 105 cannot be reopened
+      ---
+      duration_ms: 2.076392
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: valid pre-check-in cancellation preserves every financial field (101)
+    ok 149 - /api/admin/bookings: valid pre-check-in cancellation preserves every financial field (101)
+      ---
+      duration_ms: 1.999035
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: valid pre-check-in cancellation preserves every financial field (106)
+    ok 150 - /api/admin/bookings: valid pre-check-in cancellation preserves every financial field (106)
+      ---
+      duration_ms: 1.908754
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: expired or missing cancellation schedule cannot change reservation
+    ok 151 - /api/admin/bookings: expired or missing cancellation schedule cannot change reservation
+      ---
+      duration_ms: 3.469345
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: retrying an unchanged pre-check-in status does not write
+    ok 152 - /api/admin/bookings: retrying an unchanged pre-check-in status does not write
+      ---
+      duration_ms: 1.845302
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: invalid IDs and status are rejected without reservation writes
+    ok 153 - /api/admin/bookings: invalid IDs and status are rejected without reservation writes
+      ---
+      duration_ms: 10.115146
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: missing reservation returns 404
+    ok 154 - /api/admin/bookings: missing reservation returns 404
+      ---
+      duration_ms: 3.005909
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: concurrent check-in cannot be overwritten
+    ok 155 - /api/admin/bookings: concurrent check-in cannot be overwritten
+      ---
+      duration_ms: 2.896319
+      type: 'test'
+      ...
+    # Subtest: /api/admin/bookings: concurrent completion cannot be overwritten
+    ok 156 - /api/admin/bookings: concurrent completion cannot be overwritten
+      ---
+      duration_ms: 2.244589
+      type: 'test'
+      ...
+    # Subtest: legacy payment 101/mark-paid: missing caller cannot write payment state
+    ok 157 - legacy payment 101/mark-paid: missing caller cannot write payment state
+      ---
+      duration_ms: 2.095681
+      type: 'test'
+      ...
+    # Subtest: legacy payment 101/mark-paid: fake caller cannot write payment state
+    ok 158 - legacy payment 101/mark-paid: fake caller cannot write payment state
+      ---
+      duration_ms: 2.143964
+      type: 'test'
+      ...
+    # Subtest: legacy payment 101/mark-paid: Front Desk caller cannot write payment state
+    ok 159 - legacy payment 101/mark-paid: Front Desk caller cannot write payment state
+      ---
+      duration_ms: 1.870756
+      type: 'test'
+      ...
+    # Subtest: legacy payment 101/mark-paid: Admin caller cannot write payment state
+    ok 160 - legacy payment 101/mark-paid: Admin caller cannot write payment state
+      ---
+      duration_ms: 3.529932
+      type: 'test'
+      ...
+    # Subtest: legacy payment 101: missing caller cannot write payment state
+    ok 161 - legacy payment 101: missing caller cannot write payment state
+      ---
+      duration_ms: 3.244849
+      type: 'test'
+      ...
+    # Subtest: legacy payment 101: fake caller cannot write payment state
+    ok 162 - legacy payment 101: fake caller cannot write payment state
+      ---
+      duration_ms: 2.215561
+      type: 'test'
+      ...
+    # Subtest: legacy payment 101: Front Desk caller cannot write payment state
+    ok 163 - legacy payment 101: Front Desk caller cannot write payment state
+      ---
+      duration_ms: 1.824845
+      type: 'test'
+      ...
+    # Subtest: legacy payment 101: Admin caller cannot write payment state
+    ok 164 - legacy payment 101: Admin caller cannot write payment state
+      ---
+      duration_ms: 1.958271
+      type: 'test'
+      ...
+    # Subtest: UI-77 six overview cards preserve every existing metric ID once
+    ok 165 - UI-77 six overview cards preserve every existing metric ID once
+      ---
+      duration_ms: 1.243839
+      type: 'test'
+      ...
+    # Subtest: UI-77 existing counters and revenue remain intact while daily sources combine
+    ok 166 - UI-77 existing counters and revenue remain intact while daily sources combine
+      ---
+      duration_ms: 2.864927
+      type: 'test'
+      ...
+    # Subtest: UI-77 dashboard responsive grid has three, two, and one columns
+    ok 167 - UI-77 dashboard responsive grid has three, two, and one columns
+      ---
+      duration_ms: 0.270799
+      type: 'test'
+      ...
+    # Subtest: Admin password disclosure begins hidden and preserves signed password API
+    ok 168 - Admin password disclosure begins hidden and preserves signed password API
+      ---
+      duration_ms: 1.284373
+      type: 'test'
+      ...
+    # Subtest: Open, close, reset passwords and prevent collapse during submission
+    ok 169 - Open, close, reset passwords and prevent collapse during submission
+      ---
+      duration_ms: 1.788298
+      type: 'test'
+      ...
+    # Subtest: Admin receipt offers distinct thermal and A4 controls
+    ok 170 - Admin receipt offers distinct thermal and A4 controls
+      ---
+      duration_ms: 1.392531
+      type: 'test'
+      ...
+    # Subtest: A4 print stylesheet names A4 paper and retains thermal CSS
+    ok 171 - A4 print stylesheet names A4 paper and retains thermal CSS
+      ---
+      duration_ms: 0.464936
+      type: 'test'
+      ...
+    # Subtest: printer controls choose a mode and return to normal after preview
+    ok 172 - printer controls choose a mode and return to normal after preview
+      ---
+      duration_ms: 2.001896
+      type: 'test'
+      ...
+    # Subtest: Admin receipt HTML includes the preview container and stylesheet
+    ok 173 - Admin receipt HTML includes the preview container and stylesheet
+      ---
+      duration_ms: 1.380566
+      type: 'test'
+      ...
+    # Subtest: Admin CSS overrides legacy hidden \#thermalReceipt rule
+    ok 174 - Admin CSS overrides legacy hidden \#thermalReceipt rule
+      ---
+      duration_ms: 0.331415
+      type: 'test'
+      ...
+    # Subtest: Admin receipt retains 80mm preview and print layout
+    ok 175 - Admin receipt retains 80mm preview and print layout
+      ---
+      duration_ms: 0.387936
+      type: 'test'
+      ...
+    # Subtest: Admin receipt loader renders content or a visible error
+    ok 176 - Admin receipt loader renders content or a visible error
+      ---
+      duration_ms: 0.271339
+      type: 'test'
+      ...
+    # Subtest: Bar charts hide the misleading single-swatch legend
+    ok 177 - Bar charts hide the misleading single-swatch legend
+      ---
+      duration_ms: 2.637391
+      type: 'test'
+      ...
+    # Subtest: Most-booked accommodation displays whole-number count ticks
+    ok 178 - Most-booked accommodation displays whole-number count ticks
+      ---
+      duration_ms: 1.223075
+      type: 'test'
+      ...
+    # Subtest: UI-81 reports retain both paid-charge figures in one card, not the three removed cards
+    ok 179 - UI-81 reports retain both paid-charge figures in one card, not the three removed cards
+      ---
+      duration_ms: 1.287686
+      type: 'test'
+      ...
+    # Subtest: UI-34 reports retain paid charges, accurate caveat and balanced print layout
+    ok 180 - UI-34 reports retain paid charges, accurate caveat and balanced print layout
+      ---
+      duration_ms: 0.441297
+      type: 'test'
+      ...
+    # Subtest: UI-34 walk-in preview shows full accommodation payment and NO 50% card
+    ok 181 - UI-34 walk-in preview shows full accommodation payment and NO 50% card
+      ---
+      duration_ms: 16.06121
+      type: 'test'
+      ...
+    # Subtest: UI-34 Facebook manual reservation still previews a 50% minimum payment
+    ok 182 - UI-34 Facebook manual reservation still previews a 50% minimum payment
+      ---
+      duration_ms: 0.909574
+      type: 'test'
+      ...
+    # Subtest: UI-34 preview code is presentation-only; secure payment flow still enforces full walk-in
+    ok 183 - UI-34 preview code is presentation-only; secure payment flow still enforces full walk-in
+      ---
+      duration_ms: 0.383941
+      type: 'test'
+      ...
+    # Subtest: Invalid report dates rejected without any query
+    ok 184 - Invalid report dates rejected without any query
+      ---
+      duration_ms: 1.712992
+      type: 'test'
+      ...
+    # Subtest: Only paid charges are read, using bounded inclusive date range
+    ok 185 - Only paid charges are read, using bounded inclusive date range
+      ---
+      duration_ms: 1.346474
+      type: 'test'
+      ...
+    # Subtest: The report endpoint is signed Admin-only
+    ok 186 - The report endpoint is signed Admin-only
+      ---
+      duration_ms: 0.158768
+      type: 'test'
+      ...
+    # Subtest: October receipt reconciles to ₱5850 after extra-bed overlap
+    ok 187 - October receipt reconciles to ₱5850 after extra-bed overlap
+      ---
+      duration_ms: 0.431398
+      type: 'test'
+      ...
+    # Subtest: Extra-bed not in legacy window is NOT deducted
+    ok 188 - Extra-bed not in legacy window is NOT deducted
+      ---
+      duration_ms: 0.199371
+      type: 'test'
+      ...
+    # Subtest: Paid charges may occur even when booking is outside reservation list
+    ok 189 - Paid charges may occur even when booking is outside reservation list
+      ---
+      duration_ms: 0.146293
+      type: 'test'
+      ...
+    # Subtest: The report makes all financial sources visible as estimates
+    ok 190 - The report makes all financial sources visible as estimates
+      ---
+      duration_ms: 0.369197
+      type: 'test'
+      ...
+    # Subtest: Dated entrance refunds and corrections are returned without guest details
+    ok 191 - Dated entrance refunds and corrections are returned without guest details
+      ---
+      duration_ms: 0.461387
+      type: 'test'
+      ...
+    # Subtest: Separate displayed estimates preserve base and paid-charge overlap; dated refunds reconcile independently
+    ok 192 - Separate displayed estimates preserve base and paid-charge overlap; dated refunds reconcile independently
+      ---
+      duration_ms: 1.881872
+      type: 'test'
+      ...
+    # Subtest: Without verified refund totals the UI must not show net collections
+    ok 193 - Without verified refund totals the UI must not show net collections
+      ---
+      duration_ms: 0.480965
+      type: 'test'
+      ...
+    # Subtest: Global page decorations exist, but Admin Reports hides them when printing
+    ok 194 - Global page decorations exist, but Admin Reports hides them when printing
+      ---
+      duration_ms: 1.455998
+      type: 'test'
+      ...
+    # Subtest: A4 landscape print still displays reports and all nine charts
+    ok 195 - A4 landscape print still displays reports and all nine charts
+      ---
+      duration_ms: 0.335918
+      type: 'test'
+      ...
+    # Subtest: Print CSS section can be located after LF and CRLF checkout
+    ok 196 - Print CSS section can be located after LF and CRLF checkout
+      ---
+      duration_ms: 1.330778
+      type: 'test'
+      ...
+    # Subtest: Report makes estimated collection semantics explicit on screen and print
+    ok 197 - Report makes estimated collection semantics explicit on screen and print
+      ---
+      duration_ms: 1.035193
+      type: 'test'
+      ...
+    # Subtest: Unpaid downpayment is not counted as collected cash
+    ok 198 - Unpaid downpayment is not counted as collected cash
+      ---
+      duration_ms: 1.725153
+      type: 'test'
+      ...
+    # Subtest: Unpaid accommodation price is not counted at check-in
+    ok 199 - Unpaid accommodation price is not counted at check-in
+      ---
+      duration_ms: 0.592917
+      type: 'test'
+      ...
+    # Subtest: Paid accommodation, entrance and separately paid legacy bed are estimates only
+    ok 200 - Paid accommodation, entrance and separately paid legacy bed are estimates only
+      ---
+      duration_ms: 0.773619
+      type: 'test'
