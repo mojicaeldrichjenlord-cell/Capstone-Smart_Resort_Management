@@ -8,7 +8,7 @@ const css=read("adminCSS/admin-compact-ui143b.css");
 test("UI-143B compact styling is scoped to five active Admin pages and screen only",()=>{
  for(const name of ["admin","admin-staff","admin-profile","admin-map-editor","admin-reports"]){
   const html=read("adminHTML/"+name+".html");
-  assert.match(html,/<body class="[^"]*admin-compact-ui143b"/);
+  assert.match(html,/<body class="[^"]*\badmin-compact-ui143b\b[^"]*"/);
   assert.equal((html.match(/admin-compact-ui143b\.css/g)||[]).length,1);
   assert.ok(html.indexOf("admin-compact-ui143b.css")>html.indexOf("admin-manager-tone.css"));
  }

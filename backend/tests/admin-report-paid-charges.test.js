@@ -96,8 +96,11 @@ test("Paid charges may occur even when booking is outside reservation list", () 
   assert.equal(adj.alreadyCountedBed,0);
 });
 test("The report makes all financial sources visible as estimates", () => {
-  assert.match(html,/Adjusted Collections Estimate/);
-  assert.match(html,/Extra Bed Already Counted/);
+  assert.match(html,/Booking Collections Estimate/);
+  assert.match(html,/Paid additional charges/i);
+  assert.match(html,/Extra bed already counted/i);
+  assert.match(html,/Refunds, payment corrections,[\s\S]*?not included in these displayed totals/);
+  assert.doesNotMatch(html,/id="adjustedCollectionsEstimate"/);
   assert.match(html,/not audited net revenue/);
 });
 
@@ -120,7 +123,7 @@ test("Dated entrance refunds and corrections are returned without guest details"
   }
 });
 
-test("Adjusted estimate subtracts refunds and voided entrance collections", () => {
+test("Separate displayed estimates preserve base and paid-charge overlap; dated refunds reconcile independently", () => {
   const output = {};
   const statsStart = script.indexOf("function updateStats(bookings) {");
   const statsEnd = script.indexOf("// ============================================================", statsStart);
@@ -135,14 +138,26 @@ test("Adjusted estimate subtracts refunds and voided entrance collections", () =
   vm.runInNewContext(script.slice(start, end) + script.slice(statsStart, statsEnd) +
     "\nthis.render = updateStats;", view);
   view.render([booking]);
-  assert.equal(output.entranceRefundAmount, "₱150.00");
-  assert.equal(output.entranceCorrectionAmount, "₱25.00");
-  assert.equal(output.adjustedCollectionsEstimate, "₱5675.00");
-  assert.match(html, /Entrance Refunds/);
-  assert.match(html, /Entrance Payment Corrections/);
+  assert.equal(output.totalRevenueAmount, "₱4550.00");
+  assert.equal(output.paidBookingChargesAmount, "₱1500.00");
+  assert.equal(output.paidBedOverlapAmount, "₱200.00");
+  assert.equal(scope.base(booking)+scope.charges([booking],chargeRows).totalPaid-
+    scope.charges([booking],chargeRows).alreadyCountedBed-
+    view.entranceReconciliationTotals.refunds-view.entranceReconciliationTotals.corrections,5675);
+  for(const id of ["entranceRefundAmount","entranceCorrectionAmount","adjustedCollectionsEstimate"]){
+    assert.equal(output[id],undefined);
+    assert.ok(!html.includes('id="'+id+'"'));
+  }
+  view.paidChargesLoaded=false;
+  view.render([booking]);
+  assert.equal(output.paidBookingChargesAmount,"Unavailable");
+  assert.equal(output.paidBedOverlapAmount,"Unavailable");
+  assert.equal(output.adjustedCollectionsEstimate,undefined);
 });
 
 test("Without verified refund totals the UI must not show net collections", () => {
-  assert.match(script, /Entrance refund\/correction totals are unavailable/);
-  assert.match(script, /setText\("adjustedCollectionsEstimate", "Unavailable"\)/);
+  assert.match(html,/not audited net revenue/);
+  assert.match(html,/Refunds, payment corrections,[\s\S]*?not included in these displayed totals/);
+  assert.doesNotMatch(script,/setText\("adjustedCollectionsEstimate"/);
+  assert.match(script,/setText\("paidBookingChargesAmount", "Unavailable"\)/);
 });

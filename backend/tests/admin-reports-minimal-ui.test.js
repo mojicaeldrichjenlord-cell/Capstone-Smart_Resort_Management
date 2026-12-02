@@ -85,7 +85,7 @@ test("all nine chart IDs and report financial fields remain wired exactly once",
 });
 
 test("report page loads scoped compact stylesheet and presentation module", () => {
-  assert.match(html, /class="has-fixed-navbar reports-minimal-page"/);
+  assert.match(html, /class="[^"]*\bhas-fixed-navbar\b[^"]*\breports-minimal-page\b[^"]*"/);
   assert.ok(html.indexOf("admin-reports-minimal.css") >
     html.indexOf("admin-reports.css"));
   assert.ok(html.indexOf("admin-reports-presentation.js") >
