@@ -226,7 +226,7 @@ const baseline = {
       "../sharedJS/manualReservationRoleNav.js",
       "../sharedJS/manual-schedule-guard.js",
       "../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f",
-      "../adminJS/admin-walkin.js?v=20261130-ui134f",
+      "../adminJS/admin-walkin.js?v=20261130-ui134f-ui149g",
       "../adminJS/admin-mobile-nav.js",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ]
