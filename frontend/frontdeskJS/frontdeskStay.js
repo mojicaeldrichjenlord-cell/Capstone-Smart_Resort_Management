@@ -189,6 +189,8 @@ async function checkStayItemAvailability(payload) {
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
+          ...(String(payload?.mode || "").trim().toLowerCase() === "extend"
+            ? { Authorization: getFrontDeskStayAuthorization() } : {}),
         },
         body: JSON.stringify(payload),
       },

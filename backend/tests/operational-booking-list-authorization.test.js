@@ -168,3 +168,48 @@ for (const [route, expected] of [
     assert.deepEqual(invoked, []);
   });
 }
+
+async function availability(mode, token) {
+  const response = await fetch(baseUrl + "/api/bookings/check-item-availability", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
+    body: JSON.stringify({mode, reservation_id: 101, reservation_item_id: 201}),
+    signal: AbortSignal.timeout(5000)
+  });
+  return response.status;
+}
+test("QA-151A public catalog availability remains accessible without login", async () => {
+  assert.equal(await availability("add"), 200);
+  assert.deepEqual(invoked, ["checkItemAvailability"]);
+  assert.equal(queries.length, 0);
+});
+for(const [label, token, role] of [
+  ["anonymous", null, "frontdesk"],
+  ["forged", "fd1.fake.token", "frontdesk"],
+  ["Customer", tokens.customer, "customer"],
+  ["Admin", tokens.admin, "admin"],
+  ["changed-role", tokens.frontdesk, "customer"],
+]) {
+  test("QA-151A "+label+" cannot inspect private extension schedule", async () => {
+    account.role = role;
+    const status = await availability(" ExTeNd ", token);
+    assert.ok([401,403].includes(status), String(status));
+    assert.deepEqual(invoked, []);
+  });
+}
+test("QA-151A disabled Front Desk cannot inspect private extension schedule", async () => {
+  account.role = "frontdesk"; account.account_status = "disabled";
+  assert.equal(await availability("extend", tokens.frontdesk), 403);
+  assert.deepEqual(invoked, []);
+});
+test("QA-151A authorized Front Desk can check extension availability", async () => {
+  account.role = "frontdesk";
+  assert.equal(await availability("extend", tokens.frontdesk), 200);
+  assert.deepEqual(invoked, ["checkItemAvailability"]);
+});
+test("QA-151A Front Desk sends signed authorization for extension lookup", () => {
+  const fs = require("node:fs"), path = require("node:path");
+  const source = fs.readFileSync(path.resolve(__dirname, "../../frontend/frontdeskJS/frontdeskStay.js"), "utf8");
+  const fn = source.slice(source.indexOf("async function checkStayItemAvailability("));
+  assert.match(fn, /=== "extend"\s*\? \{ Authorization: getFrontDeskStayAuthorization\(\) \}/);
+});

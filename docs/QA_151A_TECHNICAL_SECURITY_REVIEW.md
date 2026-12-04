@@ -1,0 +1,7 @@
+# QA-151A — Final technical review and extension availability authorization
+
+Reviewed all 12 mounted API route modules on testing following owner-reported 160/160 consolidated browser observations and verified 1593/1593 isolated regression at abf2a84. Existing role/ownership guards cover booking, payment, staff, profile, map, room mutations and housekeeping. Public catalog availability is intentionally accessible; AI direct booking is retired. Source review is not an independent live penetration test.
+
+Finding QA151-A01: public POST /api/bookings/check-item-availability also accepted extend mode, which reads existing reservation/item IDs and can return a private extension schedule. No mutation was needed to read it. Fix: require active signed Front Desk authorization before calling the controller in extend mode, using same trimmed/lowercase mode normalization as controller. Public add mode remains unchanged. Front Desk extension requests now send existing bearer credential; cached script version bumped. Added nine isolated route/static regression checks with mocked data and no real provider/DB calls. No production deployment, no schema changes.
+
+Remaining: real database concurrency (existing local runner is gated to Genesis XAMPP MariaDB and disposable schema/user; no Aiven), initial booking races, hosted OTP/PayPal/Gemini, provider/DB failure reconciliation and final release approval. Browser retest: Front Desk Guests Inside Extend Stay preview and ordinary Customer/Front Desk availability. Actual CI result must be verified after this commit.

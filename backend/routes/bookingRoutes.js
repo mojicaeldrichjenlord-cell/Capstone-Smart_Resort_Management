@@ -282,8 +282,17 @@ router.get("/", requireOperationalBookingRead, getAllBookings);
 // Read-only Admin financial summary; permission checked before reading charge rows.
 router.get("/admin-report/paid-charges", requireAdminAuth, getAdminReportPaidCharges);
 
+// QA-151A: public catalog availability must not expose private stay schedules.
+// Extend mode reads an existing reservation item and requires signed Front Desk access.
+function authorizeAvailabilityMode(req, res, next) {
+  const mode = String(req.body?.mode || "add").trim().toLowerCase();
+  if (mode === "extend") return requireFrontDeskAuth(req, res, next);
+  return next();
+}
+
 router.post(
   "/check-item-availability",
+  authorizeAvailabilityMode,
   checkItemAvailability,
 );
 

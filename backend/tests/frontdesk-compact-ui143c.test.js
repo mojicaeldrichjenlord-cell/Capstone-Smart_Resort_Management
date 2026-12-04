@@ -177,7 +177,7 @@ const baseline = {
       "../sharedJS/action-confirm.js?v=20261130-ui140b2",
       "../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f",
       "../frontdeskJS/frontdeskGuests.js?v=20261130-ui134f",
-      "../frontdeskJS/frontdeskStay.js?v=20261130-ui140b3",
+      "../frontdeskJS/frontdeskStay.js?v=20261130-ui140b3-qa151a",
       "../frontdeskJS/frontdeskAddSlotAvailability.js",
       "../frontdeskJS/frontdeskAccommodationBalance.js?v=20261130-ui140b3",
       "../frontdeskJS/frontdeskCheckout.js?v=20261130-ui140b2",
