@@ -87,3 +87,30 @@
     body.admin-manager-tone .ui152-admin-metrics .overview-card + .overview-card {border-inline-start:0;}
   }
 }
+
+/* UI-152A: restore all six Manager dashboard summary cards, without
+   expanding the other Manager lists or changing the shared API. */
+@media screen {
+  body[data-ops-ui143d="manager"] #managerSummary {
+    grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:10px;
+  }
+  body[data-ops-ui143d="manager"] #managerSummary article {
+    min-height:0;padding:12px 14px;border-radius:13px;gap:4px;
+  }
+  body[data-ops-ui143d="manager"] #managerSummary article strong {
+    font-size:clamp(1.45rem,2.2vw,1.95rem);line-height:1.2;margin-top:3px;
+  }
+  body[data-ops-ui143d="manager"] #managerSummary article small {
+    font-size:.76rem;line-height:1.35;
+  }
+  @media(max-width:1100px) {
+    body[data-ops-ui143d="manager"] #managerSummary {grid-template-columns:repeat(3,minmax(0,1fr));}
+  }
+  @media(max-width:600px) {
+    body[data-ops-ui143d="manager"] #managerSummary {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+    body[data-ops-ui143d="manager"] #managerSummary article {padding:10px;}
+  }
+  @media(max-width:340px) {
+    body[data-ops-ui143d="manager"] #managerSummary {grid-template-columns:minmax(0,1fr);}
+  }
+}

@@ -12,7 +12,7 @@
     <script src="../sharedJS/operations-theme-ui143d.js?v=20261130-ui143d" data-ops-role="manager"></script>
   <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
   <link rel="stylesheet" href="../sharedCSS/operations-compact-ui143d.css?v=20261130-ui143d" />
-  <link rel="stylesheet" href="../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152" />
+  <link rel="stylesheet" href="../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152a" />
 </head>
 
   <body data-ops-ui143d="manager">
@@ -44,7 +44,7 @@
         <p>RESORT MANAGER</p>
         <h1>Resort Manager Dashboard</h1>
         <span>
-          Review recent reservation activity and checked-in guests (reservation counts).
+          Review reservation activity, checked-in guests (reservation counts), and accommodation listings.
         </span>
 
         <div class="account-line">
@@ -56,8 +56,16 @@
 
       <div class="ui152-manager-toolbar">
         <p class="manager-status" id="managerStatus" role="status" aria-live="polite">Verifying your Manager account…</p>
-        <div class="ui152-inline-stats" aria-label="Current operations"><span>Pending review <strong id="pendingReservations">—</strong></span><span>Checked-in reservations <strong id="guestsInside">—</strong></span></div>
       </div>
+      <!-- Server-side metrics; no private guest details on cards. -->
+      <section class="manager-grid" id="managerSummary" aria-label="Current resort operations">
+        <article><h2>Total Reservations</h2><strong id="totalReservations">—</strong><small>All reservation records</small></article>
+        <article><h2>Pending Review</h2><strong id="pendingReservations">—</strong><small>Reservations awaiting action</small></article>
+        <article><h2>Approved</h2><strong id="approvedReservations">—</strong><small>Approved reservations</small></article>
+        <article><h2>Guests Inside</h2><strong id="guestsInside">—</strong><small>Active checked-in reservations</small></article>
+        <article><h2>Completed</h2><strong id="completedReservations">—</strong><small>Completed reservations</small></article>
+        <article><h2>Accommodations</h2><strong id="accommodationCount">—</strong><small id="availableListings">Listed as available: —</small></article>
+      </section>
       <!-- Read-only reservation activity without private payment proofs. -->
       <section class="manager-activity">
         <h2>Recent Reservation Activity</h2>
@@ -74,7 +82,7 @@
     <script src="../sharedJS/toast.js"></script>
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../sharedJS/manager-loading-ui134g.js?v=20261130-ui134g"></script>
-  <script src="../managerJS/managerDashboard.js?v=20261130-ui134g"></script>
+  <script src="../managerJS/managerDashboard.js?v=20261205-ui152a"></script>
       <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>
 </html>

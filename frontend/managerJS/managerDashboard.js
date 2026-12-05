@@ -37,8 +37,12 @@ document.addEventListener("DOMContentLoaded", () => {
   const formatNumber = value =>
     Number.isFinite(Number(value)) ? Number(value).toLocaleString("en-PH") : "—";
   const counts = {
+    totalReservations: "total_reservations",
     pendingReservations: "pending_reservations",
+    approvedReservations: "approved_reservations",
     guestsInside: "guests_inside",
+    completedReservations: "completed_reservations",
+    accommodationCount: "total_accommodations",
   };
 
   // Fetch only operational counts from the Manager backend.
@@ -52,6 +56,9 @@ document.addEventListener("DOMContentLoaded", () => {
         const element = document.getElementById(elementId);
         if (element) element.textContent = formatNumber(data.summary?.[key]);
       }
+      const availableListings = document.getElementById("availableListings");
+      if (availableListings) availableListings.textContent =
+        "Listed as available: " + formatNumber(data.summary?.listed_available);
       const tbody = document.getElementById("recentActivity");
       if (tbody) {
         tbody.replaceChildren();

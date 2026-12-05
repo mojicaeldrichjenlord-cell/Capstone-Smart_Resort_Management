@@ -3,7 +3,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const read=p=>fs.readFileSync(path.join(__dirname,"../../frontend",p),"utf8");
-test("UI-152 manager tables stay focusable and dashboard has no redundant summary cards",()=>{
+test("UI-152 manager tables stay focusable and dashboard restores compact operational summary cards",()=>{
  for(const page of ["managerDashboard","managerReservations","managerAccommodations"]){
   const html=read("managerHTML/"+page+".html");
   assert.match(html,/dashboard-compact-ui152\.css/);
@@ -11,9 +11,12 @@ test("UI-152 manager tables stay focusable and dashboard has no redundant summar
   assert.match(html,/class="activity-scroll" role="region" aria-label="[^"]+" tabindex="0"/);
  }
  const dashboard=read("managerHTML/managerDashboard.html");
- assert.doesNotMatch(dashboard,/id="managerSummary"|id="completedReservations"|id="accommodationCount"/);
- for(const id of ["pendingReservations","guestsInside","recentActivity","refreshBtn"])assert.match(dashboard,new RegExp('id="'+id+'"'));
- assert.doesNotMatch(read("managerJS/managerDashboard.js"),/availableListings/);
+ assert.match(dashboard,/id="managerSummary"/);
+ assert.equal((dashboard.match(/<article><h2>/g)||[]).length,6);
+ for(const id of ["totalReservations","pendingReservations","approvedReservations","guestsInside","completedReservations","accommodationCount","availableListings","recentActivity","refreshBtn"])assert.equal((dashboard.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
+ assert.doesNotMatch(dashboard,/class="ui152-inline-stats"/);
+ const js=read("managerJS/managerDashboard.js");
+ for(const key of ["total_reservations","pending_reservations","approved_reservations","guests_inside","completed_reservations","total_accommodations","listed_available"])assert.ok(js.includes(key));
  const css=read("sharedCSS/dashboard-compact-ui152.css");
  assert.match(css,/\.ui152-manager-list \.activity-scroll \{[\s\S]*?max-height:[\s\S]*?overflow:auto/);
  assert.match(css,/\.activity-scroll th \{position:sticky;top:0/);
