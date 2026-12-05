@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="../frontdeskCSS/frontdesk-theme-toggle.css?v=20261126-fddm06" />
     <link rel="stylesheet" href="../frontdeskCSS/frontdesk-dark-fd01.css?v=20261126-fddm06" />
     <link rel="stylesheet" href="../frontdeskCSS/frontdesk-dashboard-ui142.css?v=20261130-ui142" />
+  <link rel="stylesheet" href="../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152" />
 </head>
 
   <body class="has-fixed-navbar frontdesk-manager-tone frontdesk-dashboard-ui142">
@@ -57,8 +58,7 @@
         <button id="fdDashboardRefresh" type="button">Refresh</button>
       </div>
       <section id="fdDashboardData" aria-busy="true" aria-label="Reservation overview">
-        <div class="fd-overview-metrics">
-          <article class="fd-overview-card"><h2>Active Reservations</h2><strong id="fdActiveCount">—</strong><p>Pending and confirmed</p></article>
+        <div class="fd-overview-metrics ui152-fd-metrics">
           <article class="fd-overview-card"><h2>Expected Arrivals Today</h2><strong id="fdArrivalsCount">—</strong><p>Confirmed, not yet checked in</p></article>
           <article class="fd-overview-card"><h2>Guests Inside</h2><strong id="fdInsideGuests">—</strong><p><span id="fdInsideReservations">—</span> checked-in reservations</p></article>
           <article class="fd-overview-card"><h2>Checkouts Due</h2><strong id="fdCheckoutCount">—</strong><p>Today and overdue stays</p></article>
@@ -92,7 +92,7 @@
             <div><h2>Upcoming Arrivals</h2><p>Next confirmed arrivals, sorted by scheduled check-in</p></div>
             <a href="frontdeskGuests.html">View Guests</a>
           </div>
-          <div class="fd-schedule-scroll">
+          <div class="fd-schedule-scroll" role="region" aria-label="Scrollable upcoming arrivals" tabindex="0">
             <table aria-label="Upcoming confirmed arrivals">
               <thead><tr><th scope="col">Reservation</th><th scope="col">Guest</th><th scope="col">Accommodation</th><th scope="col">Check-in (PHT)</th></tr></thead>
               <tbody id="fdUpcomingRows"><tr><td colspan="4">Loading upcoming arrivals...</td></tr></tbody>

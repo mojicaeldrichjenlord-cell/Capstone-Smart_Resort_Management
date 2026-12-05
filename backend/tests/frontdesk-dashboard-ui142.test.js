@@ -36,6 +36,6 @@ test("UI-142 uses the existing signed read-only booking API and no shortcut card
  assert.match(source,/bookings\?scope=all/);assert.match(source,/Authorization:"Bearer "\+token/);
  assert.match(source,/method:"GET"/);assert.doesNotMatch(source,/method:\s*["'](?:POST|PUT|DELETE|PATCH)["']/);
  assert.doesNotMatch(html,/frontdesk-card-ready|frontdesk-card-number/);
- for(const id of ["fdActiveCount","fdArrivalsCount","fdInsideGuests","fdCheckoutCount","fdSourceDonut","fdUpcomingRows","fdDashboardRefresh"])assert.match(html,new RegExp('id="'+id+'"'));
+ for(const id of ["fdSourceTotal","fdArrivalsCount","fdInsideGuests","fdCheckoutCount","fdSourceDonut","fdUpcomingRows","fdDashboardRefresh"])assert.match(html,new RegExp('id="'+id+'"'));
  assert.match(html,/logout-confirm\.js/);
 });

@@ -157,7 +157,7 @@ function fdBuildOverview(bookings, now = new Date()) {
   result.upcoming.sort((a,b)=>a.start.localeCompare(b.start)||String(a.code).localeCompare(String(b.code)));
   return result;
 }
-const fdMetricIds={fdActiveCount:"active",fdArrivalsCount:"expected",fdInsideGuests:"insideGuests",
+const fdMetricIds={fdArrivalsCount:"expected",fdInsideGuests:"insideGuests",
   fdInsideReservations:"insideReservations",fdCheckoutCount:"checkout",fdReadyCount:"ready",
   fdLaterCount:"later",fdPendingCount:"pending",fdExpiredCount:"expired",fdOnlineCount:"online",
   fdManualCount:"manual",fdOtherCount:"other",fdSourceTotal:"active"};

@@ -12,6 +12,7 @@
     <script src="../sharedJS/operations-theme-ui143d.js?v=20261130-ui143d" data-ops-role="manager"></script>
   <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
   <link rel="stylesheet" href="../sharedCSS/operations-compact-ui143d.css?v=20261130-ui143d" />
+  <link rel="stylesheet" href="../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152" />
 </head>
 <body data-ops-ui143d="manager">
 <a href="#mainContent" class="manager-skip-link">Skip to main content</a>
@@ -34,11 +35,11 @@
 <button type="button" id="logoutBtn">Logout</button>
 </nav>
 </header>
-<main class="manager-page" id="mainContent" tabindex="-1">
+<main class="manager-page ui152-manager-list" id="mainContent" tabindex="-1">
 <section class="manager-hero">
 <p>RESORT MANAGER</p>
 <h1>Accommodation Inventory</h1>
-<span>Review accommodation capacity, prices, and listing status. Update rates and status with confirmation; Admin manages new categories, maps, photos, and accommodation deletion.</span>
+<span>Review capacity and update rates or listing status with confirmation. Categories, maps, photos and deletion remain Admin-only.</span>
 </section>
 <section class="manager-activity">
 <h2>Current Accommodations</h2>
@@ -57,7 +58,7 @@
 <button type="submit">Refresh Inventory</button>
 </form>
 <p role="status" id="inventoryMessage" class="manager-status" aria-live="polite">Verifying Manager session…</p>
-<div class="activity-scroll" role="region" aria-label="Scrollable Manager data table" tabindex="0">
+<div class="activity-scroll" role="region" aria-label="Scrollable accommodation inventory" tabindex="0">
 <!-- Capacity, rate and listing status come from the authenticated API. -->
 <table aria-label="Accommodation inventory" class="manager-inventory-table">
 <thead><tr><th>Accommodation</th><th>Category</th><th>Capacity</th><th>Day tour</th><th>Overnight</th><th>Extended</th><th>Status</th><th>Actions</th></tr></thead>
