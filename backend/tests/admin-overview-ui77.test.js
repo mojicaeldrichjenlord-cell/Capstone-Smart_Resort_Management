@@ -10,7 +10,7 @@ const html = read("frontend/adminHTML/admin.html");
 const js = read("frontend/adminJS/admin.js");
 const css = read("frontend/adminCSS/admin-overview-ui77.css");
 test("UI-77 six overview cards preserve every existing metric ID once",()=>{
-  const overview = html.match(/<section class="admin-overview-grid"[^>]*>[\s\S]*?<\/section>/)[0];
+  const overview = html.match(/<section class="admin-overview-grid ui152-admin-overview"[^>]*>[\s\S]*?<\/section>/)[0];
   assert.equal((overview.match(/class="overview-card(?:\s[^"]*)?"/g)||[]).length,6);
   for(const id of ["totalBookings","approvedCount","guestsInside","guestsInsideNote","onlineToday","walkinToday","partiallyPaidCount","paidCount","todayRevenue","reservationsToday"]) {
     assert.equal((overview.match(new RegExp('id="'+id+'"',"g"))||[]).length,1,id);

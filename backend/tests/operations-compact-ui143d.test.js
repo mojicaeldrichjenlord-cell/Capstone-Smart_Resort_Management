@@ -28,7 +28,7 @@ const baseline={
       "../sharedJS/toast.js",
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/manager-loading-ui134g.js?v=20261130-ui134g",
-      "../managerJS/managerDashboard.js?v=20261130-ui134g",
+      "../managerJS/managerDashboard.js?v=20261205-ui152a",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ],
     "links": [
@@ -233,13 +233,15 @@ test("UI-143D six role pages retain every original ID, script and stylesheet in 
   const html=read(page);
   assert.deepEqual([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]).sort(),b.ids,page);
   assert.deepEqual([...html.matchAll(/<script\b[^>]*src="([^"]+)"/g)].map(m=>m[1]).filter(x=>!x.includes("operations-theme-ui143d")),b.scripts,page);
-  assert.deepEqual([...html.matchAll(/<link\b[^>]*href="([^"]+)"/g)].map(m=>m[1]).filter(x=>!x.includes("operations-compact-ui143d")),b.links,page);
+  assert.deepEqual([...html.matchAll(/<link\b[^>]*href="([^"]+)"/g)].map(m=>m[1]).filter(x=>!x.includes("operations-compact-ui143d")),[...b.links,"../sharedCSS/dashboard-compact-ui152.css?v=20261205-"+(page.includes("managerDashboard")?"ui152a":page.includes("managerReports")?"ui152b":"ui152")],page);
   assert.match(html,new RegExp('data-ops-ui143d="'+b.role+'"'));
   assert.match(html,new RegExp('data-ops-role="'+b.role+'"'));
-  assert.equal(html.match(/operations-theme-ui143d\.js\?v=20261130-ui143d/g)?.length,1);
-  assert.equal(html.match(/operations-compact-ui143d\.css\?v=20261130-ui143d/g)?.length,1);
+  assert.equal(html.match(/operations-theme-ui143d\.js\?v=20261205-ui153/g)?.length,1);
+  assert.equal(html.match(/operations-compact-ui143d\.css\?v=20261205-ui153a?"/g)?.length,1);
+  assert.ok(html.includes("operations-compact-ui143d.css?v=20261205-ui153"+(b.role==="housekeeping"?"a":"")+'"'));
   assert.ok(html.lastIndexOf("operations-compact-ui143d.css")<html.indexOf("</head>"));
-  assert.ok(html.lastIndexOf("operations-compact-ui143d.css")>html.lastIndexOf('rel="stylesheet"'));
+  assert.ok(html.lastIndexOf("operations-compact-ui143d.css")<html.lastIndexOf("dashboard-compact-ui152.css"));
+  assert.ok(html.lastIndexOf("dashboard-compact-ui152.css")>html.lastIndexOf('rel="stylesheet"'));
  }
  for(const page of ["adminHTML/admin.html","frontdeskHTML/frontdeskGuests.html","customerHTML/index.html"])
   assert.doesNotMatch(read(page),/operations-(?:theme|compact)-ui143d/);
@@ -262,7 +264,7 @@ function boot(role,storage,blocked=false){
  let button,click,init;const attrs={}, listeners={};
  const nav={insertBefore(b,l){assert.equal(l,logout);button=b;}};
  const logout={parentNode:nav};
- const document={currentScript:{dataset:{opsRole:role}},documentElement:{setAttribute(k,v){attrs[k]=v;},getAttribute:k=>attrs[k]},body:{dataset:{opsUi143d:role}},readyState:"loading",getElementById:id=>id==="logoutBtn"?logout:button,querySelector:s=>{assert.equal(s,role==="manager"?".manager-nav":".hk-navbar");return nav;},createElement:t=>{assert.equal(t,"button");return {attrs:{},setAttribute(k,v){this.attrs[k]=v;},addEventListener(e,f){assert.equal(e,"click");click=f;}};},addEventListener(e,f){assert.equal(e,"DOMContentLoaded");init=f;}};
+ const document={currentScript:{dataset:{opsRole:role}},documentElement:{setAttribute(k,v){attrs[k]=v;},getAttribute:k=>attrs[k]},body:{dataset:{opsUi143d:role}},readyState:"loading",getElementById:id=>id==="logoutBtn"?logout:button,querySelector:s=>{assert.equal(s,role==="manager"?".manager-nav":".hk-navbar");return nav;},createElement:t=>{assert.ok(["button","span"].includes(t));return {tagName:t,attrs:{},children:[],setAttribute(k,v){this.attrs[k]=v;},appendChild(n){this.children.push(n);},querySelector(selector){return this.children.find(n=>"."+n.className===selector);},addEventListener(e,f){assert.equal(t,"button");assert.equal(e,"click");click=f;}};},addEventListener(e,f){assert.equal(e,"DOMContentLoaded");init=f;}};
  const window={localStorage:{getItem(k){if(blocked)throw Error("blocked");return storage.get(k);},setItem(k,v){if(blocked)throw Error("blocked");storage.set(k,v);}},addEventListener(e,f){listeners[e]=f;}};
  vm.runInNewContext(js,{document,window});init?.();init?.();
  return {attrs,button,click,listeners};
@@ -271,8 +273,8 @@ test("UI-143D native theme button persists only its role preference, syncs stora
  const storage=new Map([["user","unchanged"],["arvic_housekeeping_theme_v1","dark"]]);
  const mgr=boot("manager",storage);
  assert.equal(mgr.attrs["data-ops-theme"],"light");
- assert.equal(mgr.button.type,"button");assert.equal(mgr.button.attrs["aria-pressed"],"false");
- mgr.click();assert.equal(mgr.attrs["data-ops-theme"],"dark");assert.equal(mgr.button.textContent,"Light Mode");
+ assert.equal(mgr.button.type,"button");assert.equal(mgr.button.children[0].textContent,"☀");assert.equal(mgr.button.attrs["aria-pressed"],"false");
+ mgr.click();assert.equal(mgr.attrs["data-ops-theme"],"dark");assert.equal(mgr.button.children.length,1);assert.equal(mgr.button.children[0].tagName,"span");assert.equal(mgr.button.children[0].textContent,"☾");assert.equal(mgr.button.attrs["aria-label"],"Switch to light mode");
  assert.equal(storage.get("arvic_manager_theme_v1"),"dark");
  const hk=boot("housekeeping",storage);assert.equal(hk.attrs["data-ops-theme"],"dark");
  hk.click();assert.equal(storage.get("arvic_housekeeping_theme_v1"),"light");

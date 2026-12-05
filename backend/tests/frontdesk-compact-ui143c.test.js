@@ -20,7 +20,7 @@ const baseline = {
       "statusFilter"
     ],
     "scripts": [
-      "../sharedJS/frontdesk-theme-toggle.js?v=20261126-fddm06",
+      "../sharedJS/frontdesk-theme-toggle.js?v=20261205-ui153",
       "../sharedJS/toast.js",
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/customer-booking-note-ui90.js?v=20261125-ui90",
@@ -50,7 +50,7 @@ const baseline = {
       "sourceFilter"
     ],
     "scripts": [
-      "../sharedJS/frontdesk-theme-toggle.js?v=20261126-fddm06",
+      "../sharedJS/frontdesk-theme-toggle.js?v=20261205-ui153",
       "../sharedJS/toast.js",
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/action-confirm.js?v=20261130-ui140b2",
@@ -170,7 +170,7 @@ const baseline = {
       "upcomingCount"
     ],
     "scripts": [
-      "../sharedJS/frontdesk-theme-toggle.js?v=20261126-fddm06",
+      "../sharedJS/frontdesk-theme-toggle.js?v=20261205-ui153",
       "../sharedJS/toast.js",
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/customer-booking-note-ui90.js?v=20261125-ui90",
@@ -219,7 +219,7 @@ const baseline = {
       "walkInMessage"
     ],
     "scripts": [
-      "../sharedJS/frontdesk-theme-toggle.js?v=20261126-fddm06",
+      "../sharedJS/frontdesk-theme-toggle.js?v=20261205-ui153",
       "../sharedJS/toast.js",
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/guest-name-validation.js?v=20261124-auth71",
@@ -277,7 +277,7 @@ const baseline = {
       "submitPaymentBtn"
     ],
     "scripts": [
-      "../sharedJS/frontdesk-theme-toggle.js?v=20261126-fddm06",
+      "../sharedJS/frontdesk-theme-toggle.js?v=20261205-ui153",
       "../sharedJS/toast.js",
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/manualReservationRoleNav.js",

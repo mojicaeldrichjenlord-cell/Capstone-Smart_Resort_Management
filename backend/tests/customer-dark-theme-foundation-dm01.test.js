@@ -71,7 +71,7 @@ test("DM-04 polish loads before the mobile layer, never on public or staff pages
     assert.ok(head.indexOf(ref) < head.indexOf("customer-mobile-nav-dm05.css"), page+" DM-04 polish before DM-05 mobile layer");
     assert.ok(head.indexOf("customer-dark-skin-dm03.css")<head.indexOf(ref));
     assert.match(head,/customer-theme-toggle\.js\?v=20261130-ui141/);
-    assert.match(head,/customer-theme-toggle\.css\?v=20261121-dm04/);
+    assert.match(head,/customer-theme-toggle\.css\?v=20261205-ui153/);
   }
   assert.match(read("frontend/customerHTML/my-bookings.html"),/my-bookings\.js\?v=20261130-ui134d/);
   for(const other of [

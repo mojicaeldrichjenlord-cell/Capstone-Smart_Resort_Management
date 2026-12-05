@@ -42,7 +42,7 @@ const baseline={
       "../sharedCSS/ai-chat-airy.css?v=20261127-qa124-release",
       "../sharedCSS/ai-concierge-guide-ui48.css?v=20261127-qa124-release",
       "../customerCSS/customer-theme-tokens.css?v=20261121-dm01",
-      "../customerCSS/customer-theme-toggle.css?v=20261121-dm04",
+      "../customerCSS/customer-theme-toggle.css?v=20261205-ui153",
       "../customerCSS/customer-dark-skin-dm03.css?v=20261121-dm03",
       "../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04",
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
@@ -106,7 +106,7 @@ const baseline={
       "../sharedCSS/ai-concierge-guide-ui48.css?v=20261127-qa124-release",
       "../customerCSS/rooms-accordion-ui43.css?v=20261121-ui43",
       "../customerCSS/customer-theme-tokens.css?v=20261121-dm01",
-      "../customerCSS/customer-theme-toggle.css?v=20261121-dm04",
+      "../customerCSS/customer-theme-toggle.css?v=20261205-ui153",
       "../customerCSS/customer-dark-skin-dm03.css?v=20261121-dm03",
       "../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04",
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
@@ -170,7 +170,7 @@ const baseline={
       "../sharedCSS/ai-concierge-guide-ui48.css?v=20261127-qa124-release",
       "../customerCSS/rooms-accordion-ui43.css?v=20261121-ui43",
       "../customerCSS/customer-theme-tokens.css?v=20261121-dm01",
-      "../customerCSS/customer-theme-toggle.css?v=20261121-dm04",
+      "../customerCSS/customer-theme-toggle.css?v=20261205-ui153",
       "../customerCSS/customer-dark-skin-dm03.css?v=20261121-dm03",
       "../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04",
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
@@ -238,7 +238,7 @@ const baseline={
       "../sharedCSS/ai-chat-airy.css?v=20261127-qa124-release",
       "../sharedCSS/ai-concierge-guide-ui48.css?v=20261127-qa124-release",
       "../customerCSS/customer-theme-tokens.css?v=20261121-dm01",
-      "../customerCSS/customer-theme-toggle.css?v=20261121-dm04",
+      "../customerCSS/customer-theme-toggle.css?v=20261205-ui153",
       "../customerCSS/customer-dark-skin-dm03.css?v=20261121-dm03",
       "../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04",
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
@@ -297,7 +297,7 @@ const baseline={
       "../sharedCSS/logout-confirm.css",
       "../customerCSS/customer-manager-tone.css?v=20261119-ui22",
       "../customerCSS/customer-theme-tokens.css?v=20261121-dm01",
-      "../customerCSS/customer-theme-toggle.css?v=20261121-dm04",
+      "../customerCSS/customer-theme-toggle.css?v=20261205-ui153",
       "../customerCSS/customer-dark-skin-dm03.css?v=20261121-dm03",
       "../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04",
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
@@ -329,7 +329,7 @@ const baseline={
       "../sharedCSS/logout-confirm.css",
       "../customerCSS/customer-manager-tone.css?v=20261119-ui22",
       "../customerCSS/customer-theme-tokens.css?v=20261121-dm01",
-      "../customerCSS/customer-theme-toggle.css?v=20261121-dm04",
+      "../customerCSS/customer-theme-toggle.css?v=20261205-ui153",
       "../customerCSS/customer-dark-skin-dm03.css?v=20261121-dm03",
       "../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04",
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
@@ -377,7 +377,7 @@ const baseline={
       "../sharedCSS/ai-chat-airy.css?v=20261127-qa124-release",
       "../sharedCSS/ai-concierge-guide-ui48.css?v=20261127-qa124-release",
       "../customerCSS/customer-theme-tokens.css?v=20261121-dm01",
-      "../customerCSS/customer-theme-toggle.css?v=20261121-dm04",
+      "../customerCSS/customer-theme-toggle.css?v=20261205-ui153",
       "../customerCSS/customer-dark-skin-dm03.css?v=20261121-dm03",
       "../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04",
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
@@ -440,7 +440,7 @@ const baseline={
       "../sharedCSS/ai-chat-airy.css?v=20261127-qa124-release",
       "../sharedCSS/ai-concierge-guide-ui48.css?v=20261127-qa124-release",
       "../customerCSS/customer-theme-tokens.css?v=20261121-dm01",
-      "../customerCSS/customer-theme-toggle.css?v=20261121-dm04",
+      "../customerCSS/customer-theme-toggle.css?v=20261205-ui153",
       "../customerCSS/customer-dark-skin-dm03.css?v=20261121-dm03",
       "../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04",
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
@@ -494,7 +494,7 @@ const baseline={
       "../sharedCSS/ai-chat-airy.css?v=20261127-qa124-release",
       "../sharedCSS/ai-concierge-guide-ui48.css?v=20261127-qa124-release",
       "../customerCSS/customer-theme-tokens.css?v=20261121-dm01",
-      "../customerCSS/customer-theme-toggle.css?v=20261121-dm04",
+      "../customerCSS/customer-theme-toggle.css?v=20261205-ui153",
       "../customerCSS/customer-dark-skin-dm03.css?v=20261121-dm03",
       "../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04",
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
@@ -557,10 +557,10 @@ test("UI-143E all nine signed-in customer pages preserve IDs and original script
    assert.deepEqual([...html.matchAll(/<script\b[^>]*src="([^"]+)"/g)].map(m=>m[1]),b.scripts,n);
    const links=[...html.matchAll(/<link\b[^>]*href="([^"]+)"/g)].map(m=>m[1]);
    if(n==="landing"){assert.deepEqual(links,b.links);assert.doesNotMatch(html,/data-customer-compact/);}
-   else{assert.deepEqual(links,[...b.links,"../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e",...(n==="booking"?["../customerCSS/booking-layout-ui149f.css?v=20261202-ui149f.3"]:[])],n);assert.match(html,new RegExp('data-customer-compact="'+n+'"'));}
+   else{assert.deepEqual(links,[...b.links,"../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e",...(n==="booking"?["../customerCSS/booking-layout-ui149f.css?v=20261202-ui149f.3"]:[]),...(n==="index"?["../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152"]:[])],n);assert.match(html,new RegExp('data-customer-compact="'+n+'"'));}
  }
  const home=read("customerHTML/index.html");assert.doesNotMatch(home,/Relaxing visual theme|Mobile-friendly layout/);
- assert.match(home,/home-shortcuts-ui143e/);assert.match(home,/href="resort-map.html" class="btn-primary"/);
+ assert.doesNotMatch(home,/home-shortcuts-ui143e/);for(const target of ["rooms","resort-map","my-bookings","profile"]) assert.match(home,new RegExp('href="'+target+'\\.html"'));
 });
 test("UI-143E layout is screen-only and avoids map geometry, PayPal controls, AI widgets and hidden forms",()=>{
  assert.match(css,/@media screen/);assert.match(css,/min-height:44px/);assert.match(css,/font-size:16px/);
