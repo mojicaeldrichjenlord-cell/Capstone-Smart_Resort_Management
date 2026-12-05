@@ -1,3 +1,4 @@
+@import url("../sharedCSS/unified-theme-ui153.css?v=20261205-ui153");
 /* UI-143D: compact operational layouts, scoped to the six Manager and
    Housekeeping pages. Screen-only; no role, booking, or cleaning-state changes. */
 @media screen {

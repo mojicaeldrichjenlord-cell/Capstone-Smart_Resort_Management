@@ -1,0 +1,42 @@
+@import url("../sharedCSS/unified-theme-ui153.css?v=20261205-ui153");
+/* UI-153: Admin screen-only dark palette. No changes to print or map geometry. */
+@media screen {
+  html[data-admin-theme="dark"] body.admin-manager-tone {
+    --ad-page:#172535;--ad-card:#24364a;--ad-raised:#1b2d3f;--ad-line:#526779;--ad-text:#f1f5f9;--ad-muted:#c5d2df;
+    --navy:#142b3e;--navy-2:#20374a;--seafoam:#203e41;--sky:#172535;--line:#526779;--text:#f1f5f9;--slate:#c5d2df;
+    --report-page:#172535;--report-border:#526779;--report-teal:#99f6e4;
+    color:var(--ad-text)!important;background:var(--ad-page)!important;color-scheme:dark;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone :is(.navbar,.admin-hero,.rooms-admin-hero,.map-editor-hero,.staff-hero,.profile-hero) {
+    background:linear-gradient(135deg,#142b3e,#20534f)!important;color:#fff!important;box-shadow:none!important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone :is(.overview-card,.admin-panel,.reservation-card,.admin-table-wrap,.rooms-list-panel,.editor-card,.editor-panel,.profile-card,.staff-card,.reports-panel,.stat-card,.report-charge-card,.receipt-preview-card,.room-form-box,.category-inline-box,.room-admin-card,.rooms-search-panel,.chart-box,.report-chart-group,.report-breakdown-card,.reports-hero,.action-confirm-dialog,.logout-confirm-dialog) {
+    background:var(--ad-card)!important;color:var(--ad-text)!important;border-color:var(--ad-line)!important;box-shadow:none!important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone .ui152-admin-metrics {background:var(--ad-card)!important;border-color:var(--ad-line)!important;}
+  html[data-admin-theme="dark"] body.admin-manager-tone .ui152-admin-metrics .overview-card {background:transparent!important;}
+  html[data-admin-theme="dark"] body.admin-manager-tone :is(.reservation-info-box,.reservation-state-box:not(.error),.room-meta div,.room-amenities-box,.image-preview-box,.gallery-preview-item,.marker-list-item:not(.active),.map-image-settings,.map-upload-picker,.map-settings-disclosure summary,.profile-readonly,.receipt-preview-stage,.report-empty-overview,.chart-empty-state,.report-source-track) {
+    background:var(--ad-raised)!important;color:var(--ad-text)!important;border-color:var(--ad-line)!important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone :is(.admin-panel,.reservation-card,.room-form-box,.room-admin-card,.rooms-list-panel,.editor-card,.editor-panel,.profile-card,.staff-card,.reports-panel,.reports-hero,.chart-box,.report-chart-group,.stat-card,.report-charge-card,.receipt-preview-card,.logout-confirm-dialog,.action-confirm-dialog) :is(h1,h2,h3,h4,label,.reservation-code,.info-strong) {color:var(--ad-text)!important;}
+  html[data-admin-theme="dark"] body.admin-manager-tone :is(.overview-label,.overview-note,.overview-breakdown-row,.overview-icon,.panel-header p,.info-label,.created-text,.reservation-id,.field-help,.room-admin-content p,.rooms-list-panel p,.room-search-result-text,.room-meta span,.marker-list-item span,.map-mobile-hint,.map-upload-copy small,.staff-section-heading p,.staff-description,.staff-page-status,.profile-form-group label,.guest-rate-hint,.report-breakdown-note,.report-breakdown-row,.chart-header p,.reports-hero > p,.preview-header p,.logout-confirm-dialog p,.action-confirm-dialog p) {color:var(--ad-muted)!important;}
+  html[data-admin-theme="dark"] body.admin-manager-tone :is(.overview-value,.stat-card p,.report-charge-card p,.report-breakdown-row strong) {color:#99f6e4!important;}
+  html[data-admin-theme="dark"] body.admin-manager-tone :is(input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=hidden]),select,textarea) {
+    background:var(--ad-raised)!important;color:var(--ad-text)!important;border-color:var(--ad-line)!important;color-scheme:dark;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone :is(input,textarea)::placeholder {color:var(--ad-muted)!important;opacity:1;}
+  html[data-admin-theme="dark"] body.admin-manager-tone :is(.admin-table,.staff-table-wrap) :is(th,td) {color:var(--ad-text);border-color:var(--ad-line)!important;}
+  html[data-admin-theme="dark"] body.admin-manager-tone :is(.admin-table,.staff-table-wrap) th {background:var(--ad-raised)!important;}
+  html[data-admin-theme="dark"] body.admin-manager-tone :is(.btn-light,.back-btn,.editor-btn.light,.staff-secondary,.reports-back-btn,.btn-secondary,.copy-ref-btn,.proof-link-btn,.toggle-password,.logout-confirm-cancel,.action-confirm-keep) {
+    background:var(--ad-raised)!important;color:var(--ad-text)!important;border-color:var(--ad-line)!important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone :is(.editor-note,.revenue-report-disclaimer,.customer-booking-note,.action-confirm-reminder) {background:#1b3440!important;color:#e2f5f3!important;border-color:var(--ad-line)!important;}
+  html[data-admin-theme="dark"] body.admin-manager-tone :is(.overview-breakdown-row,.report-breakdown-row) {border-color:var(--ad-line)!important;}
+  html[data-admin-theme="dark"] body.admin-manager-tone .navbar nav.mobile-open {background:#142b3e!important;border-color:var(--ad-line)!important;}
+  html[data-admin-theme="dark"] body.admin-manager-tone .thermal-receipt-shell {background:#fff!important;color:#000!important;color-scheme:light;}
+}
+
+/* Existing Chart.js axis labels use dark ink; keep their plot surface readable. */
+@media screen {
+  html[data-admin-theme="dark"] body.admin-manager-tone :is(#popularRoomsChart,#guestsPerRoomChart,#peakReservationDaysChart,#guestVolumeTrendChart) {background:#f1f5f9;border-radius:8px;}
+}

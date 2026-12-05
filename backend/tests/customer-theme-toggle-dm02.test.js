@@ -19,7 +19,7 @@ test("DM-02 all signed-in Customer pages restore theme before CSS and use one sh
   for (const page of pages) {
     const html=read("frontend/customerHTML/" + page);
     const jsTag='<script src="../sharedJS/customer-theme-toggle.js?v=20261130-ui141"></script>';
-    const cssRef='customer-theme-toggle.css?v=20261121-dm04';
+    const cssRef='customer-theme-toggle.css?v=20261205-ui153';
     assert.equal(html.split(jsTag).length-1,1,page);
     assert.equal(html.split(cssRef).length-1,1,page);
     assert.ok(html.indexOf(jsTag)<html.indexOf('rel="stylesheet"'),page+" restore before paint");
