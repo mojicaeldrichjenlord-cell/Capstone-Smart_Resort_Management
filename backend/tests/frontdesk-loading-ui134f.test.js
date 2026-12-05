@@ -1,6 +1,6 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
-const read=p=>fs.readFileSync(path.join(__dirname,"../../frontend",p),"utf8");
+const read=p=>fs.readFileSync(path.join(__dirname,"../../frontend",p),"utf8").replace(/\r\n/g, "\n");
 function element(text=""){return {textContent:text,disabled:false,attrs:{},getAttribute(k){return this.attrs[k]??null},setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]}}}
 test("UI-134F shared loading guard prevents duplicate actions and preserves existing disabled controls",()=>{
  const button=element("Submit"),note=element(),disabled=element();disabled.disabled=true;
