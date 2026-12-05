@@ -114,3 +114,21 @@
     body[data-ops-ui143d="manager"] #managerSummary {grid-template-columns:minmax(0,1fr);}
   }
 }
+
+/* UI-152B: internal scroll for Manager Reports / Top Accommodations only. */
+@media screen {
+  body[data-ops-ui143d="manager"] .manager-activity .ui152-top-accommodations {
+    max-height:min(248px,55vh);overflow:auto;scrollbar-width:thin;
+    overscroll-behavior-x:contain;scrollbar-gutter:stable;
+    border:1px solid #e2e8f0;border-radius:10px;
+  }
+  body[data-ops-ui143d="manager"] .ui152-top-accommodations table {
+    min-width:540px;border-collapse:separate;border-spacing:0;
+  }
+  body[data-ops-ui143d="manager"] .ui152-top-accommodations th {
+    position:sticky;top:0;z-index:1;
+  }
+  body[data-ops-ui143d="manager"] .ui152-top-accommodations :is(th,td) {padding:8px 10px;}
+  body[data-ops-ui143d="manager"] .ui152-top-accommodations tbody tr:last-child td {border-bottom:0;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d="manager"] .manager-activity .ui152-top-accommodations {border-color:#526779;}
+}

@@ -36,3 +36,12 @@ test("UI-152 removes duplicated shortcuts and active total while preserving uniq
  assert.match(hk,/ui152-hk-summary/);
  for(const id of ["hkScheduled","hkArrivals","hkDepartures","hkCheckedIn","hkCompleted"])assert.match(hk,new RegExp('id="'+id+'"'));
 });
+
+test("UI-152B bounds Top Accommodations inside its own keyboard-scrollable report region",()=>{
+ const html=read("managerHTML/managerReports.html");
+ assert.match(html,/class="activity-scroll ui152-top-accommodations" role="region" aria-label="Scrollable Top Accommodations table" tabindex="0"/);
+ assert.match(html,/id="managerAccommodationReport"/);
+ const css=read("sharedCSS/dashboard-compact-ui152.css");
+ assert.match(css,/\.ui152-top-accommodations \{\s*max-height:[^;]+;overflow:auto/);
+ assert.match(css,/\.ui152-top-accommodations th \{\s*position:sticky;top:0/);
+});
