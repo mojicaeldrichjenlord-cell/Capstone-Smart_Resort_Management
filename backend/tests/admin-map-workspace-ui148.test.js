@@ -104,3 +104,38 @@ test("UI-148C marker movement clamps values, obeys locks and preserves non-posit
  locked=true;move(marker,{x:15,y:15});assert.equal(marker.x,100);assert.equal(marker.y,0);
  assert.equal(renders,2);
 });
+
+test("QA-156A replacing a map draft preserves the valid preview on cancel or validation failure", async () => {
+ const nodes = new Map(), revoked = [], writes = [];
+ function node(id){
+  if(!nodes.has(id))nodes.set(id,{hidden:true,disabled:false,files:[],value:"",handlers:{},attrs:{},addEventListener(n,f){this.handlers[n]=f;},setAttribute(k,v){this.attrs[k]=v;},removeAttribute(k){delete this.attrs[k];if(k==="src")delete this.src;}});
+  return nodes.get(id);
+ }
+ const window = {
+  ArvicAccountSession:{tabInfo:()=>({identity:"admin:1"})},
+  ArvicMapLayout:{load:async()=>({ready:true,version:0,custom:false,canRestore:false}),inspectFile:async f=>{
+   if(f.invalid)throw Error("Choose a JPG, PNG or WebP map up to 3 MB.");
+   return {url:"blob:"+f.name,width:200,height:150};
+  }},
+  ArvicConfirm:{run:async()=>{writes.push("confirm");}},addEventListener(){}
+ };
+ const ctx={window,document:{getElementById:node,addEventListener:(_,fn)=>fn()},URL:{revokeObjectURL:u=>revoked.push(u)},markerSaving:false,mapImageVerified:false,mapImageChanging:false,syncMarkerEditor(){}};
+ vm.runInNewContext(read("adminJS/admin-map-layout-ui144.js"),ctx);
+ await Promise.resolve();await Promise.resolve();
+ const input=node("mapImageFile"),preview=node("mapImagePreview"),details=node("mapPreviewDetails"),publish=node("publishMapImageBtn");
+ assert.equal(input.disabled,false);
+ async function choose(file){input.files=file?[file]:[];await input.handlers.change();}
+ await choose({name:"one.png"});
+ assert.equal(preview.src,"blob:one.png");assert.equal(preview.hidden,false);assert.equal(publish.disabled,false);
+ await choose(null);
+ assert.equal(preview.src,"blob:one.png");assert.equal(publish.disabled,false);
+ await choose({name:"too-big.png",invalid:true});
+ assert.equal(preview.src,"blob:one.png");assert.equal(preview.hidden,false);assert.equal(publish.disabled,false);
+ assert.match(details.textContent,/Previous preview retained: one.png/);assert.equal(revoked.length,0);
+ await choose({name:"two.png"});
+ assert.equal(preview.src,"blob:two.png");assert.equal(preview.hidden,false);assert.equal(publish.disabled,false);
+ assert.match(details.textContent,/two.png.*preview only/);assert.deepEqual(revoked,["blob:one.png"]);
+ node("discardMapImageBtn").handlers.click();
+ assert.equal(preview.hidden,true);assert.equal(publish.disabled,true);assert.deepEqual(revoked,["blob:one.png","blob:two.png"]);
+ assert.deepEqual(writes,[]);
+});

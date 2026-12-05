@@ -37,18 +37,26 @@
    finally{status.removeAttribute("aria-busy");controls();}
   }
   input.addEventListener("change",async()=>{
-   const file=input.files[0];clear();const generation=sequence;
-   if(!file)return;
+   const file=input.files[0];
+   // The native picker can be cancelled or cleared. Keep the validated draft.
+   if(!file||busy||markerSaving||!state?.ready)return;
+   input.value=""; // Allow the same file to be selected again.
+   const generation=++sequence;
    busy=true;controls();details.setAttribute("aria-busy","true");details.textContent="Checking image...";
    try{
     const info=await window.ArvicMapLayout.inspectFile(file);
     if(generation!==sequence){URL.revokeObjectURL(info.url);return;}
+    const previous=selected;
     selected={...info,file};preview.src=info.url;preview.hidden=false;
+    if(previous)URL.revokeObjectURL(previous.url);
     details.textContent=file.name+" · "+info.width+" × "+info.height+" pixels — preview only. Not published.";
-   }catch(e){details.textContent=e.message;}
-   finally{busy=false;details.removeAttribute("aria-busy");controls();}
+   }catch(e){
+    if(generation!==sequence)return;
+    details.textContent="Could not select "+file.name+": "+e.message+(selected?" Previous preview retained: "+selected.file.name+". Publish Map still publishes that image.":" No image selected.");
+   }
+   finally{if(generation===sequence){busy=false;details.removeAttribute("aria-busy");controls();}}
   });
-  discard.addEventListener("click",clear);
+  discard.addEventListener("click",()=>{if(!busy&&!markerSaving)clear();});
   async function change(rollback){
    if(busy||markerSaving||!state?.ready||rollback&&!state.canRestore||!rollback&&!selected)return;
    const version=state.version,file=selected?.file;
