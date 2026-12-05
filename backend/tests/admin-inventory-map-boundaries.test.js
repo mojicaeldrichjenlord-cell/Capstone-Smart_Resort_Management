@@ -54,6 +54,8 @@ substitute("../controllers/shared/roomController", stubs(roomHandlers));
 substitute("../controllers/shared/mapMarkerController", stubs(mapHandlers));
 
 process.env.FRONTDESK_TOKEN_SECRET = crypto.randomBytes(48).toString("base64url");
+// Explicitly disable the development utility for default authorization scenarios.
+process.env.ALLOW_ACCOMMODATION_SEED = "false";
 // Mock users and signed staff test tokens share one stable bcrypt hash.
 const STAFF_TEST_HASH = require("./helpers/staffPasswordFixture");
 const { issueAdminToken } = require("../middleware/adminAuth");
@@ -137,9 +139,14 @@ for (const [method, endpoint, handler] of writeRoutes) {
   });
   test(method + " " + endpoint + ": valid Admin can reach handler", async () => {
     const result = await request(method, endpoint, tokens.admin);
-    assert.equal(result.status, 200);
-    assert.equal(result.body.name, handler);
-    assert.deepEqual(actions, [handler]);
+    if (handler === "seedDefaultAccommodations") {
+      assert.equal(result.status, 403);
+      assert.deepEqual(actions, []);
+    } else {
+      assert.equal(result.status, 200);
+      assert.equal(result.body.name, handler);
+      assert.deepEqual(actions, [handler]);
+    }
   });
 }
 
@@ -204,4 +211,25 @@ test("Admin Map Editor UI sends bearer token on mutations", () => {
   assert.equal(headers["Content-Type"], "application/json");
   assert.match(method, /headers: adminMapHeaders\(\)/);
   assert.match(method, /headers: adminMapHeaders\(false\)/);
+});
+
+test("Seed route permits only signed Admin with explicit test opt-in, never defaultdb", async () => {
+  const keys=["NODE_ENV","DB_NAME","ALLOW_ACCOMMODATION_SEED","RENDER"];
+  const saved=Object.fromEntries(keys.map(k=>[k,process.env[k]]));
+  try {
+    process.env.NODE_ENV="test";
+    process.env.ALLOW_ACCOMMODATION_SEED="true";
+    delete process.env.RENDER;
+    process.env.DB_NAME="defaultdb";
+    assert.equal((await request("POST","/api/rooms/seed-defaults",tokens.admin)).status,403);
+    assert.deepEqual(actions,[]);
+    process.env.DB_NAME="arvic_restore_test_20261020";
+    assert.equal((await request("POST","/api/rooms/seed-defaults",tokens.frontdesk)).status,401);
+    assert.deepEqual(actions,[]);
+    const result=await request("POST","/api/rooms/seed-defaults",tokens.admin);
+    assert.equal(result.status,200);
+    assert.deepEqual(actions,["seedDefaultAccommodations"]);
+  } finally {
+    for(const k of keys) if(saved[k]===undefined)delete process.env[k];else process.env[k]=saved[k];
+  }
 });

@@ -123,7 +123,6 @@ function setupForm() {
   const galleryPreview = document.getElementById("galleryPreview");
   const removeCover = document.getElementById("removeCoverPhotoBtn");
   const addCategoryBtn = document.getElementById("addCategoryBtn");
-  const seedDefaultsBtn = document.getElementById("seedDefaultsBtn");
 
   roomForm?.addEventListener("submit", handleRoomSubmit);
   clearFormBtn?.addEventListener("click", clearForm);
@@ -178,7 +177,6 @@ function setupForm() {
     updateGalleryPreview();
   });
   addCategoryBtn?.addEventListener("click", createCategory);
-  seedDefaultsBtn?.addEventListener("click", seedDefaults);
 }
 
 // The browser file extension can lie. Backend checks the file signature too.
@@ -377,7 +375,7 @@ async function loadCategories() {
 
 function inventoryLock(button,label,extra=[]) {
   const loading=window.ArvicAdminLoading;
-  return loading.begin("inventory-write",{button,label,forms:[document.getElementById("roomForm")],controls:loading.byIds(["categoryName","categoryDescription","addCategoryBtn","seedDefaultsBtn",...extra]),regions:[document.getElementById("adminRoomsContainer")]});
+  return loading.begin("inventory-write",{button,label,forms:[document.getElementById("roomForm")],controls:loading.byIds(["categoryName","categoryDescription","addCategoryBtn",...extra]),regions:[document.getElementById("adminRoomsContainer")]});
 }
 async function createCategory() {
   if(window.ArvicAdminLoading.isBusy("inventory-write"))return;
@@ -417,52 +415,6 @@ async function createCategory() {
     console.error("createCategory error:", error);
     showMessage(error.message || "Failed to add category.", "error");
   } finally {release();}
-}
-
-// ============================================================
-// SECTION 8: Seed default accommodations
-// Calls backend seed route.
-// ============================================================
-
-async function seedDefaults() {
-  if(window.ArvicAdminLoading.isBusy("inventory-write"))return;
-  // Only seed during intentional setup. Existing inventory may already represent
-  // real resort accommodations, so never write example rows with one accidental tap.
-  await window.ArvicConfirm.run({
-    title: "Seed default accommodations?",
-    message: "This will add example records if their names are missing. It will not replace existing accommodations, but it can add sample items to the database.",
-    confirmLabel: "Seed Defaults",
-    danger: true,
-    action: async () => {
-      try {
-        const response = await fetch(`${API_BASE}/rooms/seed-defaults`, {
-          method: "POST",
-          headers: adminInventoryHeaders(false),
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.message || "Failed to seed default accommodations.");
-        }
-
-        showMessage(
-          data.message || "Default accommodations seeded successfully.",
-          "success"
-        );
-
-        loadRooms();
-      } catch (error) {
-        console.error("seedDefaults error:", error);
-
-        showMessage(
-          error.message || "Failed to seed default accommodations.",
-          "error"
-        );
-        throw error;
-      }
-    }
-  });
 }
 
 // ============================================================
