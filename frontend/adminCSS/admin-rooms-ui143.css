@@ -65,3 +65,10 @@ html[data-admin-theme="dark"] body.admin-rooms-ui143 .room-inventory-scroll { sc
  body.admin-rooms-ui143 .room-form-actions { flex-wrap:wrap; }
 }
 @media(prefers-reduced-motion:reduce){body.admin-rooms-ui143 .room-disclosure-chevron {transition:none;}}
+
+/* UI-156C2: explicit search action with enough room for typed queries. */
+body.admin-rooms-ui143 .rooms-search-input-wrap input { padding-right:96px; min-width:0; }
+body.admin-rooms-ui143 #searchRoomBtn { background:#0f766e; color:#fff; font-weight:700; padding:9px 14px; }
+body.admin-rooms-ui143 #searchRoomBtn:hover:not(:disabled) { background:#115e59; }
+body.admin-rooms-ui143 #searchRoomBtn:focus-visible { outline:2px solid #14b8a6; outline-offset:2px; }
+body.admin-rooms-ui143 #searchRoomBtn:disabled { opacity:.55; cursor:not-allowed; }

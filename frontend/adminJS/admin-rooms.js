@@ -285,7 +285,7 @@ function setupRoomSearch() {
   const searchInput = document.getElementById("adminRoomSearch");
   const categoryFilter = document.getElementById("adminCategoryFilter");
   const statusFilter = document.getElementById("adminStatusFilter");
-  const clearSearchBtn = document.getElementById("clearRoomSearchBtn");
+  const searchBtn = document.getElementById("searchRoomBtn");
   const paxInput = document.getElementById("adminPaxFilter");
   paxInput?.addEventListener("input", () => {
     paxInput.value = paxInput.value.replace(/[^0-9]/g, "").slice(0,4);
@@ -294,6 +294,11 @@ function setupRoomSearch() {
 
   if (searchInput) {
     searchInput.addEventListener("input", applyRoomFilters);
+    searchInput.addEventListener("keydown", event => {
+      if (event.key !== "Enter" || event.isComposing || searchInput.disabled) return;
+      event.preventDefault();
+      applyRoomFilters();
+    });
   }
 
   if (categoryFilter) {
@@ -304,17 +309,7 @@ function setupRoomSearch() {
     statusFilter.addEventListener("change", applyRoomFilters);
   }
 
-  if (clearSearchBtn) {
-    clearSearchBtn.addEventListener("click", () => {
-      if (searchInput) searchInput.value = "";
-      if (categoryFilter) categoryFilter.value = "";
-      if (statusFilter) statusFilter.value = "";
-      if (paxInput) paxInput.value = "";
-
-      applyRoomFilters();
-      searchInput?.focus();
-    });
-  }
+  searchBtn?.addEventListener("click", applyRoomFilters);
 }
 
 // ============================================================
@@ -592,7 +587,7 @@ async function loadRooms() {
   const container = document.getElementById("adminRoomsContainer");
   if (!container) return;
   const loading=window.ArvicAdminLoading;
-  const release=loading.begin("inventory-read",{controls:loading.byIds(["adminRoomSearch","clearRoomSearchBtn","adminCategoryFilter","adminPaxFilter","adminStatusFilter"]),regions:[container]});
+  const release=loading.begin("inventory-read",{controls:loading.byIds(["adminRoomSearch","searchRoomBtn","adminCategoryFilter","adminPaxFilter","adminStatusFilter"]),regions:[container]});
   if(!release)return;
   try {
     container.innerHTML = renderRoomsMessage(
