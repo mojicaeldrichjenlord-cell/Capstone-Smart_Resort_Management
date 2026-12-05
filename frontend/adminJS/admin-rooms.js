@@ -127,6 +127,11 @@ function setupForm() {
 
   roomForm?.addEventListener("submit", handleRoomSubmit);
   clearFormBtn?.addEventListener("click", clearForm);
+  document.getElementById("closeRoomFormBtn")?.addEventListener("click", () => {
+    if(window.ArvicAdminLoading.isBusy("inventory-write"))return;
+    clearForm();
+    setRoomFormExpanded(false, true);
+  });
   coverFile?.addEventListener("change", () => {
     const file = coverFile.files?.[0];
     if (file && !validatePhoto(file)) {
@@ -564,6 +569,7 @@ async function handleRoomSubmit(e) {
     showMessage(data.message || "Accommodation saved successfully.", "success");
 
     clearForm();
+    setRoomFormExpanded(false, true);
     await loadRooms();
   } catch (error) {
     console.error("handleRoomSubmit error:", error);
@@ -666,6 +672,8 @@ function applyRoomFilters() {
   if (pax > 0) filteredRooms.sort((a,b) => Number(a.max_capacity)-Number(b.max_capacity));
 
   renderRooms(filteredRooms);
+  const inventoryScroll = document.getElementById("roomInventoryScroll");
+  if (inventoryScroll) inventoryScroll.scrollTop = 0;
   updateRoomsCount(filteredRooms.length, allRooms.length);
   updateSearchResultText(getSearchResultMessage(filteredRooms.length, allRooms.length));
 }
@@ -964,7 +972,7 @@ async function editRoom(roomId) {
     updateGalleryPreview();
 
     loaded=true;
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setRoomFormExpanded(true, true);
   } catch (error) {
     console.error("editRoom error:", error);
     showMessage(error.message || "Failed to load accommodation data.", "error");
@@ -1024,6 +1032,18 @@ function resetPhotoChoices() {
   }
   galleryPreviewObjectUrls.forEach(url => URL.revokeObjectURL(url));
   galleryPreviewObjectUrls = [];
+}
+
+// Native disclosure keeps draft fields and photo selections intact on collapse.
+function setRoomFormExpanded(expanded, reveal = false) {
+  const disclosure = document.getElementById("roomFormDisclosure");
+  if (!disclosure) return;
+  disclosure.open = expanded;
+  if (reveal) {
+    const summary = document.getElementById("roomFormSummary");
+    summary?.focus({ preventScroll: true });
+    disclosure.scrollIntoView({ block: "start" });
+  }
 }
 
 function clearForm() {

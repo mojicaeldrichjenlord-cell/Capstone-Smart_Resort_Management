@@ -23,3 +23,33 @@ test("UI-143A scoped groups and responsive styling preserve form workflow",()=>{
  assert.match(css,/max-height:300px; overflow:auto/);
  assert.doesNotMatch(css,/display:none\s*!important/);
 });
+
+test("UI-156C form starts collapsed, all filters remain outside independently scrollable cards",()=>{
+ const disclosure=html.match(/<details class="room-form-box room-form-disclosure" id="roomFormDisclosure">([\s\S]*?)<\/details>/)[1];
+ assert.match(disclosure,/<summary id="roomFormSummary">/);
+ assert.match(disclosure,/<form id="roomForm">/);
+ assert.match(disclosure,/id="addCategoryBtn"/);
+ assert.match(disclosure,/id="closeRoomFormBtn"/);
+ const region=html.match(/<div id="roomInventoryScroll"[^>]*>\s*<div class="room-list-grid" id="adminRoomsContainer"><\/div>\s*<\/div>/);
+ assert.ok(region);
+ for(const id of ["adminRoomSearch","adminCategoryFilter","adminPaxFilter","adminStatusFilter","roomSearchResultText"])assert.ok(html.indexOf('id="'+id+'"')<region.index,id);
+ assert.match(css,/\.room-inventory-scroll\s*\{[^}]*overflow-y:auto/);
+ assert.match(css,/\.room-form-disclosure\[open\]/);
+ assert.match(css,/html\[data-admin-theme="dark"\][^{}]*\.room-disclosure-icon/);
+});
+test("UI-156C native disclosure expands for editing, collapses after successful save and retains drafts on ordinary toggle",()=>{
+ const vm=require("node:vm");
+ const js=fs.readFileSync(path.join(root,"adminJS/admin-rooms.js"),"utf8");
+ let scrolled=0,focused=0;
+ const disclosure={open:false,scrollIntoView(){scrolled++;}};
+ const summary={focus(){focused++;}};
+ const ctx={document:{addEventListener(){},getElementById:id=>id==="roomFormDisclosure"?disclosure:id==="roomFormSummary"?summary:null},window:{}};
+ vm.runInNewContext(js,ctx);
+ ctx.setRoomFormExpanded(true,true);
+ assert.equal(disclosure.open,true);assert.equal(scrolled,1);assert.equal(focused,1);
+ ctx.setRoomFormExpanded(false);assert.equal(disclosure.open,false);assert.equal(scrolled,1);
+ assert.match(js,/loaded=true;\s*setRoomFormExpanded\(true, true\)/);
+ assert.match(js,/clearForm\(\);\s*setRoomFormExpanded\(false, true\);\s*await loadRooms\(\)/);
+ assert.doesNotMatch(js,/addEventListener\("toggle",\s*clearForm/);
+ assert.match(js,/inventoryScroll\.scrollTop = 0/);
+});
