@@ -1317,7 +1317,7 @@ async function markReservationNoShow(bookingId, button) {
       await runAdminAction(button, "Marking No-Show...", async () => {
         const adminToken = sessionStorage.getItem("adminToken");
         if (!adminToken) throw new Error("Administrator session expired. Please log in again.");
-        const response = await fetch(`${API_BASE}/bookings/${bookingId}/no-show`, {
+        const response = await fetch(`${API_BASE}/admin/bookings/${bookingId}/no-show`, {
           method: "PUT",
           headers: { Authorization: `Bearer ${adminToken}`, Accept: "application/json" },
         });

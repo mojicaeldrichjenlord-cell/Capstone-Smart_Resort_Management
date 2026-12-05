@@ -2408,6 +2408,11 @@ exports.getAllBookings = async (req, res) => {
         a.image,
 
         item_counts.total_items,
+        item_counts.latest_checkout,
+        item_counts.earliest_checkin,
+        COALESCE(item_counts.total_items, 0) AS total_checkout_items,
+        COALESCE(item_counts.incomplete_checkout_items, 0) AS incomplete_checkout_items,
+        COALESCE(item_counts.incomplete_checkin_items, 0) AS incomplete_checkin_items,
         acc_list.accommodation_list
       FROM reservations r
       LEFT JOIN users u ON r.user_id = u.id
@@ -2419,7 +2424,15 @@ exports.getAllBookings = async (req, res) => {
       LEFT JOIN reservation_items first_item ON first_ref.first_item_id = first_item.id
       LEFT JOIN accommodations a ON first_item.accommodation_id = a.id
       LEFT JOIN (
-        SELECT reservation_id, COUNT(*) AS total_items
+        SELECT reservation_id, COUNT(*) AS total_items,
+          DATE_FORMAT(MAX(TIMESTAMP(check_out_date, check_out_time)),
+                      '%Y-%m-%d %H:%i:%s') AS latest_checkout,
+          DATE_FORMAT(MIN(TIMESTAMP(check_in_date, check_in_time)),
+                      '%Y-%m-%d %H:%i:%s') AS earliest_checkin,
+          SUM(CASE WHEN check_out_date IS NULL OR check_out_time IS NULL
+                   THEN 1 ELSE 0 END) AS incomplete_checkout_items,
+          SUM(CASE WHEN check_in_date IS NULL OR check_in_time IS NULL
+                   THEN 1 ELSE 0 END) AS incomplete_checkin_items
         FROM reservation_items
         GROUP BY reservation_id
       ) item_counts ON r.id = item_counts.reservation_id
