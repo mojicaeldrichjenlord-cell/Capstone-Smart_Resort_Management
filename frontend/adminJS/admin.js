@@ -697,6 +697,15 @@ function normalizePaymentMethod(method) {
   return value;
 }
 
+// Unsuccessful is a display-only group; original statuses remain unchanged.
+function matchesReservationStatusFilter(booking, statusValue) {
+  const status = getReservationStatus(booking);
+  if (statusValue === "unsuccessful") {
+    return ["cancelled", "rejected"].includes(status);
+  }
+  return status === statusValue;
+}
+
 function applyFilters() {
   const searchValue =
     String(
@@ -787,9 +796,7 @@ function applyFilters() {
     filtered =
       filtered.filter(
         (booking) =>
-          getReservationStatus(
-            booking,
-          ) === statusValue,
+          matchesReservationStatusFilter(booking, statusValue),
       );
   }
 
