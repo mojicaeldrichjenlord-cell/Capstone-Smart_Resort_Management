@@ -121,7 +121,8 @@ test("QA-156A replacing a map draft preserves the valid preview on cancel or val
  };
  const ctx={window,document:{getElementById:node,addEventListener:(_,fn)=>fn()},URL:{revokeObjectURL:u=>revoked.push(u)},markerSaving:false,mapImageVerified:false,mapImageChanging:false,syncMarkerEditor(){}};
  vm.runInNewContext(read("adminJS/admin-map-layout-ui144.js"),ctx);
- await Promise.resolve();await Promise.resolve();
+ // Allow the cross-realm Promise returned by the mocked loader to settle.
+ await new Promise(resolve=>setImmediate(resolve));
  const input=node("mapImageFile"),preview=node("mapImagePreview"),details=node("mapPreviewDetails"),publish=node("publishMapImageBtn");
  assert.equal(input.disabled,false);
  async function choose(file){input.files=file?[{size:500,type:"image/png",...file}]:[];await input.handlers.change();}
