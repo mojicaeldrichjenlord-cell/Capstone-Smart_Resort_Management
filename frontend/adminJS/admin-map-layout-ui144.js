@@ -42,17 +42,18 @@
    if(!file||busy||markerSaving||!state?.ready)return;
    input.value=""; // Allow the same file to be selected again.
    const generation=++sequence;
-   busy=true;controls();details.setAttribute("aria-busy","true");details.textContent="Checking image...";
+   busy=true;controls();details.setAttribute("aria-busy","true");details.textContent="Checking and optimizing image...";
    try{
     const info=await window.ArvicMapLayout.inspectFile(file);
     if(generation!==sequence){URL.revokeObjectURL(info.url);return;}
     const previous=selected;
-    selected={...info,file};preview.src=info.url;preview.hidden=false;
+    selected={...info,file:info.file,originalName:file.name};preview.src=info.url;preview.hidden=false;
     if(previous)URL.revokeObjectURL(previous.url);
-    details.textContent=file.name+" · "+info.width+" × "+info.height+" pixels — preview only. Not published.";
+    const sizeLabel=n=>(n/(1024*1024)).toFixed(2)+" MB";
+    details.textContent=file.name+" · "+info.width+" × "+info.height+" pixels · "+(info.compressed?sizeLabel(info.originalSize)+" → "+sizeLabel(info.file.size)+" ("+info.file.type.split("/")[1].toUpperCase()+", optimized)":sizeLabel(info.file.size))+" — preview only. Not published.";
    }catch(e){
     if(generation!==sequence)return;
-    details.textContent="Could not select "+file.name+": "+e.message+(selected?" Previous preview retained: "+selected.file.name+". Publish Map still publishes that image.":" No image selected.");
+    details.textContent="Could not select "+file.name+": "+e.message+(selected?" Previous preview retained: "+selected.originalName+". Publish Map still publishes that image.":" No image selected.");
    }
    finally{if(generation===sequence){busy=false;details.removeAttribute("aria-busy");controls();}}
   });

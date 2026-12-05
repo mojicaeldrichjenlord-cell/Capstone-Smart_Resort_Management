@@ -64,7 +64,7 @@ test("UI-148B styled file chooser keeps native accessible input, requirements, a
  assert.match(css, /\.map-upload-picker:has\(input:disabled\)/);
  assert.match(css, /\.map-upload-picker input\[type=file\] \{position:absolute;inset:0;width:100%;height:100%/);
  const upload = read("adminJS/admin-map-layout-ui144.js");
- assert.match(upload, /selected=\{\.\.\.info,file\}/);
+ assert.match(upload, /selected=\{\.\.\.info,file:info\.file,originalName:file\.name\}/);
  assert.match(upload, /details\.textContent=file\.name\+" · "\+info\.width/);
  assert.match(upload, /input\.value="";details\.textContent=""/);
  assert.match(upload, /window\.ArvicMapLayout\.inspectFile\(file\)/);
@@ -115,7 +115,7 @@ test("QA-156A replacing a map draft preserves the valid preview on cancel or val
   ArvicAccountSession:{tabInfo:()=>({identity:"admin:1"})},
   ArvicMapLayout:{load:async()=>({ready:true,version:0,custom:false,canRestore:false}),inspectFile:async f=>{
    if(f.invalid)throw Error("Choose a JPG, PNG or WebP map up to 3 MB.");
-   return {url:"blob:"+f.name,width:200,height:150};
+   return {url:"blob:"+f.name,width:200,height:150,file:f,originalSize:f.size,compressed:false};
   }},
   ArvicConfirm:{run:async()=>{writes.push("confirm");}},addEventListener(){}
  };
@@ -124,7 +124,7 @@ test("QA-156A replacing a map draft preserves the valid preview on cancel or val
  await Promise.resolve();await Promise.resolve();
  const input=node("mapImageFile"),preview=node("mapImagePreview"),details=node("mapPreviewDetails"),publish=node("publishMapImageBtn");
  assert.equal(input.disabled,false);
- async function choose(file){input.files=file?[file]:[];await input.handlers.change();}
+ async function choose(file){input.files=file?[{size:500,type:"image/png",...file}]:[];await input.handlers.change();}
  await choose({name:"one.png"});
  assert.equal(preview.src,"blob:one.png");assert.equal(preview.hidden,false);assert.equal(publish.disabled,false);
  await choose(null);
