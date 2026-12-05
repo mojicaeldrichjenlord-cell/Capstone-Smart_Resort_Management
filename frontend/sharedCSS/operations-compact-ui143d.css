@@ -144,3 +144,24 @@
     html[data-ops-theme="dark"] body[data-ops-ui143d] :is(.manager-task-table,.hk-task-list-table) td::before {color:#c5d2df;}
   }
 }
+
+/* UI-153A: keep Housekeeping theme switch beside Logout, not centered. */
+@media screen {
+  body[data-ops-ui143d="housekeeping"] .hk-navbar {
+    justify-content:flex-end;gap:12px;
+  }
+  body[data-ops-ui143d="housekeeping"] .hk-navbar > .hk-brand {
+    margin-inline-end:auto;min-width:0;
+  }
+  body[data-ops-ui143d="housekeeping"] .hk-navbar > #logoutBtn {
+    flex-shrink:0;white-space:nowrap;
+  }
+  @media(max-width:480px) {
+    body[data-ops-ui143d="housekeeping"] .hk-navbar {
+      grid-template-columns:minmax(0,1fr) auto auto;gap:6px 8px;
+    }
+    body[data-ops-ui143d="housekeeping"] .hk-navbar > .hk-brand {grid-column:1/-1;}
+    body[data-ops-ui143d="housekeeping"] .hk-navbar > #operationsThemeToggle {grid-column:2;justify-self:end;}
+    body[data-ops-ui143d="housekeeping"] .hk-navbar > #logoutBtn {grid-column:3;justify-self:end;}
+  }
+}
