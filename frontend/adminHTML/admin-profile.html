@@ -91,40 +91,14 @@
             <div class="profile-readonly" id="profilePhone">Loading...</div>
           </div>
 
-          <div class="profile-form-group full-width">
+          <div class="profile-form-group">
             <label>Home Address</label>
             <div class="profile-readonly" id="profileAddress">Loading...</div>
           </div>
         </div>
       </section>
 
-      <!-- ======================================================
-         RESORT PRICING SETTINGS
-         Admin alone can change the persistent Extra Guest Charge rate.
-      ======================================================= -->
-      <section class="profile-card" id="resortPricingSettings">
-        <h2>Resort Pricing Settings</h2>
-        <p class="guest-rate-hint">
-          Extra Guest Charge defaults to ₱250 per additional guest.
-          Only Admin can adjust this resort-wide price. Previously paid
-          charges remain recorded.
-        </p>
-        <form id="extraGuestRateForm" class="password-form">
-          <div class="profile-form-group">
-            <label for="adminExtraGuestRate">Extra Guest Rate Per Pax (₱)</label>
-            <input id="adminExtraGuestRate" class="guest-rate-admin-input"
-              type="number" value="250" min="0" max="100000" step="0.01"
-              inputmode="decimal" required disabled />
-            <small id="adminExtraGuestRateStatus" role="status">
-              Loading current rate...
-            </small>
-          </div>
-          <button type="submit" class="profile-submit-btn"
-            id="saveAdminExtraGuestRate" disabled>
-            Save Extra Guest Rate
-          </button>
-        </form>
-      </section>
+      
 
       <!-- ======================================================
          CHANGE PASSWORD FORM
@@ -201,7 +175,7 @@
     <script src="../js/password-toggle.js"></script>
     <script src="../js/active-nav.js"></script>
     <script src="../sharedJS/admin-action-loading-ui134e.js?v=20261130-ui134e"></script>
-    <script src="../adminJS/admin-profile.js?v=20261130-ui134e"></script>
+    <script src="../adminJS/admin-profile.js?v=20261206-guest-rate"></script>
     <script src="../adminJS/admin-mobile-nav.js"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>

@@ -18,7 +18,7 @@
          across all Front Desk action buttons without changing JS behavior. -->
     <link rel="stylesheet" href="../frontdeskCSS/frontdeskGuests.css" />
     <!-- Accessible, fixed-height operation tabs; last to override modal layouts. -->
-    <link rel="stylesheet" href="../frontdeskCSS/frontdeskOperationTabs.css" />
+    <link rel="stylesheet" href="../frontdeskCSS/frontdeskOperationTabs.css?v=20261206-guest-rate" />
       <!-- Consistent, centered confirmation for accidental logout clicks. -->
     <link rel="stylesheet" href="../sharedCSS/logout-confirm.css" />
     <link rel="stylesheet" href="../sharedCSS/action-confirm.css?v=20261130-ui140b2" />
@@ -222,23 +222,32 @@
         </div>
 
         <div class="guest-adjustment-form-group">
-          <label for="extraGuestRateInput">Extra Guest Rate Per Pax (Admin-set)</label>
+          <label for="extraGuestRateInput">Extra Guest Rate Per Pax (₱)</label>
 
           <input
             type="number"
             id="extraGuestRateInput"
             min="0"
+            max="100000"
             step="0.01"
             value="250.00"
-            readonly
-            disabled
-            aria-label="Extra Guest Rate Per Pax, set by Admin"
-            title="Only Admin can change this rate"
+            inputmode="decimal"
+            required
+            aria-label="Extra Guest Rate Per Pax in pesos"
           />
 
           <small id="extraGuestRateStatus" role="status">
-            ₱250.00 per additional guest by default. Only Admin can change this rate.
+            Enter the applicable separate extra guest rate. Entrance Adjustment already calculates entrance fees for actual guests; enter 0 if no separate charge applies.
           </small>
+          <details class="guest-rate-guide">
+            <summary>Entrance Fee Guide</summary>
+            <div class="guest-rate-guide-content">
+              <table aria-label="Pool &amp; Beach Entrance"><caption>Pool &amp; Beach Entrance</caption><thead><tr><th scope="col">Guest type</th><th scope="col">Day Tour</th><th scope="col">Overnight</th></tr></thead><tbody><tr><th scope="row">Adult</th><td><button type="button" data-extra-rate="250">₱250</button></td><td><button type="button" data-extra-rate="300">₱300</button></td></tr><tr><th scope="row">Kids / Senior / PWD</th><td><button type="button" data-extra-rate="200">₱200</button></td><td><button type="button" data-extra-rate="250">₱250</button></td></tr></tbody></table>
+              <table aria-label="Beach Entrance Only"><caption>Beach Entrance Only</caption><thead><tr><th scope="col">Guest type</th><th scope="col">Day Tour</th><th scope="col">Overnight</th></tr></thead><tbody><tr><th scope="row">Adult</th><td><button type="button" data-extra-rate="150">₱150</button></td><td><button type="button" data-extra-rate="200">₱200</button></td></tr><tr><th scope="row">Kids / Senior / PWD</th><td><button type="button" data-extra-rate="100">₱100</button></td><td><button type="button" data-extra-rate="150">₱150</button></td></tr></tbody></table>
+              <small>Poster: ₱100 per subsequent day. Reference only; not added automatically. Select a rate only if a separate charge applies.</small>
+            </div>
+          </details>
+          <div class="guest-rate-live-preview"><span>Estimated Extra Guest Charge</span><strong class="guest-rate-live-amount" aria-live="polite">₱0.00</strong></div>
         </div>
 
         <div class="guest-adjustment-charge-preview">
@@ -1008,7 +1017,7 @@
     <script src="../sharedJS/customer-booking-note-ui90.js?v=20261125-ui90"></script>
     <script src="../sharedJS/action-confirm.js?v=20261130-ui140b2"></script>
     <script src="../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f"></script>
-  <script src="../frontdeskJS/frontdeskGuests.js?v=20261130-ui134f"></script>
+  <script src="../frontdeskJS/frontdeskGuests.js?v=20261206-guest-rate"></script>
     <script src="../frontdeskJS/frontdeskStay.js?v=20261130-ui140b3-qa151a"></script>
     <!-- Customer-style availability labels for every Front Desk Add Accommodation slot. -->
     <script src="../frontdeskJS/frontdeskAddSlotAvailability.js"></script>
@@ -1020,7 +1029,7 @@
     <script src="../frontdeskJS/frontdeskUnpaidCharges.js?v=20261130-ui134f"></script>
     <script src="../frontdeskJS/frontdeskGuestActionsUI.js"></script>
     <!-- Presentation-only tab navigation: preserves original form/button IDs. -->
-    <script src="../frontdeskJS/frontdeskOperationTabs.js"></script>
+    <script src="../frontdeskJS/frontdeskOperationTabs.js?v=20261206-guest-rate"></script>
       <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>
 </html>

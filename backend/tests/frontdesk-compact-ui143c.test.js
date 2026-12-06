@@ -176,7 +176,7 @@ const baseline = {
       "../sharedJS/customer-booking-note-ui90.js?v=20261125-ui90",
       "../sharedJS/action-confirm.js?v=20261130-ui140b2",
       "../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f",
-      "../frontdeskJS/frontdeskGuests.js?v=20261130-ui134f",
+      "../frontdeskJS/frontdeskGuests.js?v=20261206-guest-rate",
       "../frontdeskJS/frontdeskStay.js?v=20261130-ui140b3-qa151a",
       "../frontdeskJS/frontdeskAddSlotAvailability.js",
       "../frontdeskJS/frontdeskAccommodationBalance.js?v=20261130-ui140b3",
@@ -186,7 +186,7 @@ const baseline = {
       "../frontdeskJS/frontdeskAdditionalCharges.js?v=20261130-ui134f",
       "../frontdeskJS/frontdeskUnpaidCharges.js?v=20261130-ui134f",
       "../frontdeskJS/frontdeskGuestActionsUI.js",
-      "../frontdeskJS/frontdeskOperationTabs.js",
+      "../frontdeskJS/frontdeskOperationTabs.js?v=20261206-guest-rate",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ]
   },

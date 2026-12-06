@@ -1,5 +1,13 @@
 const db = require("../../config/db");
-const { getExtraGuestRate } = require("../../services/extraGuestRate");
+
+// Signed Front Desk staff may enter a rate for this reservation only.
+function parseGuestAdjustmentRate(value) {
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  const text = String(value).trim();
+  if (!/^\d+(?:\.\d{1,2})?$/.test(text)) return null;
+  const rate = Number(text);
+  return Number.isFinite(rate) && rate >= 0 && rate <= 100000 ? rate : null;
+}
 
 // ============================================================
 // FRONT DESK GUEST ADJUSTMENT CONTROLLER
@@ -52,21 +60,21 @@ function toMoney(value) {
 //
 // First adjustment:
 // Actual = 8
-// Rate = 250 (Admin default)
+// Rate = 250 (Front Desk selected)
 // Target extra guest total = 500
 // Paid before = 0
-// Current unpaid due = 600
+// Current unpaid due = 500
 //
-// After that ₱600 is marked PAID:
+// After that ₱500 is marked PAID:
 //
 // Second adjustment:
 // Actual = 10
 // Rate = 250
 // Target extra guest total = 1,000
-// Previously paid = 600
-// New additional amount due = 400
+// Previously paid = 500
+// New additional amount due = 500
 //
-// The previous ₱600 paid row stays untouched.
+// The previous ₱500 paid row stays untouched.
 // ============================================================
 
 // Save the verified actual guest count while keeping the original booked count as history.
@@ -102,6 +110,14 @@ const updateGuestAdjustment = async (req, res) => {
         success: false,
         message:
           "Actual guest count must be at least 1.",
+      });
+    }
+
+    const extraGuestRate = parseGuestAdjustmentRate(req.body.extra_guest_rate);
+    if (extraGuestRate === null) {
+      return res.status(400).json({
+        success: false,
+        message: "Enter a valid extra guest rate from ₱0 to ₱100,000, up to two decimal places.",
       });
     }
 
@@ -152,6 +168,7 @@ const updateGuestAdjustment = async (req, res) => {
         "cancelled",
         "rejected",
         "completed",
+        "no_show",
       ].includes(reservationStatus)
     ) {
       await connection.rollback();
@@ -159,7 +176,7 @@ const updateGuestAdjustment = async (req, res) => {
       return res.status(400).json({
         success: false,
         message:
-          "Guest adjustment is not allowed for cancelled, rejected, or completed reservations.",
+          "Guest adjustment is not allowed for cancelled, rejected, completed, or No-Show reservations.",
       });
     }
 
@@ -206,14 +223,13 @@ const updateGuestAdjustment = async (req, res) => {
         0,
       );
 
-    // Always fetch the Admin-managed price from the server-side DB.
-    // A forged Front Desk extra_guest_rate payload is intentionally ignored.
-    // Read in the SAME transaction as the reservation/charge update.
-    const extraGuestRate = await getExtraGuestRate(connection);
-
-    const targetExtraGuestTotal =
-      extraGuestCount *
-      extraGuestRate;
+    // Recompute the total on the server from the authorized rate and locked reservation.
+    const targetCents = extraGuestCount * Math.round(extraGuestRate * 100);
+    const targetExtraGuestTotal = targetCents / 100;
+    if (!Number.isSafeInteger(targetCents) || targetExtraGuestTotal > 99999999.99) {
+      await connection.rollback();
+      return res.status(400).json({ success: false, message: "Extra guest charge exceeds the supported amount." });
+    }
 
     // --------------------------------------------------------
     // Load ALL structured Extra Guest Charge rows.
@@ -271,15 +287,13 @@ const updateGuestAdjustment = async (req, res) => {
     // --------------------------------------------------------
     const additionalAmountDue =
       Math.max(
-        targetExtraGuestTotal -
-          paidExtraGuestTotal,
+        Math.round((targetExtraGuestTotal - paidExtraGuestTotal) * 100) / 100,
         0,
       );
 
     const overpaidAmount =
       Math.max(
-        paidExtraGuestTotal -
-          targetExtraGuestTotal,
+        Math.round((paidExtraGuestTotal - targetExtraGuestTotal) * 100) / 100,
         0,
       );
 

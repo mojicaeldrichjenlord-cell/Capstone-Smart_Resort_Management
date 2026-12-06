@@ -59,8 +59,9 @@ let allGuestBookings = [];
 let selectedGuestAdjustmentBookingId = null;
 
 let guestAdjustmentPaidExtraGuestTotal = 0;
-// Prevent Front Desk from saving until the Admin-set rate is confirmed.
-let guestAdjustmentRateLoaded = false;
+// Require a verified paid-charge summary before submitting.
+let guestAdjustmentChargesLoaded = false;
+let guestAdjustmentLoadGeneration = 0;
 
 // ============================================================
 // STEP 3F-B2 STATE
@@ -214,6 +215,19 @@ function setupGuestEvents() {
   // ----------------------------------------------------------
   // STEP 3F-B1: Guest Adjustment modal events
   // ----------------------------------------------------------
+
+  document.getElementById("extraGuestRateInput")?.addEventListener("input", updateGuestAdjustmentPreview);
+  document.querySelectorAll("#guestAdjustmentModal [data-extra-rate]").forEach(button => {
+    button.addEventListener("click", () => {
+      if (window.ArvicFDLoading.isBusy("guest-adjustment")) return;
+      const field = document.getElementById("extraGuestRateInput");
+      if (!field) return;
+      field.value = Number(button.dataset.extraRate).toFixed(2);
+      const guide = button.closest("details");
+      if (guide) guide.open = false;
+      updateGuestAdjustmentPreview();
+    });
+  });
 
   document
     .getElementById(
@@ -1542,13 +1556,13 @@ async function openGuestAdjustmentModal(
       booking,
     );
 
-  // Front Desk must not interact with this field at all.
-  // .disabled removes mouse and keyboard focus; JavaScript still updates
-  // .value to show the fresh Admin-set rate and calculate the preview.
-  rateInput.readOnly = true;
-  rateInput.disabled = true;
-  rateInput.value = "250.00";
-  guestAdjustmentRateLoaded = false;
+  rateInput.readOnly = false;
+  rateInput.disabled = false;
+  rateInput.value = booking.actual_guest_count == null || Number(actualInput.value) <= getBookedGuestCount(booking) ? "250.00" : "";
+  guestAdjustmentChargesLoaded = false;
+  const generation = ++guestAdjustmentLoadGeneration;
+  const guide = modal.querySelector(".guest-rate-guide");
+  if (guide) guide.open = false;
 
   guestAdjustmentPaidExtraGuestTotal =
     0;
@@ -1573,48 +1587,9 @@ async function openGuestAdjustmentModal(
 
   updateGuestAdjustmentPreview();
 
-  // Fetch the current resort rate for every modal open (not localStorage).
-  // The backend independently enforces this rate when saving the charge.
-  await loadAdminExtraGuestRate(bookingId);
-
-  await loadGuestAdjustmentChargeSummary(
-    bookingId,
-  );
-
+  await loadGuestAdjustmentChargeSummary(bookingId, generation);
+  if (generation !== guestAdjustmentLoadGeneration) return;
   updateGuestAdjustmentPreview();
-}
-
-// Read-only Front Desk rate from signed API: Admin changes persist in MySQL.
-// Never trust the editable DOM field or browser-supplied rate on the server.
-async function loadAdminExtraGuestRate(bookingId) {
-  const rateInput = document.getElementById("extraGuestRateInput");
-  const status = document.getElementById("extraGuestRateStatus");
-  if (status) status.textContent = "Loading current resort rate...";
-  try {
-    const response = await fetch(`${API_BASE}/guest-rate/frontdesk`, {
-      headers: { Authorization: requireFrontDeskFinancialAuthorization() },
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || "Unable to load rate.");
-    const rate = Number(data.extra_guest_rate);
-    if (!Number.isFinite(rate) || rate < 0 || rate > 100000) {
-      throw new Error("Invalid extra guest rate from server.");
-    }
-    // Modal can be closed or reopened while an old request is in-flight.
-    if (selectedGuestAdjustmentBookingId !== Number(bookingId)) return null;
-    guestAdjustmentRateLoaded = true;
-    if (rateInput) rateInput.value = rate.toFixed(2);
-    if (status) status.textContent =
-      "Rate is set by the Admin. Front Desk cannot edit it.";
-    updateGuestAdjustmentPreview();
-    return rate;
-  } catch (error) {
-    if (selectedGuestAdjustmentBookingId !== Number(bookingId)) return null;
-    guestAdjustmentRateLoaded = false;
-    if (status) status.textContent = "Rate unavailable. Saving is disabled.";
-    showMessage(error.message || "Unable to load extra guest rate.", "error");
-    return null;
-  }
 }
 
 function closeGuestAdjustmentModal(force=false) {
@@ -1624,7 +1599,8 @@ function closeGuestAdjustmentModal(force=false) {
 
   guestAdjustmentPaidExtraGuestTotal =
     0;
-  guestAdjustmentRateLoaded = false;
+  guestAdjustmentChargesLoaded = false;
+  guestAdjustmentLoadGeneration++;
 
   document
     .getElementById(
@@ -1640,7 +1616,7 @@ function closeGuestAdjustmentModal(force=false) {
 }
 
 async function loadGuestAdjustmentChargeSummary(
-  bookingId,
+  bookingId, generation,
 ) {
   const paidText =
     document.getElementById(
@@ -1688,6 +1664,16 @@ async function loadGuestAdjustmentChargeSummary(
         ? data.charges
         : [];
 
+    if (generation !== guestAdjustmentLoadGeneration) return;
+    const rateInput = document.getElementById("extraGuestRateInput");
+    const existing = charges.find(charge =>
+      String(charge.charge_name || "").trim().toLowerCase() === "extra guest charge" &&
+      Number(charge.is_paid || 0) !== 1);
+    const priorRate = String(existing?.charge_note || "").match(/Current rate: ₱([\d.]+) per extra guest/);
+    if (rateInput && !rateInput.value && priorRate && parseGuestAdjustmentRate(priorRate[1]) !== null) {
+      rateInput.value = Number(priorRate[1]).toFixed(2);
+    }
+    guestAdjustmentChargesLoaded = true;
     guestAdjustmentPaidExtraGuestTotal =
       charges
         .filter(
@@ -1729,6 +1715,8 @@ async function loadGuestAdjustmentChargeSummary(
           0,
         );
   } catch (error) {
+    if (generation !== guestAdjustmentLoadGeneration) return;
+    guestAdjustmentChargesLoaded = false;
     console.error(
       "loadGuestAdjustmentChargeSummary error:",
       error,
@@ -1742,13 +1730,19 @@ async function loadGuestAdjustmentChargeSummary(
       "error",
     );
   } finally {
-    if (paidText) {
+    if (generation === guestAdjustmentLoadGeneration && paidText) {
       paidText.textContent =
         `₱${formatMoney(
           guestAdjustmentPaidExtraGuestTotal,
         )}`;
     }
   }
+}
+
+function parseGuestAdjustmentRate(value) {
+  if (typeof value !== "string" || !/^\d+(?:\.\d{1,2})?$/.test(value.trim())) return null;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 && number <= 100000 ? number : null;
 }
 
 function updateGuestAdjustmentPreview() {
@@ -1806,14 +1800,8 @@ function updateGuestAdjustmentPreview() {
       ),
     );
 
-  const extraGuestRate =
-    Math.max(
-      0,
-      Number(
-        rateInput?.value ||
-          0,
-      ),
-    );
+  const parsedRate = parseGuestAdjustmentRate(rateInput?.value);
+  const extraGuestRate = parsedRate ?? 0;
 
   const extraGuests =
     Math.max(
@@ -1822,9 +1810,9 @@ function updateGuestAdjustmentPreview() {
       0,
     );
 
-  const extraGuestCharge =
-    extraGuests *
-    extraGuestRate;
+  const extraGuestCharge = Math.round(extraGuests * Math.round(extraGuestRate * 100)) / 100;
+  const live = document.querySelector("#guestAdjustmentModal .guest-rate-live-amount");
+  if (live) live.textContent = parsedRate === null ? "Enter rate" : `₱${formatMoney(extraGuestCharge)}`;
 
   const additionalAmountDue =
     Math.max(
@@ -1848,10 +1836,7 @@ function updateGuestAdjustmentPreview() {
   }
 
   if (chargePreview) {
-    chargePreview.textContent =
-      `₱${formatMoney(
-        extraGuestCharge,
-      )}`;
+    chargePreview.textContent = parsedRate === null ? "Enter rate" : `₱${formatMoney(extraGuestCharge)}`;
   }
 
   if (paidText) {
@@ -1862,10 +1847,8 @@ function updateGuestAdjustmentPreview() {
   }
 
   if (dueText) {
-    dueText.textContent =
-      `₱${formatMoney(
-        additionalAmountDue,
-      )}`;
+    dueText.textContent = !guestAdjustmentChargesLoaded ? "Not verified" :
+      parsedRate === null ? "Enter rate" : `₱${formatMoney(additionalAmountDue)}`;
   }
 }
 
@@ -1892,82 +1875,6 @@ async function readJsonResponseSafely(
     return {
       message: rawText,
     };
-  }
-}
-
-async function confirmGuestAdjustmentWasSaved(
-  bookingId,
-  expectedActualGuestCount,
-) {
-  try {
-    const response =
-      await fetch(
-        `${API_BASE}/bookings?scope=all`,
-        {
-          method: "GET",
-          headers: {
-            Accept:
-              "application/json",
-            Authorization: requireFrontDeskFinancialAuthorization(),
-          },
-          cache: "no-store",
-        },
-      );
-
-    if (!response.ok) {
-      return false;
-    }
-
-    const data =
-      await response.json();
-
-    const bookings =
-      Array.isArray(data)
-        ? data
-        : Array.isArray(
-              data?.bookings,
-            )
-          ? data.bookings
-          : [];
-
-    const booking =
-      bookings.find(
-        (item) =>
-          Number(
-            item?.id,
-          ) ===
-          Number(
-            bookingId,
-          ),
-      );
-
-    if (!booking) {
-      return false;
-    }
-
-    const actualGuestCount =
-      Number(
-        booking
-          .actual_guest_count ??
-          booking
-            .actual_guests ??
-          booking.guests ??
-          0,
-      );
-
-    return (
-      actualGuestCount ===
-      Number(
-        expectedActualGuestCount,
-      )
-    );
-  } catch (error) {
-    console.warn(
-      "Guest Adjustment verification failed:",
-      error,
-    );
-
-    return false;
   }
 }
 
@@ -2010,7 +1917,14 @@ async function finishGuestAdjustmentSuccess(
 
 async function saveGuestAdjustment() {
   const loading=window.ArvicFDLoading;
-  const release=loading.begin("guest-adjustment",document.getElementById("saveGuestAdjustmentBtn"),"Applying...",loading.ids(["actualGuestCountInput","closeGuestAdjustmentBtn","cancelGuestAdjustmentBtn"]));
+  if (loading.isBusy("guest-adjustment")) return;
+  const countTab = document.getElementById("guestAdjustmentModal-section-0-tab");
+  const reviewTab = document.getElementById("guestAdjustmentModal-section-1-tab");
+  if (countTab?.getAttribute("aria-selected") === "true" && reviewTab) {
+    reviewTab.click();
+    return;
+  }
+  const release=loading.begin("guest-adjustment",document.getElementById("saveGuestAdjustmentBtn"),"Applying...",[...loading.ids(["actualGuestCountInput","extraGuestRateInput","closeGuestAdjustmentBtn","cancelGuestAdjustmentBtn"]),...document.querySelectorAll("#guestAdjustmentModal [data-extra-rate], #guestAdjustmentModal .fd-tab-trigger")]);
   if(!release)return;
   try {await saveGuestAdjustmentRequest();} finally {release();}
 }
@@ -2058,11 +1972,7 @@ async function saveGuestAdjustmentRequest() {
         0,
     );
 
-  const extraGuestRate =
-    Number(
-      rateInput?.value ||
-        0,
-    );
+  const extraGuestRate = parseGuestAdjustmentRate(rateInput?.value);
 
   if (
     !Number.isInteger(
@@ -2077,46 +1987,13 @@ async function saveGuestAdjustmentRequest() {
     return;
   }
 
-  if (!guestAdjustmentRateLoaded) {
-    showMessage("Cannot verify Admin-set guest rate. Reopen Guest Adjustment.", "error");
+  if (!guestAdjustmentChargesLoaded) {
+    showMessage("Cannot verify previous paid charges. Reopen Guest Adjustment.", "error");
     return;
   }
 
-  if (
-    !Number.isFinite(
-      extraGuestRate,
-    ) ||
-    extraGuestRate < 0
-  ) {
-    showMessage(
-      "Extra guest rate cannot be negative.",
-      "error",
-    );
-    return;
-  }
-
-  const bookedGuests =
-    getBookedGuestCount(
-      booking,
-    );
-
-  const extraGuests =
-    Math.max(
-      actualGuestCount -
-        bookedGuests,
-      0,
-    );
-
-  if (
-    extraGuests > 0 &&
-    extraGuestRate <= 0
-  ) {
-    showMessage(
-      "Enter the extra guest rate before applying this adjustment.",
-      "error",
-    );
-
-    rateInput?.focus();
+  if (extraGuestRate === null) {
+    showMessage("Enter a valid extra guest rate from ₱0 to ₱100,000, up to two decimal places.", "error");
     return;
   }
 
@@ -2126,15 +2003,6 @@ async function saveGuestAdjustmentRequest() {
       "Front Desk session is missing. Please log in again before adjusting guests.",
       "error",
     );
-    return;
-  }
-
-  // Refresh the rate immediately before saving. If Admin changed it
-  // while this modal was open, show the new preview and require re-confirmation.
-  const currentRate = await loadAdminExtraGuestRate(reservationId);
-  if (currentRate === null) return;
-  if (currentRate !== extraGuestRate) {
-    showMessage("Admin updated the rate. Please review the new total before saving.", "error");
     return;
   }
 
@@ -2163,10 +2031,9 @@ async function saveGuestAdjustmentRequest() {
           },
           body:
             JSON.stringify({
-              // The server uses the Admin-managed rate; do NOT submit a
-              // browser-editable price (prevents fee tampering).
               actual_guest_count:
                 actualGuestCount,
+              extra_guest_rate: extraGuestRate,
             }),
         },
       );
@@ -2195,25 +2062,8 @@ async function saveGuestAdjustmentRequest() {
       error,
     );
 
-    const wasSaved =
-      await confirmGuestAdjustmentWasSaved(
-        reservationId,
-        actualGuestCount,
-      );
-
-    if (wasSaved) {
-      await finishGuestAdjustmentSuccess(
-        "Guest adjustment saved successfully.",
-      );
-
-      return;
-    }
-
-    showMessage(
-      error.message ||
-        "Failed to apply guest adjustment.",
-      "error",
-    );
+    // Actual count alone cannot prove the selected rate was saved.
+    showMessage((error.message || "Failed to apply guest adjustment.") + " Refresh and review saved charges before retrying.", "error");
   } finally {
     if (saveBtn) {
       saveBtn.disabled =

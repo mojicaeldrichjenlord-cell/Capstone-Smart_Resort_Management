@@ -196,6 +196,10 @@
         tabButtons[i].tabIndex = selected ? 0 : -1;
         if (selected) panel.scrollTop = 0;
       });
+      if (spec.id === "guestAdjustmentModal") {
+        const save = actions.querySelector("#saveGuestAdjustmentBtn");
+        if (save && !save.disabled) save.textContent = index === 0 ? "Review Charges" : "Apply Guest Adjustment";
+      }
       if (focusTab) tabButtons[index].focus();
     }
 
