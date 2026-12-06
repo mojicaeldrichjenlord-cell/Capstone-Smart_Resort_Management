@@ -64,7 +64,7 @@ test("UI-140B confirmation executes callback once, locks controls, and does not 
 test("UI-140B2 active reservation, accommodation, payment and guest actions load shared confirmation", () => {
   for (const [html,js,count] of [
     ["adminHTML/admin","adminJS/admin",2],
-    ["adminHTML/admin-rooms","adminJS/admin-rooms",2],
+    ["adminHTML/admin-rooms","adminJS/admin-rooms",1],
     ["frontdeskHTML/frontdeskGuests","frontdeskJS/frontdeskGuests",3],
     ["frontdeskHTML/frontdeskGuests","frontdeskJS/frontdeskCheckout",1],
     ["frontdeskHTML/frontdeskPayments","frontdeskJS/frontdeskPayments",1]
@@ -100,4 +100,17 @@ test("UI-140B3 active financial and housekeeping actions use the shared confirma
     assert.equal((source.match(/ArvicConfirm\.run\(/g)||[]).length,count);
     new vm.Script(source);
   }
+});
+
+test("UI156C3 removed seed UI while accommodation deletion still requires confirmation", () => {
+  const page=read("adminHTML/admin-rooms.html"), source=read("adminJS/admin-rooms.js");
+  assert.doesNotMatch(page,/seedDefaultsBtn|Seed Default Accommodations/);
+  assert.doesNotMatch(source,/seedDefaults|\/rooms\/seed-defaults/);
+  const start=source.indexOf("async function deleteRoom(");
+  assert.ok(start>=0);
+  const end=source.indexOf("async function ",start+1);
+  const deletion=source.slice(start,end<0?undefined:end);
+  assert.match(deletion,/ArvicConfirm\.run\(\{/);
+  assert.match(deletion,/confirmLabel: "Delete Accommodation"/);
+  assert.ok(deletion.indexOf("ArvicConfirm.run(")<deletion.indexOf('method: "DELETE"'));
 });

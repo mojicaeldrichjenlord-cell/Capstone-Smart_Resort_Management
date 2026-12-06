@@ -205,6 +205,11 @@ const baseline={
       "hkTaskHeading",
       "hkTaskRows",
       "hkTaskStatus",
+      "hkUploadProofBody",
+      "hkUploadProofClose",
+      "hkUploadProofDialog",
+      "hkUploadProofRoom",
+      "hkUploadProofTitle",
       "logoutBtn",
       "mainContent",
       "scheduleHeading"
@@ -215,13 +220,13 @@ const baseline={
       "../sharedJS/housekeeping-loading-ui134h.js?v=20261130-ui134h",
       "../housekeepingJS/housekeepingDashboard.js?v=20261130-ui134h",
       "../sharedJS/action-confirm.js?v=20261130-ui140b3",
-      "../housekeepingJS/housekeepingTasks.js?v=20261130-ui147",
+      "../housekeepingJS/housekeepingTasks.js?v=20261130-ui147-compact20261206",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ],
     "links": [
       "../sharedCSS/global.css",
       "../housekeepingCSS/housekeepingDashboard.css",
-      "../housekeepingCSS/housekeepingProof.css?v=20261130-ui147",
+      "../housekeepingCSS/housekeepingProof.css?v=20261130-ui147-compact20261206",
       "../sharedCSS/logout-confirm.css",
       "../sharedCSS/action-confirm.css?v=20261130-ui140b3",
       "../sharedCSS/action-loading.css?v=20261130-ui134c"
