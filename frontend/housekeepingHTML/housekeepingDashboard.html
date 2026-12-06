@@ -7,7 +7,7 @@
 
     <link rel="stylesheet" href="../sharedCSS/global.css" />
     <link rel="stylesheet" href="../housekeepingCSS/housekeepingDashboard.css" />
-    <link rel="stylesheet" href="../housekeepingCSS/housekeepingProof.css?v=20261130-ui147" />
+    <link rel="stylesheet" href="../housekeepingCSS/housekeepingProof.css?v=20261130-ui147-compact20261206" />
       <!-- Consistent, centered confirmation for accidental logout clicks. -->
     <link rel="stylesheet" href="../sharedCSS/logout-confirm.css" />
     <link rel="stylesheet" href="../sharedCSS/action-confirm.css?v=20261130-ui140b3" />
@@ -127,6 +127,16 @@
           <strong>Verified Ready is not the same as accommodation booking availability.</strong>
         </p>
       </section>
+      <dialog id="hkUploadProofDialog" class="hk-upload-proof-dialog" aria-labelledby="hkUploadProofTitle" aria-describedby="hkUploadProofRoom">
+        <div class="hk-upload-proof-head">
+          <div>
+            <h2 id="hkUploadProofTitle">Photo Proof</h2>
+            <p id="hkUploadProofRoom"></p>
+          </div>
+          <button type="button" id="hkUploadProofClose" aria-label="Close photo upload">×</button>
+        </div>
+        <div id="hkUploadProofBody"></div>
+      </dialog>
       <dialog id="hkStaffProofDialog" class="hk-staff-proof-dialog" aria-labelledby="hkStaffProofTitle">
         <div class="hk-staff-proof-head">
           <h2 id="hkStaffProofTitle">Cleaning Photo</h2>
@@ -143,7 +153,7 @@
     <script src="../sharedJS/housekeeping-loading-ui134h.js?v=20261130-ui134h"></script>
     <script src="../housekeepingJS/housekeepingDashboard.js?v=20261130-ui134h"></script>
     <script src="../sharedJS/action-confirm.js?v=20261130-ui140b3"></script>
-    <script src="../housekeepingJS/housekeepingTasks.js?v=20261130-ui147"></script>
+    <script src="../housekeepingJS/housekeepingTasks.js?v=20261130-ui147-compact20261206"></script>
       <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>
 </html>

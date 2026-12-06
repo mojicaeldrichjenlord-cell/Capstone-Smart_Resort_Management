@@ -13,6 +13,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const proofTitle=document.getElementById("hkStaffProofTitle");
   const proofStatus=document.getElementById("hkStaffProofStatus");
   const proofImage=document.getElementById("hkStaffProofImage");
+  const uploadDialog=document.getElementById("hkUploadProofDialog");
+  const uploadRoom=document.getElementById("hkUploadProofRoom");
+  const uploadBody=document.getElementById("hkUploadProofBody");
+  const uploadClose=document.getElementById("hkUploadProofClose");
+  uploadClose.addEventListener("click",()=>{if(!busy)uploadDialog.close();});
+  uploadDialog.addEventListener("cancel",event=>{if(busy)event.preventDefault();});
+  uploadDialog.addEventListener("close",()=>{if(!uploadDialog.open)uploadBody.replaceChildren();});
   let proofUrl=null,proofRequest=null,proofGeneration=0;
   function releaseProofViewer(){
     proofGeneration++;
@@ -86,7 +93,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(next===busy)return;
     busy=next;
     if(next){
-      releaseBusy=window.ArvicHKLoading.begin("tasks",{button,status:feedback,region:tbody,controls:[date,refreshButton,...tbody.querySelectorAll("button, input[type=file]")],label});
+      releaseBusy=window.ArvicHKLoading.begin("tasks",{button,status:feedback,region:tbody,controls:[date,refreshButton,...tbody.querySelectorAll("button, input[type=file]"),...uploadDialog.querySelectorAll("button, input[type=file]")],label});
     }else{
       releaseBusy?.();releaseBusy=null;
     }
@@ -169,7 +176,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const wrap = document.createElement("div");
     wrap.className = "hk-proof-upload";
     const label = document.createElement("label");
-    label.textContent = "Photo proof — " + task.accommodation;
+    label.textContent = "Choose photo";
     const input = document.createElement("input");
     input.type = "file";
     input.accept = "image/jpeg,image/png,image/webp";
@@ -179,24 +186,30 @@ document.addEventListener("DOMContentLoaded", () => {
     wrap.appendChild(label);
     const guidance = document.createElement("span");
     guidance.className = "hk-proof-help";
-    guidance.textContent = "Take a clear photo after cleaning. Camera images are resized automatically when needed.";
+    guidance.textContent = "JPG, PNG or WebP · Up to 2 MB after optimization.";
     wrap.appendChild(guidance);
     const viewBtn=document.createElement("button");
     viewBtn.type="button";viewBtn.className="hk-action hk-view-proof";
-    viewBtn.textContent="View Selected Photo";viewBtn.disabled=true;
+    viewBtn.textContent="View Photo";viewBtn.disabled=true;
     viewBtn.setAttribute("aria-label","View selected cleaning photo for "+task.accommodation);
-    input.addEventListener("change",()=>{viewBtn.disabled=!input.files?.length;});
+    const actions=document.createElement("div");
+    actions.className="hk-proof-actions";
     viewBtn.addEventListener("click",()=>{if(!busy&&input.files?.length)openProofViewer(task,input.files[0]);});
-    wrap.appendChild(viewBtn);
-    if(task.has_proof)wrap.appendChild(savedProofButton(task));
+    actions.appendChild(viewBtn);
     const note = document.createElement("span");
     note.className = task.has_proof ? "hk-proof-submitted" : "hk-proof-help";
-    note.textContent = task.has_proof ? "✓ Photo uploaded. You can replace it before Mark Cleaned."
-      : "Photo required before Mark Cleaned.";
-    wrap.appendChild(note);
+    note.setAttribute("role","status");
+    note.setAttribute("aria-live","polite");
+    note.textContent = task.has_proof ? "Existing proof remains saved until replaced." : "";
     const uploadBtn = document.createElement("button");
     uploadBtn.type = "button"; uploadBtn.className = "hk-action";
     uploadBtn.textContent = task.has_proof ? "Replace Proof" : "Upload Proof";
+    uploadBtn.disabled=true;
+    input.addEventListener("change",()=>{
+      const selected=Boolean(input.files?.length);
+      viewBtn.disabled=!selected;uploadBtn.disabled=!selected;
+      note.textContent="";
+    });
     uploadBtn.addEventListener("click", async () => {
       if (busy) return;
       if (!input.files?.length) {
@@ -205,7 +218,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const file=input.files[0];
       setBusy(true,uploadBtn,"Preparing Photo...",note);
       note.textContent = "Preparing photo…";
-      let feedback = "";
+      let feedback = "", uploaded = false, requestStarted = false;
       try {
         const optimized = await prepareProofImage(file);
         uploadBtn.textContent="Uploading Proof...";
@@ -213,24 +226,51 @@ document.addEventListener("DOMContentLoaded", () => {
         const data = new FormData();
         data.append("version", String(task.version));
         data.append("proof", optimized, optimized.name);
+        requestStarted = true;
         const result = await request("tasks/" + task.id + "/proof", {
           method:"POST", body:data,
         });
         feedback = result.message;
+        uploaded = true;
       } catch(error) {
-        feedback = error.message || "Photo upload failed.";
+        note.textContent = (error.message || "Photo upload failed.") +
+          (requestStarted ? " Close and refresh tasks before retrying if the task changed." : "");
       } finally {
         setBusy(false);
-        await refresh(feedback);
+        if(uploaded){
+          uploadDialog.close();
+          await refresh(feedback);
+        }
       }
     });
-    wrap.appendChild(uploadBtn);
+    actions.appendChild(uploadBtn);
+    wrap.appendChild(actions);
+    if(task.has_proof)wrap.appendChild(savedProofButton(task));
+    wrap.appendChild(note);
     return wrap;
+  }
+
+  // Only the compact launcher belongs in the table; the native dialog
+  // owns the file input, previews and upload controls outside the row.
+  function proofUploadButton(task){
+    const button=document.createElement("button");
+    button.type="button";button.className="hk-action hk-proof-launch";
+    button.textContent=task.has_proof?"Replace Proof":"Upload Proof";
+    button.setAttribute("aria-label",button.textContent+" for "+task.accommodation);
+    button.setAttribute("aria-haspopup","dialog");
+    button.addEventListener("click",()=>{
+      if(busy||uploadDialog.open||proofDialog.open)return;
+      uploadRoom.textContent=task.accommodation;
+      uploadBody.replaceChildren(proofUploadControls(task));
+      uploadDialog.showModal();
+    });
+    return button;
   }
   // The available button depends on task status: Start, then Mark Cleaned.
   // Only the Manager may perform the later Verify Ready action.
   function draw(tasks) {
     if(proofDialog.open)proofDialog.close();
+    if(uploadDialog.open)uploadDialog.close();
     releaseProofViewer();
     tbody.replaceChildren();
     if (!tasks.length) {
@@ -247,7 +287,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const action = cell(tr, "", "Next Action");
       action.classList.add("hk-task-action-cell");
       if (task.status === "in_progress" && !proofSetupRequired) {
-        action.appendChild(proofUploadControls(task));
+        action.appendChild(proofUploadButton(task));
       }
       let endpoint, label;
       if (task.status === "needs_cleaning") {
@@ -292,11 +332,10 @@ document.addEventListener("DOMContentLoaded", () => {
         });
         action.appendChild(button);
       } else if (task.status === "in_progress") {
+        if(!proofSetupRequired){tbody.appendChild(tr);continue;}
         const hint = document.createElement("span");
         hint.className = "hk-proof-error";
-        hint.textContent = proofSetupRequired
-          ? "Photo proof upload is paused until the cleaning-proof database migration is approved."
-          : "Upload a photo before Mark Cleaned.";
+        hint.textContent = "Photo proof upload is paused until the cleaning-proof database migration is approved.";
         action.appendChild(hint);
       } else {
         action.textContent = task.status === "cleaned" ?
