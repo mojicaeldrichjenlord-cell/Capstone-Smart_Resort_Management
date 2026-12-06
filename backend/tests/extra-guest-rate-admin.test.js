@@ -160,6 +160,12 @@ test("Guest rate is editable through signed guest adjustment; Admin pricing UI i
   assert.doesNotMatch(frontDeskScript,/guest-rate\/frontdesk|loadAdminExtraGuestRate/);
   assert.match(frontDeskScript,/extra_guest_rate:\s*extraGuestRate/);
   assert.match(html,/Entrance Fee Guide/);
-  assert.equal((html.match(/data-extra-rate="/g)||[]).length,8);
+  const guide = html.match(/<details class="guest-rate-guide">[\s\S]*?<\/details>/)?.[0];
+  assert.ok(guide);
+  assert.deepEqual([...guide.matchAll(/data-extra-rate="(\d+)"/g)].map(m => Number(m[1])), [250, 300, 150, 200]);
+  assert.equal((guide.match(/scope="row">Adult<\/th>/g)||[]).length, 2);
+  assert.doesNotMatch(guide, /Kids|Senior|PWD/i);
+  assert.match(html, /id="entrancePwdPaxInput"/);
+  assert.match(html, /id="entranceKidFreePaxInput"/);
   assert.match(html,/Entrance Adjustment already calculates entrance fees for actual guests/);
 });
