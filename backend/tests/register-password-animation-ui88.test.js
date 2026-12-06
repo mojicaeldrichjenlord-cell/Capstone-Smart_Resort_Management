@@ -37,5 +37,8 @@ test("UI-88 retains existing password limits and registration security flow",()=
   assert.match(js,/if \(!requirements\.length\)/);
   assert.match(js,/setPasswordVisibility/);
   assert.match(js,/showOtpBox\(pendingVerificationEmail\)/);
-  assert.match(js,/sessionStorage\.setItem\("customerToken", customerToken\)/);
+  assert.match(js,/await window\.ArvicAccountSession\.establish\(data\.user, customerToken\)/);
+  const session=read("frontend/sharedJS/api-config.js");
+  assert.match(session,/sessionStorage\.setItem\(KEYS\[roleOf\(user\.role\)\],token\)/);
+  assert.doesNotMatch(js,/localStorage\.setItem\(["']customerToken["']/);
 });

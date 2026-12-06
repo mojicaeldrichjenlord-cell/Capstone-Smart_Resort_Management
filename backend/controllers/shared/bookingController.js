@@ -1010,14 +1010,14 @@ async function createReservation({
 
   if (isWalkInManualReservation) {
     if (
-      !["cash", "gcash", "paymaya", "paypal"].includes(
+      !["cash", "gcash", "paymaya"].includes(
         cleanPaymentMethod.toLowerCase(),
       )
     ) {
       throw {
         status: 400,
         message:
-          "Walk-in manual reservations only accept Cash, GCash, Maya, or PayPal.",
+          "Walk-in manual reservations only accept Cash, GCash or Maya.",
       };
     }
 
@@ -1072,15 +1072,19 @@ async function createReservation({
 
   if (isFacebookManualReservation) {
     if (
-      !["gcash", "paymaya", "paypal"].includes(
+      !["gcash", "paymaya"].includes(
         cleanPaymentMethod.toLowerCase(),
       )
     ) {
       throw {
         status: 400,
         message:
-          "Facebook/Messenger manual reservations must use GCash, Maya, or PayPal.",
+          "Facebook/Messenger manual reservations must use GCash or Maya.",
       };
+    }
+
+    if (!["downpayment", "full"].includes(cleanPaymentType)) {
+      throw { status: 400, message: "Facebook/Messenger reservations require 50% downpayment or full payment." };
     }
 
     const isFacebookManualWallet = ["gcash", "paymaya"].includes(
@@ -1090,8 +1094,8 @@ async function createReservation({
     /*
       Facebook/Messenger payment evidence rule:
       - GCash/Maya: screenshot and transaction reference are both required.
-      - PayPal: no manual screenshot/reference is required because the
-        automated PayPal capture flow will be the payment evidence.
+      - New manual PayPal reservations are not accepted. Existing PayPal
+        orders are handled separately by the recovery/capture controller.
     */
     const hasFacebookProofScreenshot =
       Boolean(cleanProofImageData) ||
@@ -2404,6 +2408,11 @@ exports.getAllBookings = async (req, res) => {
         a.image,
 
         item_counts.total_items,
+        item_counts.latest_checkout,
+        item_counts.earliest_checkin,
+        COALESCE(item_counts.total_items, 0) AS total_checkout_items,
+        COALESCE(item_counts.incomplete_checkout_items, 0) AS incomplete_checkout_items,
+        COALESCE(item_counts.incomplete_checkin_items, 0) AS incomplete_checkin_items,
         acc_list.accommodation_list
       FROM reservations r
       LEFT JOIN users u ON r.user_id = u.id
@@ -2415,7 +2424,15 @@ exports.getAllBookings = async (req, res) => {
       LEFT JOIN reservation_items first_item ON first_ref.first_item_id = first_item.id
       LEFT JOIN accommodations a ON first_item.accommodation_id = a.id
       LEFT JOIN (
-        SELECT reservation_id, COUNT(*) AS total_items
+        SELECT reservation_id, COUNT(*) AS total_items,
+          DATE_FORMAT(MAX(TIMESTAMP(check_out_date, check_out_time)),
+                      '%Y-%m-%d %H:%i:%s') AS latest_checkout,
+          DATE_FORMAT(MIN(TIMESTAMP(check_in_date, check_in_time)),
+                      '%Y-%m-%d %H:%i:%s') AS earliest_checkin,
+          SUM(CASE WHEN check_out_date IS NULL OR check_out_time IS NULL
+                   THEN 1 ELSE 0 END) AS incomplete_checkout_items,
+          SUM(CASE WHEN check_in_date IS NULL OR check_in_time IS NULL
+                   THEN 1 ELSE 0 END) AS incomplete_checkin_items
         FROM reservation_items
         GROUP BY reservation_id
       ) item_counts ON r.id = item_counts.reservation_id

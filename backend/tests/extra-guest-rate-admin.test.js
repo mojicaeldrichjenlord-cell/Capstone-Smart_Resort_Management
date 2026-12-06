@@ -71,7 +71,7 @@ test("Only missing settings table falls back to default; other errors fail close
   await assert.rejects(invalid.getExtraGuestRate(), /invalid/i);
 });
 
-test("Front Desk cannot forge rate in guest-adjustment request", async () => {
+test("Signed Front Desk guest adjustment accepts a validated per-reservation rate", async () => {
   const source = read("backend/controllers/frontdesk/frontdeskGuestAdjustmentController.js");
   const handlerModule = { exports: {} };
   const calls = [];
@@ -116,37 +116,56 @@ test("Front Desk cannot forge rate in guest-adjustment request", async () => {
   };
   const req = {
     params: { id: 1 },
-    body: { actual_guest_count: 8, extra_guest_rate: 0 }, // forged / waived rate
+    body: { actual_guest_count: 8, extra_guest_rate: 277.25 },
   };
   await handlerModule.exports.updateGuestAdjustment(req, res);
   assert.equal(code, 200);
-  assert.equal(output.extra_guest_rate, 250);
+  assert.equal(output.extra_guest_rate, 277.25);
   assert.equal(output.extra_guest_count, 3);
-  assert.equal(output.target_extra_guest_total, 750);
-  assert.equal(output.additional_extra_guest_due, 750);
+  assert.equal(output.target_extra_guest_total, 831.75);
+  assert.equal(output.additional_extra_guest_due, 831.75);
   const inserted = calls.find(c => typeof c[0] === "string" &&
     c[0].includes("INSERT INTO booking_charges"));
   assert.ok(inserted);
-  assert.equal(inserted[1][1], 750);
+  assert.equal(inserted[1][1], 831.75);
   assert.ok(calls.some(c => c[0] === "commit"));
-  assert.ok(!source.includes("req.body.extra_guest_rate"));
+  assert.ok(source.includes("req.body.extra_guest_rate"));
+  assert.ok(!source.includes("getExtraGuestRate("));
+  for (const invalid of [null,undefined,"",true,[],{},-1,100000.01,1.001,"NaN","1e3"]) {
+    calls.length=0;
+    await handlerModule.exports.updateGuestAdjustment({params:{id:1},body:{actual_guest_count:8,extra_guest_rate:invalid}},res);
+    assert.equal(code,400,String(invalid));
+    assert.ok(!calls.some(call=>call[0]==="begin"));
+  }
+  calls.length=0;
+  await handlerModule.exports.updateGuestAdjustment({params:{id:1},body:{actual_guest_count:8,extra_guest_rate:0}},res);
+  assert.equal(code,200);
+  assert.equal(output.additional_extra_guest_due,0);
+  assert.ok(!calls.some(call=>String(call[0]).includes("INSERT INTO booking_charges")));
 });
 
-test("Rate endpoints use signed-role checks; Admin UI is editable, Front Desk is read-only", () => {
-  const routes = read("backend/routes/extraGuestRateRoutes.js");
-  assert.match(routes, /router\.get\("\/frontdesk", requireFrontDeskAuth, readExtraGuestRate\)/);
-  assert.match(routes, /router\.get\("\/admin", requireAdminAuth, readExtraGuestRate\)/);
-  assert.match(routes, /router\.put\("\/admin", requireAdminAuth, updateExtraGuestRate\)/);
+test("Guest rate is editable through signed guest adjustment; Admin pricing UI is removed", () => {
+  const routes = read("backend/routes/adminBookingRoutes.js");
+  assert.match(routes,/router\.put\(\s*"\/:id\/guest-adjustment",\s*requireFrontDeskAuth,\s*updateGuestAdjustment/);
   const html = read("frontend/frontdeskHTML/frontdeskGuests.html");
   const adminHtml = read("frontend/adminHTML/admin-profile.html");
   const adminScript = read("frontend/adminJS/admin-profile.js");
   const frontDeskScript = read("frontend/frontdeskJS/frontdeskGuests.js");
-  assert.match(html, /id="extraGuestRateInput"[\s\S]*?readonly[\s\S]*?disabled/);
-  assert.match(frontDeskScript, /rateInput\.disabled = true/);
-  assert.match(read("frontend/frontdeskCSS/frontdeskGuests.css"), /#extraGuestRateInput:disabled[\s\S]*?pointer-events: none/);
-  assert.match(html, /value="250\.00"/);
-  assert.match(adminHtml, /id="extraGuestRateForm"/);
-  assert.match(adminScript, /guest-rate\/admin/);
-  assert.match(frontDeskScript, /guest-rate\/frontdesk/);
-  assert.doesNotMatch(frontDeskScript, /extra_guest_rate:\s*extraGuestRate/);
+  const rateInput=html.match(/<input\s+[^>]*id="extraGuestRateInput"[^>]*>/)?.[0];
+  assert.ok(rateInput);
+  assert.doesNotMatch(rateInput,/readonly|disabled/);
+  assert.match(rateInput,/step="0.01"/);
+  assert.doesNotMatch(adminHtml,/extraGuestRateForm|resortPricingSettings/);
+  assert.doesNotMatch(adminScript,/guest-rate\/admin|setupResortPricingSettings/);
+  assert.doesNotMatch(frontDeskScript,/guest-rate\/frontdesk|loadAdminExtraGuestRate/);
+  assert.match(frontDeskScript,/extra_guest_rate:\s*extraGuestRate/);
+  assert.match(html,/Entrance Fee Guide/);
+  const guide = html.match(/<details class="guest-rate-guide">[\s\S]*?<\/details>/)?.[0];
+  assert.ok(guide);
+  assert.deepEqual([...guide.matchAll(/data-extra-rate="(\d+)"/g)].map(m => Number(m[1])), [250, 300, 150, 200]);
+  assert.equal((guide.match(/scope="row">Adult<\/th>/g)||[]).length, 2);
+  assert.doesNotMatch(guide, /Kids|Senior|PWD/i);
+  assert.match(html, /id="entrancePwdPaxInput"/);
+  assert.match(html, /id="entranceKidFreePaxInput"/);
+  assert.match(html,/Entrance Adjustment already calculates entrance fees for actual guests/);
 });

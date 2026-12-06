@@ -7,6 +7,7 @@
 const express = require("express");
 const router = express.Router();
 const { requireOwnProfileAuth } = require("../middleware/profileAuth");
+const { protect } = require("../middleware/authAbuseGuard");
 
 // ============================================================
 // SECTION 1: Import controller functions
@@ -30,18 +31,18 @@ const {
 // Public routes used before login.
 // ============================================================
 
-router.post("/register", register);
-router.post("/register/verify-otp", verifyRegistrationOtp);
-router.post("/register/resend-otp", resendRegistrationOtp);
-router.post("/login", login);
+router.post("/register", protect("register", register));
+router.post("/register/verify-otp", protect("verifyRegistrationOtp", verifyRegistrationOtp));
+router.post("/register/resend-otp", protect("resendRegistrationOtp", resendRegistrationOtp));
+router.post("/login", protect("login", login));
 
 // ============================================================
 // SECTION 3: Forgot password routes
 // Used when user forgot their password.
 // ============================================================
 
-router.post("/forgot-password/send-otp", requestPasswordResetOtp);
-router.post("/forgot-password/reset", resetPasswordWithOtp);
+router.post("/forgot-password/send-otp", protect("requestPasswordResetOtp", requestPasswordResetOtp));
+router.post("/forgot-password/reset", protect("resetPasswordWithOtp", resetPasswordWithOtp));
 
 // ============================================================
 // SECTION 4: Profile routes

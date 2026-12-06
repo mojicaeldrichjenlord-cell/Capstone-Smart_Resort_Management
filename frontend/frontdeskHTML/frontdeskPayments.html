@@ -11,15 +11,18 @@
     <link rel="stylesheet" href="../frontdeskCSS/frontdeskPayments.css" />
       <!-- Consistent, centered confirmation for accidental logout clicks. -->
     <link rel="stylesheet" href="../sharedCSS/logout-confirm.css" />
+    <link rel="stylesheet" href="../sharedCSS/action-confirm.css?v=20261130-ui140b2" />
     <!-- UI-23: muted Front Desk theme; screen-only, loaded after page styles. -->
   <link rel="stylesheet" href="../frontdeskCSS/frontdesk-manager-tone.css?v=20261126-fddm06" />
   <link rel="stylesheet" href="../frontdeskCSS/frontdesk-records-scroll-ui89.css?v=20261125-ui89" />
-    <script src="../sharedJS/frontdesk-theme-toggle.js?v=20261126-fddm06"></script>
-    <link rel="stylesheet" href="../frontdeskCSS/frontdesk-theme-toggle.css?v=20261126-fddm06" />
+    <script src="../sharedJS/frontdesk-theme-toggle.js?v=20261205-ui153"></script>
+    <link rel="stylesheet" href="../frontdeskCSS/frontdesk-theme-toggle.css?v=20261205-ui153" />
     <link rel="stylesheet" href="../frontdeskCSS/frontdesk-dark-fd01.css?v=20261126-fddm06" />
+    <link rel="stylesheet" href="../frontdeskCSS/frontdesk-compact-ui143c.css?v=20261130-ui143c" />
+  <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
 </head>
 
-  <body class="has-fixed-navbar frontdesk-manager-tone">
+  <body class="has-fixed-navbar frontdesk-manager-tone frontdesk-compact-ui143c">
     <!-- ======================================================
        FRONT DESK NAVBAR
     ======================================================= -->
@@ -53,8 +56,8 @@
           <h1>Payment Management</h1>
 
           <p>
-            Review GCash/Maya payment references and proof screenshots, verify
-            submitted 50% online downpayments, and monitor remaining balances.
+            Review PayPal payment records, historical GCash/Maya proofs that still need verification,
+            and outstanding accommodation balances.
           </p>
         </div>
 
@@ -95,11 +98,11 @@
         <strong>Front Desk Payment Rule:</strong>
 
         <span>
-          Verify only payment proof that matches the customer's submitted
-          GCash/Maya reference. Verification records the required 50%
-          accommodation downpayment as partially paid and confirms the
-          reservation. Remaining accommodation balance and entrance fee are
-          collected during the guest check-in flow.
+          Current customer online reservations use PayPal only. Successful PayPal capture
+          confirms the 50% accommodation downpayment automatically; no proof upload or manual
+          verification is required. Review outstanding historical online GCash/Maya proofs only
+          against their verified payment reference and amount. Remaining accommodation balance
+          and entrance fees are collected onsite during check-in.
         </span>
       </section>
 
@@ -147,6 +150,7 @@
               <option value="gcash">GCash</option>
               <option value="paymaya">Maya</option>
               <option value="cash">Cash</option>
+              <option value="paypal">PayPal</option>
             </select>
           </div>
 
@@ -217,7 +221,9 @@
 
     <script src="../sharedJS/toast.js"></script>
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
-    <script src="../frontdeskJS/frontdeskPayments.js"></script>
+    <script src="../sharedJS/action-confirm.js?v=20261130-ui140b2"></script>
+    <script src="../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f"></script>
+  <script src="../frontdeskJS/frontdeskPayments.js?v=20261130-ui134f"></script>
       <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>
 </html>

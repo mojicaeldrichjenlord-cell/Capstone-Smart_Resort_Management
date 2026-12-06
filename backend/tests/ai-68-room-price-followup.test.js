@@ -194,7 +194,7 @@ test("AI-68: new controller path is BEFORE compound/legacy preview and uses fres
     "../controllers/ai/geminiChatController.js"),"utf8");
   const followup=source.indexOf("if (roomPriceFollowup) {");
   const compound=source.indexOf("const compoundPolicy = compoundTopics(message)");
-  const preview=source.indexOf("if (isVerifiedPreviewRequest(message) && !previewMustUseBookingFlow)");
+  const preview=source.indexOf("if ((isVerifiedPreviewRequest(message) || semanticSimple || simplePersonal) && !previewMustUseBookingFlow");
   assert.ok(followup>0 && followup<compound && compound<preview);
   assert.match(source,/const \[currentRooms\] = await db\.promise\(\)\.query\(/);
   assert.match(source,/a\.max_capacity >= \?/);

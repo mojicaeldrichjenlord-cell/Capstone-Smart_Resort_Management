@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
   <!-- DM-02: Restore Customer theme before first paint; navbar switch initializes after DOM load. -->
-  <script src="../sharedJS/customer-theme-toggle.js?v=20261121-dm04"></script>
+  <script src="../sharedJS/customer-theme-toggle.js?v=20261130-ui141"></script>
 
     <!-- ======================================================
        RESPONSIVE VIEWPORT
@@ -19,6 +19,7 @@
        PAGE CSS FILES
     ======================================================= -->
     <link rel="stylesheet" href="../sharedCSS/global.css" />
+  <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
     <link rel="stylesheet" href="../sharedCSS/accommodation-image-loading.css?v=20261130-ui134b" />
     <link rel="stylesheet" href="../css/style.css" />
     <link rel="stylesheet" href="../customerCSS/rooms.css" />
@@ -37,21 +38,22 @@
     <link rel="stylesheet" href="../customerCSS/rooms-accordion-ui43.css?v=20261121-ui43" />
   <!-- DM-01: Customer-only theme palette. Default is the existing Light Mode. -->
   <link rel="stylesheet" href="../customerCSS/customer-theme-tokens.css?v=20261121-dm01" />
-  <link rel="stylesheet" href="../customerCSS/customer-theme-toggle.css?v=20261121-dm04" />
+  <link rel="stylesheet" href="../customerCSS/customer-theme-toggle.css?v=20261205-ui153" />
   <!-- DM-03: Soft Dark styling, screen-only and customer-only. Light Mode unaffected. -->
   <link rel="stylesheet" href="../customerCSS/customer-dark-skin-dm03.css?v=20261121-dm03" />
   <!-- DM-04: Soft Dark polish, background icon removal and My Bookings fixes. -->
   <link rel="stylesheet" href="../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04" />
   <!-- DM-05: Compact signed-in Customer mobile menu, touch-friendly Theme row. -->
-  <link rel="stylesheet" href="../customerCSS/customer-mobile-nav-dm05.css?v=20261121-dm05" />
+  <link rel="stylesheet" href="../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141" />
   <!-- DM-06: Last dark-only AI concierge palette; keep Light Mode untouched. -->
   <link rel="stylesheet" href="../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06" />
   <!-- DM-07: one compact, unified Customer AI concierge skin (must load last). -->
   <link rel="stylesheet" href="../sharedCSS/ai-concierge-dm07.css?v=20261121-dm08" />
 <link rel="stylesheet" href="../customerCSS/catalog-ui95.css?v=20261126-ui97" />
+  <link rel="stylesheet" href="../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e" />
 </head>
 
-  <body class="customer-manager-tone">
+  <body class="customer-manager-tone" data-customer-compact="rooms">
     <!-- ======================================================
        CUSTOMER NAVBAR
        Same Resort Map navbar style.
@@ -68,7 +70,6 @@
         <a href="resort-map.html">Resort Map</a>
         <a href="my-bookings.html">My Bookings</a>
         <a href="profile.html">Profile</a>
-        <a href="#" id="logoutBtn">Logout</a>
       </nav>
     </header>
 
@@ -236,7 +237,8 @@
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
 
     <!-- Existing rooms logic -->
-    <script src="../customerJS/rooms.js?v=20261126-ui97"></script>
+    <script src="../sharedJS/action-loading.js?v=20261130-ui134c"></script>
+  <script src="../customerJS/rooms.js?v=20261130-ui134d"></script>
 
     <!-- ======================================================
        MOBILE / VERCEL ACCOMMODATION IMAGE FIX
@@ -245,7 +247,7 @@
     <script src="../sharedJS/accommodation-images.js?v=20261130-ui134b"></script>
     <script src="../customerJS/rooms-image-mobile-fix.js?v=20261130-ui134b"></script>
 
-    <script src="../js/ai-chat.js?v=20261127-qa129-release"></script>
+    <script src="../js/ai-chat.js?v=20261130-ui143e-qa149e"></script>
     <script src="../js/ai-voice.js?v=20261127-qa127-release"></script>
     <script src="../js/ai-chat-polish.js?v=20261126-ui96"></script>
 

@@ -214,6 +214,7 @@
   }
 
   function openModal(reservationId, reservationCode) {
+    if(isLoading||isCollecting)return;
     activeReservationId = reservationId;
     activeReservationCode = reservationCode || "";
     currentSummary = null;
@@ -234,6 +235,7 @@
   }
 
   function closeModal() {
+    if(isLoading||isCollecting)return;
     activeReservationId = null;
     activeReservationCode = "";
     currentSummary = null;
@@ -253,7 +255,7 @@
 
     if (list) {
       list.innerHTML = `
-        <div class="unpaid-charges-state">
+        <div class="unpaid-charges-state action-loading-status" role="status" aria-busy="true">
           Loading unpaid charges...
         </div>
       `;
@@ -472,8 +474,9 @@
       return;
     }
 
-    const confirmed = confirm(
-      [
+    await window.ArvicConfirm.run({
+      title: "Collect unpaid onsite charges?",
+      message: [
         "Confirm collection of all unpaid onsite booking charges?",
         "",
         `Reservation: ${
@@ -483,63 +486,63 @@
         `Amount to collect: ₱${formatPeso(due)}`,
         "",
         "Entrance Fee and accommodation balance are NOT included.",
-        "Click OK only after Front Desk has received the full amount.",
+        "Confirm only after Front Desk has received the full amount.",
       ].join("\n"),
-    );
+      confirmLabel: "Record Charges Payment",
+      danger: false,
+      action: async () => {
+        try {
+          const frontDeskToken = sessionStorage.getItem("frontDeskToken");
+          if (!frontDeskToken) {
+            throw new Error("Front Desk session is missing. Please log in again.");
+          }
 
-    if (!confirmed) {
-      return;
-    }
+          isCollecting = true;
+          updateCollectButton();
 
-    try {
-      const frontDeskToken = sessionStorage.getItem("frontDeskToken");
-      if (!frontDeskToken) {
-        throw new Error("Front Desk session is missing. Please log in again.");
+          const response = await fetch(
+            `${API_BASE}/admin/bookings/${activeReservationId}/unpaid-charges/collect`,
+            {
+              method: "PUT",
+              headers: {
+                Accept: "application/json",
+                Authorization: `Bearer ${frontDeskToken}`,
+              },
+            },
+          );
+
+          const data = await readJsonSafely(response);
+
+          if (!response.ok) {
+            throw new Error(
+              data.message || "Failed to collect unpaid charges.",
+            );
+          }
+
+          notify(
+            data.message || "Unpaid onsite charges collected.",
+            "success",
+          );
+
+          await loadSummary();
+
+          if (typeof loadGuestBookings === "function") {
+            await loadGuestBookings();
+          }
+        } catch (error) {
+          console.error("collectAllUnpaid error:", error);
+
+          notify(
+            error.message || "Failed to collect unpaid charges.",
+            "error",
+          );
+          throw error;
+        } finally {
+          isCollecting = false;
+          updateCollectButton();
+        }
       }
-
-      isCollecting = true;
-      updateCollectButton();
-
-      const response = await fetch(
-        `${API_BASE}/admin/bookings/${activeReservationId}/unpaid-charges/collect`,
-        {
-          method: "PUT",
-          headers: {
-            Accept: "application/json",
-            Authorization: `Bearer ${frontDeskToken}`,
-          },
-        },
-      );
-
-      const data = await readJsonSafely(response);
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || "Failed to collect unpaid charges.",
-        );
-      }
-
-      notify(
-        data.message || "Unpaid onsite charges collected.",
-        "success",
-      );
-
-      await loadSummary();
-
-      if (typeof loadGuestBookings === "function") {
-        await loadGuestBookings();
-      }
-    } catch (error) {
-      console.error("collectAllUnpaid error:", error);
-
-      notify(
-        error.message || "Failed to collect unpaid charges.",
-        "error",
-      );
-    } finally {
-      isCollecting = false;
-      updateCollectButton();
-    }
+    });
   }
 
   function updateCollectButton() {
@@ -562,6 +565,8 @@
       due <= 0 ||
       count <= 0;
 
+    button.setAttribute("aria-busy",String(isLoading||isCollecting));
+    for(const id of ["closeUnpaidChargesBtn","cancelUnpaidChargesBtn"]){const el=document.getElementById(id);if(el)el.disabled=isLoading||isCollecting;}
     if (isCollecting) {
       button.textContent = "Collecting...";
     } else if (isLoading || !currentSummary) {

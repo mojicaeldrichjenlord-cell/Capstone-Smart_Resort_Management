@@ -1,0 +1,148 @@
+"use strict";
+// QA-149D: execute actual controller handlers in an isolated VM. The provider
+// and transactional DB are synthetic. This does not simulate real InnoDB locks.
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const source=fs.readFileSync(path.join(__dirname,"../controllers/shared/paypalPaymentController.js"),"utf8");
+const copy=x=>JSON.parse(JSON.stringify(x));
+function mount(options={}){
+ const row={id:17,reservation_code:"TEST-17",user_id:9,created_by:null,booking_source:"online",accommodation_total:1000,required_downpayment:500,paid_amount:0,remaining_balance:1000,payment_method:"paypal",payment_status:"pending",reservation_status:"pending",is_checked_in:0,checked_in_at:null,entrance_fee_paid:0,entrance_fee_collected:0,note:"",...options.row};
+ const existing={id:1,reservation_id:17,provider:"paypal",paypal_order_id:"ORDER-1",paypal_order_status:"CREATED",paypal_capture_id:null,paypal_capture_status:null,amount:500,currency:"PHP",status:"pending",...options.transaction};
+ const state={row,transactions:options.empty?[]:[existing,...(options.extraTransactions||[])]};
+ const events=[],remote={create:0,get:0,capture:0},orders=new Map();
+ const amount=Number(existing.amount);
+ function order(id,status="APPROVED",value=amount,currency="PHP"){
+  const unit={amount:{value:String(value),currency_code:currency}};
+  if(status==="COMPLETED")unit.payments={captures:[{id:"CAP-"+id,status:"COMPLETED",amount:{value:String(value),currency_code:currency}}]};
+  return {id,status,purchase_units:[unit]};
+ }
+ for(const x of state.transactions)orders.set(x.paypal_order_id,order(x.paypal_order_id,options.providerStatus||"APPROVED"));
+ let failWrite=Boolean(options.failWrite),pause=options.pause;
+ const db={promise:()=>({async getConnection(){
+  let tx,locked=false,started=false;
+  return {
+   async beginTransaction(){assert.equal(started,false);started=true;tx=copy(state);events.push("begin");},
+   async query(sql,params=[]){
+    assert.equal(started,true);sql=sql.replace(/\s+/g," ").trim();const p=Array.from(params);
+    if(/FROM reservations WHERE id = \? LIMIT 1 FOR UPDATE/.test(sql)){
+     assert.equal(locked,false);locked=true;events.push("reservation-lock");return [[copy(tx.row)]];
+    }
+    assert.equal(locked,true,"all payment queries require reservation row lock first");
+    if(/^SELECT id FROM payment_transactions/.test(sql)&&sql.includes("paypal_capture_status"))return [tx.transactions.filter(x=>x.paypal_capture_status==="COMPLETED"||x.paypal_capture_id).map(x=>({id:x.id}))];
+    if(/^SELECT id FROM payment_transactions/.test(sql)&&sql.includes("id < ?"))return [tx.transactions.filter(x=>x.id<p[1]&&String(x.paypal_order_status).toLowerCase()!=="voided").map(x=>({id:x.id}))];
+    if(sql.includes("COUNT(*) AS total"))return [[{total:tx.transactions.length}]];
+    if(sql.includes("ORDER BY id DESC"))return [tx.transactions.slice().sort((a,b)=>b.id-a.id).slice(0,1)];
+    if(sql.includes("AND paypal_order_id = ?"))return [tx.transactions.filter(x=>x.paypal_order_id===p[1])];
+    if(/^SELECT/.test(sql)&&sql.includes("FROM payment_transactions")&&sql.includes("WHERE id = ? FOR UPDATE"))return [tx.transactions.filter(x=>x.id===p[0])];
+    if(/^INSERT INTO payment_transactions/.test(sql)){
+     const id=tx.transactions.length+1;tx.transactions.push({id,reservation_id:p[0],provider:"paypal",paypal_order_id:p[1],paypal_order_status:p[2],amount:p[3],currency:p[4],status:"pending",paypal_capture_id:null,paypal_capture_status:null});events.push("insert");return [{insertId:id}];
+    }
+    if(/^UPDATE payment_transactions SET paypal_order_status/.test(sql)){
+     tx.transactions.find(x=>x.id===p[1]).paypal_order_status=p[0];return [{affectedRows:1}];
+    }
+    if(/^UPDATE payment_transactions SET paypal_capture_id/.test(sql)){
+     Object.assign(tx.transactions.find(x=>x.id===p[6]),{paypal_capture_id:p[0],paypal_order_status:p[2],paypal_capture_status:p[3],amount:p[4],currency:p[5],status:"paid"});events.push("record-capture");return [{affectedRows:1}];
+    }
+    if(/^UPDATE reservations SET required_downpayment = \?, paid_amount/.test(sql)){
+     if(failWrite){failWrite=false;throw Error("synthetic reservation write failure");}
+     Object.assign(tx.row,{required_downpayment:p[0],paid_amount:p[1],remaining_balance:p[2],payment_status:p[3],reservation_status:p[4]});
+     if(sql.includes("is_checked_in = 1")){tx.row.is_checked_in=1;tx.row.checked_in_at="synthetic";}
+     events.push("record-reservation");return [{affectedRows:1}];
+    }
+    if(/^UPDATE reservations SET required_downpayment = \? WHERE/.test(sql)){tx.row.required_downpayment=p[0];return [{affectedRows:1}];}
+    throw Error("Unexpected mock SQL: "+sql);
+   },
+   async commit(){assert.ok(locked);Object.assign(state,tx);started=false;events.push("commit");},
+   async rollback(){started=false;events.push("rollback");},
+   release(){assert.equal(started,false);events.push("release");},
+   destroy(){started=false;events.push("destroy");}
+  };
+ }})};
+ const provider={
+  async createPayPalOrder(input){assert.equal(events.at(-1)==="release",false);remote.create++;events.push("provider-create");if(pause)await pause;const id="NEW-"+remote.create;const out=order(id,"CREATED",input.amount,input.currency);orders.set(id,out);return copy(out);},
+  async getPayPalOrder(id){remote.get++;events.push("provider-get");if(options.lookupFailure)throw Error("synthetic provider outage");const out=orders.get(id);assert.ok(out);return copy(out);},
+  async capturePayPalOrder(id,requestId){remote.capture++;events.push("provider-capture");assert.match(requestId,/^arvic-paypal-capture-17-/);if(pause)await pause;const before=orders.get(id);const out=order(id,"COMPLETED",options.badCaptureAmount??before.purchase_units[0].amount.value,before.purchase_units[0].amount.currency_code);orders.set(id,out);return copy(out);}
+ };
+ const ctx={exports:{},process:{env:{}},console:{error(){}},require(n){if(n==="../../config/db")return db;if(n==="../../services/paypalService")return provider;throw Error("unexpected dependency "+n);}};
+ vm.runInNewContext(source,ctx);
+ async function invoke(kind,id="ORDER-1"){
+  const res={status(n){this.code=n;return this;},json(body){this.body=body;events.push("response");return this;}};
+  await ctx.exports[kind]({params:{reservationId:"17"},body:{orderId:id}},res);
+  return res;
+ }
+ return {state,events,remote,orders,order,create:()=>invoke("createOrderForReservation"),capture:id=>invoke("captureOrderForReservation",id)};
+}
+test("QA-149D concurrent create is rejected while first checkout owns reservation; retry reuses order",async()=>{
+ let release;const pause=new Promise(r=>release=r),h=mount({empty:true,pause});
+ const first=h.create();await new Promise(setImmediate);
+ assert.equal((await h.create()).code,409);release();
+ const a=await first;assert.equal(a.code,201);assert.equal(h.remote.create,1);
+ const b=await h.create();assert.equal(b.code,200);assert.equal(b.body.orderId,a.body.orderId);assert.equal(h.remote.create,1);
+ assert.ok(h.events.indexOf("reservation-lock")<h.events.indexOf("provider-create"));
+});
+test("QA-149D concurrent capture and create cannot overlap; completed replay charges only once",async()=>{
+ let release;const pause=new Promise(r=>release=r),h=mount({pause});
+ const first=h.capture();await new Promise(setImmediate);
+ assert.equal((await h.capture()).code,409);assert.equal((await h.create()).code,409);release();
+ const paid=await first;assert.equal(paid.code,200);assert.equal(h.remote.capture,1);
+ assert.equal(h.state.row.paid_amount,500);assert.equal(h.state.row.remaining_balance,500);assert.equal(h.state.row.reservation_status,"approved");assert.equal(h.state.row.is_checked_in,0);
+ const replay=await h.capture();assert.equal(replay.code,200);assert.equal(replay.body.alreadyCaptured,true);assert.equal(h.remote.capture,1);
+ assert.ok(h.events.indexOf("record-capture")<h.events.indexOf("record-reservation"));
+ assert.ok(h.events.indexOf("record-reservation")<h.events.indexOf("commit"));
+ assert.ok(h.events.indexOf("reservation-lock")<h.events.indexOf("provider-capture"));
+});
+test("QA-149D provider lookup failure cannot create a replacement order",async()=>{
+ const h=mount({lookupFailure:true});assert.equal((await h.create()).code,409);assert.equal(h.remote.create,0);assert.equal(h.state.transactions.length,1);assert.ok(h.events.includes("rollback"));
+});
+test("QA-149D completed provider order is not replaced; explicit same-order capture reconciles without new charge",async()=>{
+ const h=mount({providerStatus:"COMPLETED"});assert.equal((await h.create()).code,409);assert.equal(h.remote.create,0);
+ assert.equal((await h.capture()).code,200);assert.equal(h.remote.capture,0);assert.equal(h.state.row.paid_amount,500);
+});
+test("QA-149D a verified voided order can be replaced and old status is retained",async()=>{
+ const h=mount({providerStatus:"VOIDED"});const r=await h.create();assert.equal(r.code,201);assert.equal(h.state.transactions[0].paypal_order_status,"VOIDED");assert.equal(h.remote.create,1);
+ assert.equal((await h.capture("ORDER-1")).code,409);assert.equal(h.remote.capture,0);
+});
+test("QA-149D older unresolved orders require reconciliation rather than another charge",async()=>{
+ const h=mount({extraTransactions:[{id:2,reservation_id:17,provider:"paypal",paypal_order_id:"ORDER-2",paypal_order_status:"CREATED",amount:500,currency:"PHP",status:"pending"}]});
+ assert.equal((await h.create()).code,409);assert.equal((await h.capture("ORDER-2")).code,409);assert.equal(h.remote.create+h.remote.capture+h.remote.get,0);
+});
+test("QA-149D cancelled, rejected, no-show and completed reservations cannot be captured or reopened",async()=>{
+ for(const reservation_status of ["cancelled","rejected","no_show","completed"]){const h=mount({row:{reservation_status}});assert.equal((await h.capture()).code,409);assert.equal((await h.create()).code,409);assert.equal(h.remote.get+h.remote.capture+h.remote.create,0);assert.equal(h.state.row.reservation_status,reservation_status);}
+});
+test("QA-149D another recorded payment blocks initial capture",async()=>{
+ for(const row of [{payment_status:"partially_paid",paid_amount:250},{payment_status:"paid",paid_amount:1000},{is_checked_in:1}]){const h=mount({row});assert.equal((await h.capture()).code,409);assert.equal(h.remote.capture,0);}
+});
+test("QA-149D amount/currency/identity mismatch blocks remote capture before money moves",async()=>{
+ for(const bad of [{value:499,currency:"PHP"},{value:500,currency:"USD"},{value:"bad",currency:"PHP"},{value:500,currency:"PHP",id:"WRONG"}]){
+  const h=mount();h.orders.set("ORDER-1",h.order(bad.id||"ORDER-1","APPROVED",bad.value,bad.currency));assert.equal((await h.capture()).code,409);assert.equal(h.remote.capture,0);assert.equal(h.state.row.paid_amount,0);
+ }
+});
+test("QA-149D inconsistent capture amount rolls back both financial records",async()=>{
+ const h=mount({badCaptureAmount:499});assert.equal((await h.capture()).code,409);assert.equal(h.remote.capture,1);assert.equal(h.state.row.paid_amount,0);assert.equal(h.state.transactions[0].paypal_capture_id,null);assert.ok(h.events.includes("rollback"));
+});
+test("QA-149D DB failure after provider capture rolls back; same-order retry reconciles without charging again",async()=>{
+ const h=mount({failWrite:true});assert.equal((await h.capture()).code,503);assert.equal(h.state.transactions[0].paypal_capture_id,null);assert.equal(h.state.row.paid_amount,0);assert.ok(h.events.includes("rollback"));
+ assert.equal((await h.capture()).code,200);assert.equal(h.remote.capture,1);assert.equal(h.state.row.paid_amount,500);assert.equal(h.state.transactions[0].paypal_capture_id,"CAP-ORDER-1");
+});
+test("QA-149D existing manual PayPal full payment retains check-in and excludes entrance collection",async()=>{
+ const h=mount({row:{booking_source:"manual",note:"Manual Reservation Type: Walk-in Guest"},transaction:{amount:1000}});
+ const r=await h.capture();assert.equal(r.code,200);assert.equal(h.state.row.paid_amount,1000);assert.equal(h.state.row.remaining_balance,0);assert.equal(h.state.row.payment_status,"paid");assert.equal(h.state.row.is_checked_in,1);assert.equal(h.state.row.entrance_fee_paid,0);assert.equal(h.state.row.entrance_fee_collected,0);
+});
+
+test("QA-149E.1 retired manual PayPal never creates a new or replacement order",async()=>{
+ for(const options of [{empty:true},{providerStatus:"VOIDED"}]){
+  const h=mount({...options,row:{booking_source:"manual",note:"Manual Reservation Type: Walk-in Guest"},transaction:{amount:1000}});
+  assert.equal((await h.create()).code,409);
+  assert.equal(h.remote.create,0);
+  assert.equal(h.remote.capture,0);
+  assert.equal(h.state.transactions.length,options.empty?0:1);
+ }
+});
+test("QA-149E.1 an existing compatible manual PayPal order can still be recovered without new order",async()=>{
+ const h=mount({row:{booking_source:"manual",note:"Manual Reservation Type: Walk-in Guest"},transaction:{amount:1000}});
+ const result=await h.create();
+ assert.equal(result.code,200);
+ assert.equal(result.body.reused,true);
+ assert.equal(h.remote.create,0);
+ assert.equal((await h.capture()).code,200);
+ assert.equal(h.state.row.paid_amount,1000);
+});

@@ -1,0 +1,37 @@
+/* UI-140: reusable centered confirmation dialog, with a clear destructive action. */
+.action-confirm-dialog { box-sizing:border-box; position:fixed; inset:0; margin:auto; width:min(480px,calc(100% - 32px)); max-height:85dvh; overflow:auto; padding:26px; border:1px solid #dbe4ed; border-radius:20px; background:#fff; color:#172334; box-shadow:0 24px 70px #0f172a40; }
+.action-confirm-dialog::backdrop { background:#0f172a99; }
+.action-confirm-icon { display:grid; place-items:center; width:42px; height:42px; background:#fee2e2; color:#b91c1c; border-radius:50%; font-size:24px; font-weight:800; margin-bottom:14px; }
+.action-confirm-dialog h2 { font-size:1.45rem; font-weight:800; line-height:1.25; margin:0 0 10px; color:inherit; }
+.action-confirm-dialog p { font-size:.9rem; line-height:1.55; margin:0 0 12px; color:inherit; }
+.action-confirm-reminder { padding:12px 14px; background:#f5f7fa; border:1px solid #dce5ed; border-radius:10px; font-size:.83rem; }
+.action-confirm-reminder p { font-size:.83rem; margin:5px 0 0; }
+.action-confirm-reminder a { color:#0f766e; text-decoration:underline; }
+.action-confirm-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:20px; }
+.action-confirm-actions button { flex:1 1 160px; min-height:44px; border-radius:10px; padding:10px 12px; font:inherit; font-size:.85rem; font-weight:700; cursor:pointer; }
+.action-confirm-keep { background:#edf2f7; color:#172334; border:1px solid #cbd5e1; }
+.action-confirm-danger { background:#b91c1c; color:#fff; border:1px solid #b91c1c; }
+.action-confirm-actions button:focus-visible { outline:3px solid #14b8a6; outline-offset:3px; }
+.action-confirm-actions button:disabled { opacity:.65; cursor:not-allowed; }
+.action-confirm-error { color:#b91c1c !important; margin-top:12px !important; }
+html[data-customer-theme="dark"] .action-confirm-dialog { background:#233547; color:#f1f5f9; border-color:#526779; }
+html[data-customer-theme="dark"] .action-confirm-reminder { background:#192b3a; border-color:#526779; }
+html[data-customer-theme="dark"] .action-confirm-reminder a { color:#99f6e4; }
+html[data-customer-theme="dark"] .action-confirm-keep { background:#35485b; color:#f1f5f9; border-color:#526779; }
+html[data-customer-theme="dark"] .action-confirm-error { color:#fecaca !important; }
+@media(max-width:480px) { .action-confirm-dialog { padding:20px; } .action-confirm-actions { flex-direction:column; } .action-confirm-actions button { flex-basis:auto; } }
+
+/* UI-140B shared staff action confirmation */
+.action-confirm-dialog .action-confirm-primary { background:#0f766e; color:#fff; border:1px solid #0f766e; }
+.action-confirm-dialog .action-confirm-spinner { display:inline-block; width:14px; height:14px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; animation:arvic-confirm-spin .7s linear infinite; vertical-align:-2px; margin-right:8px; }
+@keyframes arvic-confirm-spin { to { transform:rotate(360deg); } }
+@media(prefers-reduced-motion:reduce) { .action-confirm-spinner { animation-duration:1.8s !important; } }
+:is(html[data-theme="dark"],html[data-admin-theme="dark"],html.dark,body.dark,body.dark-mode,body[data-theme="dark"]) .action-confirm-dialog { background:#233547; color:#f1f5f9; border-color:#526779; }
+:is(html[data-theme="dark"],html[data-admin-theme="dark"],html.dark,body.dark,body.dark-mode,body[data-theme="dark"]) .action-confirm-keep { background:#35485b; color:#f1f5f9; border-color:#526779; }
+:is(html[data-theme="dark"],html[data-admin-theme="dark"],html.dark,body.dark,body.dark-mode,body[data-theme="dark"]) .action-confirm-error { color:#fecaca !important; }
+
+/* Keep multi-line financial warnings readable. */
+.action-confirm-dialog #arvic-confirm-message { white-space:pre-line; }
+html[data-frontdesk-theme="dark"] .action-confirm-dialog { background:#233547; color:#f1f5f9; border-color:#526779; }
+html[data-frontdesk-theme="dark"] .action-confirm-keep { background:#35485b; color:#f1f5f9; border-color:#526779; }
+html[data-frontdesk-theme="dark"] .action-confirm-error { color:#fecaca !important; }

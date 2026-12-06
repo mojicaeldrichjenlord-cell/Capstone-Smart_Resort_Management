@@ -186,6 +186,7 @@
   }
 
   function openModal(reservationId, reservationCode) {
+    if(isSaving||isLoading||isDeleting)return;
     activeReservationId = reservationId;
     activeReservationCode = reservationCode || "";
 
@@ -206,6 +207,7 @@
   }
 
   function closeModal() {
+    if(isSaving||isLoading||isDeleting)return;
     activeReservationId = null;
     activeReservationCode = "";
     isSaving = false;
@@ -225,7 +227,7 @@
 
     if (list) {
       list.innerHTML = `
-        <div class="additional-charges-empty">
+        <div class="additional-charges-empty action-loading-status" role="status" aria-busy="true">
           Loading Additional Charges...
         </div>
       `;
@@ -451,7 +453,7 @@
   }
 
   async function addCharge() {
-    if (!activeReservationId || isSaving) {
+    if (!activeReservationId || isSaving || isLoading || isDeleting) {
       return;
     }
 
@@ -521,64 +523,65 @@
       !activeReservationId ||
       !Number.isInteger(chargeId) ||
       chargeId <= 0 ||
-      isDeleting
+      isDeleting || isSaving || isLoading
     ) {
       return;
     }
 
-    const confirmed = confirm(
-      "Remove this unpaid Additional Charge?",
-    );
+    await window.ArvicConfirm.run({
+      title: "Remove unpaid additional charge?",
+      message: "This removes the selected unpaid charge from the reservation. It will no longer be included in the unpaid balance.",
+      confirmLabel: "Remove Charge",
+      danger: true,
+      action: async () => {
+        try {
+          const frontDeskToken = sessionStorage.getItem("frontDeskToken");
+          if (!frontDeskToken) {
+            throw new Error("Front Desk session is missing. Please log in again.");
+          }
 
-    if (!confirmed) {
-      return;
-    }
+          isDeleting = true;
+          updateButtons();
 
-    try {
-      const frontDeskToken = sessionStorage.getItem("frontDeskToken");
-      if (!frontDeskToken) {
-        throw new Error("Front Desk session is missing. Please log in again.");
+          const response = await fetch(
+            `${API_BASE}/admin/bookings/${activeReservationId}/additional-charges/${chargeId}`,
+            {
+              method: "DELETE",
+              headers: {
+                Accept: "application/json",
+                Authorization: `Bearer ${frontDeskToken}`,
+              },
+            },
+          );
+
+          const data = await readJsonSafely(response);
+
+          if (!response.ok) {
+            throw new Error(
+              data.message || "Failed to remove Additional Charge.",
+            );
+          }
+
+          showAdditionalMessage(
+            data.message || "Additional Charge removed.",
+            "success",
+          );
+
+          await loadCharges();
+        } catch (error) {
+          console.error("deleteAdditionalCharge error:", error);
+
+          showAdditionalMessage(
+            error.message || "Failed to remove Additional Charge.",
+            "error",
+          );
+          throw error;
+        } finally {
+          isDeleting = false;
+          updateButtons();
+        }
       }
-
-      isDeleting = true;
-      updateButtons();
-
-      const response = await fetch(
-        `${API_BASE}/admin/bookings/${activeReservationId}/additional-charges/${chargeId}`,
-        {
-          method: "DELETE",
-          headers: {
-            Accept: "application/json",
-            Authorization: `Bearer ${frontDeskToken}`,
-          },
-        },
-      );
-
-      const data = await readJsonSafely(response);
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || "Failed to remove Additional Charge.",
-        );
-      }
-
-      showAdditionalMessage(
-        data.message || "Additional Charge removed.",
-        "success",
-      );
-
-      await loadCharges();
-    } catch (error) {
-      console.error("deleteAdditionalCharge error:", error);
-
-      showAdditionalMessage(
-        error.message || "Failed to remove Additional Charge.",
-        "error",
-      );
-    } finally {
-      isDeleting = false;
-      updateButtons();
-    }
+    });
   }
 
   function updateButtons() {
@@ -593,6 +596,8 @@
     button.disabled =
       isSaving || isLoading || isDeleting || !activeReservationId;
 
+    button.setAttribute("aria-busy",String(isSaving||isLoading||isDeleting));
+    for(const id of ["additionalChargeType","additionalCustomName","additionalChargeAmount","additionalChargeNote","closeAdditionalChargesBtn","cancelAdditionalChargesBtn"]){const el=document.getElementById(id);if(el)el.disabled=isSaving||isLoading||isDeleting;}
     button.textContent = isSaving
       ? "Adding Charge..."
       : "Add Unpaid Charge";

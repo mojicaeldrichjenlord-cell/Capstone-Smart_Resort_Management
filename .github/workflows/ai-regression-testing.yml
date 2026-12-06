@@ -1,10 +1,12 @@
-name: AI Mock Regression - testing branch
+name: Isolated System Regression - testing branch
 
 on:
   push:
     branches: [testing]
     paths:
       - 'backend/**'
+      - 'frontend/**'
+      - 'database/migrations/**'
       - '.github/workflows/ai-regression-testing.yml'
   workflow_dispatch:
 
@@ -18,7 +20,7 @@ concurrency:
 
 jobs:
   mocked-ai-regression:
-    name: Mocked AI tests (no production secrets)
+    name: System regression (offline, mocked services)
     runs-on: ubuntu-latest
     timeout-minutes: 12
     defaults:
@@ -40,59 +42,40 @@ jobs:
       - name: Install backend dependencies
         run: npm ci --no-audit --no-fund
 
-      # Mocked AI suites plus static receipt UI checks. No API, DB or PayPal secrets.
-      - name: Run isolated AI regression suite
+      # Run all ordinary test files. Real DB integration and standalone smoke tools are excluded.
+      - name: Run isolated system regression suite
         id: regression
         shell: bash
         run: |
+          set -euo pipefail
+          mapfile -t suites < <(find tests -maxdepth 1 -type f -name '*.test.js' ! -name '*.integration.test.js' | sort)
+          if [ "${#suites[@]}" -eq 0 ]; then echo 'No test files discovered'; exit 1; fi
+          printf 'Discovered %s ordinary test files (integration suites excluded).\n' "${#suites[@]}"
+          printf '%s\n' "${suites[@]}"
+          # Start a fresh network namespace, enable loopback for local HTTP mocks,
+          # then drop root privileges and strip inherited environment variables.
+          # If isolation cannot be established, fail closed; never run on host network.
           set +e
-          node --test \
-            tests/ai-resort-inquiries.test.js \
-            tests/ai-offline-policy.test.js \
-            tests/ai-booking-security.test.js \
-            tests/ai-payment-followup.test.js \
-            tests/ai-refund-facebook-contact.test.js \
-            tests/ai-natural-recommendations.test.js \
-            tests/ai-taglish-tone.test.js \
-            tests/ai-voice-assistant.test.js \
-            tests/ai-speech-transcription.test.js \
-            tests/ai-auto-multilingual-ui44.test.js \
-            tests/customer-receipt-ui29.test.js \
-            tests/customer-mobile-navigation-ui30.test.js \
-            tests/customer-rooms-accordion-ui43.test.js \
-            tests/customer-profile-ui31.test.js \
-            tests/customer-landing-receipt-ui32.test.js \
-            tests/admin-report-manual-preview-ui34.test.js \
-            tests/booking-payment-action-alignment-ui35.test.js \
-            tests/customer-home-hero-ui36.test.js \
-            tests/public-landing-ai-ui37.test.js \
-            tests/public-ai-chat-privacy-ui42.test.js \
-            tests/ai-chat-bubble-ui38.test.js \
-            tests/ai-resort-scope.test.js \
-            tests/ai-recommendation-intake.test.js \
-            tests/housekeeping-task-boundaries.test.js \
-            tests/housekeeping-proof-ui46.test.js \
-            tests/manager-navbar-logo-ui47.test.js \
-            tests/customer-dark-theme-foundation-dm01.test.js \
-            tests/customer-theme-toggle-dm02.test.js \
-            tests/customer-soft-dark-skin-dm03.test.js \
-            tests/customer-dark-comfort-dm04.test.js \
-            tests/customer-mobile-nav-dm05.test.js \
-            tests/customer-ai-dark-contrast-dm06.test.js \
-            tests/register-loading-ui133.test.js \
-            tests/auth-loading-ui134a.test.js \
-            tests/accommodation-image-loading-ui134b.test.js \
-            tests/customer-booking-loading-ui134c.test.js \
-            tests/terms-consent-ui138.test.js \
-            tests/customer-cancellation-ui139.test.js \
-            tests/customer-booking-authorization.test.js \
-            tests/registration-address-auth87.test.js \
-            tests/customer-payment-minimal-ui.test.js \
-            > "$RUNNER_TEMP/ai-regression.log" 2>&1
+          sudo unshare --net -- bash -c '
+            set -e
+            ip link set lo up
+            user=$1; home=$2; path=$3; node=$4; shift 4
+            exec runuser -u "$user" -- env -i HOME="$home" PATH="$path" CI=true "$node" --test "$@"
+          ' _ "$(id -un)" "$HOME" "$PATH" "$(command -v node)" "${suites[@]}" > "$RUNNER_TEMP/ai-regression.log" 2>&1
           status=$?
           cat "$RUNNER_TEMP/ai-regression.log"
           echo "exit_code=$status" >> "$GITHUB_OUTPUT"
+          echo "suite_count=${#suites[@]}" >> "$GITHUB_OUTPUT"
           exit 0
+
+      - name: Upload complete regression output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isolated-system-regression-log
+          path: ${{ runner.temp }}/ai-regression.log
+          if-no-files-found: warn
+          retention-days: 14
 
       # Store the actual test output for review; report-only bot commits do
       # not trigger workflows and do not change production deployment.
@@ -102,16 +85,24 @@ jobs:
         run: |
           mkdir -p ../docs
           {
-            echo "# AI Mock Regression — testing branch"
+            echo "# Isolated System Regression — testing branch"
             echo ""
             echo "Source commit: ${GITHUB_SHA}"
             echo "Exit code: ${{ steps.regression.outputs.exit_code }}"
             echo ""
-            echo "No live Gemini, PayPal or production MySQL credentials."
+            echo "Discovered ordinary test files: ${{ steps.regression.outputs.suite_count }}"
+            echo "Network isolated (loopback only); real database integration and standalone smoke tools excluded."
             echo ""
             echo "---"
             if [ -f "$RUNNER_TEMP/ai-regression.log" ]; then
-              sed -n '1,2200p' "$RUNNER_TEMP/ai-regression.log" | cut -c 1-450 | sed 's/^/    /'
+              echo 'Summary:'
+              tail -n 12 "$RUNNER_TEMP/ai-regression.log" | sed 's/^/    /'
+              echo ''
+              echo 'Failed subtests (if any):'
+              grep -A 22 '^not ok ' "$RUNNER_TEMP/ai-regression.log" | cut -c 1-450 | sed 's/^/    /' || true
+              echo ''
+              echo 'First 1200 lines of TAP output (full output in workflow artifact):'
+              sed -n '1,1200p' "$RUNNER_TEMP/ai-regression.log" | cut -c 1-450 | sed 's/^/    /'
             else
               echo 'Test command did not execute; inspect workflow install steps.'
             fi

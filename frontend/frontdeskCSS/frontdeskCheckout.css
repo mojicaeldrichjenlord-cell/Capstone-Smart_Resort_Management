@@ -284,3 +284,79 @@ body.final-checkout-modal-open {
     width: 100%;
   }
 }
+
+
+/* Final Checkout dark-mode contrast: pair each surface with readable text.
+   The modal ID intentionally outranks the shared dark-mode strong selector. */
+@media screen {
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-summary-item,
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-status-grid > div {
+    background: #203145 !important;
+    border-color: #3c5668 !important;
+    color: #f8fbff !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-summary-item.total {
+    background: #193d38 !important;
+    border-color: #328f77 !important;
+    color: #a5f3e5 !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-blockers {
+    background: #203145 !important;
+    border-color: #3c5668 !important;
+    color: #d5e2ee !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-blockers.ready {
+    background: #193d38 !important;
+    border-color: #328f77 !important;
+    color: #bbf7d0 !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-blockers.blocked {
+    background: #492d35 !important;
+    border-color: #a85a63 !important;
+    color: #fecaca !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-blocker-item {
+    background: #382630 !important;
+    border-color: #a85a63 !important;
+    color: #fecaca !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-policy-note {
+    background: #1e3553 !important;
+    border-color: #527aa8 !important;
+    color: #bfdbfe !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-warning {
+    background: #463820 !important;
+    border-color: #a27d40 !important;
+    color: #fde68a !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-complete-btn:disabled {
+    background: #34495d !important;
+    border-color: #577084 !important;
+    color: #d5e2ee !important;
+    opacity: 1 !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-summary-item span,
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-status-grid span,
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-header p:not(.final-checkout-eyebrow) {
+    color: #d5e2ee !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-summary-item strong,
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-status-grid strong {
+    color: #f8fbff !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-summary-item.total span,
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-summary-item.total strong,
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-eyebrow {
+    color: #a5f3e5 !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-blockers > strong,
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-blockers > span,
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-blocker-item span,
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-blocker-item small,
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-blocker-item > strong,
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-policy-note strong,
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #finalCheckoutModal .final-checkout-warning strong {
+    color: inherit !important;
+  }
+}

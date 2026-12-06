@@ -47,7 +47,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Fetch only operational counts from the Manager backend.
   async function loadOverview() {
-    if (refresh) refresh.disabled = true;
+    const release=window.ArvicManagerLoading.begin("overview",{button:refresh,status,label:"Refreshing Overview..."});
+    if(!release)return;
     if (status) status.textContent = "Loading current resort overview…";
     try {
       const data = await request("overview");
@@ -55,7 +56,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const element = document.getElementById(elementId);
         if (element) element.textContent = formatNumber(data.summary?.[key]);
       }
-      document.getElementById("availableListings").textContent =
+      const availableListings = document.getElementById("availableListings");
+      if (availableListings) availableListings.textContent =
         "Listed as available: " + formatNumber(data.summary?.listed_available);
       const tbody = document.getElementById("recentActivity");
       if (tbody) {
@@ -100,20 +102,22 @@ document.addEventListener("DOMContentLoaded", () => {
     } catch (error) {
       if (status) status.textContent = error.message || "Unable to load overview.";
     } finally {
-      if (refresh) refresh.disabled = false;
+      release();
     }
   }
 
   // Verify live Manager role before rendering the dashboard.
   async function initManager() {
+    const release=window.ArvicManagerLoading.begin("session",{button:refresh,status,label:"Verifying Account..."});
     try {
       const data = await request("me");
       if (accountName) accountName.textContent = data.user?.fullname || "Resort Manager";
       if (accountEmail) accountEmail.textContent = data.user?.email || "—";
+      release();
       await loadOverview();
     } catch (error) {
       if (status) status.textContent = error.message || "Unable to verify Manager session.";
-    }
+    } finally {release();}
   }
 
   refresh?.addEventListener("click", loadOverview);

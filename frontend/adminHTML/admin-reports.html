@@ -17,6 +17,7 @@
        style.css = old navbar/button styles for now
        admin-reports.css = reports page only
     ======================================================= -->
+    <script src="../sharedJS/admin-theme-ui153.js?v=20261205-ui153"></script>
     <link rel="stylesheet" href="../sharedCSS/global.css" />
     <link rel="stylesheet" href="../css/style.css" />
     <link rel="stylesheet" href="../adminCSS/admin-reports.css" />
@@ -34,9 +35,13 @@
     <!-- Reports-20: compact screen charts and separate printer-friendly layout. -->
     <link rel="stylesheet" href="../adminCSS/admin-reports-minimal.css?v=20261124-ui81" />
     <link rel="stylesheet" href="../adminCSS/admin-manager-tone.css?v=20261119-ui21" />
+  <link rel="stylesheet" href="../adminCSS/admin-compact-ui143b.css?v=20261130-ui143b" />
+  <link rel="stylesheet" href="../adminCSS/admin-donuts-ui145.css?v=20261130-ui145" />
+  <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
+  <link rel="stylesheet" href="../adminCSS/admin-dark-ui153.css?v=20261205-ui153" />
 </head>
 
-  <body class="has-fixed-navbar reports-minimal-page admin-manager-tone">
+  <body class="has-fixed-navbar reports-minimal-page admin-manager-tone admin-compact-ui143b">
     <!-- ======================================================
        ADMIN NAVBAR
     ======================================================= -->
@@ -172,6 +177,7 @@
          REPORT CHARTS
       ======================================================= -->
       <!-- Show one concise state instead of nine oversized empty graphs. -->
+      <p id="adminReportLoading" class="action-loading-status" role="status" aria-live="polite" hidden>Loading report data...</p>
       <p id="reportEmptyOverview" class="report-empty-overview" role="status" hidden></p>
 
       <section class="chart-grid">
@@ -179,14 +185,14 @@
           <div class="chart-header">
             <h2>Reservation Outcome Summary</h2>
             <p>
-              Shows approved, completed, and cancelled reservations for the
-              selected report period.
+              Shows approved, completed, cancelled and no-show reservations in the selected period. Pending, rejected and other statuses are excluded.
             </p>
           </div>
 
           <div class="chart-canvas-wrap">
-            <canvas id="bookingStatusChart"></canvas>
+            <canvas id="bookingStatusChart" role="img" aria-label="Chart data is listed below"></canvas>
           </div>
+          <div class="report-donut-legend" id="bookingStatusChartLegend" aria-label="Chart values and shares"></div>
         </div>
 
         <div class="chart-box">
@@ -199,8 +205,9 @@
           </div>
 
           <div class="chart-canvas-wrap">
-            <canvas id="bookingSourceChart"></canvas>
+            <canvas id="bookingSourceChart" role="img" aria-label="Chart data is listed below"></canvas>
           </div>
+          <div class="report-donut-legend" id="bookingSourceChartLegend" aria-label="Chart values and shares"></div>
         </div>
 
         <section class="report-chart-group" aria-labelledby="reportAccommodationMetricTitle">
@@ -244,8 +251,9 @@
           </div>
 
           <div class="chart-canvas-wrap">
-            <canvas id="salesByCategoryChart"></canvas>
+            <canvas id="salesByCategoryChart" role="img" aria-label="Chart data is listed below"></canvas>
           </div>
+          <div class="report-donut-legend" id="salesByCategoryChartLegend" aria-label="Chart values and shares"></div>
         </div>
 
 
@@ -253,12 +261,13 @@
         <div class="chart-box">
           <div class="chart-header">
             <h2>Slot Usage</h2>
-            <p>Shows usage for day tour, overnight, and 22/23-hour slots.</p>
+            <p>Shows recorded reservation counts by slot type, not the percentage of available slots occupied.</p>
           </div>
 
           <div class="chart-canvas-wrap">
-            <canvas id="slotUsageChart"></canvas>
+            <canvas id="slotUsageChart" role="img" aria-label="Chart data is listed below"></canvas>
           </div>
+          <div class="report-donut-legend" id="slotUsageChartLegend" aria-label="Chart values and shares"></div>
         </div>
 
         <section class="report-chart-group" aria-labelledby="reportActivityMetricTitle">
@@ -303,14 +312,14 @@
           <div class="chart-header">
             <h2>Monthly Cancellation Summary</h2>
             <p>
-              Compares successful reservations against cancelled
-              reservations.
+              Compares approved/completed, cancelled and no-show reservations. Other statuses are excluded.
             </p>
           </div>
 
           <div class="chart-canvas-wrap">
-            <canvas id="monthlyCancellationChart"></canvas>
+            <canvas id="monthlyCancellationChart" role="img" aria-label="Chart data is listed below"></canvas>
           </div>
+          <div class="report-donut-legend" id="monthlyCancellationChartLegend" aria-label="Chart values and shares"></div>
         </div>
       </section>
 
@@ -326,8 +335,9 @@
     <script src="../sharedJS/toast.js"></script>
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../js/active-nav.js"></script>
-    <script src="../adminJS/admin-reports.js?v=20261121-ui34"></script>
-    <script src="../adminJS/admin-reports-presentation.js?v=20261124-ui81"></script>
+    <script src="../sharedJS/admin-action-loading-ui134e.js?v=20261130-ui134e"></script>
+    <script src="../adminJS/admin-reports.js?v=20261130-ui134e"></script>
+    <script src="../adminJS/admin-reports-presentation.js?v=20261130-ui145"></script>
     <script src="../adminJS/admin-mobile-nav.js"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>

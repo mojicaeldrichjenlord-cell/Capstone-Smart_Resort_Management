@@ -1,0 +1,134 @@
+/* UI-152: screen-only dashboard decluttering and compact operational tables.
+   Keeps all existing theme, permission, data and action contracts. */
+@media screen {
+  body[data-ops-ui143d="manager"] .manager-page {width:min(1360px,calc(100% - 32px));margin:14px auto 24px;}
+  body[data-ops-ui143d="manager"] .manager-hero {padding:14px 20px;border-radius:15px;box-shadow:none;}
+  body[data-ops-ui143d="manager"] .manager-hero h1 {font-size:clamp(1.5rem,2.6vw,2rem);margin:4px 0;}
+  body[data-ops-ui143d="manager"] .manager-hero > span {max-width:none;font-size:.88rem;line-height:1.45;}
+  body[data-ops-ui143d="manager"] .account-line {margin-top:9px;padding-top:8px;gap:8px;}
+  body[data-ops-ui143d="manager"] .manager-activity {margin-top:12px;padding:14px 16px;border-radius:14px;}
+  body[data-ops-ui143d="manager"] .manager-filters {margin:8px 0;gap:8px;max-width:none;}
+  body[data-ops-ui143d="manager"] .manager-list-note {margin:8px 0 0;}
+  body[data-ops-ui143d="manager"] .ui152-manager-list .activity-scroll {
+    max-height:clamp(210px,calc(100vh - 340px),580px);
+    max-height:clamp(210px,calc(100dvh - 340px),580px);
+    overflow:auto;overscroll-behavior-x:contain;scrollbar-width:thin;
+    scrollbar-gutter:stable;border:1px solid #e2e8f0;border-radius:10px;
+  }
+  body[data-ops-ui143d="manager"] .ui152-manager-list .activity-scroll:has(#recentActivity) {max-height:248px;}
+  body[data-ops-ui143d="manager"] .ui152-manager-list .activity-scroll table {border-collapse:separate;border-spacing:0;}
+  body[data-ops-ui143d="manager"] .ui152-manager-list .activity-scroll th {position:sticky;top:0;z-index:1;}
+  body[data-ops-ui143d="manager"] .ui152-manager-list .activity-scroll :is(th,td) {padding:8px 10px;}
+  body[data-ops-ui143d="manager"] .ui152-manager-list table[aria-label="Manager reservation records"] {min-width:1000px;}
+  body[data-ops-ui143d="manager"] .ui152-manager-list table[aria-label="Recent reservation statuses"] {min-width:430px;}
+  body[data-ops-ui143d="manager"] .ui152-manager-list .activity-scroll tbody tr:last-child td {border-bottom:0;}
+  body[data-ops-ui143d="manager"] .ui152-manager-toolbar {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 14px;margin-top:8px;}
+  body[data-ops-ui143d="manager"] .ui152-manager-toolbar .manager-status {margin:0;font-size:.82rem;}
+  .ui152-inline-stats {display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.83rem;}
+  .ui152-inline-stats strong {margin-left:5px;font-variant-numeric:tabular-nums;color:#0f766e;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d="manager"] .ui152-inline-stats strong {color:#99f6e4;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d="manager"] .ui152-manager-list .activity-scroll {border-color:#526779;}
+  /* One flat metrics strip instead of four separate Admin tiles. */
+  body.admin-manager-tone .ui152-admin-overview {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+  body.admin-manager-tone .ui152-admin-overview .ui152-admin-metrics {
+    grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:0;border:1px solid #dce5ed;border-radius:12px;padding:3px 0;min-width:0;background:var(--chart-hole,#fff);
+  }
+  body.admin-manager-tone .ui152-admin-metrics .overview-card {
+    min-height:0;padding:9px 12px;border:0;border-radius:0;box-shadow:none;background:transparent;
+  }
+  body.admin-manager-tone .ui152-admin-metrics .overview-card + .overview-card {border-inline-start:1px solid #dce5ed;}
+  body.admin-manager-tone .ui152-admin-metrics .overview-card-heading {margin:0 0 4px;min-height:0;}
+  body.admin-manager-tone .ui152-admin-metrics .overview-value {font-size:clamp(1.15rem,2vw,1.55rem);}
+  body.admin-manager-tone .ui152-admin-metrics .overview-note {font-size:.73rem;line-height:1.35;margin-top:3px;}
+  body.admin-manager-tone .ui152-admin-overview > .overview-breakdown-card {min-height:0;padding:12px 14px;}
+  :is(html[data-admin-theme="dark"],html[data-theme="dark"],html.dark,body.dark,body.dark-mode,body[data-theme="dark"]) .ui152-admin-overview :is(.ui152-admin-metrics,.ui152-admin-metrics .overview-card + .overview-card) {border-color:#526779;}
+  /* Front Desk: active total already exists in the source donut. */
+  body.frontdesk-dashboard-ui142 .ui152-fd-metrics {grid-template-columns:repeat(3,minmax(0,1fr));gap:0;background:var(--fd-overview-surface);border:1px solid var(--fd-overview-line);border-radius:12px;}
+  body.frontdesk-dashboard-ui142 .ui152-fd-metrics .fd-overview-card {border:0;box-shadow:none;background:transparent;border-radius:0;padding:10px 13px;}
+  body.frontdesk-dashboard-ui142 .ui152-fd-metrics .fd-overview-card + .fd-overview-card {border-inline-start:1px solid var(--fd-overview-line);}
+  body.frontdesk-dashboard-ui142 .ui152-fd-metrics article > strong {margin:3px 0;font-size:1.5rem;}
+  body.frontdesk-dashboard-ui142 .fd-overview-grid {gap:10px;margin:10px 0;}
+  body.frontdesk-dashboard-ui142 :is(.fd-overview-grid,.fd-schedule-card) .fd-overview-card,
+  body.frontdesk-dashboard-ui142 .fd-schedule-card {padding:12px 14px;}
+  body.frontdesk-dashboard-ui142 .fd-source-layout {margin:8px 0 3px;gap:16px;}
+  body.frontdesk-dashboard-ui142 .fd-attention-row {padding:8px 0;}
+  body.frontdesk-dashboard-ui142 .fd-schedule-scroll {max-height:340px;overflow:auto;scrollbar-width:thin;}
+  body.frontdesk-dashboard-ui142 .fd-schedule-scroll th {position:sticky;top:0;background:var(--fd-overview-surface);z-index:1;}
+  body.frontdesk-dashboard-ui142 .fd-schedule-scroll:focus-visible {outline:2px solid var(--fd-chart-online);outline-offset:2px;}
+  /* Housekeeping: preserve all date-specific operational counters in one strip. */
+  body[data-ops-ui143d="housekeeping"] .hk-summary.ui152-hk-summary {gap:0;border:1px solid #e2e8f0;border-radius:12px;padding:3px 0;}
+  body[data-ops-ui143d="housekeeping"] .ui152-hk-summary article {background:transparent;border:0;border-radius:0;box-shadow:none;padding:8px 10px;gap:3px;}
+  body[data-ops-ui143d="housekeeping"] .ui152-hk-summary article strong {font-size:1.3rem;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d="housekeeping"] .hk-summary.ui152-hk-summary {border-color:#526779;}
+  /* Customer: navigation and hero actions already expose all removed shortcuts. */
+  body.customer-manager-tone[data-customer-compact="index"] .hero-section {padding:clamp(28px,4vw,50px) 16px;}
+  body.customer-manager-tone[data-customer-compact="index"] .home-grid .home-card {padding:14px;min-width:0;}
+  @media(max-width:900px) {
+    body.admin-manager-tone .ui152-admin-overview .ui152-admin-metrics {grid-template-columns:repeat(2,minmax(0,1fr));}
+    body.admin-manager-tone .ui152-admin-metrics .overview-card:nth-child(3) {border-inline-start:0;}
+  }
+  @media(max-width:760px) {
+    body[data-ops-ui143d="manager"] .manager-page {width:calc(100% - 24px);margin:12px auto 24px;}
+    body[data-ops-ui143d="manager"] .manager-hero {padding:14px;}
+    body[data-ops-ui143d="manager"] .manager-activity {padding:12px;}
+    body[data-ops-ui143d="manager"] .ui152-manager-list .activity-scroll {max-height:min(55vh,440px);}
+    body[data-ops-ui143d="manager"] .ui152-manager-list .activity-scroll:has(#recentActivity) {max-height:248px;}
+    body[data-ops-ui143d="manager"] .ui152-manager-toolbar {align-items:flex-start;}
+    body[data-ops-ui143d="manager"] .ui152-manager-list .activity-scroll :is(th,td) {padding:8px;}
+  }
+  @media(max-width:600px) {
+    body.admin-manager-tone .ui152-admin-overview {grid-template-columns:minmax(0,1fr);}
+    body.frontdesk-dashboard-ui142 .ui152-fd-metrics {grid-template-columns:minmax(0,1fr);}
+    body.frontdesk-dashboard-ui142 .ui152-fd-metrics .fd-overview-card + .fd-overview-card {border-inline-start:0;border-top:1px solid var(--fd-overview-line);}
+  }
+  @media(max-width:350px) {
+    body.admin-manager-tone .ui152-admin-overview .ui152-admin-metrics {grid-template-columns:minmax(0,1fr);}
+    body.admin-manager-tone .ui152-admin-metrics .overview-card + .overview-card {border-inline-start:0;}
+  }
+}
+
+/* UI-152A: restore all six Manager dashboard summary cards, without
+   expanding the other Manager lists or changing the shared API. */
+@media screen {
+  body[data-ops-ui143d="manager"] #managerSummary {
+    grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:10px;
+  }
+  body[data-ops-ui143d="manager"] #managerSummary article {
+    min-height:0;padding:12px 14px;border-radius:13px;gap:4px;
+  }
+  body[data-ops-ui143d="manager"] #managerSummary article strong {
+    font-size:clamp(1.45rem,2.2vw,1.95rem);line-height:1.2;margin-top:3px;
+  }
+  body[data-ops-ui143d="manager"] #managerSummary article small {
+    font-size:.76rem;line-height:1.35;
+  }
+  @media(max-width:1100px) {
+    body[data-ops-ui143d="manager"] #managerSummary {grid-template-columns:repeat(3,minmax(0,1fr));}
+  }
+  @media(max-width:600px) {
+    body[data-ops-ui143d="manager"] #managerSummary {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+    body[data-ops-ui143d="manager"] #managerSummary article {padding:10px;}
+  }
+  @media(max-width:340px) {
+    body[data-ops-ui143d="manager"] #managerSummary {grid-template-columns:minmax(0,1fr);}
+  }
+}
+
+/* UI-152B: internal scroll for Manager Reports / Top Accommodations only. */
+@media screen {
+  body[data-ops-ui143d="manager"] .manager-activity .ui152-top-accommodations {
+    max-height:min(248px,55vh);overflow:auto;scrollbar-width:thin;
+    overscroll-behavior-x:contain;scrollbar-gutter:stable;
+    border:1px solid #e2e8f0;border-radius:10px;
+  }
+  body[data-ops-ui143d="manager"] .ui152-top-accommodations table {
+    min-width:540px;border-collapse:separate;border-spacing:0;
+  }
+  body[data-ops-ui143d="manager"] .ui152-top-accommodations th {
+    position:sticky;top:0;z-index:1;
+  }
+  body[data-ops-ui143d="manager"] .ui152-top-accommodations :is(th,td) {padding:8px 10px;}
+  body[data-ops-ui143d="manager"] .ui152-top-accommodations tbody tr:last-child td {border-bottom:0;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d="manager"] .manager-activity .ui152-top-accommodations {border-color:#526779;}
+}

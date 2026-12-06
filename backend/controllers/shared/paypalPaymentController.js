@@ -93,8 +93,8 @@ function buildCreateRequestId(reservationId, attemptNumber) {
   return `arvic-paypal-create-${reservationId}-${attemptNumber}`;
 }
 
-async function getReservationForPayPal(reservationId) {
-  const [rows] = await db.promise().query(
+async function getReservationForPayPal(reservationId, connection) {
+  const [rows] = await connection.query(
     `
       SELECT
         id,
@@ -116,7 +116,7 @@ async function getReservationForPayPal(reservationId) {
         entrance_fee_collected
       FROM reservations
       WHERE id = ?
-      LIMIT 1
+      LIMIT 1 FOR UPDATE
     `,
     [reservationId],
   );
@@ -292,9 +292,7 @@ function validateReservationForPayPalOrder(reservation) {
   );
 
   if (
-    ["cancelled", "completed", "rejected"].includes(
-      reservationStatus,
-    )
+    !["pending", "approved"].includes(reservationStatus)
   ) {
     const error = new Error(
       `PayPal checkout cannot continue because the reservation is ${reservationStatus}.`,
@@ -306,6 +304,12 @@ function validateReservationForPayPalOrder(reservation) {
   const paymentStatus = normalizeStatus(reservation.payment_status);
   const paidAmount = toMoney(reservation.paid_amount);
 
+  if (Number(reservation.is_checked_in || 0) !== 0 || reservation.checked_in_at) {
+    throw paymentConflict("This reservation has already checked in. Contact Front Desk.");
+  }
+  if (!["pending", "unpaid"].includes(paymentStatus) && paymentStatus !== "paid" && paymentStatus !== "partially_paid") {
+    throw paymentConflict("This reservation payment is not eligible for initial checkout.");
+  }
   if (paymentStatus === "paid") {
     const error = new Error("This reservation is already fully paid.");
     error.status = 409;
@@ -320,6 +324,9 @@ function validateReservationForPayPalOrder(reservation) {
     remaining-balance collection flow instead of creating another initial
     reservation order.
   */
+  if (!Number.isFinite(paidAmount) || paidAmount < 0) {
+    throw paymentConflict("Recorded payment amount is invalid. Contact Front Desk.");
+  }
   if (paymentStatus === "partially_paid" || paidAmount > 0) {
     const error = new Error(
       "The initial PayPal reservation payment has already been recorded. Use the Front Desk remaining-balance collection flow for any outstanding balance.",
@@ -332,7 +339,7 @@ function validateReservationForPayPalOrder(reservation) {
     reservation.accommodation_total,
   );
 
-  if (accommodationTotal <= 0) {
+  if (!Number.isFinite(accommodationTotal) || accommodationTotal <= 0) {
     const error = new Error(
       "Reservation accommodation total must be greater than zero before PayPal checkout.",
     );
@@ -342,7 +349,7 @@ function validateReservationForPayPalOrder(reservation) {
 
   const paymentPlan = buildPayPalPaymentPlan(reservation);
 
-  if (paymentPlan.amount <= 0) {
+  if (!Number.isFinite(paymentPlan.amount) || paymentPlan.amount <= 0) {
     const error = new Error(
       "The calculated PayPal payment amount must be greater than zero.",
     );
@@ -353,8 +360,8 @@ function validateReservationForPayPalOrder(reservation) {
   return paymentPlan;
 }
 
-async function findLatestPayPalTransaction(reservationId) {
-  const [rows] = await db.promise().query(
+async function findLatestPayPalTransaction(reservationId, connection) {
+  const [rows] = await connection.query(
     `
       SELECT
         id,
@@ -378,8 +385,8 @@ async function findLatestPayPalTransaction(reservationId) {
   return rows[0] || null;
 }
 
-async function countPayPalTransactions(reservationId) {
-  const [rows] = await db.promise().query(
+async function countPayPalTransactions(reservationId, connection) {
+  const [rows] = await connection.query(
     `
       SELECT COUNT(*) AS total
       FROM payment_transactions
@@ -394,7 +401,7 @@ async function countPayPalTransactions(reservationId) {
 
 // Avoids unnecessary duplicate checkout orders when an earlier compatible order exists.
 // Only reuse an order after checking its actual PayPal status and expected amount.
-async function tryReuseExistingOrder(transaction, expectedAmount) {
+async function tryReuseExistingOrder(transaction, expectedAmount, connection) {
   if (!transaction?.paypal_order_id) {
     return null;
   }
@@ -403,61 +410,45 @@ async function tryReuseExistingOrder(transaction, expectedAmount) {
     transaction.paypal_capture_status,
   );
 
-  if (localCaptureStatus === "completed") {
-    return null;
+  if (localCaptureStatus === "completed" || transaction.paypal_capture_id) {
+    throw paymentConflict("An existing PayPal capture needs review. Do not pay again.");
   }
-
-  if (
-    Math.abs(
-      toMoney(transaction.amount) - toMoney(expectedAmount),
-    ) > 0.009
-  ) {
-    return null;
-  }
-
+  // Do not create a replacement when the provider lookup fails or the
+  // preceding order is in an unknown, approved, or completed state.
+  let paypalOrder;
   try {
-    const paypalOrder = await getPayPalOrder(
-      transaction.paypal_order_id,
+    paypalOrder = await getPayPalOrder(transaction.paypal_order_id);
+  } catch (_) {
+    throw paymentConflict("Previous PayPal order could not be verified. Do not pay again until its status is confirmed.");
+  }
+  const paypalStatus = normalizeStatus(paypalOrder?.status);
+  if (paypalOrder?.id !== transaction.paypal_order_id) {
+    throw paymentConflict("Previous PayPal order identity could not be verified.");
+  }
+  if (paypalStatus === "voided") {
+    await connection.query(
+      `UPDATE payment_transactions SET paypal_order_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+      [paypalOrder.status, transaction.id],
     );
-
-    const paypalStatus = normalizeStatus(paypalOrder?.status);
-
-    // CREATED -> buyer has not approved yet.
-    // PAYER_ACTION_REQUIRED -> buyer action is still required.
-    // APPROVED -> buyer approved; capture can be performed next.
-    if (
-      ["created", "payer_action_required", "approved"].includes(
-        paypalStatus,
-      )
-    ) {
-      await db.promise().query(
-        `
-          UPDATE payment_transactions
-          SET
-            paypal_order_status = ?,
-            updated_at = CURRENT_TIMESTAMP
-          WHERE id = ?
-        `,
-        [paypalOrder.status || null, transaction.id],
-      );
-
-      return {
-        transactionId: transaction.id,
-        paypalOrder,
-      };
-    }
-
-    return null;
-  } catch (error) {
-    // If PayPal cannot retrieve an old/local order, do not trust it
-    // as reusable. The caller may safely create a new attempt.
-    console.warn(
-      "Unable to reuse previous PayPal order:",
-      error.message,
-    );
-
     return null;
   }
+  if (paypalStatus === "completed") {
+    throw paymentConflict("Your previous PayPal order is completed. Do not pay again. Contact Front Desk to reconcile the payment.");
+  }
+  if (!["created", "payer_action_required", "approved"].includes(paypalStatus)) {
+    throw paymentConflict("Previous PayPal order is not ready for a replacement. Contact Front Desk.");
+  }
+  assertPayPalOrder(expectedAmount, paypalOrder, transaction.paypal_order_id);
+  if (!Number.isFinite(Number(transaction.amount)) ||
+      Math.abs(toMoney(transaction.amount) - expectedAmount) > 0.009 ||
+      String(transaction.currency || "").toUpperCase() !== PAYPAL_CURRENCY) {
+    throw paymentConflict("Previous PayPal order amount or currency changed. Contact Front Desk.");
+  }
+  await connection.query(
+    `UPDATE payment_transactions SET paypal_order_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+    [paypalOrder.status, transaction.id],
+  );
+  return { transactionId: transaction.id, paypalOrder };
 }
 
 // ============================================================
@@ -508,20 +499,88 @@ exports.getPayPalClientConfig = async (req, res) => {
 // ============================================================
 // Creates or reuses a PayPal order for an existing reservation.
 // Derives the charge from the server-side payment plan; never accepts a browser-provided price.
-exports.createOrderForReservation = async (req, res) => {
+// Lock reservation before inspecting any payment state. Both order and capture
+// use the SAME connection, including all SQL and finalization. Keep a bounded
+// number of network-bound transactions so the other pool slots remain usable.
+const activePayPalReservations = new Set();
+function paymentConflict(message) {
+  const error = new Error(message);
+  error.status = 409;
+  return error;
+}
+function reply(status, body) { return {status, body}; }
+function lockedPaymentOperation(operation) {
+  return async (req, res) => {
+    const id = Number(req.params.reservationId);
+    if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({success:false,message:"Invalid reservation ID."});
+    if (activePayPalReservations.has(id) || activePayPalReservations.size >= 3) {
+      return res.status(409).json({success:false,message:"A payment operation is already processing or checkout is busy. Review the existing payment before trying again."});
+    }
+    activePayPalReservations.add(id);
+    let connection, started = false;
+    try {
+      connection = await db.promise().getConnection();
+      await connection.beginTransaction();
+      started = true;
+      const reservation = await getReservationForPayPal(id, connection);
+      const result = await operation(req, reservation, connection);
+      if (result.status >= 400) await connection.rollback();
+      else await connection.commit();
+      started = false;
+      return res.status(result.status).json(result.body);
+    } catch (error) {
+      if (started) {
+        try { await connection.rollback(); } catch (_) { connection.destroy(); connection = null; }
+      }
+      console.error("PayPal reservation operation failed:", error.message);
+      const status = Number(error.status);
+      return res.status(Number.isInteger(status) && status >= 400 && status <= 599 ? status : 503).json({
+        success:false,
+        message:error.status ? error.message : "Payment status could not be confirmed. Do not pay again until the existing order is checked."
+      });
+    } finally {
+      connection?.release();
+      activePayPalReservations.delete(id);
+    }
+  };
+}
+async function findRecordedPayPalCapture(reservationId, connection) {
+  const [rows] = await connection.query(
+    `SELECT id FROM payment_transactions WHERE reservation_id = ? AND provider = 'paypal'
+       AND (LOWER(COALESCE(paypal_capture_status, '')) = 'completed' OR NULLIF(TRIM(paypal_capture_id), '') IS NOT NULL)
+       LIMIT 1 FOR UPDATE`, [reservationId]);
+  return rows[0] || null;
+}
+async function assertNoUnresolvedOlderOrders(reservationId, latestId, connection) {
+  if (!latestId) return;
+  const [rows] = await connection.query(
+    `SELECT id FROM payment_transactions
+       WHERE reservation_id = ? AND provider = 'paypal' AND id < ?
+       AND LOWER(COALESCE(paypal_order_status, '')) <> 'voided'
+       LIMIT 1 FOR UPDATE`, [reservationId, latestId]);
+  if (rows.length) {
+    throw paymentConflict("An older PayPal checkout needs reconciliation. Do not pay again until Front Desk reviews the payment history.");
+  }
+}
+function assertPayPalOrder(expectedAmount, order, orderId) {
+  if (order?.id !== orderId || !Array.isArray(order.purchase_units) || order.purchase_units.length !== 1 ||
+      !Number.isFinite(expectedAmount) || expectedAmount <= 0 ||
+      !Number.isFinite(getOrderAmount(order)) || Math.abs(getOrderAmount(order)-expectedAmount)>0.009 ||
+      getOrderCurrency(order) !== PAYPAL_CURRENCY) {
+    throw paymentConflict("PayPal order identity, amount or currency does not match the reservation.");
+  }
+}
+
+exports.createOrderForReservation = lockedPaymentOperation(async (req, reservation, connection) => {
   try {
     const reservationId = Number(req.params.reservationId);
 
     if (!Number.isInteger(reservationId) || reservationId <= 0) {
-      return res.status(400).json({
+      return reply(400, {
         success: false,
         message: "Invalid reservation ID.",
       });
     }
-
-    const reservation = await getReservationForPayPal(
-      reservationId,
-    );
 
     const paymentPlan =
       validateReservationForPayPalOrder(reservation);
@@ -550,7 +609,7 @@ exports.createOrderForReservation = async (req, res) => {
           requiredDownpayment,
       ) > 0.009
     ) {
-      await db.promise().query(
+      await connection.query(
         `
           UPDATE reservations
           SET required_downpayment = ?
@@ -560,17 +619,22 @@ exports.createOrderForReservation = async (req, res) => {
       );
     }
 
+    if (await findRecordedPayPalCapture(reservationId, connection)) {
+      throw paymentConflict("A PayPal capture already exists. Do not pay again.");
+    }
     const latestTransaction =
-      await findLatestPayPalTransaction(reservationId);
+      await findLatestPayPalTransaction(reservationId, connection);
 
+    await assertNoUnresolvedOlderOrders(reservationId, latestTransaction?.id, connection);
     const reusableOrder =
       await tryReuseExistingOrder(
         latestTransaction,
         paypalChargeAmount,
+        connection,
       );
 
     if (reusableOrder) {
-      return res.status(200).json({
+      return reply(200, {
         success: true,
         reused: true,
         reservationId,
@@ -586,8 +650,14 @@ exports.createOrderForReservation = async (req, res) => {
       });
     }
 
+    // Manual PayPal checkout was retired. Existing compatible orders may
+    // be reused/reconciled above, but no new or replacement order is allowed.
+    if (normalizeStatus(reservation.booking_source) === "manual") {
+      throw paymentConflict("New manual PayPal orders are no longer supported. Contact Front Desk to review any existing payment before collecting again.");
+    }
+
     const existingAttempts =
-      await countPayPalTransactions(reservationId);
+      await countPayPalTransactions(reservationId, connection);
 
     const attemptNumber = existingAttempts + 1;
 
@@ -607,16 +677,20 @@ exports.createOrderForReservation = async (req, res) => {
     });
 
     if (!paypalOrder?.id) {
-      return res.status(502).json({
+      return reply(502, {
         success: false,
         message: "PayPal did not return an order ID.",
       });
     }
 
+    assertPayPalOrder(paypalChargeAmount, paypalOrder, paypalOrder.id);
+    if (!["created", "payer_action_required", "approved"].includes(normalizeStatus(paypalOrder.status))) {
+      throw paymentConflict("PayPal returned an unexpected checkout status. Contact Front Desk before paying again.");
+    }
     let transactionId = null;
 
     try {
-      const [insertResult] = await db.promise().query(
+      const [insertResult] = await connection.query(
         `
           INSERT INTO payment_transactions (
             reservation_id,
@@ -642,14 +716,14 @@ exports.createOrderForReservation = async (req, res) => {
       transactionId = insertResult.insertId;
     } catch (databaseError) {
       if (databaseError?.code === "ER_DUP_ENTRY") {
-        const [duplicateRows] = await db.promise().query(
+        const [duplicateRows] = await connection.query(
           `
             SELECT id
             FROM payment_transactions
-            WHERE paypal_order_id = ?
+            WHERE paypal_order_id = ? AND reservation_id = ? AND provider = 'paypal'
             LIMIT 1
           `,
-          [paypalOrder.id],
+          [paypalOrder.id, reservationId],
         );
 
         if (duplicateRows.length > 0) {
@@ -662,7 +736,7 @@ exports.createOrderForReservation = async (req, res) => {
       }
     }
 
-    return res.status(201).json({
+    return reply(201, {
       success: true,
       reused: false,
       reservationId,
@@ -677,18 +751,9 @@ exports.createOrderForReservation = async (req, res) => {
       paymentLabel: paymentPlan.label,
     });
   } catch (error) {
-    console.error(
-      "createOrderForReservation error:",
-      error.paypal || error,
-    );
-
-    return res.status(error.status || 500).json({
-      success: false,
-      message:
-        error.message || "Failed to create PayPal order.",
-    });
+    throw error;
   }
-};
+});
 
 // ============================================================
 // PAYPAL CAPTURE HELPERS
@@ -701,8 +766,9 @@ function buildCaptureRequestId(reservationId, transactionId) {
 async function findPayPalTransactionByOrder(
   reservationId,
   paypalOrderId,
+  connection,
 ) {
-  const [rows] = await db.promise().query(
+  const [rows] = await connection.query(
     `
       SELECT
         id,
@@ -803,6 +869,7 @@ function assertPayPalAmountAndCurrency({
   const captureCurrency = getCaptureCurrency(capture);
 
   if (
+    !Number.isFinite(orderAmount) || !Number.isFinite(captureAmount) || !Number.isFinite(expectedAmount) ||
     Math.abs(orderAmount - expectedAmount) > 0.009 ||
     Math.abs(captureAmount - expectedAmount) > 0.009
   ) {
@@ -832,6 +899,7 @@ async function finalizeSuccessfulPayPalCapture({
   transaction,
   paypalOrder,
   capture,
+  connection,
 }) {
   const paymentPlan = buildPayPalPaymentPlan(reservation);
   const officialPaymentAmount =
@@ -867,12 +935,7 @@ async function finalizeSuccessfulPayPalCapture({
   const requiredDownpayment =
     calculateRequiredDownpayment(reservation);
 
-  const connection = await db.promise().getConnection();
-
-  try {
-    await connection.beginTransaction();
-
-    const [lockedRows] = await connection.query(
+  const [lockedRows] = await connection.query(
       `
         SELECT
           id,
@@ -1016,8 +1079,6 @@ async function finalizeSuccessfulPayPalCapture({
       );
     }
 
-    await connection.commit();
-
     return {
       reservationId: reservation.id,
       reservationCode: reservation.reservation_code,
@@ -1046,12 +1107,6 @@ async function finalizeSuccessfulPayPalCapture({
       ),
       alreadyRecorded: alreadyCompleted,
     };
-  } catch (error) {
-    await connection.rollback();
-    throw error;
-  } finally {
-    connection.release();
-  }
 }
 
 // ============================================================
@@ -1073,31 +1128,27 @@ async function finalizeSuccessfulPayPalCapture({
 // ============================================================
 // Validates the requested PayPal order and captures it through the backend.
 // A successful capture must be verified before the reservation payment status is finalized.
-exports.captureOrderForReservation = async (req, res) => {
+exports.captureOrderForReservation = lockedPaymentOperation(async (req, reservation, connection) => {
   try {
     const reservationId = Number(req.params.reservationId);
     const orderId = String(req.body?.orderId || "").trim();
 
     if (!Number.isInteger(reservationId) || reservationId <= 0) {
-      return res.status(400).json({
+      return reply(400, {
         success: false,
         message: "Invalid reservation ID.",
       });
     }
 
     if (!orderId) {
-      return res.status(400).json({
+      return reply(400, {
         success: false,
         message: "PayPal order ID is required.",
       });
     }
 
-    const reservation = await getReservationForPayPal(
-      reservationId,
-    );
-
     if (!reservation) {
-      return res.status(404).json({
+      return reply(404, {
         success: false,
         message: "Reservation not found.",
       });
@@ -1108,7 +1159,7 @@ exports.captureOrderForReservation = async (req, res) => {
     );
 
     if (!["online", "manual"].includes(bookingSource)) {
-      return res.status(400).json({
+      return reply(400, {
         success: false,
         message:
           "This reservation source is not supported by PayPal capture.",
@@ -1116,7 +1167,7 @@ exports.captureOrderForReservation = async (req, res) => {
     }
 
     if (normalizeStatus(reservation.payment_method) !== "paypal") {
-      return res.status(400).json({
+      return reply(400, {
         success: false,
         message:
           "This reservation is not configured for PayPal payment.",
@@ -1128,11 +1179,9 @@ exports.captureOrderForReservation = async (req, res) => {
     );
 
     if (
-      ["cancelled", "completed", "rejected"].includes(
-        reservationStatus,
-      )
+      !["pending", "approved"].includes(reservationStatus)
     ) {
-      return res.status(409).json({
+      return reply(409, {
         success: false,
         message: `PayPal capture cannot continue because the reservation is ${reservationStatus}.`,
       });
@@ -1150,10 +1199,11 @@ exports.captureOrderForReservation = async (req, res) => {
     const transaction = await findPayPalTransactionByOrder(
       reservationId,
       orderId,
+      connection,
     );
 
     if (!transaction) {
-      return res.status(404).json({
+      return reply(404, {
         success: false,
         message:
           "No PayPal transaction was found for this reservation and order ID.",
@@ -1161,12 +1211,14 @@ exports.captureOrderForReservation = async (req, res) => {
     }
 
     if (
+      !Number.isFinite(Number(transaction.amount)) ||
+      String(transaction.currency || "").toUpperCase() !== PAYPAL_CURRENCY ||
       Math.abs(
         toMoney(transaction.amount) -
           toMoney(paypalChargeAmount),
       ) > 0.009
     ) {
-      return res.status(409).json({
+      return reply(409, {
         success: false,
         message:
           "Stored PayPal transaction amount does not match the reservation's official payment amount.",
@@ -1180,7 +1232,7 @@ exports.captureOrderForReservation = async (req, res) => {
         "completed" &&
       transaction.paypal_capture_id
     ) {
-      return res.status(200).json({
+      return reply(200, {
         success: true,
         alreadyCaptured: true,
         reservationId,
@@ -1194,27 +1246,31 @@ exports.captureOrderForReservation = async (req, res) => {
         currency: PAYPAL_CURRENCY,
         paymentFlow: paymentPlan.flow,
         paymentLabel: paymentPlan.label,
-        paymentStatus:
-          paymentPlan.paymentStatusAfterCapture,
-        reservationStatus:
-          paymentPlan.reservationStatusAfterCapture,
-        remainingBalance:
-          paymentPlan.remainingBalanceAfterCapture.toFixed(2),
-        checkedIn: Boolean(
-          paymentPlan.shouldCheckInAfterCapture ||
-            Number(reservation.is_checked_in || 0) === 1
-        ),
+        paymentStatus: reservation.payment_status,
+        reservationStatus: reservation.reservation_status,
+        remainingBalance: toMoney(reservation.remaining_balance).toFixed(2),
+        checkedIn: Number(reservation.is_checked_in || 0) === 1,
       });
     }
 
+    validateReservationForPayPalOrder(reservation);
+    if (await findRecordedPayPalCapture(reservationId, connection)) {
+      throw paymentConflict("Another PayPal capture is already recorded. Do not pay again.");
+    }
+    const latest = await findLatestPayPalTransaction(reservationId, connection);
+    if (!latest || Number(latest.id) !== Number(transaction.id)) {
+      throw paymentConflict("This PayPal order is no longer the current checkout. Contact Front Desk if money was deducted.");
+    }
+    await assertNoUnresolvedOlderOrders(reservationId, latest.id, connection);
     let paypalOrder = await getPayPalOrder(orderId);
+    assertPayPalOrder(paypalChargeAmount, paypalOrder, orderId);
     let capture = getCompletedCaptureFromOrder(paypalOrder);
 
     if (
       normalizeStatus(paypalOrder?.status) === "completed"
     ) {
       if (!capture) {
-        return res.status(502).json({
+        return reply(502, {
           success: false,
           message:
             "PayPal order is completed but no completed capture record was returned.",
@@ -1224,7 +1280,7 @@ exports.captureOrderForReservation = async (req, res) => {
       if (
         normalizeStatus(paypalOrder?.status) !== "approved"
       ) {
-        return res.status(409).json({
+        return reply(409, {
           success: false,
           message:
             "PayPal order is not approved yet. Complete the PayPal approval first.",
@@ -1242,6 +1298,7 @@ exports.captureOrderForReservation = async (req, res) => {
         requestId,
       );
 
+      assertPayPalOrder(paypalChargeAmount, paypalOrder, orderId);
       capture = getCompletedCaptureFromOrder(paypalOrder);
     }
 
@@ -1250,7 +1307,7 @@ exports.captureOrderForReservation = async (req, res) => {
       !capture ||
       normalizeStatus(capture?.status) !== "completed"
     ) {
-      return res.status(502).json({
+      return reply(502, {
         success: false,
         message:
           "PayPal capture did not complete successfully.",
@@ -1264,6 +1321,7 @@ exports.captureOrderForReservation = async (req, res) => {
       transaction,
       paypalOrder,
       capture,
+      connection,
     });
 
     const successMessage =
@@ -1273,22 +1331,13 @@ exports.captureOrderForReservation = async (req, res) => {
           ? "Walk-in PayPal payment captured successfully. Reservation is approved and the guest is checked in."
           : "Front Desk PayPal payment captured successfully. Reservation is approved.";
 
-    return res.status(200).json({
+    return reply(200, {
       success: true,
       alreadyCaptured: Boolean(result.alreadyRecorded),
       ...result,
       message: successMessage,
     });
   } catch (error) {
-    console.error(
-      "captureOrderForReservation error:",
-      error.paypal || error,
-    );
-
-    return res.status(error.status || 500).json({
-      success: false,
-      message:
-        error.message || "Failed to capture PayPal order.",
-    });
+    throw error;
   }
-};
+});

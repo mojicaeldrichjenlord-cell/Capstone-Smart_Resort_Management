@@ -106,18 +106,18 @@ test("AI-36 refusal is short, localized and does not include the trivia answer",
   assert.match(resortOnlyReply("taglish"), /Resort inquiries lang po/);
 });
 
-test("AI-36 scope check occurs before all Gemini and catalog calls", () => {
+test("AI-36 explicit off-topic guard precedes semantic classification and catalog reads", () => {
   const src = fs.readFileSync(
     path.join(__dirname, "../controllers/ai/geminiChatController.js"), "utf8");
   const start = src.indexOf("exports.chatWithGemini = async");
   // Short count replies from an already-pending resort recommendation are
   // the only additional allowance added to the scope gate in AI-37.
-  const guard = src.indexOf("if (!isResortQuestion(message, scopeContext, recentScopeTurns) &&", start);
-  const policy = src.indexOf("if (isGeneralOnlineDownpaymentQuestion(message))", start);
-  const catalog = src.indexOf("const [countRows] = await db.promise().query(", start);
-  const extraction = src.indexOf("await extractStructuredIntent(message, requestContext)", start);
-  assert.ok(start >= 0 && guard > start && guard < policy &&
-    guard < catalog && guard < extraction);
+  const scope = src.indexOf("const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns)",start);
+  const classify = src.indexOf("if (!knownScope && !orphanNumeric && !isExplicitlyUnrelated(message))",scope);
+  const guard = src.indexOf('if (isExplicitlyUnrelated(message) || (!knownScope && semanticIntent?.scope !== "resort"))',classify);
+  const catalog = src.indexOf("await getAccommodationCatalog()",start);
+  const policy = src.indexOf("if (isGeneralOnlineDownpaymentQuestion(message))",start);
+  assert.ok(start >= 0 && scope > start && classify > scope && guard > classify && guard < catalog && guard < policy);
   assert.match(src, /mode: "resort_scope_only"/);
   assert.match(src, /resort_scope_allowed: false/);
   assert.match(src, /recommendation_cards: \[\]/);

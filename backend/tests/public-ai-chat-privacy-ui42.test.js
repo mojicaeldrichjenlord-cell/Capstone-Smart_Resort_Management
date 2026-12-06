@@ -28,7 +28,7 @@ const storageSource = [
   fragment("function syncChatSizeButton(", "function speakText("),
 ].join("\n");
 
-function browserEnvironment(surface, sharedStorage) {
+function browserEnvironment(surface, sharedStorage, tabStorage = new Map(), identity = "customer:44") {
   const values = sharedStorage || new Map();
   const mutations = [];
   const listeners = {};
@@ -61,11 +61,17 @@ function browserEnvironment(surface, sharedStorage) {
     setItem(k, v) { mutations.push(["set", k]); values.set(k, String(v)); },
     removeItem(k) { mutations.push(["remove", k]); values.delete(k); },
   };
+  const sessionStorage = {
+    getItem(k) { return tabStorage.has(k) ? tabStorage.get(k) : null; },
+    setItem(k,v) { tabStorage.set(k,String(v)); },
+    removeItem(k) { tabStorage.delete(k); },
+  };
   const document = {
     body: { dataset: { aiChatSurface: surface } },
     getElementById(id) { return elements[id] || null; },
   };
   const window = {
+    ArvicAccountSession: {tabInfo: () => ({identity})},
     addEventListener(event, cb) { listeners[event] = cb; },
     location: { reload() { reloads++; } },
   };
@@ -82,7 +88,7 @@ function browserEnvironment(surface, sharedStorage) {
     "   publicGeneration: () => aiPublicChatGeneration,",
     "   messageInFlight: () => aiMessageInFlight, notes: () => notes });",
   ].join("\n");
-  const controller = vm.runInNewContext(source, { document, window, localStorage });
+  const controller = vm.runInNewContext(source, { document, window, localStorage, sessionStorage });
   return {
     ...controller, values, mutations, listeners, elements, popup,
     get reloads() { return reloads; },
@@ -92,7 +98,7 @@ function browserEnvironment(surface, sharedStorage) {
 test("UI-42 full chat script remains valid JavaScript and landing fetches fresh version", () => {
   assert.doesNotThrow(() => new vm.Script(chat));
   assert.match(landing, /data-ai-chat-surface="public"/);
-  assert.match(landing, /js\/ai-chat\.js\?v=20261121-ai45/);
+  assert.match(landing, /js\/ai-chat\.js\?v=20261130-ui143e/);
   assert.doesNotMatch(home, /data-ai-chat-surface="public"/);
 });
 
@@ -175,14 +181,21 @@ test("UI-42 public chat size never persists, Customer Home chat remains persiste
   publicPage.restoreWindowState();
   assert.equal(publicPage.popup.classList.contains("maximized"), false);
 
-  const customer = browserEnvironment("", local);
+  const tab = new Map();
+  const customer = browserEnvironment("", local, tab);
   customer.saveAiContext({ room_id: 44 });
   customer.addToChatHistory({ type: "message", role: "user", text: "My booking" });
   customer.toggleMaximize();
-  assert.equal(local.get("smartresort_ai_window_state_v1"), "maximized");
-  const nextCustomerLoad = browserEnvironment("", local);
+  assert.equal(tab.get("arvic_ai_account_customer:44_window_state_v1"), "maximized");
+  assert.equal(local.has("arvic_ai_account_customer:44_window_state_v1"),false);
+  const nextCustomerLoad = browserEnvironment("", local, tab);
   assert.equal(nextCustomerLoad.getStoredAiContext().room_id, 44);
   assert.equal(nextCustomerLoad.getStoredChatHistory()[0].text, "My booking");
   nextCustomerLoad.restoreWindowState();
   assert.equal(nextCustomerLoad.popup.classList.contains("maximized"), true);
+  const otherAccount = browserEnvironment("",local,tab,"customer:45");
+  assert.equal(otherAccount.getStoredChatHistory().length,0);
+  assert.equal(otherAccount.getStoredAiContext().room_id,undefined);
+  const otherTab = browserEnvironment("",local,new Map());
+  assert.equal(otherTab.getStoredChatHistory().length,0);
 });

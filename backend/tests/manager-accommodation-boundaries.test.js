@@ -278,7 +278,7 @@ test("Manager frontend uses secure token and never injects listing text as HTML"
   assert.match(source, /sessionStorage\.getItem\("managerToken"\)/);
   assert.match(source, /textContent/);
   assert.doesNotMatch(source, /innerHTML/);
-  assert.match(source, /window\.confirm/);
+  assert.match(source, /window\.ArvicConfirm\.run/);
   assert.match(html, /managerAccommodations\.js/);
   assert.doesNotMatch(source, /\/rooms\/[^\n]*PUT|\/rooms\/[^\n]*DELETE/);
 });

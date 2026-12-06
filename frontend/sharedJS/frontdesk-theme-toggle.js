@@ -37,7 +37,7 @@
     if (!toggle) return;
     toggle.setAttribute("aria-pressed", String(dark));
     toggle.setAttribute("aria-label", dark ? "Switch Front Desk to light mode" : "Switch Front Desk to dark mode");
-    toggle.title = dark ? "Light mode" : "Dark mode";
+    toggle.title = dark ? "Switch to light mode" : "Switch to dark mode";
     const symbol = toggle.querySelector(".frontdesk-theme-knob");
     if (symbol) symbol.textContent = dark ? "☾" : "☀";
   }
@@ -62,8 +62,12 @@
     toggle.addEventListener("click", () => {
       setMode(root.getAttribute("data-frontdesk-theme") === "dark" ? "light" : "dark", true);
     });
-    setMode(savedMode());
+    setMode(root.getAttribute("data-frontdesk-theme"));
   }
+
+  window.addEventListener("storage", event => {
+    if (event.key === KEY || event.key === null) setMode(savedMode());
+  });
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", mountToggle);

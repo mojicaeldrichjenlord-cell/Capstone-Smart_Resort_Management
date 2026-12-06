@@ -20,8 +20,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   setupLogout();
   loadProfile(user.id);
+  setupPasswordDisclosure();
   setupPasswordForm(user.id);
-  setupResortPricingSettings();
 });
 
 function getAuthorizedAdminProfileUser() {
@@ -86,6 +86,9 @@ function setupLogout() {
 // ============================================================
 
 async function loadProfile(userId) {
+  const status=document.getElementById("profileFullname");
+  status?.classList.add("action-loading-status");
+  status?.setAttribute("aria-busy","true");
   try {
     const token = sessionStorage.getItem("adminToken");
     if (!token) throw new Error("Your profile session has expired. Please log in again.");
@@ -113,8 +116,9 @@ async function loadProfile(userId) {
       user.address || "N/A";
   } catch (error) {
     console.error("loadProfile error:", error);
+    for(const id of ["profileFullname","profileEmail","profilePhone","profileAddress"])document.getElementById(id).textContent="Unavailable";
     showMessage(error.message || "Failed to load profile.", "error");
-  }
+  } finally {status?.removeAttribute("aria-busy");}
 }
 
 // ============================================================
@@ -122,12 +126,50 @@ async function loadProfile(userId) {
 // Validates and submits change password request.
 // ============================================================
 
+function setPasswordFormOpen(open) {
+  const form = document.getElementById("changePasswordForm");
+  const toggle = document.getElementById("changePasswordToggle");
+  if (!form || !toggle) return;
+
+  if (!open) {
+    form.reset();
+    form.querySelectorAll(".toggle-password").forEach((button) => {
+      const input = document.getElementById(button.getAttribute("data-target"));
+      if (input) input.type = "password";
+      button.textContent = "Show";
+      button.setAttribute("aria-pressed", "false");
+      const fieldName = ({
+        currentPassword: "current password",
+        newPassword: "new password",
+        confirmNewPassword: "new password confirmation",
+      })[button.getAttribute("data-target")] || "password";
+      button.setAttribute("aria-label", "Show " + fieldName);
+    });
+  }
+
+  form.hidden = !open;
+  toggle.setAttribute("aria-expanded", String(open));
+  if (open) document.getElementById("currentPassword")?.focus();
+  else toggle.focus();
+}
+
+function setupPasswordDisclosure() {
+  const form = document.getElementById("changePasswordForm");
+  const toggle = document.getElementById("changePasswordToggle");
+  if (!form || !toggle) return;
+  toggle.addEventListener("click", () => {
+    if (form.querySelector('button[type="submit"]')?.disabled) return;
+    setPasswordFormOpen(form.hidden);
+  });
+}
+
 function setupPasswordForm(userId) {
   const changePasswordForm = document.getElementById("changePasswordForm");
   if (!changePasswordForm) return;
 
   changePasswordForm.addEventListener("submit", async (e) => {
     e.preventDefault();
+    if (changePasswordForm.hidden || changePasswordForm.querySelector('button[type="submit"]')?.disabled) return;
 
     const currentPassword = document
       .getElementById("currentPassword")
@@ -155,18 +197,10 @@ function setupPasswordForm(userId) {
     }
 
     const submitBtn = changePasswordForm.querySelector('button[type="submit"]');
-    const originalBtnText = submitBtn
-      ? submitBtn.textContent
-      : "Change Password";
-
+    const release=window.ArvicAdminLoading.begin("admin-password",{button:submitBtn,forms:[changePasswordForm],controls:[document.getElementById("changePasswordToggle")],label:"Updating Password..."});
+    if(!release)return;
+    let success=false;
     try {
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.textContent = "Updating Password...";
-        submitBtn.style.opacity = "0.75";
-        submitBtn.style.cursor = "not-allowed";
-      }
-
       const token = sessionStorage.getItem("adminToken");
       if (!token) throw new Error("Your profile session has expired. Please log in again.");
       const response = await fetch(`${API_BASE}/auth/change-password/${userId}`, {
@@ -188,108 +222,15 @@ function setupPasswordForm(userId) {
       }
 
       showMessage(data.message || "Password changed successfully.", "success");
-      changePasswordForm.reset();
+      success=true;
     } catch (error) {
       console.error("changePassword error:", error);
       showMessage(error.message || "Failed to change password.", "error");
     } finally {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = originalBtnText;
-        submitBtn.style.opacity = "1";
-        submitBtn.style.cursor = "pointer";
-      }
+      release();
+      if(success)setPasswordFormOpen(false);
     }
   });
-}
-
-// ============================================================
-// SECTION 5: Admin-controlled resort pricing (persistent MySQL).
-// Only signed Admin sessions may update this server-owned value.
-// Front Desk uses a separate read-only API and cannot alter rate.
-// ============================================================
-function setupResortPricingSettings() {
-  const form = document.getElementById("extraGuestRateForm");
-  const input = document.getElementById("adminExtraGuestRate");
-  const saveBtn = document.getElementById("saveAdminExtraGuestRate");
-  const status = document.getElementById("adminExtraGuestRateStatus");
-  if (!form || !input || !saveBtn) return;
-
-  let latestSavedRate = null;
-  function setStatus(message) {
-    if (status) status.textContent = message;
-  }
-  function getAdminToken() {
-    const token = sessionStorage.getItem("adminToken");
-    if (!token) throw new Error("Admin session expired. Please log in again.");
-    return token;
-  }
-
-  async function loadRate() {
-    input.disabled = true;
-    saveBtn.disabled = true;
-    setStatus("Loading current resort pricing...");
-    try {
-      const response = await fetch(`${API_BASE}/guest-rate/admin`, {
-        headers: { Authorization: `Bearer ${getAdminToken()}` },
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || "Rate unavailable.");
-      const rate = Number(data.extra_guest_rate);
-      if (!Number.isFinite(rate) || rate < 0 || rate > 100000) {
-        throw new Error("Invalid stored guest rate.");
-      }
-      latestSavedRate = rate;
-      input.value = rate.toFixed(2);
-      input.disabled = false;
-      saveBtn.disabled = false;
-      setStatus(`Current Extra Guest Rate: ₱${rate.toFixed(2)} per pax.`);
-    } catch (error) {
-      setStatus("Rate unavailable. Saving disabled.");
-      showMessage(error.message || "Unable to load resort pricing.", "error");
-    }
-  }
-
-  form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    const newRate = Number(input.value);
-    if (!input.value.trim() || !Number.isFinite(newRate) ||
-        newRate < 0 || newRate > 100000 ||
-        Math.abs(Math.round(newRate * 100) - newRate * 100) > 1e-6) {
-      showMessage("Enter a rate from ₱0 to ₱100,000 with up to 2 decimals.", "error");
-      return;
-    }
-    if (latestSavedRate !== null && newRate === latestSavedRate) {
-      showMessage("Extra guest rate is already up to date.", "success");
-      return;
-    }
-    saveBtn.disabled = true;
-    input.disabled = true;
-    setStatus("Saving rate...");
-    try {
-      const response = await fetch(`${API_BASE}/guest-rate/admin`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${getAdminToken()}`,
-        },
-        body: JSON.stringify({ extra_guest_rate: newRate }),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.message || "Unable to save rate.");
-      latestSavedRate = Number(data.extra_guest_rate);
-      input.value = latestSavedRate.toFixed(2);
-      showMessage(data.message || "Resort rate updated.", "success");
-      setStatus(`Current Extra Guest Rate: ₱${latestSavedRate.toFixed(2)} per pax.`);
-    } catch (error) {
-      showMessage(error.message || "Unable to save resort pricing.", "error");
-      setStatus("Rate not saved. Check resort pricing storage and try again.");
-    } finally {
-      input.disabled = false;
-      saveBtn.disabled = false;
-    }
-  });
-  void loadRate();
 }
 
 // ============================================================

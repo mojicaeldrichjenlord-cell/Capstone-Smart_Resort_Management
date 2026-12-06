@@ -20,11 +20,11 @@ const roleAwarePages = [
   "admin-walkin-payment.html",
 ];
 
-test("Five Front Desk pages use the scoped theme as their last stylesheet", () => {
+test("Five Front Desk pages load the scoped theme after legacy styles", () => {
   for (const name of frontDeskPages) {
     const html = read("frontend/frontdeskHTML/" + name);
     assert.match(html, /<body\b[^>]*class="[^"]*\bhas-fixed-navbar\b[^"]*\bfrontdesk-manager-tone\b[^"]*"/i, name);
-    assert.match(html, /href="\.\.\/frontdeskCSS\/frontdesk-manager-tone\.css\?v=20261119-ui23"/, name);
+    assert.match(html, /href="\.\.\/frontdeskCSS\/frontdesk-manager-tone\.css\?v=[^"\s]+"/, name);
     assert.equal((html.match(/frontdesk-manager-tone\.css/g) || []).length, 1, name);
     assert.ok(html.indexOf("frontdesk-manager-tone.css") > html.lastIndexOf("logout-confirm.css"), name + " theme loads after prior styles");
     assert.ok(html.indexOf("frontdesk-manager-tone.css") < html.indexOf("</head>"), name + " stylesheet in head");
@@ -35,7 +35,7 @@ test("Role-aware manual reservation and payment pages use matching colors", () =
   for (const name of roleAwarePages) {
     const html = read("frontend/adminHTML/" + name);
     assert.match(html, /<body\b[^>]*class="[^"]*\bhas-fixed-navbar\b[^"]*\bfrontdesk-manager-tone\b[^"]*"/i, name);
-    assert.match(html, /href="\.\.\/frontdeskCSS\/frontdesk-manager-tone\.css\?v=20261119-ui23"/, name);
+    assert.match(html, /href="\.\.\/frontdeskCSS\/frontdesk-manager-tone\.css\?v=[^"\s]+"/, name);
     assert.match(html, /id="manualRoleNavbar"/, name);
     assert.match(html, /id="manualRoleNav"/, name);
     assert.match(html, /data-admin-only/, name);
@@ -50,7 +50,10 @@ test("Role-aware manual reservation and payment pages use matching colors", () =
 test("Front Desk theme is purely screen-only and does not change layouts or printing", () => {
   const css = read("frontend/frontdeskCSS/frontdesk-manager-tone.css");
   assert.match(css, /@media screen\s*\{/);
-  assert.doesNotMatch(css, /@media print|@import|display:\s*none|pointer-events|position:\s*fixed|position:\s*absolute/);
+  // Only decorative body pseudo-elements may be hidden; never hide controls.
+  const decoration=/@media screen \{ body\.frontdesk-manager-tone::before, body\.frontdesk-manager-tone::after \{ content:none !important; display:none !important; \} \}/;
+  assert.match(css,decoration);
+  assert.doesNotMatch(css.replace(decoration,""), /@media print|@import|display:\s*none|pointer-events|position:\s*fixed|position:\s*absolute/);
   assert.doesNotMatch(css, /@media\s*\([^)]*(?:max|min)-width/);
   assert.match(css, /body\.frontdesk-manager-tone \.navbar/);
   assert.match(css, /\.frontdesk-hero/);

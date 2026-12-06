@@ -406,6 +406,26 @@ function clearChatMessagesUI() {
   }
 }
 
+// UI-143E: use only the current tab's matched Customer profile, never a
+// public visitor's stored identity or a previous account's name. DOM-only;
+// the greeting is not saved in history or sent in AI request payloads.
+function customerAiGreeting() {
+  const fallback = "Hello po! Anong accommodation o booking details ang maitutulong ko sa inyo?";
+  if (AI_IS_PUBLIC_LANDING) return fallback;
+  try {
+    const user = JSON.parse(localStorage.getItem("user") || "null");
+    if (user?.role !== "customer") return fallback;
+    const identity = window.ArvicAccountSession?.tabInfo(user)?.identity;
+    if (!identity || identity !== AI_ACCOUNT_SCOPE || identity !== "customer:" + Number(user.id)) return fallback;
+    const raw = String(user.first_name || user.firstName || user.fullname || "").trim();
+    const first = raw.split(/\s+/u)[0];
+    if (!first || first.length > 40 || !/^\p{L}[\p{L}\p{M}'’-]*$/u.test(first)) return fallback;
+    return "Hello, " + first + "! Anong accommodation o booking details ang maitutulong ko sa inyo?";
+  } catch (_) {
+    return fallback;
+  }
+}
+
 function restoreChatHistory() {
   const messages = document.getElementById("aiChatMessages");
   if (!messages) return;
@@ -419,7 +439,7 @@ function restoreChatHistory() {
       "assistant",
       AI_IS_PUBLIC_LANDING
         ? "Magandang araw po! Welcome sa Arvic Seaside Beach Resort and Hotel. Tulungan ko kayong mag-check ng rooms, rates at booking options. Ano pong gusto niyong malaman?"
-        : "Hello po! Anong accommodation o booking details ang maitutulong ko sa inyo?",
+        : customerAiGreeting(),
       false
     );
 
@@ -463,14 +483,14 @@ function appendAiStarterSuggestions(messages) {
   label.textContent = "You can ask me about";
   wrapper.appendChild(label);
   const prompts = AI_IS_PUBLIC_LANDING ? [
-    ["Room & cottage rates", "Magkano ang rooms at cottages?"],
-    ["Book & pay online", "Paano mag-book at magbayad?"],
-    ["Entrance & corkage", "Ano ang policies sa entrance fee at corkage?"],
-    ["Exact location", "Saan ang exact location ninyo?"],
+    ["Room & cottage rates", "How much are the rooms and cottages?"],
+    ["Book & pay online", "How do I book and pay online?"],
+    ["Entrance & corkage", "What are your entrance fee and corkage policies?"],
+    ["Exact location", "What is your exact location?"],
   ] : [
-    ["Parking", "May free parking ba kayo?"],
-    ["Cottages", "Ilang cottages meron kayo?"],
-    ["Find a room", "Anong magandang room para sa 10 guests?"],
+    ["Parking", "Do you offer free parking?"],
+    ["Cottages", "How many cottages do you have?"],
+    ["Find a room", "Which room do you recommend for 10 guests?"],
   ];
   const row = document.createElement("div");
   row.className = "ai-quick-questions-row";
@@ -1181,7 +1201,7 @@ function getAiCustomerPageUrl(page, accommodationId) {
 
 function aiBookingUrl(id, selection={}) {
   const roomId=Number(id);
-  if(!Number.isSafeInteger(roomId)||roomId<=0)return "rooms.html";
+  if(!Number.isSafeInteger(roomId)||roomId<=0)return AI_IS_PUBLIC_LANDING ? "../authHTML/login.html" : "rooms.html";
   const query=new URLSearchParams({room_id:String(roomId)});
   const slot=selection?.slot_type;
   if(/^\d{4}-\d{2}-\d{2}$/.test(String(selection?.check_in||"")))query.set("check_in",selection.check_in);
@@ -1371,7 +1391,7 @@ function getOfflineFallbackReply(message, storedContext = {}, pageContext = {}) 
 // Keep this tiny offline mirror aligned with backend/resortInquiryKnowledge.js.
 // Source of truth for parking: client-confirmed November 19, 2026;
 // no-animals policy: client-confirmed November 22, 2026.
-// Outside food/drinks allowed (corkage fee unknown), free Wi-Fi in Rooms only,
+// Outside food/drinks allowed with no corkage fee, free Wi-Fi in Rooms only,
  // pool always open with no swimwear restrictions. Pool fees still unverified.
 function getOfflineVerifiedResortReply(message, language, context) {
   const t = String(message || "").normalize("NFKC").toLowerCase().trim();
@@ -1449,9 +1469,9 @@ function getOfflineVerifiedResortReply(message, language, context) {
       "Sa rooms lang po may free Wi-Fi, hindi sa cottages o common areas."
     ));
     if (food) answer.push(reply(
-      "Guests may bring food and drinks. Corkage fees are not yet confirmed.",
-      "Maaaring magdala ng pagkain at inumin. Hindi pa kumpirmado ang corkage fee.",
-      "Puwede magdala ng food at drinks; hindi pa confirmed ang corkage fee."
+      "Guests may bring food and drinks with no corkage fee.",
+      "Maaaring magdala ng pagkain at inumin nang walang corkage fee.",
+      "Puwede magdala ng food at drinks; walang corkage fee."
     ));
     if (pool) answer.push(reply(
       "The pool is always open, with no specific swimwear restrictions.",
@@ -1481,21 +1501,20 @@ function getOfflineVerifiedResortReply(message, language, context) {
       " Sa rooms lang po may free Wi-Fi, hindi sa cottages o common areas."
     ) : "";
     const foodNote = food ? reply(
-      " Guests may bring their own food and drinks. Corkage fees have not been confirmed.",
-      " Maaari pong magdala ng pagkain at inumin. Hindi pa kumpirmado ang corkage fee.",
-      " Puwede magdala ng sariling food at drinks; hindi pa confirmed ang corkage fee."
+      " Guests may bring their own food and drinks with no corkage fee.",
+      " Maaari pong magdala ng pagkain at inumin nang walang corkage fee.",
+      " Puwede magdala ng sariling food at drinks; walang corkage fee."
     ) : "";
     return withReply(policy + parkingNote + wifiNote + foodNote);
   }
 
-  // AI-61: Offline facts mirror the verified backend; don't guess corkage,
+  // AI-61: Offline facts mirror the verified backend; don't guess
   // Wi-Fi credentials, pool entrance price or unrelated safety rules.
   const alcoholRule = /\b(?:alcohol(?:ic)?|beer|liquor|wine|alak|smoking|vaping|yosi|sigarilyo|videoke|karaoke)\b/i.test(t);
   const otherBooking= /\b(?:downpayment|deposit|paypal|refund|booking\s+status|room\s+rate|magkano\s+(?:ang\s+)?(?:room|kwarto))\b/i.test(t);
   if ((wifi || food || pool) && !alcoholRule && !otherBooking) {
     const cottage = /\b(?:cottages?|kubo|nipa\s+hut|pavilions?|function\s+areas?|lobby|common\s+areas?|poolside)\b/i.test(t) &&
       !/\bsingle\s+room\s+cottage\b/i.test(t);
-    const asksCorkage = food && /\b(?:corkage|charge|fee|free|libre|bayad|magkano|how\s+much)\b/i.test(t);
     const asksPoolFee = pool && (
       /\b(?:pool|swimming|piscina)\b.{0,55}\b(?:entrance|admission|fees?|ticket|price|cost|libre|free|magkano|how\s+much|bayad)\b/i.test(t) ||
       /\b(?:entrance|admission|fees?|ticket|price|cost|magkano|how\s+much|bayad)\b.{0,55}\b(?:pool|swimming|piscina)\b/i.test(t)
@@ -1521,10 +1540,10 @@ function getOfflineVerifiedResortReply(message, language, context) {
       "Opo, maaari pong magdala ng sariling pagkain at inumin.",
       "Yes po, puwede magdala ng sariling food at drinks."
     ));
-    if (asksCorkage) answer.push(reply(
-      "Whether any corkage fee applies hasn't been confirmed; please ask Front Desk.",
-      "Hindi pa kumpirmado kung may corkage fee; pakitanong sa Front Desk.",
-      "Hindi pa confirmed kung may corkage fee; pa-check sa Front Desk."
+    if (food) answer.push(reply(
+      "There is no corkage fee for bringing your own food and drinks.",
+      "Walang corkage fee sa sariling pagkain at inumin.",
+      "Walang corkage fee po sa sariling food at drinks."
     ));
     if (pool) answer.push(reply(
       "The swimming pool is always open, including at night, with no specific swimwear restrictions.",
@@ -1549,7 +1568,7 @@ function getOfflineVerifiedResortReply(message, language, context) {
   }
 
   // Unsupported general policies are handled conservatively even offline.
-  // Parking being free does not imply that Wi-Fi or corkage is also free.
+  // Do not infer unknown fees or policies from free parking.
   const unknownPolicy = /\b(?:alcohol(?:ic)?|beer|liquor|wine|alak|smoking|vaping|yosi|sigarilyo)\b/i.test(t);
   if (unknownPolicy) return withReply(reply(
     (park ? "Parking is free for all vehicles. " : "") +
@@ -1607,7 +1626,28 @@ function getOfflineVerifiedResortReply(message, language, context) {
 
 // Stage 85-D: Offline guidance mirrors the verified PayPal-only customer online flow.
 // It must not claim that cash checkout or an automatic booking is available.
+// Offline cancellation guidance mirrors the server's actual eligibility window.
+function offlineCancellationReply(text, merged, locale) {
+  if (!/\b(?:cancel|cancellation|cancelled|canceled|cancelling|cancelar)\b|kansela|取消|退订/i.test(text)) return null;
+  const guidance = {"english":"You can cancel an eligible pending or approved booking in My Bookings within 24 hours of making the booking and before scheduled check-in begins, provided you have not checked in. Cancellation does not automatically refund a payment.","tagalog":"Maaari po ninyong i-cancel sa My Bookings ang eligible na pending o approved reservation sa loob ng 24 oras mula nang mag-book at bago magsimula ang nakatakdang check-in, basta hindi pa naka-check-in. Hindi po automatic ang refund.","taglish":"Puwede po mag-cancel sa My Bookings ng eligible pending or approved booking within 24 hours of booking at bago magsimula ang scheduled check-in, basta hindi pa naka-check-in. Hindi automatic ang refund."};
+  const notices = {
+    english:"AI is temporarily unavailable. Offline assistant mode is active.",
+    tagalog:"Pansamantalang hindi available ang AI. Naka-offline assistant mode muna.",
+    taglish:"Temporarily unavailable ang AI. Naka-offline assistant mode muna tayo."
+  };
+  let reply = guidance[locale];
+  if (/refund|reimbursement|money back|return.*payment|marefund|ma-refund|ibalik.*(?:bayad|pera)|balik.*(?:bayad|pera)/i.test(text)) {
+    reply += (locale === "english"
+      ? " Refund requests are reviewed manually. Contact the resort: "
+      : " Manual po ang refund review. Contact the resort: ") + OFFICIAL_RESORT_FACEBOOK_URL +
+      "\n\nFront Desk: " + OFFICIAL_RESORT_PHONE_PRIMARY + "\nAlternative: " + OFFICIAL_RESORT_PHONE_ALTERNATIVE;
+  }
+  return {modeNotice:notices[locale],reply,context:merged};
+}
+
 function getEnglishFallbackReply(text, merged) {
+  const cancellation = offlineCancellationReply(text, merged, "english");
+  if (cancellation) return cancellation;
   // Offline timing FAQ uses verified preset slots, not invented custom hours.
   if (/\b(?:check[ -]?in|check[ -]?out)\b.*\b(?:times?|hours?|oras|schedule|slot)\b|\b(?:times?|hours?|oras|schedule|slot)\b.*\b(?:check[ -]?in|check[ -]?out)\b/i.test(text)) {
     return { modeNotice: "AI is temporarily unavailable. Offline assistant mode is active.", reply: "Arvic Seaside Resort uses fixed Day Tour (morning) and Night (evening) slots, not custom check-in or check-out times. Rooms: 7 AM-5 PM or 7 PM-5 AM; cottages/huts: 6 AM-5 PM or 6 PM-5 AM; pavilions/function areas: 8 AM-6 PM or 8 PM-6 AM. Extended slots are separate. Choose your exact schedule on the booking page.", context: merged };
@@ -1634,7 +1674,7 @@ function getEnglishFallbackReply(text, merged) {
   if (text.includes("how to book") || text.includes("book room") || text.includes("booking process")) {
     return {
       modeNotice: "AI is temporarily unavailable. Offline assistant mode is active.",
-      reply: "Choose a room, date and fixed Day Tour or Night slot on the booking page. Pay the 50% accommodation downpayment through PayPal; entrance fees are paid onsite. After confirmation, check the reservation in My Bookings.",
+      reply: "Choose a room, date at least two calendar days ahead (Philippine time), and fixed Day Tour or Night slot on the booking page. Pay the 50% accommodation downpayment through PayPal; entrance fees are paid onsite. After confirmation, check the reservation in My Bookings.",
       context: merged,
     };
   }
@@ -1695,6 +1735,8 @@ function getEnglishFallbackReply(text, merged) {
 }
 
 function getTagalogFallbackReply(text, merged) {
+  const cancellation = offlineCancellationReply(text, merged, "tagalog");
+  if (cancellation) return cancellation;
   // Offline timing FAQ uses verified preset slots, not invented custom hours.
   if (/\b(?:check[ -]?in|check[ -]?out)\b.*\b(?:times?|hours?|oras|schedule|slot)\b|\b(?:times?|hours?|oras|schedule|slot)\b.*\b(?:check[ -]?in|check[ -]?out)\b/i.test(text)) {
     return { modeNotice: "Pansamantalang hindi available ang AI. Naka-offline assistant mode muna.", reply: "Fixed slot po ang booking sa Arvic Seaside Resort, hindi custom na check-in/check-out oras. Day Tour (umaga) o Night (gabi) po ang pipiliin. Rooms: 7 AM-5 PM o 7 PM-5 AM; cottages/huts: 6 AM-5 PM o 6 PM-5 AM; pavilions/function areas: 8 AM-6 PM o 8 PM-6 AM. May hiwalay na extended slots. Piliin po ang exact schedule sa booking page.", context: merged };
@@ -1720,7 +1762,7 @@ function getTagalogFallbackReply(text, merged) {
   if (text.includes("paano mag book") || text.includes("paano mag-book") || text.includes("booking process") || text.includes("mag book")) {
     return {
       modeNotice: "Pansamantalang hindi available ang AI. Naka-offline assistant mode muna.",
-      reply: "Pumili po ng accommodation, date at fixed Day Tour o Night slot sa booking page. Ang downpayment ay 50% via PayPal; hiwalay po ang entrance fee. Kapag confirmed na, makikita ang reservation sa My Bookings.",
+      reply: "Pumili po ng accommodation, date na hindi bababa sa dalawang araw mula ngayon (oras sa Pilipinas), at fixed Day Tour o Night slot sa booking page. Ang downpayment ay 50% via PayPal; hiwalay po ang entrance fee. Kapag confirmed na, makikita ang reservation sa My Bookings.",
       context: merged,
     };
   }
@@ -1781,6 +1823,8 @@ function getTagalogFallbackReply(text, merged) {
 }
 
 function getTaglishFallbackReply(text, merged) {
+  const cancellation = offlineCancellationReply(text, merged, "taglish");
+  if (cancellation) return cancellation;
   // Offline timing FAQ uses verified preset slots, not invented custom hours.
   if (/\b(?:check[ -]?in|check[ -]?out)\b.*\b(?:times?|hours?|oras|schedule|slot)\b|\b(?:times?|hours?|oras|schedule|slot)\b.*\b(?:check[ -]?in|check[ -]?out)\b/i.test(text)) {
     return { modeNotice: "Temporarily unavailable ang AI. Naka-offline assistant mode muna tayo.", reply: "Fixed Day Tour (umaga) at Night (gabi) slots po ang Arvic Seaside Resort, hindi custom ang check-in/check-out times. Rooms: 7 AM-5 PM o 7 PM-5 AM; cottages/huts: 6 AM-5 PM o 6 PM-5 AM; pavilions/function areas: 8 AM-6 PM o 8 PM-6 AM. May hiwalay na extended slots. Piliin po ang exact schedule sa booking page.", context: merged };
@@ -1806,7 +1850,7 @@ function getTaglishFallbackReply(text, merged) {
   if (text.includes("how to book") || text.includes("paano mag book") || text.includes("paano mag-book") || text.includes("booking process")) {
     return {
       modeNotice: "Temporarily unavailable ang AI. Naka-offline assistant mode muna tayo.",
-      reply: "Pili po ng accommodation, date, at Day Tour o Night slot sa booking page. 50% po ang downpayment via PayPal; hiwalay ang entrance fee. Kapag confirmed na, check niyo po sa My Bookings.",
+      reply: "Pili po ng accommodation, date at least 2 calendar days ahead (Philippine time), at Day Tour o Night slot sa booking page. 50% po ang downpayment via PayPal; hiwalay ang entrance fee. Kapag confirmed na, check niyo po sa My Bookings.",
       context: merged,
     };
   }

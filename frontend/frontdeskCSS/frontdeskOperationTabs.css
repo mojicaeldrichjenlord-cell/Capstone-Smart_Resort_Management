@@ -345,3 +345,21 @@
   background: #fff7ed;
   color: #9a3412;
 }
+
+/* Guest Adjustment: compact natural-height panel with optional rate reference. */
+#guestAdjustmentModal .fd-tabbed-modal-box {height:auto;max-height:calc(100dvh - 32px)!important;gap:10px;}
+#guestAdjustmentModal .fd-tab-body {flex:0 1 auto;overflow-y:auto;min-height:0;}
+#guestAdjustmentModal .fd-tab-panel {height:auto;gap:9px;padding:3px 2px 5px;}
+#guestAdjustmentModal .guest-adjustment-form-group {gap:5px;}
+#guestAdjustmentModal .guest-rate-guide {border:1px solid #94a3b866;border-radius:10px;padding:8px 10px;}
+#guestAdjustmentModal .guest-rate-guide summary {font-size:.85rem;font-weight:750;cursor:pointer;}
+#guestAdjustmentModal .guest-rate-guide-content {display:grid;gap:8px;padding-top:8px;}
+#guestAdjustmentModal .guest-rate-guide table {width:100%;border-collapse:collapse;font-size:.75rem;table-layout:fixed;}
+#guestAdjustmentModal .guest-rate-guide caption {font-weight:750;text-align:left;padding:4px 0;}
+#guestAdjustmentModal .guest-rate-guide th,#guestAdjustmentModal .guest-rate-guide td {padding:4px;white-space:normal;text-align:left;overflow-wrap:anywhere;}
+#guestAdjustmentModal .guest-rate-guide button {width:100%;padding:5px 3px;min-height:32px;border:1px solid #94a3b866;background:transparent;color:inherit;border-radius:7px;font-weight:750;cursor:pointer;}
+#guestAdjustmentModal .guest-rate-guide button:hover {border-color:#0f766e;}
+#guestAdjustmentModal .guest-rate-guide button:disabled {opacity:.55;cursor:not-allowed;}
+#guestAdjustmentModal .guest-rate-live-preview {display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid #94a3b866;border-radius:10px;padding:9px;font-size:.85rem;}
+#guestAdjustmentModal .guest-rate-live-amount {font-size:1.1rem;}
+@media(max-width:700px){#guestAdjustmentModal .fd-tabbed-modal-box{max-height:calc(100dvh - 20px)!important;}#guestAdjustmentModal .guest-rate-guide button{min-height:44px;}}

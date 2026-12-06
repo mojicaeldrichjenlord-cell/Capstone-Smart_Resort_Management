@@ -213,21 +213,24 @@ function setupCategoryFilters() {
 // SECTION 5: Load accommodations from backend
 // ============================================================
 
+let catalogLoading=false;
 async function loadRooms() {
   const container = document.getElementById("roomsContainer");
-  if (!container) return;
-
+  if (!container || catalogLoading) return;
+  catalogLoading=true;
+  const controls=Array.from(document.querySelectorAll(".category-filter-btn,#catalogPax,#catalogReset")).map(el=>[el,el.disabled]);
+  for(const [el] of controls)el.disabled=true;
+  container.setAttribute("aria-busy","true");
   try {
     container.innerHTML = renderRoomMessage(
       "Loading available accommodations...",
       "#475569",
-      "rgba(219,231,239,0.92)"
+      "rgba(219,231,239,0.92)", true
     );
 
     updateCategoryCount("Loading...");
 
-    const response = await fetch(`${API_BASE}/rooms/available`);
-    const data = await response.json();
+    const {response,data}=await window.ArvicLoading.requestJson(`${API_BASE}/rooms/available`);
 
     if (!response.ok) {
       throw new Error(data.message || "Failed to load accommodations.");
@@ -254,6 +257,9 @@ async function loadRooms() {
     );
 
     updateCategoryCount("0 shown");
+  } finally {
+    catalogLoading=false;container.removeAttribute("aria-busy");
+    for(const [el,disabled] of controls)el.disabled=disabled;
   }
 }
 
@@ -528,10 +534,10 @@ function renderRooms(rooms) {
 // SECTION 8: Simple message renderer
 // ============================================================
 
-function renderRoomMessage(message, textColor, borderColor) {
+function renderRoomMessage(message, textColor, borderColor, busy=false) {
   return `
     <div style="grid-column: 1 / -1;">
-      <div style="
+      <div class="action-loading-status" role="status" aria-busy="${busy}" style="
         background: rgba(255,255,255,0.95);
         border: 1px solid ${borderColor};
         border-radius: 24px;

@@ -13,7 +13,7 @@ const toggleCss=read("frontend/customerCSS/customer-theme-toggle.css");
 const toggleJs=read("frontend/sharedJS/customer-theme-toggle.js");
 const pages=[
   "index.html","rooms.html","booking.html","booking-payment.html",
-  "booking-receipt.html","my-bookings.html","profile.html","resort-map.html"
+  "booking-receipt.html","my-bookings.html","profile.html","resort-map.html","accommodation-details.html"
 ];
 
 test("DM-04 decorative emoji body backgrounds removed in both Customer modes",()=>{
@@ -58,11 +58,11 @@ test("DM-04 compact switch slides, supports reduced motion and keeps native butt
   assert.match(toggleJs,/button\.type = "button"/);
   assert.match(toggleJs,/setAttribute\("aria-pressed"/);
   assert.match(toggleJs,/setAttribute\("aria-label"/);
-  assert.match(toggleJs,/nav\.insertBefore\(button, logout\)/);
+  assert.match(toggleJs,/nav\.appendChild\(button\)/);
   assert.match(toggleJs,/icon\.textContent = isDark \? "☾" : "☀"/);
 });
 
-test("DM-04 polish loaded last on all Customer pages, never on public or staff pages",()=>{
+test("DM-04 polish loads before the mobile layer, never on public or staff pages",()=>{
   for(const page of pages){
     const source=read("frontend/customerHTML/"+page);
     const head=source.slice(0,source.indexOf("</head>"));
@@ -70,10 +70,10 @@ test("DM-04 polish loaded last on all Customer pages, never on public or staff p
     assert.equal(source.split(ref).length-1,1,page);
     assert.ok(head.indexOf(ref) < head.indexOf("customer-mobile-nav-dm05.css"), page+" DM-04 polish before DM-05 mobile layer");
     assert.ok(head.indexOf("customer-dark-skin-dm03.css")<head.indexOf(ref));
-    assert.match(head,/customer-theme-toggle\.js\?v=20261121-dm04/);
-    assert.match(head,/customer-theme-toggle\.css\?v=20261121-dm04/);
+    assert.match(head,/customer-theme-toggle\.js\?v=20261130-ui141/);
+    assert.match(head,/customer-theme-toggle\.css\?v=20261205-ui153/);
   }
-  assert.match(read("frontend/customerHTML/my-bookings.html"),/my-bookings\.js\?v=20261130-ui139/);
+  assert.match(read("frontend/customerHTML/my-bookings.html"),/my-bookings\.js\?v=20261130-ui134d/);
   for(const other of [
     "frontend/customerHTML/landing.html",
     "frontend/managerHTML/managerDashboard.html",

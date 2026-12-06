@@ -48,6 +48,9 @@ test("Feature and booking questions are not hijacked by generic details flow", (
   }
   assert.equal(requestedAmenity("does it have a cr?"), "cr");
   assert.equal(requestedAmenity("may sarili ba itong CR?"), "private_cr");
+  assert.equal(requestedAmenity("May sarili ba po itong CR?"), "private_cr");
+  assert.equal(requestedAmenity("May CR at sariling kitchen ba?"), null);
+  assert.match(amenityReply({room_name:"Test Room",category_name:"Room",amenities:"CR"},"private_cr","May sarili ba itong CR?","english"),/don't specify whether it's private/i);
 });
 
 test("Family A and B answer from their own verified amenities and free pax", () => {
@@ -110,7 +113,7 @@ test("Controller routes exact read-only DB facts before Gemini", () => {
   const source = fs.readFileSync(
     path.join(__dirname, "../controllers/ai/geminiChatController.js"), "utf8"
   );
-  const start = source.indexOf("// Natural open-ended room details:");
+  const start = source.indexOf("// Natural open-ended amenity questions");
   const end = source.indexOf("// Room overview fast path:", start);
   assert.ok(start > 0 && end > start);
   const code = source.slice(start, end);
@@ -131,21 +134,40 @@ function extractFastHandler(source, startText, endText, globals) {
   const begin = source.indexOf(startText);
   const end = source.indexOf(endText, begin);
   assert.ok(begin > 0 && end > begin);
-  const expression = source.slice(begin, end);
-  return new Function(...Object.keys(globals),
+  let expression = source.slice(begin, end);
+  if(startText.includes("const amenityKinds")) {
+    // Run the exact named-target lookup prelude as well as the answer branch.
+    const preludeStart=source.indexOf("    const namedAmenityKinds = requestedAmenities(message);");
+    const preludeEnd=source.indexOf("    const categoryReply =",preludeStart);
+    assert.ok(preludeStart>0 && preludeEnd>preludeStart);
+    expression=source.slice(preludeStart,preludeEnd)+"\n"+expression;
+  } else {
+    // Actual controller computes the selected overview guard before natural details.
+    const guardStart=source.indexOf("    const focusedOverviewId =");
+    const guardEnd=source.indexOf("    // Natural open-ended amenity questions",guardStart);
+    assert.ok(guardStart>0 && guardEnd>guardStart);
+    expression=source.slice(guardStart,guardEnd)+"\n"+expression;
+  }
+  const currentGlobals={requestedAmenities, resolveAmenityTarget, multiAmenityReply, requestedCategory, wantsFocusedRoomOverview,...globals};
+  return new Function(...Object.keys(currentGlobals),
     "return (async function(){ " + expression + "\nreturn null; })()"
-  )(...Object.values(globals));
+  )(...Object.values(currentGlobals));
 }
 
 const source = fs.readFileSync(
   path.join(__dirname, "../controllers/ai/geminiChatController.js"), "utf8"
 );
 const { explicitEntranceRoomName } = require("../controllers/ai/aiAccommodationEntrance");
+const { requestedAmenities, resolveAmenityTarget, multiAmenityReply } = require("../controllers/ai/aiAccommodationAmenities");
+const { requestedCategory } = require("../controllers/ai/aiVerifiedPreview");
+const { wantsFocusedRoomOverview } = require("../controllers/ai/aiAccommodationDetails");
 
 function testDb(state, rowsById) {
   return {
-    promise: () => ({query: async (sql, params) => {
+    promise: () => ({query: async (sql, params = []) => {
       state.push({ sql, params });
+      assert.match(sql,/^SELECT\b/i);
+      if (/ORDER BY a\.id ASC/.test(sql)) return [Object.values(rowsById)];
       if (/WHERE a\.name = \?/.test(sql)) {
         return [Object.values(rowsById).filter(r => r.room_name === params[0])];
       }
@@ -159,8 +181,8 @@ test("Named CR question about B overrides older selected A with exact DB lookup"
   const req = { body: { message: "Does Family Room B have a CR?",
     context: { room_id: 99, room_name: "Family Room A", language_style: "taglish" } } };
   const res = {status: () => ({json: data => Object.assign(out, data)})};
-  await extractFastHandler(source, "    const amenityKind = requestedAmenity(message);",
-    "    // Natural open-ended room details:", {
+  await extractFastHandler(source, "    const amenityKinds = requestedAmenities(message);",
+    "    // Natural open-ended amenity questions", {
       req, res, db: testDb(queries, {99:familyA,100:familyB}),
       message:req.body.message,
       requestedAmenity, explicitEntranceRoomName, amenityReply,
@@ -169,7 +191,8 @@ test("Named CR question about B overrides older selected A with exact DB lookup"
       mergeContext: (old, next) => ({...old,...next}),
     });
   assert.equal(queries.length, 1);
-  assert.equal(queries[0].params[0], "Family Room B");
+  assert.match(queries[0].sql,/ORDER BY a\.id ASC/);
+  assert.deepEqual(queries[0].params,[]);
   assert.equal(out.mode, "verified_accommodation_amenity");
   assert.equal(out.extracted_context.room_name, "Family Room B");
   assert.equal(out.reply, "Yes, Family Room B has a private bathroom.");
@@ -180,8 +203,8 @@ test("Pronoun CR question honors selected room, not previous other room", async 
   const req = { body: {message: "does it have a cr?",
     context: {room_id:99,room_name:"Family Room A",language_style:"taglish"}}};
   const res={status:()=>({json: v=>Object.assign(out,v)})};
-  await extractFastHandler(source, "    const amenityKind = requestedAmenity(message);",
-    "    // Natural open-ended room details:",{
+  await extractFastHandler(source, "    const amenityKinds = requestedAmenities(message);",
+    "    // Natural open-ended amenity questions",{
       req,res,db:testDb(queries,{99:familyA,100:familyB}),message:req.body.message,
       requestedAmenity,explicitEntranceRoomName,amenityReply,
       normalizeLanguageStyle:v=>v||null,detectLanguageFromMessage:()=>null,
@@ -196,15 +219,19 @@ test("Unrecognized Family Room C does not get A's amenities as an answer", async
   const req={body:{message:"Does Family Room C have a CR?",
     context:{room_id:99,room_name:"Family Room A"}}};
   const res={status:()=>({json:v=>Object.assign(out,v)})};
-  await extractFastHandler(source,"    const amenityKind = requestedAmenity(message);",
-    "    // Natural open-ended room details:",{
+  await extractFastHandler(source,"    const amenityKinds = requestedAmenities(message);",
+    "    // Natural open-ended amenity questions",{
       req,res,db:testDb(queries,{99:familyA}),message:req.body.message,
       requestedAmenity,explicitEntranceRoomName,amenityReply,
       normalizeLanguageStyle:v=>v||null,detectLanguageFromMessage:()=>null,
       mergeContext:(a,b)=>({...a,...b}),
     });
-  assert.equal(queries.length,0);
-  assert.equal(Object.keys(out).length,0);
+  assert.equal(queries.length,1);
+  assert.match(queries[0].sql,/ORDER BY a\.id ASC/);
+  assert.equal(out.mode,"accommodation_selection_needed");
+  assert.equal(out.extracted_context.room_id,undefined);
+  assert.equal(out.extracted_context.room_name,undefined);
+  assert.doesNotMatch(out.reply,/Family Room A has/);
 });
 
 test("Natural named B details override older selected A and list DB-factual 8 pax",async()=>{
@@ -213,7 +240,7 @@ test("Natural named B details override older selected A and list DB-factual 8 pa
     context:{room_id:99,room_name:"Family Room A"}}};
   const res={status:()=>({json:v=>Object.assign(out,v)})};
   const getAccommodationCatalog=async()=>[familyA,familyB];
-  await extractFastHandler(source,"    // Natural open-ended room details:",
+  await extractFastHandler(source,"    // Natural open-ended amenity questions",
     "    // Room overview fast path:",{
       req,res,db:testDb(queries,{99:familyA,100:familyB}),
       getAccommodationCatalog,message:req.body.message,
@@ -233,12 +260,12 @@ test("Natural named B details override older selected A and list DB-factual 8 pa
   assert.doesNotMatch(out.reply,/refrigerator|fridge|\bTV\b/i);
 });
 
-test("Two named rooms require comparison instead of arbitrary A or B",async()=>{
+test("Two named rooms do not enter single-room details lookup",async()=>{
   const queries=[],out={};
   const req={body:{message:"anong meron sa family room a at family room b?",
     context:{room_id:99,room_name:"Family Room A"}}};
   const res={status:()=>({json:v=>Object.assign(out,v)})};
-  await extractFastHandler(source,"    // Natural open-ended room details:",
+  await extractFastHandler(source,"    // Natural open-ended amenity questions",
     "    // Room overview fast path:",{
       req,res,db:testDb(queries,{99:familyA,100:familyB}),
       getAccommodationCatalog:async()=>[familyA,familyB],

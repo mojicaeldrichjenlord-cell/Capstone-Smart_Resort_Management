@@ -13,6 +13,22 @@ let accommodations = [];
 let selectedMarkerId = null;
 let isAddMode = false;
 let draggedMarkerId = null;
+let movingMarkerId = null;
+let markerDataReady=false,markerSaving=false,mapImageVerified=false,mapImageChanging=false;
+function syncMarkerEditor(){
+  const locked=!markerDataReady||markerSaving||!mapImageVerified||mapImageChanging;
+  const wrap=document.getElementById("mapEditorWrap");
+  if(wrap){wrap.inert=locked;wrap.setAttribute("aria-busy",String(markerSaving||!markerDataReady||mapImageChanging));}
+  const list=document.getElementById("markerList");if(list)list.inert=locked;
+  if(locked){draggedMarkerId=null;setMarkerMoveMode(null);}
+  for(const id of ["addMarkerBtn","saveLayoutBtn","loadDefaultBtn","clearMarkersBtn","updateMarkerBtn","deleteMarkerBtn","linkedAccommodation","markerName","markerType","markerColor","markerInfo"]){
+   const el=document.getElementById(id);if(el)el.disabled=locked;
+  }
+  syncMarkerMoveButton();
+  window.ArvicMapImageControlsRefresh?.();
+}
+function markerEditorLocked(){return !markerDataReady||markerSaving||!mapImageVerified||mapImageChanging;}
+
 
 // The signed Admin token stays in tab-scoped sessionStorage.
 function adminMapHeaders(includeJson = true) {
@@ -121,6 +137,8 @@ function setupLogout() {
 
 function setupEvents() {
   document.getElementById("addMarkerBtn").addEventListener("click", () => {
+    if(markerEditorLocked())return;
+    setMarkerMoveMode(null);
     isAddMode = true;
     alert("Click on the map where you want to add the marker.");
   });
@@ -129,46 +147,47 @@ function setupEvents() {
     .getElementById("saveLayoutBtn")
     .addEventListener("click", saveMarkersToDB);
 
-  document.getElementById("loadDefaultBtn").addEventListener("click", () => {
-    if (
-      !confirm(
-        "Load default markers? This will replace current unsaved markers on screen."
-      )
-    ) {
-      return;
-    }
-
-    markers = DEFAULT_MARKERS.map((marker) => ({
-      ...marker,
-      id: createTempId(),
-      isNew: true,
-    }));
-
-    selectedMarkerId = markers[0]?.id || null;
-    renderMarkers();
-    fillFormFromSelectedMarker();
+  document.getElementById("loadDefaultBtn").addEventListener("click", async () => {
+    if(markerEditorLocked())return;
+    await window.ArvicConfirm.run({
+      title: "Load default markers?",
+      message: "This will replace the current unsaved markers on screen. Saved markers are not deleted by this action.",
+      confirmLabel: "Load Defaults",
+      action: () => {
+        markers = DEFAULT_MARKERS.map((marker) => ({
+          ...marker,
+          id: createTempId(),
+          isNew: true,
+        }));
+        selectedMarkerId = markers[0]?.id || null;
+        renderMarkers();
+        fillFormFromSelectedMarker();
+      }
+    });
   });
 
   document
     .getElementById("clearMarkersBtn")
     .addEventListener("click", async () => {
-      if (!confirm("Clear all markers from database?")) return;
-
-      try {
-        await deleteAllMarkers();
-      } catch (error) {
-        console.error("deleteAllMarkers error:", error);
-        alert(error.message || "Failed to clear map markers.");
-        return;
-      }
-
-      markers = [];
-      selectedMarkerId = null;
-
-      renderMarkers();
-      clearForm();
-
-      alert("All markers cleared.");
+      if(markerEditorLocked())return;
+      await window.ArvicConfirm.run({
+        title: "Clear all map markers?",
+        message: "This removes the current markers, including saved markers, from the resort map. This cannot be undone.",
+        confirmLabel: "Clear Markers",
+        danger: true,
+        action: async () => {
+          try {
+            await deleteAllMarkers();
+          } catch (error) {
+            throw new Error((error.message || "Failed to clear map markers.") + " Some markers may already have been removed. Refresh the page before trying again.");
+          }
+          markers = [];
+          selectedMarkerId = null;
+          renderMarkers();
+          clearForm();
+          showToast("All markers cleared.", "success");
+        }
+      });
     });
 
   document
@@ -181,8 +200,25 @@ function setupEvents() {
 
   document.getElementById("markerType").addEventListener("change", updateColorByType);
 
-  document.getElementById("markerX").addEventListener("input", updatePositionFromInputs);
-  document.getElementById("markerY").addEventListener("input", updatePositionFromInputs);
+  const moveButton = document.getElementById("moveMarkerBtn");
+  moveButton.addEventListener("click", () => {
+    if (markerEditorLocked() || !getSelectedMarker()) return;
+    isAddMode = false;
+    setMarkerMoveMode(movingMarkerId === null ? selectedMarkerId : null);
+  });
+  moveButton.addEventListener("keydown", (event) => {
+    const offsets = {ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,-1], ArrowDown: [0,1]};
+    const offset = offsets[event.key];
+    const marker = getSelectedMarker();
+    if (!offset || !marker || markerEditorLocked()) return;
+    event.preventDefault();
+    setMarkerMoveMode(null);
+    const step = event.shiftKey ? 1 : 0.1;
+    moveMarkerTo(marker, {x:Number(marker.x)+offset[0]*step,y:Number(marker.y)+offset[1]*step});
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && movingMarkerId !== null) setMarkerMoveMode(null);
+  });
 
   document
     .getElementById("linkedAccommodation")
@@ -191,6 +227,13 @@ function setupEvents() {
   const mapWrap = document.getElementById("mapEditorWrap");
 
   mapWrap.addEventListener("click", (e) => {
+    if (markerEditorLocked()) return;
+    if (movingMarkerId !== null) {
+      const marker = markers.find(item => String(item.id) === String(movingMarkerId));
+      setMarkerMoveMode(null);
+      if (marker) moveMarkerTo(marker, getPercentPosition(e, mapWrap));
+      return;
+    }
     if (!isAddMode) return;
 
     const position = getPercentPosition(e, mapWrap);
@@ -228,8 +271,17 @@ function setupEvents() {
 // ============================================================
 
 async function initMapEditor() {
-  await loadAccommodations();
-  await loadMarkersFromDB();
+  const status=document.getElementById("markerEditorLoading");
+  status.hidden=false;status.setAttribute("aria-busy","true");
+  syncMarkerEditor();
+  try{
+    const accommodationsReady=await loadAccommodations();
+    const markersReady=await loadMarkersFromDB();
+    markerDataReady=accommodationsReady&&markersReady;
+    status.textContent=markerDataReady?"":"Unable to verify marker data. Refresh before editing.";
+  }finally{
+    status.removeAttribute("aria-busy");status.hidden=markerDataReady;syncMarkerEditor();
+  }
 }
 
 // ============================================================
@@ -248,6 +300,7 @@ async function loadAccommodations() {
 
     accommodations = Array.isArray(data) ? data : data.rooms || [];
     renderAccommodationDropdown();
+    return true;
   } catch (error) {
     console.error("loadAccommodations error:", error);
 
@@ -255,6 +308,7 @@ async function loadAccommodations() {
     renderAccommodationDropdown();
 
     alert("Failed to load accommodations for map linking.");
+    return false;
   }
 }
 
@@ -311,9 +365,11 @@ async function loadMarkersFromDB() {
 
     renderMarkers();
     fillFormFromSelectedMarker();
+    return true;
   } catch (error) {
     console.error("loadMarkersFromDB error:", error);
     alert("Failed to load map markers from database.");
+    return false;
   }
 }
 
@@ -323,6 +379,11 @@ async function loadMarkersFromDB() {
 // ============================================================
 
 async function saveMarkersToDB() {
+  if(markerEditorLocked())return;
+  markerSaving=true;
+  const button=document.getElementById("saveLayoutBtn"),original=button.textContent;
+  button.textContent="Saving Layout...";button.setAttribute("aria-busy","true");
+  syncMarkerEditor();
   try {
     for (const marker of markers) {
       const payload = buildMarkerPayload(marker);
@@ -354,12 +415,15 @@ async function saveMarkersToDB() {
       }
     }
 
-    alert("Map markers saved to database.");
-    await loadMarkersFromDB();
+    markerDataReady=await loadMarkersFromDB();
+    if(!markerDataReady)throw new Error("Layout saved, but its current state could not be reloaded.");
+    showToast("Map markers saved to database.","success");
   } catch (error) {
     console.error("saveMarkersToDB error:", error);
-    alert(error.message || "Failed to save markers.");
-  }
+    // A sequential save may already have committed some markers. Never replay stale temp IDs.
+    markerDataReady=await loadMarkersFromDB();
+    showToast((error.message || "Failed to save markers.")+" Review the reloaded layout before trying again.","error");
+  } finally {markerSaving=false;button.textContent=original;button.removeAttribute("aria-busy");syncMarkerEditor();}
 }
 
 // ============================================================
@@ -409,6 +473,8 @@ function renderMarkers() {
   const list = document.getElementById("markerList");
 
   if (!layer || !list) return;
+  if (movingMarkerId !== null && (String(movingMarkerId) !== String(selectedMarkerId) || !getSelectedMarker())) setMarkerMoveMode(null);
+  syncMarkerMoveButton();
 
   layer.innerHTML = markers
     .map((marker) => {
@@ -456,9 +522,7 @@ function renderMarkers() {
               <strong>${escapeHtml(marker.name || "Map Marker")}</strong>
 
               <span>
-                ${escapeHtml(marker.type || "marker")} •
-                X ${Number(marker.x).toFixed(1)}%,
-                Y ${Number(marker.y).toFixed(1)}%
+                ${escapeHtml(marker.type || "marker")}
               </span>
 
               <span class="linked-pill">${escapeHtml(linkedText)}</span>
@@ -479,7 +543,36 @@ function renderMarkers() {
 // Selects, drags, and updates marker coordinates.
 // ============================================================
 
+function syncMarkerMoveButton() {
+  const button = document.getElementById("moveMarkerBtn");
+  if (button) button.disabled = markerEditorLocked() || !getSelectedMarker();
+}
+
+function setMarkerMoveMode(id) {
+  movingMarkerId = id;
+  const active = id !== null;
+  const button = document.getElementById("moveMarkerBtn");
+  const hint = document.getElementById("markerMoveHint");
+  const map = document.getElementById("mapEditorWrap");
+  if (button) {
+    button.setAttribute("aria-pressed", String(active));
+    button.textContent = active ? "Cancel Move" : "Move Marker";
+  }
+  if (hint) hint.textContent = active
+    ? "Click or tap the new location on the map. Escape cancels."
+    : "Drag a marker, or choose Move Marker and tap the map. Arrow keys work on this button.";
+  if (map) map.classList.toggle("marker-move-mode", active);
+}
+
+function moveMarkerTo(marker, position) {
+  if (markerEditorLocked()) return;
+  marker.x = clamp(position.x, 0, 100);
+  marker.y = clamp(position.y, 0, 100);
+  renderMarkers();
+}
+
 function startMarkerDrag(event, id) {
+  if (markerEditorLocked() || event.button !== 0 || movingMarkerId !== null) return;
   event.preventDefault();
   event.stopPropagation();
 
@@ -491,7 +584,7 @@ function startMarkerDrag(event, id) {
 }
 
 function handleDragMove(e) {
-  if (!draggedMarkerId) return;
+  if (!draggedMarkerId || markerEditorLocked()) return;
 
   const mapWrap = document.getElementById("mapEditorWrap");
 
@@ -503,16 +596,19 @@ function handleDragMove(e) {
 
   const position = getPercentPosition(e, mapWrap);
 
-  marker.x = clamp(position.x, 0, 100);
-  marker.y = clamp(position.y, 0, 100);
-
-  renderMarkers();
-  fillFormFromSelectedMarker();
+  moveMarkerTo(marker, position);
 }
 
 function selectMarker(event, id) {
   event.preventDefault();
   event.stopPropagation();
+  if (markerEditorLocked()) return;
+  if (movingMarkerId !== null) {
+    const marker = markers.find(item => String(item.id) === String(movingMarkerId));
+    setMarkerMoveMode(null);
+    if (marker) moveMarkerTo(marker, getPercentPosition(event, document.getElementById("mapEditorWrap")));
+    return;
+  }
 
   selectedMarkerId = id;
 
@@ -521,6 +617,8 @@ function selectMarker(event, id) {
 }
 
 function selectMarkerFromList(id) {
+  if (markerEditorLocked()) return;
+  setMarkerMoveMode(null);
   selectedMarkerId = id;
 
   renderMarkers();
@@ -545,8 +643,6 @@ function fillFormFromSelectedMarker() {
   document.getElementById("markerType").value = marker.type || "room";
   document.getElementById("markerColor").value = marker.color || "#14b8a6";
   document.getElementById("markerInfo").value = marker.info || "";
-  document.getElementById("markerX").value = Number(marker.x || 0).toFixed(1);
-  document.getElementById("markerY").value = Number(marker.y || 0).toFixed(1);
 }
 
 function clearForm() {
@@ -555,8 +651,6 @@ function clearForm() {
   document.getElementById("markerType").value = "room";
   document.getElementById("markerColor").value = "#14b8a6";
   document.getElementById("markerInfo").value = "";
-  document.getElementById("markerX").value = "";
-  document.getElementById("markerY").value = "";
 }
 
 // ============================================================
@@ -577,8 +671,6 @@ function updateSelectedMarker() {
   marker.type = document.getElementById("markerType").value;
   marker.color = document.getElementById("markerColor").value;
   marker.info = document.getElementById("markerInfo").value.trim();
-  marker.x = Number(document.getElementById("markerX").value || marker.x);
-  marker.y = Number(document.getElementById("markerY").value || marker.y);
 
   renderMarkers();
   fillFormFromSelectedMarker();
@@ -620,6 +712,7 @@ function handleLinkedAccommodationChange() {
 // ============================================================
 
 async function deleteSelectedMarker() {
+  if(markerEditorLocked())return;
   const marker = getSelectedMarker();
 
   if (!marker) {
@@ -627,9 +720,12 @@ async function deleteSelectedMarker() {
     return;
   }
 
-  if (!confirm("Delete selected marker?")) return;
-
-  try {
+  await window.ArvicConfirm.run({
+    title: "Delete selected marker?",
+    message: "This removes the selected marker from the resort map. This cannot be undone.",
+    confirmLabel: "Delete Marker",
+    danger: true,
+    action: async () => {
     if (!marker.isNew && !String(marker.id).startsWith("temp_")) {
       const response = await fetch(`${API_BASE}/map-markers/${marker.id}`, {
         method: "DELETE",
@@ -648,15 +744,14 @@ async function deleteSelectedMarker() {
 
     renderMarkers();
     fillFormFromSelectedMarker();
-  } catch (error) {
-    console.error("deleteSelectedMarker error:", error);
-    alert(error.message || "Failed to delete marker.");
-  }
+    showToast("Marker deleted.", "success");
+    }
+  });
 }
 
 // ============================================================
-// SECTION 18: Type, color, and position updates
-// Updates marker color and coordinates from input fields.
+// SECTION 18: Type and color updates
+// Updates marker color from the selected type.
 // ============================================================
 
 function updateColorByType() {
@@ -664,20 +759,6 @@ function updateColorByType() {
   const colorInput = document.getElementById("markerColor");
 
   colorInput.value = getColorForType(type);
-}
-
-function updatePositionFromInputs() {
-  const marker = getSelectedMarker();
-
-  if (!marker) return;
-
-  const x = Number(document.getElementById("markerX").value);
-  const y = Number(document.getElementById("markerY").value);
-
-  if (!Number.isNaN(x)) marker.x = clamp(x, 0, 100);
-  if (!Number.isNaN(y)) marker.y = clamp(y, 0, 100);
-
-  renderMarkers();
 }
 
 // ============================================================

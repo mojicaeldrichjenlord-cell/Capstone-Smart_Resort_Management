@@ -14,6 +14,7 @@ const db = require("../../config/db");
 const { ACCOUNT_TERMS_VERSION, hasConsent } = require("../../utils/termsConsent");
 const { getRegistrationName, isValidNewPasswordLength, NAME_ERROR } = require("../../utils/guestInputValidation");
 const bcrypt = require("bcrypt");
+const { randomInt } = require("node:crypto");
 const axios = require("axios");
 const { issueFrontDeskToken } = require("../../middleware/frontDeskAuth");
 const { issueAdminToken } = require("../../middleware/adminAuth");
@@ -83,7 +84,7 @@ function validateStrongRegistrationPassword(password) {
 // ============================================================
 
 function generateOtp() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  return String(randomInt(100000, 1000000));
 }
 
 // ============================================================
@@ -247,7 +248,8 @@ exports.register = async (req, res) => {
       SELECT 
         id,
         email,
-        COALESCE(is_verified, 0) AS is_verified
+        COALESCE(is_verified, 0) AS is_verified,
+        role, COALESCE(account_status, 'active') AS account_status
       FROM users
       WHERE email = ?
       LIMIT 1
@@ -273,7 +275,11 @@ exports.register = async (req, res) => {
         });
       }
 
-      await db.promise().query(
+      if (String(existingUser.role || "").toLowerCase() !== "customer" ||
+          String(existingUser.account_status || "active").toLowerCase() !== "active") {
+        return res.status(403).json({ success: false, message: "This account cannot be registered again. Please contact the resort." });
+      }
+      const [registrationWrite] = await db.promise().query(
         `
         UPDATE users
         SET 
@@ -288,7 +294,8 @@ exports.register = async (req, res) => {
           register_otp_expires = ?,
           account_terms_version = ?,
           account_terms_accepted_at = UTC_TIMESTAMP()
-        WHERE id = ?
+        WHERE id = ? AND COALESCE(is_verified, 0) = 0
+          AND role = 'customer' AND COALESCE(account_status, 'active') = 'active'
         `,
         [
           fullname,
@@ -304,6 +311,9 @@ exports.register = async (req, res) => {
         ]
       );
 
+      if (registrationWrite.affectedRows !== 1) {
+        return res.status(409).json({ success: false, message: "Account status changed. Please log in or request verification again." });
+      }
       await sendOtpEmail({
         email: cleanEmail,
         otp,
@@ -392,10 +402,10 @@ exports.verifyRegistrationOtp = async (req, res) => {
     const cleanEmail = normalizeEmail(email);
     const cleanOtp = String(otp || "").trim();
 
-    if (!cleanEmail || !cleanOtp) {
+    if (!cleanEmail || !/^\d{6}$/.test(cleanOtp)) {
       return res.status(400).json({
         success: false,
-        message: "Email and OTP are required.",
+        message: "Email and a 6-digit OTP are required.",
       });
     }
 
@@ -456,7 +466,7 @@ exports.verifyRegistrationOtp = async (req, res) => {
 
     const expiresAt = new Date(user.register_otp_expires);
 
-    if (Date.now() > expiresAt.getTime()) {
+    if (!Number.isFinite(expiresAt.getTime()) || Date.now() >= expiresAt.getTime()) {
       return res.status(400).json({
         success: false,
         message: "OTP has expired. Please request a new OTP.",
@@ -492,16 +502,21 @@ exports.verifyRegistrationOtp = async (req, res) => {
       });
     }
 
-    await db.promise().query(
+    const [verificationWrite] = await db.promise().query(
       `
       UPDATE users
       SET is_verified = 1,
           register_otp_hash = NULL,
           register_otp_expires = NULL
-      WHERE id = ?
+      WHERE id = ? AND COALESCE(is_verified, 0) = 0
+        AND role = 'customer' AND COALESCE(account_status, 'active') = 'active'
+        AND register_otp_hash = ?
       `,
-      [user.id]
+      [user.id, user.register_otp_hash]
     );
+    if (verificationWrite.affectedRows !== 1) {
+      return res.status(409).json({ success: false, message: "OTP is no longer current. Please request a new OTP or log in." });
+    }
 
     return res.status(200).json({
       success: true,
@@ -549,7 +564,7 @@ exports.resendRegistrationOtp = async (req, res) => {
 
     const [users] = await db.promise().query(
       `
-      SELECT id, email, is_verified
+      SELECT id, email, is_verified, role, COALESCE(account_status, 'active') AS account_status
       FROM users
       WHERE email = ?
       LIMIT 1
@@ -577,14 +592,22 @@ exports.resendRegistrationOtp = async (req, res) => {
     const otpHash = await bcrypt.hash(otp, 10);
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-    await db.promise().query(
+    if (String(user.role || "").toLowerCase() !== "customer" ||
+        String(user.account_status || "active").toLowerCase() !== "active") {
+      return res.status(403).json({ success: false, message: "This account cannot request registration verification." });
+    }
+    const [resendWrite] = await db.promise().query(
       `
       UPDATE users
       SET register_otp_hash = ?, register_otp_expires = ?
-      WHERE id = ?
+      WHERE id = ? AND COALESCE(is_verified, 0) = 0
+        AND role = 'customer' AND COALESCE(account_status, 'active') = 'active'
       `,
       [otpHash, expiresAt, user.id]
     );
+    if (resendWrite.affectedRows !== 1) {
+      return res.status(409).json({ success: false, message: "Account status changed. Please log in or try again." });
+    }
 
     await sendOtpEmail({
       email: user.email,
@@ -833,14 +856,17 @@ exports.requestPasswordResetOtp = async (req, res) => {
     const otpHash = await bcrypt.hash(otp, 10);
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-    await db.promise().query(
+    const [resetSendWrite] = await db.promise().query(
       `
       UPDATE users
       SET reset_otp_hash = ?, reset_otp_expires = ?
-      WHERE id = ?
+      WHERE id = ? AND COALESCE(account_status, 'active') = 'active'
       `,
       [otpHash, expiresAt, user.id]
     );
+    if (resetSendWrite.affectedRows !== 1) {
+      return res.status(409).json({ success: false, message: "Account status changed. Please try again." });
+    }
 
     await sendOtpEmail({
       email: user.email,
@@ -877,7 +903,7 @@ exports.resetPasswordWithOtp = async (req, res) => {
     const cleanEmail = normalizeEmail(email);
     const cleanOtp = String(otp || "").trim();
 
-    if (!cleanEmail || !cleanOtp || !newPassword) {
+    if (!cleanEmail || !/^\d{6}$/.test(cleanOtp) || !newPassword) {
       return res.status(400).json({
         success: false,
         message: "Email, OTP, and new password are required.",
@@ -893,7 +919,7 @@ exports.resetPasswordWithOtp = async (req, res) => {
 
     const [users] = await db.promise().query(
       `
-      SELECT id, reset_otp_hash, reset_otp_expires
+      SELECT id, reset_otp_hash, reset_otp_expires, COALESCE(account_status, 'active') AS account_status
       FROM users
       WHERE email = ?
       LIMIT 1
@@ -910,6 +936,9 @@ exports.resetPasswordWithOtp = async (req, res) => {
 
     const user = users[0];
 
+    if (String(user.account_status || "active").toLowerCase() !== "active") {
+      return res.status(403).json({ success: false, message: "This account is disabled. Please contact the resort administrator." });
+    }
     if (!user.reset_otp_hash || !user.reset_otp_expires) {
       return res.status(400).json({
         success: false,
@@ -919,7 +948,7 @@ exports.resetPasswordWithOtp = async (req, res) => {
 
     const expiresAt = new Date(user.reset_otp_expires);
 
-    if (Date.now() > expiresAt.getTime()) {
+    if (!Number.isFinite(expiresAt.getTime()) || Date.now() >= expiresAt.getTime()) {
       return res.status(400).json({
         success: false,
         message: "OTP has expired. Please request a new OTP.",
@@ -937,14 +966,18 @@ exports.resetPasswordWithOtp = async (req, res) => {
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-    await db.promise().query(
+    const [resetWrite] = await db.promise().query(
       `
       UPDATE users
       SET password = ?, reset_otp_hash = NULL, reset_otp_expires = NULL
-      WHERE id = ?
+      WHERE id = ? AND COALESCE(account_status, 'active') = 'active'
+        AND reset_otp_hash = ?
       `,
-      [hashedPassword, user.id]
+      [hashedPassword, user.id, user.reset_otp_hash]
     );
+    if (resetWrite.affectedRows !== 1) {
+      return res.status(409).json({ success: false, message: "OTP is no longer current. Please request a new OTP." });
+    }
 
     return res.status(200).json({
       success: true,

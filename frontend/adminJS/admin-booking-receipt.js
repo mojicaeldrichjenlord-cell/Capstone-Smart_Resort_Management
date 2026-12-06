@@ -117,6 +117,13 @@ async function loadAdminReceipt() {
     return;
   }
 
+  const loading=window.ArvicAdminLoading;
+  const release=loading.begin("admin-receipt",{regions:[thermal]});
+  if(!release)return;
+  const printButtons=loading.byIds(["printThermalBtn","printA4Btn"]);
+  for(const button of printButtons)button.disabled=true;
+  if(thermal)thermal.innerHTML='<div class="thermal-inner action-loading-status" role="status" aria-busy="true">Loading receipt...</div>';
+  let loaded=false;
   try {
     const receiptToken = sessionStorage.getItem("adminToken");
     if (!receiptToken) {
@@ -133,6 +140,7 @@ async function loadAdminReceipt() {
 
     const booking = data.booking || data;
     renderThermalReceipt(booking);
+    loaded=true;
   } catch (error) {
     console.error("loadAdminReceipt error:", error);
 
@@ -144,7 +152,7 @@ async function loadAdminReceipt() {
         </div>
       `;
     }
-  }
+  } finally {release();for(const button of printButtons)button.disabled=!loaded;}
 }
 
 function getEntranceAdjustments(booking) {

@@ -12,14 +12,14 @@ const script = read("frontend/sharedJS/customer-theme-toggle.js");
 const styles = read("frontend/customerCSS/customer-theme-toggle.css");
 const pages = [
   "index.html","rooms.html","booking.html","booking-payment.html",
-  "booking-receipt.html","my-bookings.html","profile.html","resort-map.html"
+  "booking-receipt.html","my-bookings.html","profile.html","resort-map.html","accommodation-details.html"
 ];
 
 test("DM-02 all signed-in Customer pages restore theme before CSS and use one shared toggle style", () => {
   for (const page of pages) {
     const html=read("frontend/customerHTML/" + page);
-    const jsTag='<script src="../sharedJS/customer-theme-toggle.js?v=20261121-dm04"></script>';
-    const cssRef='customer-theme-toggle.css?v=20261121-dm04';
+    const jsTag='<script src="../sharedJS/customer-theme-toggle.js?v=20261130-ui141"></script>';
+    const cssRef='customer-theme-toggle.css?v=20261205-ui153';
     assert.equal(html.split(jsTag).length-1,1,page);
     assert.equal(html.split(cssRef).length-1,1,page);
     assert.ok(html.indexOf(jsTag)<html.indexOf('rel="stylesheet"'),page+" restore before paint");
@@ -27,7 +27,10 @@ test("DM-02 all signed-in Customer pages restore theme before CSS and use one sh
     assert.ok(html.indexOf(cssRef)>html.indexOf("customer-theme-tokens.css"),page);
     assert.match(html, /<body[^>]*customer-manager-tone/);
     assert.match(html, /id="mobileNav"/);
-    assert.match(html, /id="logoutBtn"/);
+    const navbar=html.match(/<nav id="mobileNav">[\s\S]*?<\/nav>/)[0];
+    assert.doesNotMatch(navbar,/logoutBtn|mobileLogoutBtn|>Logout</i);
+    if(page==="profile.html") assert.match(html,/id="logoutBtn"/);
+    else assert.doesNotMatch(html,/id="(?:logoutBtn|mobileLogoutBtn)"/);
     assert.doesNotMatch(html, /id="customerThemeToggle"/,page+" avoids duplicated markup");
   }
   for(const other of [
@@ -39,8 +42,8 @@ test("DM-02 all signed-in Customer pages restore theme before CSS and use one sh
   }
 });
 
-test("DM-02 responsive toggle remains after Profile before Logout and is keyboard-focusable", () => {
-  assert.match(script,/nav\.insertBefore\(button, logout\)/);
+test("UI-141 responsive toggle remains after Profile without a Logout anchor", () => {
+  assert.match(script,/nav\.appendChild\(button\)/);
   assert.match(script,/button\.type = "button"/);
   assert.match(script,/button\.id = "customerThemeToggle"/);
   assert.match(script,/button\.setAttribute\("aria-pressed"/);
@@ -75,14 +78,11 @@ function createEnvironment(initialSaved = null, storageDisabled = false) {
       }
     };
   }
-  const logout=element("a");logout.id="logoutBtn";
   const nav={
-    items:["Home","Accommodations","Resort Map","My Bookings","Profile",logout],
-    querySelector(s){return s==="#logoutBtn"?logout:null;},
-    insertBefore(button,target) {
-      const i=this.items.indexOf(target);
-      if(i<0)throw Error("Logout target missing");
-      this.items.splice(i,0,button);
+    items:["Home","Accommodations","Resort Map","My Bookings","Profile"],
+    querySelector(){return null;},
+    appendChild(button) {
+      this.items.push(button);
       keys[button.id]=button;
     }
   };
@@ -116,7 +116,7 @@ test("DM-02 defaults to Light, adds exactly one button, persists Dark and restor
   ctx.events.DOMContentLoaded();
   const button=ctx.keys.customerThemeToggle;
   assert.ok(button);
-  assert.equal(ctx.nav.items[ctx.nav.items.length-2],button);
+  assert.equal(ctx.nav.items[ctx.nav.items.length-1],button);
   assert.equal(button.attributes["aria-pressed"],"false");
   assert.equal(button.querySelector(".customer-theme-label").textContent,"Dark Mode");
   button.listeners.click();

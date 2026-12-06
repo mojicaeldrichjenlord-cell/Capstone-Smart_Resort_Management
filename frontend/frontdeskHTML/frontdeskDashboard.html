@@ -13,12 +13,14 @@
     <link rel="stylesheet" href="../sharedCSS/logout-confirm.css" />
     <!-- UI-23: muted Front Desk theme; screen-only, loaded after page styles. -->
   <link rel="stylesheet" href="../frontdeskCSS/frontdesk-manager-tone.css?v=20261126-fddm06" />
-    <script src="../sharedJS/frontdesk-theme-toggle.js?v=20261126-fddm06"></script>
-    <link rel="stylesheet" href="../frontdeskCSS/frontdesk-theme-toggle.css?v=20261126-fddm06" />
+    <script src="../sharedJS/frontdesk-theme-toggle.js?v=20261205-ui153"></script>
+    <link rel="stylesheet" href="../frontdeskCSS/frontdesk-theme-toggle.css?v=20261205-ui153" />
     <link rel="stylesheet" href="../frontdeskCSS/frontdesk-dark-fd01.css?v=20261126-fddm06" />
+    <link rel="stylesheet" href="../frontdeskCSS/frontdesk-dashboard-ui142.css?v=20261130-ui142" />
+  <link rel="stylesheet" href="../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152" />
 </head>
 
-  <body class="has-fixed-navbar frontdesk-manager-tone">
+  <body class="has-fixed-navbar frontdesk-manager-tone frontdesk-dashboard-ui142">
     <!-- ======================================================
        FRONT DESK NAVBAR
     ======================================================= -->
@@ -39,99 +41,63 @@
        FRONT DESK DASHBOARD
     ======================================================= -->
     <main class="frontdesk-wrapper">
-      <section class="frontdesk-hero">
-        <div class="frontdesk-hero-main">
-          <div>
-            <p class="frontdesk-eyebrow">FRONT DESK STAFF</p>
-            <h1>Front Desk Dashboard</h1>
-
-            <p class="frontdesk-description">
-              Handle daily reservations, manual bookings, payments, guest
-              arrivals, and check-in/check-out operations.
-            </p>
-          </div>
-
-          <div class="frontdesk-account-card">
-            <span>Logged in as</span>
-            <strong id="accountName">Front Desk Staff</strong>
-            <small id="accountEmail">-</small>
-          </div>
+      <section class="fd-overview-header">
+        <div>
+          <p class="fd-overview-eyebrow">DAILY OPERATIONS</p>
+          <h1>Front Desk Dashboard</h1>
+          <p id="fdDashboardDate">Philippine time</p>
+        </div>
+        <div class="fd-overview-account">
+          <span>Logged in as</span>
+          <strong id="accountName">Front Desk Staff</strong>
+          <small id="accountEmail">-</small>
         </div>
       </section>
-
-      <section class="frontdesk-card-grid">
-        <article class="frontdesk-card frontdesk-card-ready">
-          <div class="frontdesk-card-number">01</div>
-
-          <h2>Reservation Records</h2>
-
-          <p>
-            View online and manual reservations and monitor reservation and
-            payment status.
-          </p>
-
-          <a
-            href="frontdeskReservations.html"
-            class="btn-primary frontdesk-card-action"
-          >
-            View Reservations
-          </a>
-        </article>
-
-        <article class="frontdesk-card frontdesk-card-ready">
-          <div class="frontdesk-card-number">02</div>
-
-          <h2>Manual Reservation</h2>
-
-          <p>
-            Create walk-in or Facebook/Messenger reservations for resort guests.
-          </p>
-
-          <a
-            href="../adminHTML/admin-walkin.html"
-            class="btn-primary frontdesk-card-action"
-          >
-            Create Reservation
-          </a>
-        </article>
-
-        <!-- ==================================================
-             STEP 3E: PAYMENT MANAGEMENT
-        =================================================== -->
-        <article class="frontdesk-card frontdesk-card-ready">
-          <div class="frontdesk-card-number">03</div>
-
-          <h2>Payment Management</h2>
-
-          <p>
-            Review submitted payment proof, verify 50% online downpayments, and
-            monitor remaining accommodation balances.
-          </p>
-
-          <a
-            href="frontdeskPayments.html"
-            class="btn-primary frontdesk-card-action"
-          >
-            Manage Payments
-          </a>
-        </article>
-
-        <article class="frontdesk-card frontdesk-card-ready">
-          <div class="frontdesk-card-number">04</div>
-
-          <h2>Guest Management</h2>
-
-          <p>
-            Review today's arrivals, collect onsite balances, and check
-            confirmed guests into the resort.
-          </p>
-
-          <a
-            href="frontdeskGuests.html"
-            class="btn-primary frontdesk-card-action"
-          >
-            Manage Guests
-          </a>
+      <div class="fd-overview-toolbar">
+        <p id="fdDashboardStatus" role="status" aria-live="polite">Loading reservation overview...</p>
+        <button id="fdDashboardRefresh" type="button">Refresh</button>
+      </div>
+      <section id="fdDashboardData" aria-busy="true" aria-label="Reservation overview">
+        <div class="fd-overview-metrics ui152-fd-metrics">
+          <article class="fd-overview-card"><h2>Expected Arrivals Today</h2><strong id="fdArrivalsCount">—</strong><p>Confirmed, not yet checked in</p></article>
+          <article class="fd-overview-card"><h2>Guests Inside</h2><strong id="fdInsideGuests">—</strong><p><span id="fdInsideReservations">—</span> checked-in reservations</p></article>
+          <article class="fd-overview-card"><h2>Checkouts Due</h2><strong id="fdCheckoutCount">—</strong><p>Today and overdue stays</p></article>
+        </div>
+        <div class="fd-overview-grid">
+          <article class="fd-overview-card fd-source-card">
+            <h2>Reservation Breakdown</h2>
+            <p>Active reservations by booking source</p>
+            <div class="fd-source-layout">
+              <div class="fd-donut" id="fdSourceDonut" role="img" aria-label="Reservation breakdown unavailable">
+                <div class="fd-donut-center" aria-hidden="true"><strong id="fdSourceTotal">—</strong><small>Total active</small></div>
+              </div>
+              <div class="fd-source-legend">
+                <div><i class="fd-swatch fd-online" aria-hidden="true"></i><span>Online</span><strong id="fdOnlineCount">—</strong></div>
+                <div><i class="fd-swatch fd-manual" aria-hidden="true"></i><span>Manual</span><strong id="fdManualCount">—</strong></div>
+                <div id="fdOtherSourceRow" hidden><i class="fd-swatch fd-other" aria-hidden="true"></i><span>Other / Unknown</span><strong id="fdOtherCount">—</strong></div>
+              </div>
+            </div>
+          </article>
+          <article class="fd-overview-card fd-attention-card">
+            <h2>Arrival Readiness</h2>
+            <p>Reservations scheduled to arrive today</p>
+            <div class="fd-attention-row"><span>Ready for check-in</span><strong id="fdReadyCount">—</strong></div>
+            <div class="fd-attention-row"><span>Scheduled later today</span><strong id="fdLaterCount">—</strong></div>
+            <div class="fd-attention-row"><span>Awaiting confirmation / payment</span><strong id="fdPendingCount">—</strong></div>
+            <div class="fd-attention-row"><span>Schedule expired / needs review</span><strong id="fdExpiredCount">—</strong></div>
+          </article>
+        </div>
+        <article class="fd-overview-card fd-schedule-card">
+          <div class="fd-schedule-heading">
+            <div><h2>Upcoming Arrivals</h2><p>Next confirmed arrivals, sorted by scheduled check-in</p></div>
+            <a href="frontdeskGuests.html">View Guests</a>
+          </div>
+          <div class="fd-schedule-scroll" role="region" aria-label="Scrollable upcoming arrivals" tabindex="0">
+            <table aria-label="Upcoming confirmed arrivals">
+              <thead><tr><th scope="col">Reservation</th><th scope="col">Guest</th><th scope="col">Accommodation</th><th scope="col">Check-in (PHT)</th></tr></thead>
+              <tbody id="fdUpcomingRows"><tr><td colspan="4">Loading upcoming arrivals...</td></tr></tbody>
+            </table>
+          </div>
         </article>
       </section>
 
@@ -148,7 +114,7 @@
 
     <script src="../sharedJS/toast.js"></script>
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
-    <script src="../frontdeskJS/frontdeskDashboard.js"></script>
+    <script src="../frontdeskJS/frontdeskDashboard.js?v=20261130-ui142"></script>
       <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>
 </html>

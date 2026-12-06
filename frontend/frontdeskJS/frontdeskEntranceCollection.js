@@ -357,6 +357,7 @@
       return;
     }
 
+    button.setAttribute("aria-busy",String(isCollectingEntrance));
     if (isCollectingEntrance) {
       button.disabled = true;
       button.textContent = "Recording Entrance Payment...";
@@ -639,87 +640,90 @@
         : "No money remains due. This action will only synchronize the entrance fee as settled.",
     ];
 
-    const confirmed = confirm(confirmationLines.join("\n"));
+    await window.ArvicConfirm.run({
+      title: "Confirm entrance fee collection?",
+      message: confirmationLines.slice(2).join("\n"),
+      confirmLabel: "Record Entrance Payment",
+      danger: false,
+      action: async () => {
+        const button = getCollectButton();
 
-    if (!confirmed) {
-      return;
-    }
+        try {
+          isCollectingEntrance = true;
+          updateCollectionButton();
 
-    const button = getCollectButton();
+          const response = await fetch(
+            `${API_BASE}/bookings/${activeReservationId}/discounts`,
+            {
+              method: "PUT",
+              headers: {
+                Authorization: requireFrontDeskEntranceAuthorization(),
+                "Content-Type": "application/json",
+                Accept: "application/json",
+              },
+              body: JSON.stringify({
+                action: "collect_entrance_fee",
+              }),
+            },
+          );
 
-    try {
-      isCollectingEntrance = true;
-      updateCollectionButton();
+          const data = await readJsonSafely(response);
 
-      const response = await fetch(
-        `${API_BASE}/bookings/${activeReservationId}/discounts`,
-        {
-          method: "PUT",
-          headers: {
-            Authorization: requireFrontDeskEntranceAuthorization(),
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
-          body: JSON.stringify({
-            action: "collect_entrance_fee",
-          }),
-        },
-      );
+          if (!response.ok) {
+            throw new Error(
+              data.message ||
+                "Failed to record entrance fee collection.",
+            );
+          }
 
-      const data = await readJsonSafely(response);
+          latestEntranceMeta = data.meta || null;
 
-      if (!response.ok) {
-        throw new Error(
-          data.message ||
-            "Failed to record entrance fee collection.",
-        );
-      }
+          showEntranceMessage(
+            data.message ||
+              "Entrance fee collection recorded successfully.",
+            "success",
+          );
 
-      latestEntranceMeta = data.meta || null;
+          if (typeof loadEntranceAdjustment === "function") {
+            await loadEntranceAdjustment();
+          }
 
-      showEntranceMessage(
-        data.message ||
-          "Entrance fee collection recorded successfully.",
-        "success",
-      );
+          if (typeof loadGuestBookings === "function") {
+            await loadGuestBookings();
 
-      if (typeof loadEntranceAdjustment === "function") {
-        await loadEntranceAdjustment();
-      }
+            const filter = document.getElementById("arrivalFilter");
 
-      if (typeof loadGuestBookings === "function") {
-        await loadGuestBookings();
+            if (filter) {
+              filter.value = "inside";
 
-        const filter = document.getElementById("arrivalFilter");
+              if (typeof applyGuestFilters === "function") {
+                applyGuestFilters();
+              }
+            }
+          }
 
-        if (filter) {
-          filter.value = "inside";
+          await refreshEntranceCollectionState();
+        } catch (error) {
+          console.error("collectFinalEntranceFee error:", error);
 
-          if (typeof applyGuestFilters === "function") {
-            applyGuestFilters();
+          showEntranceMessage(
+            error.message ||
+              "Failed to record entrance fee collection.",
+            "error",
+          );
+
+          await refreshEntranceCollectionState();
+          throw error;
+        } finally {
+          isCollectingEntrance = false;
+          updateCollectionButton();
+
+          if (button) {
+            button.blur();
           }
         }
       }
-
-      await refreshEntranceCollectionState();
-    } catch (error) {
-      console.error("collectFinalEntranceFee error:", error);
-
-      showEntranceMessage(
-        error.message ||
-          "Failed to record entrance fee collection.",
-        "error",
-      );
-
-      await refreshEntranceCollectionState();
-    } finally {
-      isCollectingEntrance = false;
-      updateCollectionButton();
-
-      if (button) {
-        button.blur();
-      }
-    }
+    });
   }
 
   // ==========================================================

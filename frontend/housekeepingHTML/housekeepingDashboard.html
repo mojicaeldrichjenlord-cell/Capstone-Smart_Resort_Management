@@ -7,12 +7,17 @@
 
     <link rel="stylesheet" href="../sharedCSS/global.css" />
     <link rel="stylesheet" href="../housekeepingCSS/housekeepingDashboard.css" />
-    <link rel="stylesheet" href="../housekeepingCSS/housekeepingProof.css?v=20261121-hk46" />
+    <link rel="stylesheet" href="../housekeepingCSS/housekeepingProof.css?v=20261130-ui147-compact20261206" />
       <!-- Consistent, centered confirmation for accidental logout clicks. -->
     <link rel="stylesheet" href="../sharedCSS/logout-confirm.css" />
-  </head>
+    <link rel="stylesheet" href="../sharedCSS/action-confirm.css?v=20261130-ui140b3" />
+    <script src="../sharedJS/operations-theme-ui143d.js?v=20261205-ui153" data-ops-role="housekeeping"></script>
+  <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
+  <link rel="stylesheet" href="../sharedCSS/operations-compact-ui143d.css?v=20261205-ui153a" />
+  <link rel="stylesheet" href="../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152" />
+</head>
 
-  <body>
+  <body data-ops-ui143d="housekeeping">
     <a class="hk-skip" href="#mainContent">Skip to main content</a>
     <!-- Role header: identity is loaded from the signed /housekeeping/me API. -->
     <header class="hk-navbar">
@@ -40,7 +45,7 @@
       <section class="hk-hero">
         <div>
           <p>HOUSEKEEPING STAFF</p>
-          <h1>Daily Accommodation Schedule</h1>
+          <h1>Housekeeping Dashboard</h1>
           <span>
             View today’s booked, occupied, arriving, and departing accommodations
             so rooms and resort areas can be prepared.
@@ -70,7 +75,7 @@
         </div>
         <p class="hk-status" id="hkStatus" role="status" aria-live="polite">Verifying Housekeeping account…</p>
         <!-- Summary cards count reservation items (not individual people). -->
-        <div class="hk-summary" aria-label="Accommodation schedule totals">
+        <div class="hk-summary ui152-hk-summary" aria-label="Accommodation schedule totals">
           <article><span>Scheduled Items</span><strong id="hkScheduled">—</strong></article>
           <article><span>Arrivals</span><strong id="hkArrivals">—</strong></article>
           <article><span>Departures</span><strong id="hkDepartures">—</strong></article>
@@ -108,7 +113,7 @@
         <p id="hkTaskStatus" role="status" aria-live="polite" class="hk-status">Checking cleaning-task availability…</p>
         <!-- Only the assigned Housekeeping user can start or mark a task cleaned. -->
         <!-- Keep the cleaning status and action discoverable on narrow screens. -->
-        <p class="hk-mobile-table-hint">Swipe sideways in the table to see task status and actions &harr;</p>
+        <p class="hk-mobile-table-hint">Task details and cleaning actions appear as cards on mobile.</p>
         <div class="hk-table-region" role="region" aria-label="Scrollable assigned cleaning tasks" tabindex="0">
           <table class="hk-task-list-table" aria-label="Assigned housekeeping cleaning tasks">
             <thead><tr><th>Accommodation</th><th>Reservation</th><th>Checkout Date</th><th>Cleaning Status</th><th>Next Action</th></tr></thead>
@@ -122,13 +127,33 @@
           <strong>Verified Ready is not the same as accommodation booking availability.</strong>
         </p>
       </section>
+      <dialog id="hkUploadProofDialog" class="hk-upload-proof-dialog" aria-labelledby="hkUploadProofTitle" aria-describedby="hkUploadProofRoom">
+        <div class="hk-upload-proof-head">
+          <div>
+            <h2 id="hkUploadProofTitle">Photo Proof</h2>
+            <p id="hkUploadProofRoom"></p>
+          </div>
+          <button type="button" id="hkUploadProofClose" aria-label="Close photo upload">×</button>
+        </div>
+        <div id="hkUploadProofBody"></div>
+      </dialog>
+      <dialog id="hkStaffProofDialog" class="hk-staff-proof-dialog" aria-labelledby="hkStaffProofTitle">
+        <div class="hk-staff-proof-head">
+          <h2 id="hkStaffProofTitle">Cleaning Photo</h2>
+          <button type="button" id="hkStaffProofClose" class="hk-action" aria-label="Close cleaning photo">Close</button>
+        </div>
+        <p id="hkStaffProofStatus" class="action-loading-status" role="status" aria-live="polite"></p>
+        <img id="hkStaffProofImage" class="hk-staff-proof-image" alt="Cleaning photo" hidden />
+      </dialog>
     </main>
 
     <script src="../sharedJS/toast.js"></script>
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <!-- Schedule and cleaning tasks use separate scripts and protected endpoints. -->
-    <script src="../housekeepingJS/housekeepingDashboard.js?v=20261126-auth98"></script>
-    <script src="../housekeepingJS/housekeepingTasks.js?v=20261126-auth98"></script>
+    <script src="../sharedJS/housekeeping-loading-ui134h.js?v=20261130-ui134h"></script>
+    <script src="../housekeepingJS/housekeepingDashboard.js?v=20261130-ui134h"></script>
+    <script src="../sharedJS/action-confirm.js?v=20261130-ui140b3"></script>
+    <script src="../housekeepingJS/housekeepingTasks.js?v=20261130-ui147-compact20261206"></script>
       <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>
 </html>

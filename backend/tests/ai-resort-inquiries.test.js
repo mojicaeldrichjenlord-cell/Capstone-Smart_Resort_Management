@@ -146,7 +146,8 @@ test("Open-ended Gemini prompt always gets grounded resort facts and unknown-pol
   const prompt = resortInquiryPromptLines();
   assert.match(prompt, /FREE on-site parking for ANY type of vehicle/);
   assert.match(prompt, /Wi-Fi/);
-  assert.match(prompt, /outside food\/corkage/);
+  assert.match(prompt, /NO corkage fee/i);
+  assert.match(prompt, /Wi-Fi passwords\/speeds and parking security\/space guarantees remain unverified/);
   assert.match(prompt, /never invent a yes\/no/);
   assert.match(source, /const resortInquiry = matchResortInquiry\(message\)/);
   assert.match(source, /mode: "verified_resort_inquiry"/);
@@ -156,24 +157,23 @@ test("Open-ended Gemini prompt always gets grounded resort facts and unknown-pol
   assert.doesNotMatch(prompt, /guest has a confirmed booking/);
 });
 
-test("Unknown general resort policies never become fabricated Wi-Fi, pet or corkage claims", () => {
-  const {
-    matchUnverifiedResortPolicy, getUnverifiedResortPolicyReply,
-  } = require("../controllers/ai/resortInquiryKnowledge");
-  for (const [q,kind] of [
-    ["May WiFi ba kayo?", "wifi"],
-    ["Pet-friendly ba kayo?", "pets"],
-    ["Pwede magdala ng food?", "food"],
-    ["May corkage fee?", "food"],
-    ["Can I bring my own food?", "food"],
-  ]) {
-    const m = matchUnverifiedResortPolicy(q, {});
-    assert.equal(m?.kind, kind, q);
-    const answer = getUnverifiedResortPolicyReply(m, "taglish");
-    assert.match(answer, /Hindi pa po confirmed/);
-    assert.match(answer, /0956-912-5625/);
-    assert.doesNotMatch(answer, /allowed|yes.*wifi|free.*wifi|no.*pets/i);
-  }
+test("Confirmed Wi-Fi, pet and corkage rules stay accurate; unknown details stay qualified", () => {
+ const {matchVerifiedPetPolicy,verifiedPetPolicyReply,matchUnverifiedResortPolicy,getUnverifiedResortPolicyReply} = require("../controllers/ai/resortInquiryKnowledge");
+ const pet=matchVerifiedPetPolicy("Pet-friendly ba kayo?");
+ assert.ok(pet);
+ assert.match(verifiedPetPolicyReply(pet,"taglish"),/Bawal po magdala ng pets/i);
+ assert.equal(matchUnverifiedResortPolicy("Pet-friendly ba kayo?"),null);
+ for (const q of ["Pwede magdala ng food?","May corkage fee?","Can I bring my own food?"]) {
+  const m=matchUnverifiedResortPolicy(q,{});
+  assert.equal(m?.kind,"food",q);
+  assert.match(getUnverifiedResortPolicyReply(m,"taglish"),/walang corkage fee/i);
+ }
+ const wifi=getUnverifiedResortPolicyReply(matchUnverifiedResortPolicy("May WiFi ba kayo?"),"taglish");
+ assert.match(wifi,/rooms lang/i);
+ assert.doesNotMatch(wifi,/hindi pa.*confirmed/i);
+ const details=getUnverifiedResortPolicyReply(matchUnverifiedResortPolicy("What is the WiFi password?"),"english");
+ assert.match(details,/password.*aren't confirmed/i);
+ assert.doesNotMatch(details,/password is\s+\w+/i);
 });
 
 test("Room-specific Wi-Fi inquiries stay on the data-aware AI path", () => {

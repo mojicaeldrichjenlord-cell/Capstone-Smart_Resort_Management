@@ -121,8 +121,11 @@ function setupEvents() {
 // Fetch operational payment records using the active signed Front Desk token.
 // Display loading or error feedback instead of treating a failed response as an empty payment list.
 async function loadPayments() {
+  const loading=window.ArvicFDLoading;
+  const release=loading.begin("payment-list",document.getElementById("refreshBtn"),"Refreshing...",loading.ids(["searchInput","paymentViewFilter","methodFilter","sourceFilter"]));
+  if(!release)return;
   setRecordsContent(`
-    <div class="payment-state-box">
+    <div class="payment-state-box action-loading-status" role="status" aria-busy="true">
       Loading payment records...
     </div>
   `);
@@ -160,7 +163,7 @@ async function loadPayments() {
       error.message || "Failed to load payment records.",
       "error",
     );
-  }
+  } finally {release();}
 }
 
 // ============================================================
@@ -562,61 +565,62 @@ async function verifyPayment(bookingId, button) {
     return;
   }
 
-  const confirmed = confirm(
-    "Verify this payment proof? This will record the required 50% accommodation downpayment as paid and confirm the reservation.",
-  );
+  await window.ArvicConfirm.run({
+    title: "Verify this payment proof?",
+    message: "This will record the required 50% accommodation downpayment as paid and confirm the reservation. Verify only after checking the payment evidence.",
+    confirmLabel: "Verify Payment",
+    danger: false,
+    action: async () => {
+      const originalText = button?.textContent || "Verify 50% Downpayment";
 
-  if (!confirmed) {
-    return;
-  }
+      try {
+        if (button) {
+          button.disabled = true;
+          button.textContent = "Verifying...";
+        }
 
-  const originalText = button?.textContent || "Verify 50% Downpayment";
+        const response = await fetch(
+          `${API_BASE}/bookings/${bookingId}/payment-status`,
+          {
+            method: "PUT",
+            headers: {
+              "Content-Type": "application/json",
+              Authorization: `Bearer ${frontDeskToken}`,
+            },
+            body: JSON.stringify({
+              payment_status: "partially_paid",
+            }),
+          },
+        );
 
-  try {
-    if (button) {
-      button.disabled = true;
-      button.textContent = "Verifying...";
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to verify payment.");
+        }
+
+        showMessage(
+          "Payment verified. Reservation is confirmed and the 50% downpayment is recorded.",
+          "success",
+        );
+
+        await loadPayments();
+      } catch (error) {
+        console.error("frontdesk verifyPayment error:", error);
+
+        showMessage(
+          error.message || "Failed to verify payment.",
+          "error",
+        );
+        throw error;
+      } finally {
+        if (button && document.body.contains(button)) {
+          button.disabled = false;
+          button.textContent = originalText;
+        }
+      }
     }
-
-    const response = await fetch(
-      `${API_BASE}/bookings/${bookingId}/payment-status`,
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${frontDeskToken}`,
-        },
-        body: JSON.stringify({
-          payment_status: "partially_paid",
-        }),
-      },
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "Failed to verify payment.");
-    }
-
-    showMessage(
-      "Payment verified. Reservation is confirmed and the 50% downpayment is recorded.",
-      "success",
-    );
-
-    await loadPayments();
-  } catch (error) {
-    console.error("frontdesk verifyPayment error:", error);
-
-    showMessage(
-      error.message || "Failed to verify payment.",
-      "error",
-    );
-  } finally {
-    if (button && document.body.contains(button)) {
-      button.disabled = false;
-      button.textContent = originalText;
-    }
-  }
+  });
 }
 
 // ============================================================

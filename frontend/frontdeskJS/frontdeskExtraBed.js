@@ -23,6 +23,7 @@
   let activeReservationId = null;
   let currentSummary = null;
   let quantityDirty = false;
+  let isLoadingSummary = false;
   let isSaving = false;
   let isCollecting = false;
 
@@ -235,6 +236,7 @@
     reservationId,
     reservationCode,
   ) {
+    if(isSaving||isCollecting||isLoadingSummary)return;
     activeReservationId =
       reservationId;
     currentSummary = null;
@@ -306,6 +308,7 @@
   }
 
   function closeModal() {
+    if(isSaving||isCollecting||isLoadingSummary)return;
     activeReservationId = null;
     currentSummary = null;
     quantityDirty = false;
@@ -503,8 +506,13 @@
         "collectExtraBedBtn",
       );
 
+    const quantity=getQuantityInput();if(quantity)quantity.disabled=isSaving||isCollecting||isLoadingSummary||!currentSummary;
+    for(const id of ["closeExtraBedBtn","cancelExtraBedBtn"]){const el=document.getElementById(id);if(el)el.disabled=isSaving||isCollecting||isLoadingSummary;}
+    if(collectButton)collectButton.setAttribute("aria-busy",String(isCollecting||isLoadingSummary));
     if (saveButton) {
+      saveButton.setAttribute("aria-busy",String(isSaving||isLoadingSummary));
       saveButton.disabled =
+        isLoadingSummary || !currentSummary ||
         isSaving ||
         isCollecting ||
         !activeReservationId;
@@ -615,10 +623,10 @@
   }
 
   async function loadSummary() {
-    if (!activeReservationId) {
+    if (!activeReservationId||isLoadingSummary) {
       return;
     }
-
+    isLoadingSummary=true;updateButtons();
     try {
       const frontDeskToken = sessionStorage.getItem("frontDeskToken");
       if (!frontDeskToken) {
@@ -668,7 +676,7 @@
           "Failed to load Extra Bed summary.",
         true,
       );
-    }
+    } finally {isLoadingSummary=false;updateButtons();}
   }
 
   // ==========================================================
@@ -677,7 +685,7 @@
 
   async function saveQuantity() {
     if (
-      !activeReservationId ||
+      !activeReservationId || !currentSummary || isLoadingSummary ||
       isSaving ||
       isCollecting
     ) {
@@ -873,9 +881,9 @@
       return;
     }
 
-    const confirmed =
-      confirm(
-        [
+    await window.ArvicConfirm.run({
+      title: "Confirm extra bed payment?",
+      message: [
           "Confirm Extra Bed fee collection?",
           "",
           `Extra Bed quantity: ${currentSummary.extra_bed_count}`,
@@ -895,94 +903,94 @@
           "Continue only after Front Desk has received the full amount shown above.",
           "The backend recalculates the remaining amount before saving.",
         ].join("\n"),
-      );
+      confirmLabel: "Record Extra Bed Payment",
+      danger: false,
+      action: async () => {
+        try {
+          const frontDeskToken = sessionStorage.getItem("frontDeskToken");
+          if (!frontDeskToken) {
+            throw new Error("Front Desk session is missing. Please log in again.");
+          }
 
-    if (!confirmed) {
-      return;
-    }
+          isCollecting = true;
+          updateButtons();
 
-    try {
-      const frontDeskToken = sessionStorage.getItem("frontDeskToken");
-      if (!frontDeskToken) {
-        throw new Error("Front Desk session is missing. Please log in again.");
-      }
+          const response =
+            await fetch(
+              `${API_BASE}/admin/bookings/${activeReservationId}/extra-bed-paid`,
+              {
+                method: "PUT",
+                headers: {
+                  Accept:
+                    "application/json",
+                  Authorization: `Bearer ${frontDeskToken}`,
+                },
+              },
+            );
 
-      isCollecting = true;
-      updateButtons();
+          const data =
+            await readJsonSafely(
+              response,
+            );
 
-      const response =
-        await fetch(
-          `${API_BASE}/admin/bookings/${activeReservationId}/extra-bed-paid`,
-          {
-            method: "PUT",
-            headers: {
-              Accept:
-                "application/json",
-              Authorization: `Bearer ${frontDeskToken}`,
-            },
-          },
-        );
+          if (!response.ok) {
+            throw new Error(
+              data.message ||
+                "Failed to record Extra Bed payment.",
+            );
+          }
 
-      const data =
-        await readJsonSafely(
-          response,
-        );
-
-      if (!response.ok) {
-        throw new Error(
-          data.message ||
-            "Failed to record Extra Bed payment.",
-        );
-      }
-
-      showExtraBedMessage(
-        data.message ||
-          "Extra Bed payment recorded successfully.",
-        "success",
-      );
-
-      await loadSummary();
-
-      if (
-        typeof loadGuestBookings ===
-        "function"
-      ) {
-        await loadGuestBookings();
-
-        const filter =
-          document.getElementById(
-            "arrivalFilter",
+          showExtraBedMessage(
+            data.message ||
+              "Extra Bed payment recorded successfully.",
+            "success",
           );
 
-        if (filter) {
-          filter.value =
-            "inside";
+          await loadSummary();
 
           if (
-            typeof applyGuestFilters ===
+            typeof loadGuestBookings ===
             "function"
           ) {
-            applyGuestFilters();
+            await loadGuestBookings();
+
+            const filter =
+              document.getElementById(
+                "arrivalFilter",
+              );
+
+            if (filter) {
+              filter.value =
+                "inside";
+
+              if (
+                typeof applyGuestFilters ===
+                "function"
+              ) {
+                applyGuestFilters();
+              }
+            }
           }
+        } catch (error) {
+          console.error(
+            "collectExtraBedFee error:",
+            error,
+          );
+
+          showExtraBedMessage(
+            error.message ||
+              "Failed to record Extra Bed payment.",
+            "error",
+          );
+
+          await loadSummary();
+          throw error;
+        } finally {
+          isCollecting = false;
+          updateButtons();
         }
       }
-    } catch (error) {
-      console.error(
-        "collectExtraBedFee error:",
-        error,
-      );
-
-      showExtraBedMessage(
-        error.message ||
-          "Failed to record Extra Bed payment.",
-        "error",
-      );
-
-      await loadSummary();
-    } finally {
-      isCollecting = false;
-      updateButtons();
-    }
+    });
   }
 
   // ==========================================================

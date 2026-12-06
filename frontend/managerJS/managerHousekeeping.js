@@ -25,20 +25,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Disable task actions while the browser waits for a response.
   // The backend remains the source of truth for task permissions.
-  function setBusy(next) {
-    busy = next;
-    dayInput.disabled = next;
-    eligible.disabled = next;
-    staffSelect.disabled = next;
-    for (const control of [
-      filter.querySelector('button[type="submit"]'),
-      createForm.querySelector('button[type="submit"]'),
-      ...tbody.querySelectorAll("button, select"),
-    ]) {
-      if (control) control.disabled = next;
+  let releaseBusy=null;
+  function setBusy(next,label="Processing...") {
+    if(next===busy)return;
+    busy=next;
+    if(next){
+      releaseBusy=window.ArvicManagerLoading.begin("housekeeping",{button:filter.querySelector('button[type="submit"]'),status:message,controls:[dayInput,eligible,staffSelect,statusFilter,createForm.querySelector('button[type="submit"]'),document.getElementById("hkProofClose"),document.getElementById("hkProofCancelBtn")],region:tbody,label});
+    }else{
+      releaseBusy?.();releaseBusy=null;
     }
-    verifyProof.disabled = next || proofImage.hidden || !selectedTask;
-    message.setAttribute("aria-busy", String(next));
+    verifyProof.disabled=next||proofImage.hidden||!selectedTask;
   }
 
   // Invalid role/session: stop accessing this Manager-only screen.
@@ -192,13 +188,16 @@ document.addEventListener("DOMContentLoaded", () => {
     proofImage.hidden = true;
     verifyProof.disabled = true;
     selectedTask = null;
+    proofMessage.removeAttribute("aria-busy");
   }
-  function closeProof() {
+  function closeProof(force=false) {
+    if(busy&&force!==true)return;
     if (proofDialog.open) proofDialog.close();
     releaseProof();
   }
   document.getElementById("hkProofClose").addEventListener("click", closeProof);
   document.getElementById("hkProofCancelBtn").addEventListener("click", closeProof);
+  proofDialog.addEventListener("cancel",event=>{if(busy)event.preventDefault();});
   proofDialog.addEventListener("close", releaseProof);
 
   async function openProof(task) {
@@ -208,7 +207,8 @@ document.addEventListener("DOMContentLoaded", () => {
     proofTitle.textContent = "Cleaning Proof: " + task.accommodation;
     proofMessage.textContent = "Loading protected cleaning photo…";
     proofDialog.showModal();
-    setBusy(true);
+    setBusy(true,"Loading Proof...");
+    proofMessage.classList.add("action-loading-status");proofMessage.setAttribute("aria-busy","true");
     try {
       const result = await fetch(API_BASE + "/manager/housekeeping/tasks/" +
         encodeURIComponent(task.id) + "/proof", {
@@ -230,16 +230,19 @@ document.addEventListener("DOMContentLoaded", () => {
       proofImage.alt = "Housekeeping cleaning photo for " + task.accommodation;
       proofImage.onload = () => {
         if (selectedTask?.id !== task.id) return;
+        proofMessage.removeAttribute("aria-busy");
         proofImage.hidden = false;
         verifyProof.disabled = busy;
         proofMessage.textContent = "Inspect the entire photo, then verify only if the accommodation is clean.";
       };
       proofImage.onerror = () => {
+        proofMessage.removeAttribute("aria-busy");
         verifyProof.disabled = true;
         proofMessage.textContent = "The photo could not be displayed. Verification is disabled.";
       };
       proofImage.src = proofBlobUrl;
     } catch(error) {
+      proofMessage.removeAttribute("aria-busy");
       proofMessage.textContent = error.message;
       verifyProof.disabled = true;
     } finally { setBusy(false); }
@@ -247,35 +250,46 @@ document.addEventListener("DOMContentLoaded", () => {
 
   verifyProof.addEventListener("click", async () => {
     const task = selectedTask;
-    if (!task || busy || proofImage.hidden ||
-        !window.confirm("Have you checked the cleaning photo for " +
-          task.accommodation + "? Confirm Verify Ready only if clean. " +
-          "This will NOT change booking availability.")) return;
-    setBusy(true);
-    verifyProof.disabled = true;
-    proofMessage.textContent = "Saving your photo review and Manager verification…";
-    try {
-      await request("tasks/" + task.id + "/proof/review", {
-        method:"POST", body:JSON.stringify({version:task.version}),
-      });
-      const verified = await request("tasks/" + task.id + "/verify", {
-        method:"PUT", body:JSON.stringify({version:task.version}),
-      });
-      closeProof();
-      setBusy(false);
-      await refresh(verified.message);
-    } catch(error) {
-      proofMessage.textContent = error.message +
-        " Refresh the task before retrying.";
-      setBusy(false);
-    }
+    if (!task || busy || proofImage.hidden || verifyProof.disabled) return;
+    await window.ArvicConfirm.run({
+      title: "Verify accommodation as ready?",
+      message: "Have you checked the cleaning photo for " + task.accommodation +
+        "? Confirm only if clean. This will NOT change booking availability.",
+      confirmLabel: "Verify Ready",
+      action: async () => {
+        if (busy || selectedTask !== task || proofImage.hidden || verifyProof.disabled) {
+          throw new Error("The task or photo has changed. Reopen the proof before verifying.");
+        }
+        setBusy(true);
+        verifyProof.disabled = true;
+        proofMessage.setAttribute("aria-busy","true");
+        proofMessage.textContent = "Saving your photo review and Manager verification…";
+        try {
+          await request("tasks/" + task.id + "/proof/review", {
+            method:"POST", body:JSON.stringify({version:task.version}),
+          });
+          const verified = await request("tasks/" + task.id + "/verify", {
+            method:"PUT", body:JSON.stringify({version:task.version}),
+          });
+          closeProof(true);
+          setBusy(false);
+          await refresh(verified.message);
+        } catch(error) {
+          proofMessage.removeAttribute("aria-busy");
+          proofMessage.textContent = error.message + " Refresh the task before retrying.";
+          setBusy(false);
+          verifyProof.disabled = true;
+          throw error;
+        }
+      }
+    });
   });
 
   // Fetch staff, eligible completed checkouts, and existing tasks together.
   // Always rebuild dropdowns from fresh DB results after an update.
   async function refresh(feedback = "") {
     if (busy) return;
-    setBusy(true);
+    setBusy(true,"Refreshing Tasks...");
     message.textContent = "Loading Housekeeping tasks…";
     try {
       const date = dayInput.value;
@@ -320,19 +334,29 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   // Version check stops one Manager action overwriting another's update.
   async function perform(path, body, confirmation) {
-    if (busy || !window.confirm(confirmation)) return;
-    setBusy(true);
-    message.textContent = "Saving Housekeeping task…";
-    let feedback = "";
-    try {
-      const result = await request(path, { method: "PUT", body: JSON.stringify(body) });
-      feedback = result.message;
-    } catch (error) {
-      feedback = error.message;
-    } finally {
-      setBusy(false);
-      await refresh(feedback);
-    }
+    if (busy) return;
+    const reassignment = path.endsWith("/assign");
+    await window.ArvicConfirm.run({
+      title: reassignment ? "Reassign cleaning task?" : "Request cleaning photo?",
+      message: confirmation + " Booking availability will not change.",
+      confirmLabel: reassignment ? "Reassign Task" : "Request Photo",
+      action: async () => {
+        if (busy) throw new Error("Tasks are refreshing. Review the current task before retrying.");
+        setBusy(true,"Saving Task...");
+        message.textContent = "Saving Housekeeping task…";
+        let feedback = "";
+        try {
+          const result = await request(path, { method: "PUT", body: JSON.stringify(body) });
+          feedback = result.message;
+        } catch (error) {
+          feedback = error.message;
+          throw error;
+        } finally {
+          setBusy(false);
+          await refresh(feedback);
+        }
+      }
+    });
   }
   statusFilter.addEventListener("change", () => drawTasks(taskRows));
   filter.addEventListener("submit", event => {
@@ -342,25 +366,31 @@ document.addEventListener("DOMContentLoaded", () => {
   createForm.addEventListener("submit", async event => {
     event.preventDefault();
     if (busy || !createForm.reportValidity()) return;
-    if (!window.confirm("Assign cleaning for this completed checkout? Booking availability will not change.")) return;
-    setBusy(true);
-    message.textContent = "Creating turnover task…";
-    let feedback = "";
-    try {
-      const result = await request("tasks", {
-        method: "POST",
-        body: JSON.stringify({
-          reservation_item_id: Number(eligible.value),
-          assigned_to: Number(staffSelect.value),
-        }),
-      });
-      feedback = result.message;
-    } catch (error) {
-      feedback = error.message;
-    } finally {
-      setBusy(false);
-      await refresh(feedback);
-    }
+    const body = {reservation_item_id: Number(eligible.value), assigned_to: Number(staffSelect.value)};
+    await window.ArvicConfirm.run({
+      title: "Assign cleaning task?",
+      message: "Assign cleaning for this completed checkout to the selected staff member. Booking availability will not change.",
+      confirmLabel: "Assign Cleaning",
+      action: async () => {
+        if (busy) throw new Error("Tasks are refreshing. Review the current selection before retrying.");
+        setBusy(true,"Creating Task...");
+        message.textContent = "Creating turnover task…";
+        let feedback = "";
+        try {
+          const result = await request("tasks", {
+            method: "POST",
+            body: JSON.stringify(body),
+          });
+          feedback = result.message;
+        } catch (error) {
+          feedback = error.message;
+          throw error;
+        } finally {
+          setBusy(false);
+          await refresh(feedback);
+        }
+      }
+    });
   });
   // Check Manager identity first; the backend also enforces this on every route.
   (async () => {

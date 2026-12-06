@@ -1,53 +1,19 @@
-// Confirm seeding is a deliberate Admin operation; never connects to a database.
 "use strict";
-
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const vm = require("node:vm");
-
-// Extract just this function so the unrelated Admin page initialization does not run.
-const source = fs.readFileSync(
-  path.resolve(__dirname, "../../frontend/adminJS/admin-rooms.js"),
-  "utf8",
-);
-const start = source.indexOf("async function seedDefaults() {");
-const end = source.indexOf("// ============================================================", start + 1);
-assert.ok(start >= 0 && end > start, "seed function must exist");
-const body = source.slice(start, end);
-
-async function runScenario(approved) {
-  const calls = [];
-  const ctx = {
-    confirm(message) {
-      calls.push({ type: "confirm", message });
-      return approved;
-    },
-    API_BASE: "/api",
-    adminInventoryHeaders() { return { Authorization: "test-only" }; },
-    fetch: async (url, options) => {
-      calls.push({ type: "fetch", url, options });
-      return { ok: true, async json() { return { message: "Seed complete" }; } };
-    },
-    showMessage(message, status) { calls.push({ type: "toast", status }); },
-    loadRooms() { calls.push({ type: "refresh" }); },
-    console,
-  };
-  await vm.runInNewContext(body + "\nseedDefaults();", ctx);
-  return calls;
-}
-
-test("Cancel seed confirmation never sends a database-writing request", async () => {
-  const calls = await runScenario(false);
-  assert.equal(calls.length, 1);
-  assert.equal(calls[0].type, "confirm");
-  assert.match(calls[0].message, /add example records/i);
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const {isAccommodationSeedEnabled}=require("../middleware/accommodationSeedGuard");
+const allowed={NODE_ENV:"test",ALLOW_ACCOMMODATION_SEED:"true",DB_NAME:"arvic_restore_test_20261020"};
+test("UI156C3 normal Admin UI exposes no seed button or browser write action",()=>{
+ const root=path.join(__dirname,"../../frontend");
+ const html=fs.readFileSync(path.join(root,"adminHTML/admin-rooms.html"),"utf8");
+ const js=fs.readFileSync(path.join(root,"adminJS/admin-rooms.js"),"utf8");
+ assert.doesNotMatch(html,/seedDefaultsBtn|Seed Default Accommodations/i);
+ assert.doesNotMatch(js,/seedDefaults|\/seed-defaults/);
 });
-
-test("Confirmed seed makes one request and refreshes inventory", async () => {
-  const calls = await runScenario(true);
-  assert.deepEqual(calls.map(c => c.type), ["confirm", "fetch", "toast", "refresh"]);
-  assert.equal(calls[1].url, "/api/rooms/seed-defaults");
-  assert.equal(calls[1].options.method, "POST");
+test("UI156C3 seeding is denied by default and blocked on production even with opt-in",()=>{
+ for(const env of [{},{...allowed,NODE_ENV:"production"},{...allowed,DB_NAME:"defaultdb"},{...allowed,RENDER:"true"},{...allowed,ALLOW_ACCOMMODATION_SEED:"false"},{...allowed,DB_NAME:""},{...allowed,NODE_ENV:"development"}]){
+  assert.equal(isAccommodationSeedEnabled(env),false);
+ }
+});
+test("UI156C3 only explicitly enabled designated test schema can seed",()=>{
+ assert.equal(isAccommodationSeedEnabled(allowed),true);
 });

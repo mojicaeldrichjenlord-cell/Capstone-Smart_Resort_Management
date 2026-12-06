@@ -126,7 +126,7 @@ document.addEventListener("DOMContentLoaded", () => {
     loading = true;
     status.textContent = "Loading Housekeeping schedule…";
     const button = form.querySelector('button[type="submit"]');
-    if (button) button.disabled = true;
+    const release=window.ArvicHKLoading.begin("schedule",{button,status,controls:[date],region:body,label:"Refreshing Schedule..."});
     try {
       const chosen = date.value;
       const data = await request("daily-schedule?date=" + encodeURIComponent(chosen));
@@ -135,7 +135,7 @@ document.addEventListener("DOMContentLoaded", () => {
       status.textContent = error.message || "Unable to load schedule.";
     } finally {
       loading = false;
-      if (button) button.disabled = false;
+      release();
     }
   }
   form.addEventListener("submit", event => {

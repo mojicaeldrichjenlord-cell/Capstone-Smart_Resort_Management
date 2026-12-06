@@ -19,7 +19,7 @@ const FEATURES = Object.freeze({
   living_room: /\b(?:living\s+room|sala|lounge\s+area)\b/i,
   cabinet: /\b(?:cabinets?|wardrobes?|closets?|aparador)\b/i,
 });
-const PRIVATE_CR = /\b(?:private|own|exclusive|sarili(?:ng)?|en[\s-]?suite|attached)\s+(?:cr|comfort\s*room|bathroom|bath\s*room|restroom|toilet|t\s*&\s*b)\b|\b(?:cr|comfort\s*room|bathroom|restroom|toilet)\s*(?:[-:(]\s*)?(?:private|own|exclusive|sarili(?:ng)?)\b/i;
+const PRIVATE_CR = /\b(?:private|own|exclusive|sarili(?:ng)?(?:\s+(?:ba|bang|po)){0,2}|en[\s-]?suite|attached)\s+(?:cr|comfort\s*room|bathroom|bath\s*room|restroom|toilet|t\s*&\s*b)\b|\b(?:cr|comfort\s*room|bathroom|restroom|toilet)\s*(?:[-:(]\s*)?(?:private|own|exclusive|sarili(?:ng)?)\b/i;
 const SHARED_CR = /\b(?:shared|common|communal|public)\s+(?:cr|comfort\s*room|bathroom|restroom|toilet)\b|\b(?:cr|bathroom|restroom|toilet)\s+(?:is\s+)?(?:shared|common|communal)\b/i;
 
 // A guest may ask about multiple specific inclusions in one sentence.
@@ -45,7 +45,10 @@ function requestedAmenities(message) {
   if (FEATURES.cr.test(text)) {
     // Privacy must explicitly modify CR; "private kitchen at CR" does not
     // prove that the CR is private.
-    kinds.push(PRIVATE_CR.test(text) ? "private_cr" : "cr");
+    // Question-only Tagalog construction: "May sarili ba itong CR?"
+    // Keep this separate from listing evidence; a generic CR remains unverified for privacy.
+    const asksOwnCr = /\bsarili(?:ng)?\s+(?:ba|bang)\s+(?:po\s+)?(?:itong|iyong|yung|ang|ito(?:ng)?|yan(?:g)?)\s+(?:cr|comfort\s*room|bathroom|restroom|toilet)\b/i.test(text);
+    kinds.push(PRIVATE_CR.test(text) || asksOwnCr ? "private_cr" : "cr");
   }
   if (FEATURES.aircon.test(text)) kinds.push("aircon");
   if (FEATURES.ref.test(text)) kinds.push("ref");

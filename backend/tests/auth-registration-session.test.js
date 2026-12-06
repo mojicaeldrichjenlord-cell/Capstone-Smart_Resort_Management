@@ -4,7 +4,7 @@
 const test=require("node:test");
 const assert=require("node:assert/strict");
 const {before,after,beforeEach}=require("node:test");
-const {randomBytes}=require("node:crypto");
+const {randomBytes,webcrypto}=require("node:crypto");
 const Module=require("node:module");
 const bcrypt=require("bcrypt");
 const express=require("express");
@@ -34,6 +34,8 @@ const fakeDb={
       }
       if(/^UPDATE users SET is_verified\s*=\s*1\b/i.test(sql)) {
         assert.equal(Number(params[0]),account.id);
+        assert.match(sql,/AND register_otp_hash = \?/);
+        if(account.is_verified||account.account_status!=="active"||account.role!=="customer"||account.register_otp_hash!==params[1])return [{affectedRows:0}];
         account.is_verified=1;
         account.register_otp_hash=null;
         account.register_otp_expires=null;
@@ -50,7 +52,7 @@ moduleEntry.filename=dbPath;
 moduleEntry.loaded=true;
 moduleEntry.exports=fakeDb;
 require.cache[dbPath]=moduleEntry;
-const {requireCustomerAuth}=require("../middleware/customerAuth");
+const {requireCustomerAuth,issueCustomerToken}=require("../middleware/customerAuth");
 const router=require("../routes/authRoutes");
 const app=express();
 app.use(express.json());
@@ -154,19 +156,22 @@ function mountBrowser(body){
   const storage=map=>({
     getItem:k=>map.get(k)??null,
     setItem:(k,v)=>map.set(k,String(v)),
-    removeItem:k=>map.delete(k)
+    removeItem:k=>map.delete(k),
+    key:i=>[...map.keys()][i]??null,
+    get length(){return map.size;}
   });
   const pending=[];
+  const location={href:"",hostname:"localhost",pathname:"/authHTML/register.html",replace(url){this.href=url;}};
   const sandbox={
     document:{
       addEventListener(){},
       getElementById:id=>node[id]||null,
       querySelectorAll:()=>[]
     },
-    window:{location:{href:""}},
+    window:{location,crypto:webcrypto,addEventListener(){}},
+    location,navigator:{},atob:s=>Buffer.from(s,"base64").toString("binary"),
     localStorage:storage(local),
     sessionStorage:storage(session),
-    API_BASE:"/api",
     fetch:async()=>({ok:true,json:async()=>body}),
     setTimeout:cb=>{pending.push(cb);return pending.length;},
     clearInterval(){},
@@ -174,6 +179,8 @@ function mountBrowser(body){
   };
   const script=fs.readFileSync(path.join(__dirname,"../../frontend/authJS/register.js"),"utf8");
   vm.createContext(sandbox);
+  const sessionSource=fs.readFileSync(path.join(__dirname,"../../frontend/sharedJS/api-config.js"),"utf8");
+  vm.runInContext(sessionSource,sandbox,{filename:"api-config.js"});
   vm.runInContext(script,sandbox,{filename:"register.js"});
   return {
     local,session,node,sandbox,
@@ -182,11 +189,12 @@ function mountBrowser(body){
   };
 }
 test("AUTH-70 browser: only a signed token redirects to dashboard; token stays in sessionStorage",async()=>{
-  const browser=mountBrowser({success:true,customerToken:"cus1.abc.def",
+  const token=issueCustomerToken(17);
+  const browser=mountBrowser({success:true,customerToken:token,
     user:{id:17,role:"customer",account_status:"active",is_verified:1}});
   await browser.verify();
   assert.equal(browser.sandbox.window.location.href,"../customerHTML/index.html");
-  assert.equal(browser.session.get("customerToken"),"cus1.abc.def");
+  assert.equal(browser.session.get("customerToken"),token);
   assert.equal(browser.local.has("customerToken"),false);
   assert.equal(browser.session.has("frontDeskToken"),false);
   assert.equal(JSON.parse(browser.local.get("user")).id,17);
@@ -212,6 +220,8 @@ test("AUTH-70: registration page refreshes corrected JS and does not store JWT i
     "../../frontend/authHTML/register.html"),"utf8");
   const js=fs.readFileSync(path.join(__dirname,
     "../../frontend/authJS/register.js"),"utf8");
-  assert.match(html,/register\.js\?v=20261125-auth87/);
+  assert.match(html,/register\.js\?v=[^"\s]+/);
+  assert.ok(html.indexOf("sharedJS/api-config.js") < html.indexOf("authJS/register.js"));
+  assert.match(js,/await window\.ArvicAccountSession\.establish\(data\.user, customerToken\)/);
   assert.doesNotMatch(js,/localStorage\.setItem\(["']customerToken["']/);
 });

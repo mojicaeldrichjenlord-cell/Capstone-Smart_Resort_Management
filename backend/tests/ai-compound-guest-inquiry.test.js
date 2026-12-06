@@ -120,7 +120,7 @@ test("Compound-policy handler executes BEFORE preview and attaches only verified
   const source=fs.readFileSync(path.join(__dirname,
     "../controllers/ai/geminiChatController.js"),"utf8");
   const compound=source.indexOf("const compoundPolicy = compoundTopics(message)");
-  const preview=source.indexOf("if (isVerifiedPreviewRequest(message) && !previewMustUseBookingFlow)");
+  const preview=source.indexOf("if ((isVerifiedPreviewRequest(message) || semanticSimple || simplePersonal) && !previewMustUseBookingFlow");
   assert.ok(compound>0 && preview>compound);
   assert.match(source,/mode: "verified_compound_guest_inquiry"/);
   assert.match(source,/compoundRoom\(catalog, message, scopeContext\)/);

@@ -152,7 +152,7 @@ document.addEventListener("DOMContentLoaded", () => {
     loading = true;
     status.textContent = "Loading read-only reservation report…";
     const button = form.querySelector('button[type="submit"]');
-    if (button) button.disabled = true;
+    const release=window.ArvicManagerLoading.begin("reports",{button,status,controls:[fromInput,toInput],label:"Generating Report..."});
     try {
       const query = new URLSearchParams({ from, to });
       const data = await request("reports?" + query.toString());
@@ -165,7 +165,7 @@ document.addEventListener("DOMContentLoaded", () => {
       status.textContent = error.message || "Unable to load report.";
     } finally {
       loading = false;
-      if (button) button.disabled = false;
+      release();
     }
   }
   form.addEventListener("submit", e => {

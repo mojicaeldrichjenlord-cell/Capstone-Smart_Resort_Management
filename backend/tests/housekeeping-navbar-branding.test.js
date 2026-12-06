@@ -45,3 +45,12 @@ test("Housekeeping scheduling, cleaning actions, auth, and scripts are unchanged
   assert.match(html, /sharedJS\/logout-confirm\.js/);
   assert.match(css, /\.hk-table-region\s*\{[^}]*overflow-x:\s*auto/);
 });
+
+test("UI-153A Housekeeping theme and logout stay together at the right edge",()=>{
+  const compact=fs.readFileSync(path.join(root,"frontend/sharedCSS/operations-compact-ui143d.css"),"utf8");
+  assert.match(html,/operations-compact-ui143d\.css\?v=20261205-ui153a/);
+  assert.match(compact,/\.hk-navbar \{\s*justify-content:flex-end;gap:12px/);
+  assert.match(compact,/\.hk-navbar > \.hk-brand \{\s*margin-inline-end:auto/);
+  assert.match(compact,/\.hk-navbar > #operationsThemeToggle \{grid-column:2;justify-self:end/);
+  assert.match(compact,/\.hk-navbar > #logoutBtn \{grid-column:3;justify-self:end/);
+});

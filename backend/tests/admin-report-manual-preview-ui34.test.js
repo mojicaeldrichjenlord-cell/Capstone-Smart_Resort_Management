@@ -33,7 +33,7 @@ test("UI-81 reports retain both paid-charge figures in one card, not the three r
     assert.ok(!section.includes(field), "Removed card still present: " + field);
     assert.ok(!reportsJs.includes('setText("' + field + '"'), "Obsolete JS update: " + field);
   }
-  assert.match(reportsHtml, /admin-reports\.js\?v=20261121-ui34/);
+  assert.match(reportsHtml, /admin-reports\.js\?v=20261130-ui134e/);
   assert.match(reportsHtml, /admin-reports-minimal\.css\?v=20261124-ui81/);
 });
 
@@ -107,7 +107,7 @@ test("UI-34 preview code is presentation-only; secure payment flow still enforce
   assert.match(manualHtml, /id="requiredPaymentLabel"/);
   assert.match(manualHtml, /id="previewAccommodationRow" hidden/);
   assert.match(manualHtml, /id="previewBalanceRow" hidden/);
-  assert.match(manualHtml, /admin-walkin\.js\?v=20261124-ui76/);
+  assert.match(manualHtml, /admin-walkin\.js\?v=20261130-ui134f/);
   assert.match(manualHtml, /admin-walkin\.css\?v=20261121-ui35/);
   assert.match(previewCss, /\.reservation-preview-row\[hidden\][^{]*\{\s*display: none !important;/);
   assert.match(manualJs, /const isWalkIn = getManualReservationType\(\) === "walkin"/);

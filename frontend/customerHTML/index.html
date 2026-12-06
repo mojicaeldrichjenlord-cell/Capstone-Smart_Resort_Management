@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
   <!-- DM-02: Restore Customer theme before first paint; navbar switch initializes after DOM load. -->
-  <script src="../sharedJS/customer-theme-toggle.js?v=20261121-dm04"></script>
+  <script src="../sharedJS/customer-theme-toggle.js?v=20261130-ui141"></script>
 
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
@@ -27,20 +27,22 @@
     <link rel="stylesheet" href="../sharedCSS/ai-concierge-guide-ui48.css?v=20261127-qa124-release" />
   <!-- DM-01: Customer-only theme palette. Default is the existing Light Mode. -->
   <link rel="stylesheet" href="../customerCSS/customer-theme-tokens.css?v=20261121-dm01" />
-  <link rel="stylesheet" href="../customerCSS/customer-theme-toggle.css?v=20261121-dm04" />
+  <link rel="stylesheet" href="../customerCSS/customer-theme-toggle.css?v=20261205-ui153" />
   <!-- DM-03: Soft Dark styling, screen-only and customer-only. Light Mode unaffected. -->
   <link rel="stylesheet" href="../customerCSS/customer-dark-skin-dm03.css?v=20261121-dm03" />
   <!-- DM-04: Soft Dark polish, background icon removal and My Bookings fixes. -->
   <link rel="stylesheet" href="../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04" />
   <!-- DM-05: Compact signed-in Customer mobile menu, touch-friendly Theme row. -->
-  <link rel="stylesheet" href="../customerCSS/customer-mobile-nav-dm05.css?v=20261121-dm05" />
+  <link rel="stylesheet" href="../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141" />
   <!-- DM-06: Last dark-only AI concierge palette; keep Light Mode untouched. -->
   <link rel="stylesheet" href="../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06" />
   <!-- DM-07: one compact, unified Customer AI concierge skin (must load last). -->
   <link rel="stylesheet" href="../sharedCSS/ai-concierge-dm07.css?v=20261121-dm08" />
+  <link rel="stylesheet" href="../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e" />
+  <link rel="stylesheet" href="../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152" />
 </head>
 
-  <body class="customer-manager-tone">
+  <body class="customer-manager-tone" data-customer-compact="index">
     <!-- ======================================================
        CUSTOMER NAVBAR
        Same Resort Map navbar style on all customer pages.
@@ -57,7 +59,6 @@
         <a href="resort-map.html">Resort Map</a>
         <a href="my-bookings.html">My Bookings</a>
         <a href="profile.html">Profile</a>
-        <a href="#" id="logoutBtn">Logout</a>
       </nav>
     </header>
 
@@ -89,17 +90,6 @@
        MAIN HOME CONTENT
     ======================================================= -->
     <main class="home-wrapper">
-      <section class="welcome-box">
-        <h2>Your resort booking, made smoother</h2>
-
-        <p>
-          Arvic Seaside helps you discover accommodations faster, compare stay
-          details clearly, and handle your reservations with less stress. From
-          accommodation selection to booking confirmation, the whole experience
-          feels more like a modern resort website.
-        </p>
-      </section>
-
       <!-- ======================================================
          CLIENT INFORMATION SECTION
          Added for mock defense and customer contact visibility.
@@ -226,70 +216,9 @@
         </section>
       </section>
 
-      <section class="home-grid">
-        <div class="home-card">
-          <h2>Browse Accommodations</h2>
 
-          <p>
-            Explore available rooms, cottages, and function areas with a cleaner
-            card layout, pricing, capacity display, amenities, and booking-ready
-            actions.
-          </p>
 
-          <a href="rooms.html" class="btn-primary">Explore Accommodations</a>
-        </div>
 
-        <div class="home-card">
-          <h2>Track Your Reservation</h2>
-
-          <p>
-            Check your current bookings, receipt details, payment method, and
-            reservation status in one organized guest dashboard.
-          </p>
-
-          <a href="my-bookings.html" class="btn-primary">Open My Bookings</a>
-        </div>
-
-        <div class="home-card">
-          <h2>Manage Your Account</h2>
-
-          <p>
-            Review your saved guest information and update your password
-            securely whenever needed from your personal profile page.
-          </p>
-
-          <a href="profile.html" class="btn-primary">Go to Profile</a>
-        </div>
-      </section>
-
-      <section class="quick-strip">
-        <div class="quick-item">
-          <h3>Relaxing visual theme</h3>
-
-          <p>
-            A more premium ocean-and-sand color palette for a proper seaside
-            resort feel.
-          </p>
-        </div>
-
-        <div class="quick-item">
-          <h3>Mobile-friendly layout</h3>
-
-          <p>
-            Cleaner spacing and stronger cards so the customer pages still feel
-            good on phones.
-          </p>
-        </div>
-
-        <div class="quick-item">
-          <h3>AI booking support</h3>
-
-          <p>
-            Ask for accommodation suggestions, dates, payment help, and start a
-            fresh new chat anytime.
-          </p>
-        </div>
-      </section>
     </main>
 
     <!-- ======================================================
@@ -355,7 +284,7 @@
     <script src="../sharedJS/toast.js"></script>
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../customerJS/index.js"></script>
-    <script src="../js/ai-chat.js?v=20261127-qa129-release"></script>
+    <script src="../js/ai-chat.js?v=20261130-ui143e-qa149e"></script>
     <script src="../js/ai-voice.js?v=20261127-qa127-release"></script>
     <script src="../js/ai-chat-polish.js?v=20261126-ui96"></script>
     <script>

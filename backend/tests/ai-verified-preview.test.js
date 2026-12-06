@@ -131,7 +131,7 @@ test("Localhost static paths and Aiven-backed media URLs are handled separately"
 
 test("Controller routes explicit previews before generic Gemini and cards remain DB-owned", () => {
   assert.match(controller,/require\("\.\/aiVerifiedPreview"\)/);
-  const direct = controller.indexOf("if (isVerifiedPreviewRequest(message))");
+  const direct = controller.indexOf("if ((isVerifiedPreviewRequest(message) || semanticSimple || simplePersonal) && !previewMustUseBookingFlow");
   const model = controller.indexOf("const response = await generateGemini(ai, finalPrompt)");
   assert.ok(direct > 0 && model > direct);
   assert.match(controller,/recommendation_cards: verifiedAccommodationCards\(selection.rows, false\)/);

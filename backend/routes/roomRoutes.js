@@ -9,6 +9,7 @@
 const express = require("express");
 const router = express.Router();
 const { requireAdminAuth } = require("../middleware/adminAuth");
+const { requireAccommodationSeedEnabled } = require("../middleware/accommodationSeedGuard");
 const multer = require("multer");
 const {
   MAX_IMAGE_BYTES, uploadAccommodationImage, getAccommodationImage
@@ -52,7 +53,7 @@ router.get("/media/:mediaId", getAccommodationImage);
 
 router.get("/categories", getAccommodationCategories);
 router.post("/categories", requireAdminAuth, createAccommodationCategory);
-router.post("/seed-defaults", requireAdminAuth, seedDefaultAccommodations);
+router.post("/seed-defaults", requireAdminAuth, requireAccommodationSeedEnabled, seedDefaultAccommodations);
 
 router.get("/", getAllRooms);
 router.get("/available", getAvailableRooms);

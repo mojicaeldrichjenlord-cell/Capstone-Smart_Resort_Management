@@ -21,7 +21,7 @@ function mount(ok=true){
   const store=new Map();
   let calls=0;
   let lastBody;
-  const ctx={document:{getElementById:get,addEventListener(){},querySelectorAll:()=>buttons},window:{GuestNameValidation:{hasValidNameParts:()=>true},scrollTo(){}},localStorage:{setItem:(k,v)=>store.set(k,v)},API_BASE:"/api",fetch:async(_url, options)=>{calls++;lastBody=JSON.parse(options.body);return {ok,json:async()=>({email:"test@example.invalid",message:ok?"OTP sent":"Failed"})};},setInterval:()=>1,clearInterval(){},console:{error(){}}};
+  const ctx={document:{getElementById:get,addEventListener(){},querySelectorAll:()=>buttons},window:{GuestNameValidation:{hasValidNameParts:()=>true},scrollTo(){}},localStorage:{setItem:(k,v)=>store.set(k,v)},sessionStorage:{setItem:(k,v)=>store.set(k,v),getItem:k=>store.get(k),removeItem:k=>store.delete(k)},API_BASE:"/api",fetch:async(_url, options)=>{calls++;lastBody=JSON.parse(options.body);return {ok,json:async()=>({email:"test@example.invalid",message:ok?"OTP sent":"Failed"})};},setInterval:()=>1,clearInterval(){},console:{error(){}}};
   vm.createContext(ctx);vm.runInContext(js,ctx);
   return {get,buttons,ctx,store,calls:()=>calls,lastBody:()=>lastBody};
 }
@@ -44,6 +44,7 @@ test("UI-86 successful registration switches to OTP only, clears form and blocks
   await h.ctx.submitRegistration({preventDefault(){}});
   for(const id of ["registerHeading","registerSubtext","registerForm","registerShowcase"])assert.equal(h.get(id).hidden,true,id);
   assert.equal(h.get("registerOtpBox").hidden,false);
+  assert.equal(h.store.get("pendingVerificationEmail"),"test@example.invalid");
   assert.equal(h.get("registerOtp").focused,true);
   assert.equal(h.get("otpEmailText").textContent,"test@example.invalid");
   assert.equal(h.get("password").value,"");

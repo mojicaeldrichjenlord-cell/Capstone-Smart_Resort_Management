@@ -14,9 +14,10 @@
     <link rel="stylesheet" href="../sharedCSS/logout-confirm.css" />
     <!-- UI-23: muted Front Desk theme; screen-only, loaded after page styles. -->
   <link rel="stylesheet" href="../frontdeskCSS/frontdesk-manager-tone.css?v=20261126-fddm06" />
-    <script src="../sharedJS/frontdesk-theme-toggle.js?v=20261126-fddm06"></script>
-    <link rel="stylesheet" href="../frontdeskCSS/frontdesk-theme-toggle.css?v=20261126-fddm06" />
+    <script src="../sharedJS/frontdesk-theme-toggle.js?v=20261205-ui153"></script>
+    <link rel="stylesheet" href="../frontdeskCSS/frontdesk-theme-toggle.css?v=20261205-ui153" />
     <link rel="stylesheet" href="../frontdeskCSS/frontdesk-dark-fd01.css?v=20261126-fddm06" />
+  <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
 </head>
 
 <body class="has-fixed-navbar frontdesk-manager-tone">
@@ -37,7 +38,7 @@
     <div class="top-actions">
       <a href="frontdeskGuests.html" class="back-btn">← Back to Guest Management</a>
 
-      <button id="printThermalBtn" class="print-btn" type="button">
+      <button id="printThermalBtn" class="print-btn" type="button" disabled>
         Print Final Receipt
       </button>
     </div>
@@ -66,7 +67,8 @@
 
   <script src="../sharedJS/toast.js"></script>
   <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
-  <script src="../frontdeskJS/frontdesk-booking-receipt.js"></script>
+  <script src="../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f"></script>
+  <script src="../frontdeskJS/frontdesk-booking-receipt.js?v=20261130-ui134f"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>
 </html>

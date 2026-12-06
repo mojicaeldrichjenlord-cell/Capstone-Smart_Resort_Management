@@ -189,6 +189,8 @@ async function checkStayItemAvailability(payload) {
         headers: {
           "Content-Type": "application/json",
           Accept: "application/json",
+          ...(String(payload?.mode || "").trim().toLowerCase() === "extend"
+            ? { Authorization: getFrontDeskStayAuthorization() } : {}),
         },
         body: JSON.stringify(payload),
       },
@@ -726,8 +728,9 @@ async function submitAddAccommodation() {
     payload.stay_duration,
   );
 
-  const confirmed = confirm(
-    [
+  await window.ArvicConfirm.run({
+    title: "Add accommodation to this reservation?",
+    message: [
       `Add ${accommodation.name} to this active reservation?`,
       "",
       `Schedule: ${getStaySlotLabel(payload.slot_type)}`,
@@ -737,67 +740,69 @@ async function submitAddAccommodation() {
       "This does NOT record payment as collected.",
       "The amount will become part of the unpaid accommodation balance.",
     ].join("\n"),
-  );
+    confirmLabel: "Add Accommodation",
+    danger: false,
+    action: async () => {
+      const saveButton = document.getElementById("saveAddAccommodationBtn");
+      const originalText =
+        saveButton?.dataset.originalText ||
+        saveButton?.textContent ||
+        "Add as Unpaid Accommodation Balance";
 
-  if (!confirmed) return;
+      try {
+        if (saveButton) {
+          saveButton.disabled = true;
+          saveButton.textContent = "Adding...";
+        }
 
-  const saveButton = document.getElementById("saveAddAccommodationBtn");
-  const originalText =
-    saveButton?.dataset.originalText ||
-    saveButton?.textContent ||
-    "Add as Unpaid Accommodation Balance";
+        const response = await fetch(
+          `${API_BASE}/bookings/${Number(
+            selectedAddAccommodationBookingId,
+          )}/add-accommodation`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+              Authorization: getFrontDeskStayAuthorization(),
+            },
+            body: JSON.stringify({
+              accommodation_id: payload.accommodation_id,
+              slot_type: payload.slot_type,
+              check_in_date: payload.check_in_date,
+              stay_duration: payload.stay_duration,
+            }),
+          },
+        );
 
-  try {
-    if (saveButton) {
-      saveButton.disabled = true;
-      saveButton.textContent = "Adding...";
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to add accommodation.");
+        }
+
+        closeAddAccommodationModal();
+
+        showMessage(
+          data.message ||
+            "Accommodation added to the unpaid accommodation balance.",
+          "success",
+        );
+
+        await refreshInsideStayView();
+      } catch (error) {
+        console.error("submitAddAccommodation error:", error);
+
+        showMessage(error.message || "Failed to add accommodation.", "error");
+        throw error;
+      } finally {
+        if (saveButton && document.body.contains(saveButton)) {
+          saveButton.disabled = false;
+          saveButton.textContent = originalText;
+        }
+      }
     }
-
-    const response = await fetch(
-      `${API_BASE}/bookings/${Number(
-        selectedAddAccommodationBookingId,
-      )}/add-accommodation`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          Authorization: getFrontDeskStayAuthorization(),
-        },
-        body: JSON.stringify({
-          accommodation_id: payload.accommodation_id,
-          slot_type: payload.slot_type,
-          check_in_date: payload.check_in_date,
-          stay_duration: payload.stay_duration,
-        }),
-      },
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "Failed to add accommodation.");
-    }
-
-    closeAddAccommodationModal();
-
-    showMessage(
-      data.message ||
-        "Accommodation added to the unpaid accommodation balance.",
-      "success",
-    );
-
-    await refreshInsideStayView();
-  } catch (error) {
-    console.error("submitAddAccommodation error:", error);
-
-    showMessage(error.message || "Failed to add accommodation.", "error");
-  } finally {
-    if (saveButton && document.body.contains(saveButton)) {
-      saveButton.disabled = false;
-      saveButton.textContent = originalText;
-    }
-  }
+  });
 }
 
 // ============================================================
@@ -1104,8 +1109,9 @@ async function submitExtendStay() {
   const name =
     item.accommodation_name || item.room_name || item.name || "Accommodation";
 
-  const confirmed = confirm(
-    [
+  await window.ArvicConfirm.run({
+    title: "Extend this stay?",
+    message: [
       `Extend ${name} by ${duration} ${duration === 1 ? "day" : "days"}?`,
       "",
       `Estimated accommodation balance to add: ₱${formatMoney(estimatedFee)}`,
@@ -1113,62 +1119,64 @@ async function submitExtendStay() {
       "This does NOT record payment as collected.",
       "The backend will calculate the final extension fee and add it to the unpaid accommodation balance.",
     ].join("\n"),
-  );
+    confirmLabel: "Extend Stay",
+    danger: false,
+    action: async () => {
+      const saveButton = document.getElementById("saveExtendStayBtn");
+      const originalText =
+        saveButton?.dataset.originalText ||
+        saveButton?.textContent ||
+        "Add Extension as Unpaid Balance";
 
-  if (!confirmed) return;
+      try {
+        if (saveButton) {
+          saveButton.disabled = true;
+          saveButton.textContent = "Extending...";
+        }
 
-  const saveButton = document.getElementById("saveExtendStayBtn");
-  const originalText =
-    saveButton?.dataset.originalText ||
-    saveButton?.textContent ||
-    "Add Extension as Unpaid Balance";
+        const response = await fetch(
+          `${API_BASE}/bookings/${Number(
+            selectedExtendStayBookingId,
+          )}/extend-stay`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+              Authorization: getFrontDeskStayAuthorization(),
+            },
+            body: JSON.stringify({
+              reservation_item_id: Number(item.id),
+              extension_duration: duration,
+            }),
+          },
+        );
 
-  try {
-    if (saveButton) {
-      saveButton.disabled = true;
-      saveButton.textContent = "Extending...";
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to extend stay.");
+        }
+
+        closeExtendStayModal();
+
+        showMessage(
+          data.message || "Stay extension added to accommodation balance.",
+          "success",
+        );
+
+        await refreshInsideStayView();
+      } catch (error) {
+        console.error("submitExtendStay error:", error);
+
+        showMessage(error.message || "Failed to extend stay.", "error");
+        throw error;
+      } finally {
+        if (saveButton && document.body.contains(saveButton)) {
+          saveButton.disabled = false;
+          saveButton.textContent = originalText;
+        }
+      }
     }
-
-    const response = await fetch(
-      `${API_BASE}/bookings/${Number(
-        selectedExtendStayBookingId,
-      )}/extend-stay`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-          Authorization: getFrontDeskStayAuthorization(),
-        },
-        body: JSON.stringify({
-          reservation_item_id: Number(item.id),
-          extension_duration: duration,
-        }),
-      },
-    );
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "Failed to extend stay.");
-    }
-
-    closeExtendStayModal();
-
-    showMessage(
-      data.message || "Stay extension added to accommodation balance.",
-      "success",
-    );
-
-    await refreshInsideStayView();
-  } catch (error) {
-    console.error("submitExtendStay error:", error);
-
-    showMessage(error.message || "Failed to extend stay.", "error");
-  } finally {
-    if (saveButton && document.body.contains(saveButton)) {
-      saveButton.disabled = false;
-      saveButton.textContent = originalText;
-    }
-  }
+  });
 }

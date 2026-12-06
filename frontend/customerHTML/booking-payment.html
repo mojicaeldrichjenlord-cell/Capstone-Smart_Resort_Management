@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
   <!-- DM-02: Restore Customer theme before first paint; navbar switch initializes after DOM load. -->
-  <script src="../sharedJS/customer-theme-toggle.js?v=20261121-dm04"></script>
+  <script src="../sharedJS/customer-theme-toggle.js?v=20261130-ui141"></script>
 
     <!-- ======================================================
        RESPONSIVE VIEWPORT
@@ -126,19 +126,20 @@
   <link rel="stylesheet" href="../customerCSS/customer-manager-tone.css?v=20261119-ui22" />
   <!-- DM-01: Customer-only theme palette. Default is the existing Light Mode. -->
   <link rel="stylesheet" href="../customerCSS/customer-theme-tokens.css?v=20261121-dm01" />
-  <link rel="stylesheet" href="../customerCSS/customer-theme-toggle.css?v=20261121-dm04" />
+  <link rel="stylesheet" href="../customerCSS/customer-theme-toggle.css?v=20261205-ui153" />
   <!-- DM-03: Soft Dark styling, screen-only and customer-only. Light Mode unaffected. -->
   <link rel="stylesheet" href="../customerCSS/customer-dark-skin-dm03.css?v=20261121-dm03" />
   <!-- DM-04: Soft Dark polish, background icon removal and My Bookings fixes. -->
   <link rel="stylesheet" href="../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04" />
   <!-- DM-05: Compact signed-in Customer mobile menu, touch-friendly Theme row. -->
-  <link rel="stylesheet" href="../customerCSS/customer-mobile-nav-dm05.css?v=20261121-dm05" />
+  <link rel="stylesheet" href="../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141" />
   <!-- DM-06: Last dark-only AI concierge palette; keep Light Mode untouched. -->
   <link rel="stylesheet" href="../sharedCSS/consent.css?v=20261130-ui138b" />
   <link rel="stylesheet" href="../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06" />
+  <link rel="stylesheet" href="../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e" />
 </head>
 
-  <body class="customer-payment-page customer-manager-tone">
+  <body class="customer-payment-page customer-manager-tone" data-customer-compact="booking-payment">
     <!-- ======================================================
        CUSTOMER NAVBAR
     ======================================================= -->
@@ -160,7 +161,6 @@
           My Bookings
         </a>
         <a href="profile.html" class="confirm-transaction-exit">Profile</a>
-        <a href="#" id="logoutBtn">Logout</a>
       </nav>
     </header>
 
@@ -258,7 +258,7 @@
                     </label>
 
                     <textarea
-                      id="paymentReminderNote"
+                      id="paymentReminderNote" disabled
                       placeholder="Enter any additional notes about your payment or reservation."
                     ></textarea>
                   </div>
@@ -292,7 +292,7 @@
                 </div>
 
                 <div class="consent-row">
-                  <input type="checkbox" id="bookingTermsAccepted" autocomplete="off" />
+                  <input type="checkbox" id="bookingTermsAccepted" autocomplete="off" disabled />
                   <div class="consent-copy">
                     <label for="bookingTermsAccepted">I have read and agree to the booking terms and resort policies.</label>
                     <button type="button" class="consent-link" data-open-terms="bookingTermsDialog">Read terms and policies</button>
@@ -428,7 +428,8 @@
     <script src="../sharedJS/toast.js"></script>
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../sharedJS/consent.js?v=20261130-ui138"></script>
-    <script src="../customerJS/booking-payment.js?v=20261130-ui138d"></script>
+    <script src="../sharedJS/action-loading.js?v=20261130-ui134c"></script>
+  <script src="../customerJS/booking-payment.js?v=20261130-ui134d"></script>
 
 
 

@@ -261,12 +261,16 @@ function applyAiBookingSelection(){
   scheduleAllCustomerAvailabilityChecks();
 }
 
+// UI-149F.2: the header and each card use the same append-and-scroll action.
+function addAnotherBookingItem() {
+  if (customerBookingSubmissionChecking || addItemBtn?.disabled) return;
+  addBookingItem();
+  scrollToLatestBookingItem();
+}
+
 function setupBookingForm(user) {
   if (addItemBtn) {
-    addItemBtn.addEventListener("click", () => {
-      addBookingItem();
-      scrollToLatestBookingItem();
-    });
+    addItemBtn.addEventListener("click", addAnotherBookingItem);
   }
 
   [
@@ -414,7 +418,7 @@ function addBookingItem(preselectedId = null) {
     </div>
 
     <div class="booking-form-grid">
-      <div class="booking-form-group">
+      <div class="booking-form-group full-width">
         <label>Accommodation</label>
 
         <div class="custom-accommodation-picker" data-item-id="${itemId}" style="position:relative;">
@@ -542,13 +546,18 @@ function addBookingItem(preselectedId = null) {
 
       <div class="booking-form-group">
         <label>Maximum Capacity (display only)</label>
-        <input
-          type="text"
-          class="capacity-display"
-          data-item-id="${itemId}"
-          value="-"
-          readonly
-        />
+        <div class="booking-capacity-wrap">
+          <input
+            type="text"
+            class="capacity-display"
+            data-item-id="${itemId}"
+            value="-"
+            aria-label="Maximum capacity in guests"
+            readonly disabled tabindex="-1"
+          />
+          <svg class="booking-capacity-lock" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="3.5" y="7" width="9" height="7" rx="1.5"/><path d="M5.5 7V4.5a2.5 2.5 0 0 1 5 0V7"/></svg>
+        </div>
+        <small class="field-help">Guests · capacity reference only</small>
       </div>
     </div>
 
@@ -558,9 +567,15 @@ function addBookingItem(preselectedId = null) {
     <p class="booking-availability-note" role="status" aria-live="polite" data-state="incomplete">
       Select accommodation, date, and slot to check availability.
     </p>
+    <div class="booking-item-footer">
+      <button type="button" class="booking-add-item-btn">
+        <span aria-hidden="true">+</span> Add Accommodation
+      </button>
+    </div>
   `;
 
   bookingItemsWrap.appendChild(card);
+  card.querySelector(".booking-add-item-btn")?.addEventListener("click", addAnotherBookingItem);
 
   const removeBtn = card.querySelector(".remove-item-btn");
   const slotSelect = card.querySelector(".slot-select");
@@ -1118,14 +1133,14 @@ function updateItemPreview(itemId, cardOverride = null) {
     : "Fixed schedule only";
 
   preview.innerHTML = `
-    <strong>${escapeHtml(accommodation.name)}</strong><br>
-    Category: ${escapeHtml(accommodation.category_name)}<br>
-    Map Label: ${escapeHtml(accommodation.map_label || "Not set")}<br>
-    Schedule: ${escapeHtml(slot.label)} (${formatTimeDisplay(slot.start)} - ${formatTimeDisplay(slot.end)})<br>
-    Stay Duration: ${escapeHtml(durationLabel)}<br>
-    Reservation Date: ${formatDateDisplay(dateInput.value)}<br>
-    Check-out Date: ${formatDateDisplay(checkOutDate)}<br>
-    Price: ₱${formatMoney(slot.price)}${isLongStaySlot ? ` × ${stayDuration} = ₱${formatMoney(totalPrice)}` : ""}
+    <strong>${escapeHtml(accommodation.name)}</strong>
+    <div class="booking-preview-meta">Category: ${escapeHtml(accommodation.category_name)} · Map Label: ${escapeHtml(accommodation.map_label || "Not set")}</div>
+    <div class="booking-schedule-grid">
+      <div><small>Check-in</small><strong>${formatDateDisplay(dateInput.value)} · ${formatTimeDisplay(slot.start)}</strong></div>
+      <div><small>Check-out</small><strong>${formatDateDisplay(checkOutDate)} · ${formatTimeDisplay(slot.end)}</strong></div>
+      <div><small>Price</small><strong>₱${formatMoney(slot.price)}${isLongStaySlot ? ` × ${stayDuration} = ₱${formatMoney(totalPrice)}` : ""}</strong></div>
+    </div>
+    <div class="booking-preview-meta">Schedule: ${escapeHtml(slot.label)} · Stay Duration: ${escapeHtml(durationLabel)}</div>
   `;
 }
 
@@ -1565,9 +1580,13 @@ async function verifyCustomerAvailabilityBeforePayment() {
 // Provides the earliest date allowed by the current Customer booking UI settings.
 // The server remains responsible for enforcing its own booking-date rules.
 function getCustomerEarliestBookingDate() {
-  const today = getDateOnlyLocal();
-  today.setDate(today.getDate() + CUSTOMER_MIN_BOOKING_DAYS_AHEAD);
-  return toInputDateValue(today);
+  // Match the server's resort calendar, even for customers overseas.
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map(part => [part.type, part.value]));
+  return new Date(Date.UTC(Number(values.year), Number(values.month) - 1,
+    Number(values.day) + CUSTOMER_MIN_BOOKING_DAYS_AHEAD)).toISOString().slice(0, 10);
 }
 
 function getDateOnlyLocal() {

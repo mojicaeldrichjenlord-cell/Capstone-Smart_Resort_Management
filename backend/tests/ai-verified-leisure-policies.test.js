@@ -69,7 +69,7 @@ test("Approved policies appear in grounded Gemini prompt",()=>{
   assert.match(RESORT_INQUIRY_FACTS.outsideFood,/including alcoholic drinks/);
   const prompt=resortInquiryPromptLines();
   assert.match(prompt,/smoking\/vaping.*OWN videoke\/speakers ARE ALLOWED/);
-  assert.match(prompt,/Corkage fees.*remain unverified/);
+  assert.match(prompt,/NO corkage fees for guests bringing their own food and drinks; Wi-Fi passwords\/speeds and parking security\/space guarantees remain unverified/i);
   assert.doesNotMatch(prompt,/alcohol, smoking, videoke rules and other missing policies/);
 });
 test("Natural answers exist for all supported languages",()=>{

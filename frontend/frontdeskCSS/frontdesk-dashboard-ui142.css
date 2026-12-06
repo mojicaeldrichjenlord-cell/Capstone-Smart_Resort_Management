@@ -1,0 +1,54 @@
+/* UI-142 — scoped operational dashboard, after shared Front Desk themes. */
+body.frontdesk-dashboard-ui142 {
+  --fd-overview-surface:#fff; --fd-overview-ink:#17283c; --fd-overview-muted:#52667a;
+  --fd-overview-line:#dce5ed; --fd-chart-online:#0f9488; --fd-chart-manual:#647da5;
+  --fd-chart-other:#ba8742; --fd-chart-empty:#e2e8f0;
+}
+html[data-frontdesk-theme="dark"] body.frontdesk-dashboard-ui142 {
+  --fd-overview-surface:#24364a; --fd-overview-ink:#f1f5f9; --fd-overview-muted:#c5d4e3;
+  --fd-overview-line:#496075; --fd-chart-online:#4ac7b6; --fd-chart-manual:#91a9d3;
+  --fd-chart-other:#e6ba74; --fd-chart-empty:#40546a;
+}
+.frontdesk-dashboard-ui142 .fd-overview-header{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:12px 0 18px;}
+.frontdesk-dashboard-ui142 .fd-overview-header h1{font-size:clamp(1.45rem,3vw,2rem);margin:4px 0;color:var(--fd-overview-ink);}
+.frontdesk-dashboard-ui142 .fd-overview-header p{margin:0;color:var(--fd-overview-muted);}
+.frontdesk-dashboard-ui142 .fd-overview-eyebrow{font-size:.72rem;font-weight:750;letter-spacing:.1em;}
+.frontdesk-dashboard-ui142 .fd-overview-account{display:flex;flex-direction:column;gap:4px;max-width:100%;overflow-wrap:anywhere;padding:12px 16px;border:1px solid var(--fd-overview-line);border-radius:12px;background:var(--fd-overview-surface);color:var(--fd-overview-ink);}
+.frontdesk-dashboard-ui142 .fd-overview-account span,.frontdesk-dashboard-ui142 .fd-overview-account small{color:var(--fd-overview-muted);font-size:.78rem;}
+.frontdesk-dashboard-ui142 .fd-overview-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;}
+.frontdesk-dashboard-ui142 .fd-overview-toolbar p{font-size:.84rem;margin:0;color:var(--fd-overview-muted);}
+.frontdesk-dashboard-ui142 #fdDashboardRefresh{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:8px 14px;border:1px solid var(--fd-overview-line);background:var(--fd-overview-surface);color:var(--fd-overview-ink);border-radius:9px;font:inherit;font-size:.84rem;cursor:pointer;}
+.frontdesk-dashboard-ui142 #fdDashboardRefresh[aria-busy="true"]::before{content:"";width:13px;height:13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:fd-overview-spin .7s linear infinite;}
+@keyframes fd-overview-spin{to{transform:rotate(360deg);}}
+.frontdesk-dashboard-ui142 .fd-overview-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+.frontdesk-dashboard-ui142 .fd-overview-card{min-width:0;background:var(--fd-overview-surface);color:var(--fd-overview-ink);border:1px solid var(--fd-overview-line);border-radius:14px;padding:18px;box-shadow:none;}
+.frontdesk-dashboard-ui142 .fd-overview-card h2{font-size:.98rem;line-height:1.35;color:var(--fd-overview-ink);margin:0 0 6px;}
+.frontdesk-dashboard-ui142 .fd-overview-card p{font-size:.8rem;color:var(--fd-overview-muted);margin:4px 0;line-height:1.45;}
+.frontdesk-dashboard-ui142 .fd-overview-metrics article>strong{display:block;font-size:1.85rem;line-height:1.35;font-variant-numeric:tabular-nums;margin:8px 0;}
+.frontdesk-dashboard-ui142 .fd-overview-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin:12px 0;}
+.frontdesk-dashboard-ui142 .fd-source-layout{display:flex;align-items:center;justify-content:center;gap:24px;flex-wrap:wrap;margin:18px 0 6px;}
+.frontdesk-dashboard-ui142 .fd-donut{width:152px;height:152px;border-radius:50%;background:var(--fd-chart-empty);display:grid;place-items:center;flex:none;}
+.frontdesk-dashboard-ui142 .fd-donut-center{width:112px;height:112px;border-radius:50%;background:var(--fd-overview-surface);display:flex;flex-direction:column;align-items:center;justify-content:center;}
+.frontdesk-dashboard-ui142 .fd-donut-center strong{font-size:1.65rem;color:var(--fd-overview-ink);}
+.frontdesk-dashboard-ui142 .fd-donut-center small{font-size:.72rem;color:var(--fd-overview-muted);}
+.frontdesk-dashboard-ui142 .fd-source-legend{flex:1 1 130px;max-width:220px;display:grid;gap:11px;}
+.frontdesk-dashboard-ui142 .fd-source-legend>div{display:flex;align-items:center;gap:8px;font-size:.85rem;}
+.frontdesk-dashboard-ui142 .fd-source-legend>div[hidden]{display:none;}
+.frontdesk-dashboard-ui142 .fd-source-legend strong{margin-left:auto;}
+.frontdesk-dashboard-ui142 .fd-swatch{width:10px;height:10px;border-radius:3px;flex:none;}
+.frontdesk-dashboard-ui142 .fd-online{background:var(--fd-chart-online);}
+.frontdesk-dashboard-ui142 .fd-manual{background:var(--fd-chart-manual);}
+.frontdesk-dashboard-ui142 .fd-other{background:var(--fd-chart-other);}
+.frontdesk-dashboard-ui142 .fd-attention-row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--fd-overview-line);font-size:.86rem;}
+.frontdesk-dashboard-ui142 .fd-attention-row:last-child{border-bottom:0;}
+.frontdesk-dashboard-ui142 .fd-schedule-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;}
+.frontdesk-dashboard-ui142 .fd-schedule-heading a{font-size:.84rem;color:var(--fd-chart-online);font-weight:700;white-space:nowrap;}
+.frontdesk-dashboard-ui142 .fd-schedule-scroll{overflow-x:auto;}
+.frontdesk-dashboard-ui142 .fd-schedule-scroll table{width:100%;border-collapse:collapse;min-width:550px;font-size:.82rem;color:var(--fd-overview-ink);}
+.frontdesk-dashboard-ui142 .fd-schedule-scroll th,.frontdesk-dashboard-ui142 .fd-schedule-scroll td{padding:11px 10px;text-align:left;border-bottom:1px solid var(--fd-overview-line);overflow-wrap:anywhere;}
+.frontdesk-dashboard-ui142 .fd-schedule-scroll th{color:var(--fd-overview-muted);font-weight:700;}
+.frontdesk-dashboard-ui142 .fd-schedule-scroll tbody tr:last-child td{border-bottom:0;}
+.frontdesk-dashboard-ui142 :is(button,a):focus-visible{outline:3px solid var(--fd-chart-online);outline-offset:3px;}
+@media(max-width:900px){.frontdesk-dashboard-ui142 .fd-overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:650px){.frontdesk-dashboard-ui142 .fd-overview-header{align-items:stretch;flex-direction:column;gap:12px;}.frontdesk-dashboard-ui142 .fd-overview-grid{grid-template-columns:minmax(0,1fr);}.frontdesk-dashboard-ui142 .fd-overview-card{padding:13px;}.frontdesk-dashboard-ui142 .fd-overview-metrics{gap:8px;}.frontdesk-dashboard-ui142 .fd-overview-metrics article>strong{font-size:1.55rem;}.frontdesk-dashboard-ui142 .fd-overview-card h2{font-size:.88rem;}}
+@media(prefers-reduced-motion:reduce){.frontdesk-dashboard-ui142 #fdDashboardRefresh[aria-busy="true"]::before{animation:none;}}

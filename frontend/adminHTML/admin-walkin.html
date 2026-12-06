@@ -25,12 +25,15 @@
     <!-- UI-23: muted Front Desk theme; screen-only, loaded after page styles. -->
   <link rel="stylesheet" href="../frontdeskCSS/frontdesk-manager-tone.css?v=20261126-fddm06" />
     <link rel="stylesheet" href="../sharedCSS/reservation-preview.css?v=20261124-ui76" />
-    <script src="../sharedJS/frontdesk-theme-toggle.js?v=20261126-fddm06"></script>
-    <link rel="stylesheet" href="../frontdeskCSS/frontdesk-theme-toggle.css?v=20261126-fddm06" />
+    <script src="../sharedJS/frontdesk-theme-toggle.js?v=20261205-ui153"></script>
+    <link rel="stylesheet" href="../frontdeskCSS/frontdesk-theme-toggle.css?v=20261205-ui153" />
     <link rel="stylesheet" href="../frontdeskCSS/frontdesk-dark-fd01.css?v=20261126-fddm06" />
+    <link rel="stylesheet" href="../frontdeskCSS/frontdesk-compact-ui143c.css?v=20261130-ui143c" />
+  <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
+  <link rel="stylesheet" href="../frontdeskCSS/manual-reservation-ui149g.css?v=20261203-ui149g" />
 </head>
 
-  <body class="has-fixed-navbar frontdesk-manager-tone">
+  <body class="has-fixed-navbar frontdesk-manager-tone frontdesk-compact-ui143c" data-manual-layout="ui149g">
     <!-- ======================================================
        ROLE-AWARE NAVBAR
        Administrator sees the full admin navigation.
@@ -64,14 +67,6 @@
        MAIN WALK-IN WRAPPER
     ======================================================= -->
     <main class="walkin-wrapper">
-      <a
-        href="admin.html"
-        class="back-btn"
-        data-dashboard-link
-      >
-        ← Back to Dashboard
-      </a>
-
       <section class="walkin-hero">
         <h1>Create Manual Reservation</h1>
 
@@ -81,8 +76,17 @@
         </p>
       </section>
 
+      <ol class="manual-booking-progress" aria-label="Reservation progress">
+        <li aria-current="step"><span>1</span> Reservation</li>
+        <li><span>2</span> Payment</li>
+        <li><span>3</span> Confirmation</li>
+      </ol>
+      <div class="manual-top-actions">
+        <a href="admin.html" class="back-btn" data-dashboard-link>← Back to Dashboard</a>
+      </div>
       <section class="walkin-card">
         <form id="walkInForm">
+          <div class="manual-main-column">
           <!-- ======================================================
              GUEST INFORMATION
           ======================================================= -->
@@ -123,18 +127,15 @@
                   <option value="beach_only">Beach Entrance Only</option>
                 </select>
 
-                <small class="field-help">
-                  Entrance fee is estimated only and will be finalized at the
-                  front desk.
-                </small>
               </div>
+              <p class="field-help manual-entrance-help full-width">Entrance fee is estimated only and will be finalized at the front desk.</p>
 
               <div class="walkin-group full-width">
-                <label for="customerNote">Note / Concern</label>
+                <label for="customerNote">Note / Concern <span class="manual-optional">(Optional)</span></label>
 
                 <textarea
                   id="customerNote"
-                  placeholder="Ilagay dito ang mga habilin o concern ng guest. Pakibanggit kung may kasamang bata, senior citizen, o PWD para ma-verify ng front desk."
+                  placeholder="Enter the guest's requests or concerns. Include any children, senior citizens, or persons with disabilities (PWDs) for Front Desk verification."
                 ></textarea>
               </div>
             </div>
@@ -155,10 +156,10 @@
             <div id="bookingItemsWrap" class="booking-items-wrap"></div>
           </section>
 
-          <!-- ======================================================
-             PREVIEW SUMMARY
-          ======================================================= -->
-          <section class="section-box">
+          </div>
+          <!-- Summary stays in the original form so loading and submit guards remain intact. -->
+          <aside class="manual-summary-column" aria-label="Manual reservation summary">
+          <section class="section-box manual-summary-panel">
             <h2>Manual Reservation Preview</h2>
 
             <div class="reservation-preview-breakdown">
@@ -185,7 +186,6 @@
             </div>
             <p class="reservation-preview-note">Entrance fee is estimated and finalized at the front desk.</p>
             <p class="reservation-preview-note" id="previewOtherNote" hidden>The remaining balance assumes the minimum 50% downpayment. Full payment can be selected on the next screen.</p>
-          </section>
 
           <!-- ======================================================
              FORM ACTIONS
@@ -204,9 +204,10 @@
             <button type="submit" class="btn-primary" id="manualNextPaymentBtn" disabled
               title="Choose and verify available time slots first.">Next to Payment</button>
           </div>
+          <p id="walkInMessage" class="message" aria-live="polite"></p>
+          </section>
+          </aside>
         </form>
-
-        <p id="walkInMessage" class="message"></p>
       </section>
     </main>
 
@@ -221,7 +222,8 @@
     <script src="../sharedJS/manualReservationRoleNav.js"></script>
     <!-- Block expired fixed slots before payment; backend validates again. -->
     <script src="../sharedJS/manual-schedule-guard.js"></script>
-    <script src="../adminJS/admin-walkin.js?v=20261124-ui76"></script>
+    <script src="../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f"></script>
+  <script src="../adminJS/admin-walkin.js?v=20261130-ui134f-ui149g"></script>
     <script src="../adminJS/admin-mobile-nav.js"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>

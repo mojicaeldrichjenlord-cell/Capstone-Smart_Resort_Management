@@ -145,3 +145,47 @@ test("No-Show remains a distinct terminal outcome across records and availabilit
   assert.match(clientSrc, /function renderNoShowButton/);
   assert.match(clientSrc, /getManilaNoShowDateTimeKey/);
 });
+
+test("QA-156B active shared booking list returns all-item schedule metadata used by Admin eligibility", async () => {
+ const vm=require("node:vm");
+ const source=fs.readFileSync(path.join(__dirname,"../controllers/shared/bookingController.js"),"utf8");
+ const start=source.indexOf("exports.getAllBookings = async");
+ const end=source.indexOf("exports.updateBookingStatus",start);
+ assert.ok(start>=0&&end>start);
+ const calls=[];
+ const row={id:7,status:"approved",is_checked_in:0,checked_in_at:null,total_checkout_items:2,incomplete_checkout_items:0,incomplete_checkin_items:0,latest_checkout:"2026-09-24 17:00:00",earliest_checkin:"2026-09-23 07:00:00",paid_amount:0,remaining_balance:3000};
+ const ctx={exports:{},extractCustomerNote:()=>"",console,db:{promise:()=>({query:async(sql,params)=>{calls.push({sql,params});return calls.length===1?[[row]]:[[]];}})}};
+ vm.runInNewContext(source.slice(start,end),ctx);
+ const response=makeResponse();
+ await ctx.exports.getAllBookings({query:{scope:"all"}},response);
+ assert.equal(response.code,200);
+ const sql=calls[0].sql;
+ for(const field of ["latest_checkout","earliest_checkin","total_checkout_items","incomplete_checkout_items","incomplete_checkin_items"])assert.match(sql,new RegExp("AS "+field+"|item_counts\\."+field));
+ assert.match(sql,/MAX\(TIMESTAMP\(check_out_date, check_out_time\)\)/);
+ assert.match(sql,/MIN\(TIMESTAMP\(check_in_date, check_in_time\)\)/);
+ assert.match(sql,/WHEN check_out_date IS NULL OR check_out_time IS NULL/);
+ assert.match(sql,/WHEN check_in_date IS NULL OR check_in_time IS NULL/);
+ assert.equal(response.body.bookings[0].latest_checkout,row.latest_checkout);
+ assert.equal(response.body.bookings[0].total_checkout_items,2);
+ assert.equal(response.body.bookings[0].remaining_balance,3000);
+ const client=fs.readFileSync(path.join(__dirname,"../../frontend/adminJS/admin.js"),"utf8");
+ const browser={document:{addEventListener(){}},window:{}};
+ vm.runInNewContext(client,browser);
+ const eligibility=browser.isEligibleForAdminNoShow;
+ browser.getManilaNoShowDateTimeKey=()=>"2026-12-05 13:00:00";
+ assert.equal(eligibility(response.body.bookings[0],"approved"),true);
+ assert.match(browser.renderNoShowButton(response.body.bookings[0],7,"approved"),/Mark as No-Show/);
+ for(const changes of [{latest_checkout:"2026-12-06 05:00:00"},{is_checked_in:1},{checked_in_at:"2026-09-23 07:00:00"},{total_checkout_items:0},{incomplete_checkout_items:1}]){
+  assert.equal(browser.renderNoShowButton({...row,...changes},7,"approved"),"");
+ }
+ assert.equal(browser.renderNoShowButton(row,7,"completed"),"");
+ assert.equal(browser.renderNoShowButton(row,7,"no_show"),"");
+});
+test("QA-156B Admin No-Show action calls the mounted signed Admin endpoint",()=>{
+ const client=fs.readFileSync(path.join(__dirname,"../../frontend/adminJS/admin.js"),"utf8");
+ const server=fs.readFileSync(path.join(__dirname,"../server.js"),"utf8");
+ const route=fs.readFileSync(path.join(__dirname,"../routes/adminBookingRoutes.js"),"utf8");
+ assert.match(client,/\$\{API_BASE\}\/admin\/bookings\/\$\{bookingId\}\/no-show/);
+ assert.match(server,/app\.use\("\/api\/admin\/bookings", adminBookingRoutes\)/);
+ assert.match(route,/"\/:id\/no-show",\s*requireAdminAuth,\s*markReservationNoShow/);
+});

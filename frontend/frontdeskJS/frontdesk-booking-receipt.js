@@ -116,6 +116,9 @@ async function loadFrontDeskReceipt() {
     return;
   }
 
+  const print=document.getElementById("printThermalBtn");
+  if(print)print.disabled=true;
+  if(thermal)thermal.innerHTML='<div class="thermal-inner action-loading-status" role="status" aria-busy="true">Loading receipt...</div>';
   try {
     const receiptToken = sessionStorage.getItem("frontDeskToken");
     if (!receiptToken) {
@@ -132,6 +135,7 @@ async function loadFrontDeskReceipt() {
 
     const booking = data.booking || data;
     renderThermalReceipt(booking);
+    if(print)print.disabled=false;
   } catch (error) {
     console.error("loadFrontDeskReceipt error:", error);
 

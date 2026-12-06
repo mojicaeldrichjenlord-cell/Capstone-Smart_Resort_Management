@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const read = p => fs.readFileSync(path.resolve(__dirname, "../..", p), "utf8");
+const read = p => fs.readFileSync(path.resolve(__dirname, "../..", p), "utf8").replace(/\r\n/g, "\n");
 const front = read("frontend/adminJS/admin-walkin-payment.js");
 const back = read("backend/controllers/shared/bookingController.js");
 function helpers(source, end) {
@@ -36,6 +36,7 @@ test("frontend and backend enforce provider-specific characters and length", () 
 test("request parsing retains malformed explicit reference for backend rejection", () => {
   const start = back.indexOf("  const legacyReference = ");
   const end = back.indexOf("\n\n  return {", start);
+  assert.ok(start >= 0 && end > start, "request parsing source boundaries must exist");
   const h = helpers(back, "function normalizeContactNumber(");
   const parsed = vm.runInNewContext(back.slice(start, end) + "\nproofReference;", {parsedBody:{proof_reference:"a1234567890123"}, normalizeReferenceNumber:h.normalizeReferenceNumber});
   assert.equal(parsed, "a1234567890123");

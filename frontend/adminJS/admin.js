@@ -277,9 +277,12 @@ function setReservationsContent(html) {
 // ============================================================
 
 async function loadBookings() {
+  const loading=window.ArvicAdminLoading;
+  const release=loading.begin("reservations-read",{button:document.getElementById("refreshBtn"),controls:loading.byIds(["searchInput","statusFilter","paymentStatusFilter","paymentMethodFilter"]),label:"Refreshing..."});
+  if(!release)return;
   try {
     setReservationsContent(`
-      <div class="reservation-state-box">
+      <div class="reservation-state-box action-loading-status" role="status" aria-busy="true">
         Loading reservation records...
       </div>
     `);
@@ -325,7 +328,7 @@ async function loadBookings() {
         "Failed to load reservation records.",
       "error",
     );
-  }
+  } finally { release(); }
 }
 
 // ============================================================
@@ -439,12 +442,9 @@ function updateSummaryCards(bookings) {
   // UI-77: display the same daily source counts in a single card.
   const reservationsToday = onlineToday + walkinToday;
   setText("reservationsToday", reservationsToday);
-  const onlineBar = document.getElementById("onlineTodayBar");
-  const manualBar = document.getElementById("manualTodayBar");
-  if (onlineBar && manualBar) {
-    onlineBar.style.width = reservationsToday ? `${onlineToday / reservationsToday * 100}%` : "0%";
-    manualBar.style.width = reservationsToday ? `${walkinToday / reservationsToday * 100}%` : "0%";
-  }
+  renderOverviewDonut("adminSourceDonut",onlineToday,walkinToday,"onlineTodayShare","manualTodayShare","Online","Manual","--chart-online","--chart-manual");
+  setText("paidOverviewTotal",partiallyPaidCount+paidCount);
+  renderOverviewDonut("adminPaymentDonut",partiallyPaidCount,paidCount,"partialPaidShare","fullPaidShare","Partially paid","Fully paid","--chart-partial","--chart-full");
 
   setText(
     "guestsInside",
@@ -463,6 +463,18 @@ function updateSummaryCards(bookings) {
     "todayRevenue",
     `₱${formatMoney(todayRevenue)}`,
   );
+}
+
+// UI-145: share of exactly the two existing summary counts, not resort occupancy.
+function renderOverviewDonut(id,a,b,firstShare,secondShare,firstLabel,secondLabel,firstColor,secondColor){
+  const total=a+b;
+  const p=total?a/total*100:0;
+  setText(firstShare,total?p.toFixed(1)+"%":"—");
+  setText(secondShare,total?(b/total*100).toFixed(1)+"%":"—");
+  const ring=document.getElementById(id);
+  if(!ring)return;
+  ring.style.background=total?"conic-gradient(var("+firstColor+") 0% "+p+"%,var("+secondColor+") "+p+"% 100%)":"var(--chart-empty)";
+  ring.setAttribute("aria-label",total?firstLabel+": "+a+", "+secondLabel+": "+b+", total "+total:"No recorded values");
 }
 
 function setText(id, value) {
@@ -685,6 +697,15 @@ function normalizePaymentMethod(method) {
   return value;
 }
 
+// Unsuccessful is a display-only group; original statuses remain unchanged.
+function matchesReservationStatusFilter(booking, statusValue) {
+  const status = getReservationStatus(booking);
+  if (statusValue === "unsuccessful") {
+    return ["cancelled", "rejected"].includes(status);
+  }
+  return status === statusValue;
+}
+
 function applyFilters() {
   const searchValue =
     String(
@@ -775,9 +796,7 @@ function applyFilters() {
     filtered =
       filtered.filter(
         (booking) =>
-          getReservationStatus(
-            booking,
-          ) === statusValue,
+          matchesReservationStatusFilter(booking, statusValue),
       );
   }
 
@@ -1262,29 +1281,29 @@ async function cancelReservation(
     return;
   }
 
-  const confirmed = confirm(
-    "Cancel this reservation? Existing payment and transaction history will be preserved for audit purposes.",
-  );
+  await window.ArvicConfirm.run({
+    title: "Cancel this reservation?",
+    message: "Existing payment and transaction history will be preserved for audit purposes. Cancellation does not issue a refund.",
+    confirmLabel: "Cancel Reservation",
+    danger: true,
+    action: async () => {
+      await runAdminAction(
+        button,
+        "Cancelling...",
+        async () => {
+          await updateReservationStatusOnly(
+            bookingId,
+            "cancelled",
+          );
 
-  if (!confirmed) {
-    return;
-  }
-
-  await runAdminAction(
-    button,
-    "Cancelling...",
-    async () => {
-      await updateReservationStatusOnly(
-        bookingId,
-        "cancelled",
+          showMessage(
+            "Reservation cancelled. Existing payment history was preserved.",
+            "success",
+          );
+        },
       );
-
-      showMessage(
-        "Reservation cancelled. Existing payment history was preserved.",
-        "success",
-      );
-    },
-  );
+    }
+  });
 }
 
 // QA #017: Only a signed Admin can mark a verified non-arrival as No-Show.
@@ -1296,22 +1315,26 @@ async function markReservationNoShow(bookingId, button) {
     return;
   }
   const code = reservation.reservation_code || `#${bookingId}`;
-  if (!confirm(
-    `Mark reservation ${code} as NO-SHOW? Confirm the guest did NOT arrive and the final scheduled checkout has passed. This is an audited action; existing payments and receipts will be preserved.`
-  )) return;
-
-  await runAdminAction(button, "Marking No-Show...", async () => {
-    const adminToken = sessionStorage.getItem("adminToken");
-    if (!adminToken) throw new Error("Administrator session expired. Please log in again.");
-    const response = await fetch(`${API_BASE}/bookings/${bookingId}/no-show`, {
-      method: "PUT",
-      headers: { Authorization: `Bearer ${adminToken}`, Accept: "application/json" },
-    });
-    const data = await response.json();
-    if (!response.ok || !data.success) {
-      throw new Error(data.message || "Could not mark reservation No-Show.");
+  await window.ArvicConfirm.run({
+    title: "Mark reservation as No-Show?",
+    message: `Reservation ${code}: Confirm the guest did NOT arrive and the final scheduled checkout has passed. This is an audited action; existing payments and receipts will be preserved.`,
+    confirmLabel: "Mark No-Show",
+    danger: true,
+    action: async () => {
+      await runAdminAction(button, "Marking No-Show...", async () => {
+        const adminToken = sessionStorage.getItem("adminToken");
+        if (!adminToken) throw new Error("Administrator session expired. Please log in again.");
+        const response = await fetch(`${API_BASE}/admin/bookings/${bookingId}/no-show`, {
+          method: "PUT",
+          headers: { Authorization: `Bearer ${adminToken}`, Accept: "application/json" },
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) {
+          throw new Error(data.message || "Could not mark reservation No-Show.");
+        }
+        showMessage("Reservation marked No-Show. Existing payment history was preserved.", "success");
+      });
     }
-    showMessage("Reservation marked No-Show. Existing payment history was preserved.", "success");
   });
 }
 
@@ -1326,6 +1349,7 @@ async function runAdminAction(
   try {
     if (button) {
       button.disabled = true;
+      button.setAttribute("aria-busy","true");
       button.textContent =
         loadingText;
       button.style.opacity =
@@ -1347,12 +1371,14 @@ async function runAdminAction(
         "Failed to process action.",
       "error",
     );
+    throw error;
   } finally {
     if (
       button &&
       document.body.contains(button)
     ) {
       button.disabled = false;
+      button.removeAttribute("aria-busy");
       button.textContent =
         originalButtonText;
       button.style.opacity = "1";

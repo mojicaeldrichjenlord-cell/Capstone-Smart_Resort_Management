@@ -123,10 +123,14 @@ function setupForm() {
   const galleryPreview = document.getElementById("galleryPreview");
   const removeCover = document.getElementById("removeCoverPhotoBtn");
   const addCategoryBtn = document.getElementById("addCategoryBtn");
-  const seedDefaultsBtn = document.getElementById("seedDefaultsBtn");
 
   roomForm?.addEventListener("submit", handleRoomSubmit);
   clearFormBtn?.addEventListener("click", clearForm);
+  document.getElementById("closeRoomFormBtn")?.addEventListener("click", () => {
+    if(window.ArvicAdminLoading.isBusy("inventory-write"))return;
+    clearForm();
+    setRoomFormExpanded(false, true);
+  });
   coverFile?.addEventListener("change", () => {
     const file = coverFile.files?.[0];
     if (file && !validatePhoto(file)) {
@@ -173,7 +177,6 @@ function setupForm() {
     updateGalleryPreview();
   });
   addCategoryBtn?.addEventListener("click", createCategory);
-  seedDefaultsBtn?.addEventListener("click", seedDefaults);
 }
 
 // The browser file extension can lie. Backend checks the file signature too.
@@ -280,7 +283,7 @@ function setupRoomSearch() {
   const searchInput = document.getElementById("adminRoomSearch");
   const categoryFilter = document.getElementById("adminCategoryFilter");
   const statusFilter = document.getElementById("adminStatusFilter");
-  const clearSearchBtn = document.getElementById("clearRoomSearchBtn");
+  const searchBtn = document.getElementById("searchRoomBtn");
   const paxInput = document.getElementById("adminPaxFilter");
   paxInput?.addEventListener("input", () => {
     paxInput.value = paxInput.value.replace(/[^0-9]/g, "").slice(0,4);
@@ -289,6 +292,11 @@ function setupRoomSearch() {
 
   if (searchInput) {
     searchInput.addEventListener("input", applyRoomFilters);
+    searchInput.addEventListener("keydown", event => {
+      if (event.key !== "Enter" || event.isComposing || searchInput.disabled) return;
+      event.preventDefault();
+      applyRoomFilters();
+    });
   }
 
   if (categoryFilter) {
@@ -299,17 +307,7 @@ function setupRoomSearch() {
     statusFilter.addEventListener("change", applyRoomFilters);
   }
 
-  if (clearSearchBtn) {
-    clearSearchBtn.addEventListener("click", () => {
-      if (searchInput) searchInput.value = "";
-      if (categoryFilter) categoryFilter.value = "";
-      if (statusFilter) statusFilter.value = "";
-      if (paxInput) paxInput.value = "";
-
-      applyRoomFilters();
-      searchInput?.focus();
-    });
-  }
+  searchBtn?.addEventListener("click", applyRoomFilters);
 }
 
 // ============================================================
@@ -375,7 +373,12 @@ async function loadCategories() {
 // Adds a new accommodation category.
 // ============================================================
 
+function inventoryLock(button,label,extra=[]) {
+  const loading=window.ArvicAdminLoading;
+  return loading.begin("inventory-write",{button,label,forms:[document.getElementById("roomForm")],controls:loading.byIds(["categoryName","categoryDescription","addCategoryBtn",...extra]),regions:[document.getElementById("adminRoomsContainer")]});
+}
 async function createCategory() {
+  if(window.ArvicAdminLoading.isBusy("inventory-write"))return;
   const name = document.getElementById("categoryName").value.trim();
 
   const description = document
@@ -387,6 +390,8 @@ async function createCategory() {
     return;
   }
 
+  const release=inventoryLock(document.getElementById("addCategoryBtn"),"Adding Category...");
+  if(!release)return;
   try {
     const response = await fetch(`${API_BASE}/rooms/categories`, {
       method: "POST",
@@ -409,50 +414,7 @@ async function createCategory() {
   } catch (error) {
     console.error("createCategory error:", error);
     showMessage(error.message || "Failed to add category.", "error");
-  }
-}
-
-// ============================================================
-// SECTION 8: Seed default accommodations
-// Calls backend seed route.
-// ============================================================
-
-async function seedDefaults() {
-  // Only seed during intentional setup. Existing inventory may already represent
-  // real resort accommodations, so never write example rows with one accidental tap.
-  const approved = confirm(
-    "Seed Default Accommodations will add example records if their names are missing. " +
-    "It will not replace your existing accommodations, but it can add sample items " +
-    "to the database. Continue?"
-  );
-  if (!approved) return;
-
-  try {
-    const response = await fetch(`${API_BASE}/rooms/seed-defaults`, {
-      method: "POST",
-      headers: adminInventoryHeaders(false),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "Failed to seed default accommodations.");
-    }
-
-    showMessage(
-      data.message || "Default accommodations seeded successfully.",
-      "success"
-    );
-
-    loadRooms();
-  } catch (error) {
-    console.error("seedDefaults error:", error);
-
-    showMessage(
-      error.message || "Failed to seed default accommodations.",
-      "error"
-    );
-  }
+  } finally {release();}
 }
 
 // ============================================================
@@ -462,6 +424,7 @@ async function seedDefaults() {
 
 async function handleRoomSubmit(e) {
   e.preventDefault();
+  if(window.ArvicAdminLoading.isBusy("inventory-write"))return;
 
   const roomId = document.getElementById("roomId").value.trim();
 
@@ -518,16 +481,12 @@ async function handleRoomSubmit(e) {
   }
 
   const saveBtn = document.getElementById("saveRoomBtn");
-  const originalBtnText = saveBtn ? saveBtn.textContent : "Save Accommodation";
-
+  const release=inventoryLock(saveBtn,roomId?"Updating Accommodation...":"Saving Accommodation...");
+  if(!release)return;
+  const photoStatus=document.getElementById("photoUploadStatus");
+  photoStatus.classList.add("action-loading-status");
+  photoStatus.setAttribute("aria-busy","true");
   try {
-    if (saveBtn) {
-      saveBtn.disabled = true;
-      saveBtn.textContent = roomId ? "Updating..." : "Saving...";
-      saveBtn.style.opacity = "0.75";
-      saveBtn.style.cursor = "not-allowed";
-    }
-
     // Upload only newly selected photos; existing images remain unchanged.
     // If an upload fails, stop before modifying the accommodation record.
     await uploadSelectedPhotos(payload);
@@ -557,22 +516,17 @@ async function handleRoomSubmit(e) {
     showMessage(data.message || "Accommodation saved successfully.", "success");
 
     clearForm();
-    loadRooms();
+    setRoomFormExpanded(false, true);
+    await loadRooms();
   } catch (error) {
     console.error("handleRoomSubmit error:", error);
     document.getElementById("photoUploadStatus").textContent =
       "Save was not completed. Uploaded photos will be retained on this form for retry.";
     showMessage(error.message || "Failed to save accommodation.", "error");
   } finally {
-    if (saveBtn) {
-      saveBtn.disabled = false;
-      // After a successful edit, clearForm switches back to Add New.
-      // Avoid restoring the old "Update Accommodation" label.
-      saveBtn.textContent = document.getElementById("roomId").value
-        ? "Update Accommodation" : "Save Accommodation";
-      saveBtn.style.opacity = "1";
-      saveBtn.style.cursor = "pointer";
-    }
+    photoStatus.removeAttribute("aria-busy");
+    release({keepLabel:true});
+    if(saveBtn)saveBtn.textContent=document.getElementById("roomId").value?"Update Accommodation":"Save Accommodation";
   }
 }
 
@@ -584,12 +538,14 @@ async function handleRoomSubmit(e) {
 async function loadRooms() {
   const container = document.getElementById("adminRoomsContainer");
   if (!container) return;
-
+  const loading=window.ArvicAdminLoading;
+  const release=loading.begin("inventory-read",{controls:loading.byIds(["adminRoomSearch","searchRoomBtn","adminCategoryFilter","adminPaxFilter","adminStatusFilter"]),regions:[container]});
+  if(!release)return;
   try {
     container.innerHTML = renderRoomsMessage(
       "Loading accommodation inventory...",
       "#475569",
-      "#dbe7ef"
+      "#dbe7ef",true
     );
 
     updateRoomsCount(0, 0);
@@ -616,7 +572,7 @@ async function loadRooms() {
 
     updateRoomsCount(0, 0);
     updateSearchResultText("Failed to load accommodations.");
-  }
+  } finally {release();}
 }
 
 // ============================================================
@@ -663,6 +619,8 @@ function applyRoomFilters() {
   if (pax > 0) filteredRooms.sort((a,b) => Number(a.max_capacity)-Number(b.max_capacity));
 
   renderRooms(filteredRooms);
+  const inventoryScroll = document.getElementById("roomInventoryScroll");
+  if (inventoryScroll) inventoryScroll.scrollTop = 0;
   updateRoomsCount(filteredRooms.length, allRooms.length);
   updateSearchResultText(getSearchResultMessage(filteredRooms.length, allRooms.length));
 }
@@ -867,9 +825,9 @@ function normalizeSearch(value) {
 // Shows loading, empty, or error state.
 // ============================================================
 
-function renderRoomsMessage(message, textColor, borderColor) {
+function renderRoomsMessage(message, textColor, borderColor, busy=false) {
   return `
-    <div style="grid-column: 1 / -1;">
+    <div class="action-loading-status" role="status" aria-busy="${busy}" style="grid-column: 1 / -1;">
       <div style="
         background: rgba(255,255,255,0.96);
         border: 1px solid ${borderColor};
@@ -892,6 +850,9 @@ function renderRoomsMessage(message, textColor, borderColor) {
 // ============================================================
 
 async function editRoom(roomId) {
+  const release=inventoryLock(document.getElementById("saveRoomBtn"),"Loading Accommodation...");
+  if(!release)return;
+  let loaded=false;
   try {
     const response = await fetch(`${API_BASE}/rooms/${roomId}`);
     const data = await response.json();
@@ -957,11 +918,12 @@ async function editRoom(roomId) {
     updateImagePreview();
     updateGalleryPreview();
 
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    loaded=true;
+    setRoomFormExpanded(true, true);
   } catch (error) {
     console.error("editRoom error:", error);
     showMessage(error.message || "Failed to load accommodation data.", "error");
-  }
+  } finally {release({keepLabel:loaded});}
 }
 
 // ============================================================
@@ -970,30 +932,34 @@ async function editRoom(roomId) {
 // ============================================================
 
 async function deleteRoom(roomId) {
-  const confirmed = confirm(
-    "Are you sure you want to delete this accommodation?\n\nNote: If it already has reservation history, it may only be set to unavailable."
-  );
+  if(window.ArvicAdminLoading.isBusy("inventory-write"))return;
+  await window.ArvicConfirm.run({
+    title: "Delete this accommodation?",
+    message: "If it already has reservation history, it may only be set to unavailable.",
+    confirmLabel: "Delete Accommodation",
+    danger: true,
+    action: async () => {
+      try {
+        const response = await fetch(`${API_BASE}/rooms/${roomId}`, {
+          method: "DELETE",
+          headers: adminInventoryHeaders(false),
+        });
 
-  if (!confirmed) return;
+        const data = await response.json();
 
-  try {
-    const response = await fetch(`${API_BASE}/rooms/${roomId}`, {
-      method: "DELETE",
-      headers: adminInventoryHeaders(false),
-    });
+        if (!response.ok) {
+          throw new Error(data.message || "Failed to delete accommodation.");
+        }
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "Failed to delete accommodation.");
+        showMessage(data.message || "Accommodation deleted successfully.", "success");
+        loadRooms();
+      } catch (error) {
+        console.error("deleteRoom error:", error);
+        showMessage(error.message || "Failed to delete accommodation.", "error");
+        throw error;
+      }
     }
-
-    showMessage(data.message || "Accommodation deleted successfully.", "success");
-    loadRooms();
-  } catch (error) {
-    console.error("deleteRoom error:", error);
-    showMessage(error.message || "Failed to delete accommodation.", "error");
-  }
+  });
 }
 
 // ============================================================
@@ -1013,6 +979,18 @@ function resetPhotoChoices() {
   }
   galleryPreviewObjectUrls.forEach(url => URL.revokeObjectURL(url));
   galleryPreviewObjectUrls = [];
+}
+
+// Native disclosure keeps draft fields and photo selections intact on collapse.
+function setRoomFormExpanded(expanded, reveal = false) {
+  const disclosure = document.getElementById("roomFormDisclosure");
+  if (!disclosure) return;
+  disclosure.open = expanded;
+  if (reveal) {
+    const summary = document.getElementById("roomFormSummary");
+    summary?.focus({ preventScroll: true });
+    disclosure.scrollIntoView({ block: "start" });
+  }
 }
 
 function clearForm() {

@@ -1,0 +1,74 @@
+/* UI-143A: compact Admin accommodation form only; no business logic changes. */
+body.admin-rooms-ui143 { --room-form-line:#dce5ec; --room-form-surface:#f8fafc; --room-form-ink:#243447; --room-form-muted:#526477; }
+body.admin-rooms-ui143 .rooms-admin-hero { padding:22px 24px; border-radius:16px; margin-bottom:16px; }
+body.admin-rooms-ui143 .rooms-admin-hero h1 { font-size:clamp(1.35rem,2.4vw,1.8rem); margin-bottom:6px; }
+body.admin-rooms-ui143 .rooms-admin-hero p { font-size:.9rem; line-height:1.5; }
+body.admin-rooms-ui143 .room-form-box { padding:22px; border-radius:16px; }
+body.admin-rooms-ui143 .room-form-box h2 { font-size:1.3rem; margin:0 0 16px; }
+body.admin-rooms-ui143 .room-category-section,
+body.admin-rooms-ui143 .room-form-section { min-width:0; border:1px solid var(--room-form-line); border-radius:12px; padding:14px 16px; margin:0 0 12px; }
+body.admin-rooms-ui143 :is(.room-category-section,.room-form-section) h3 { margin:0 0 12px; font-size:.96rem; color:var(--room-form-ink); font-weight:750; }
+body.admin-rooms-ui143 .category-inline-box { grid-template-columns:minmax(130px,1fr) minmax(170px,1.4fr) auto; align-items:end; gap:12px; margin:0; }
+body.admin-rooms-ui143 .room-form-grid { display:grid; gap:12px 16px; align-items:start; }
+body.admin-rooms-ui143 .room-info-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+body.admin-rooms-ui143 .room-pricing-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+body.admin-rooms-ui143 .room-schedule-grid { grid-template-columns:repeat(6,minmax(0,1fr)); }
+body.admin-rooms-ui143 .room-content-grid,body.admin-rooms-ui143 .room-photo-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+body.admin-rooms-ui143 :is(.room-content-grid,.room-photo-grid)>.room-form-group.full-width { grid-column:auto; }
+body.admin-rooms-ui143 .room-form-group { min-width:0; gap:6px; }
+body.admin-rooms-ui143 .room-form-group label { font-size:.82rem; line-height:1.35; }
+body.admin-rooms-ui143 .room-form-group :is(input:not([type=hidden]),select,textarea) { box-sizing:border-box; width:100%; min-width:0; max-width:100%; border-radius:9px; padding:9px 11px; font-size:.9rem; }
+body.admin-rooms-ui143 .room-form-group :is(input:not([type=hidden]),select) { min-height:42px; }
+body.admin-rooms-ui143 .room-form-group input[type=number] { max-width:230px; }
+body.admin-rooms-ui143 .room-form-group input[type=time] { max-width:180px; }
+body.admin-rooms-ui143 #roomDescription,body.admin-rooms-ui143 #roomAmenities { min-height:120px; resize:vertical; }
+body.admin-rooms-ui143 .field-help { font-size:.77rem; line-height:1.45; }
+body.admin-rooms-ui143 .image-preview-box { padding:10px; border-radius:10px; min-width:0; overflow-wrap:anywhere; }
+body.admin-rooms-ui143 #imagePreview { max-height:180px; object-fit:contain; margin-top:8px; }
+body.admin-rooms-ui143 .gallery-preview-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,100px),1fr)); gap:8px; max-height:300px; overflow:auto; }
+body.admin-rooms-ui143 .gallery-preview-item img { height:82px; margin-top:0; }
+body.admin-rooms-ui143 .room-form-actions { justify-content:flex-end; gap:8px; margin-top:14px; }
+body.admin-rooms-ui143 .room-form-actions :is(.btn-main,.btn-light),body.admin-rooms-ui143 #addCategoryBtn { min-height:44px; width:auto; padding:10px 16px; border-radius:9px; }
+body.admin-rooms-ui143 .rooms-search-icon { display:inline-flex; align-items:center; }
+body.admin-rooms-ui143 .rooms-search-panel { gap:12px; }
+body.admin-rooms-ui143 .room-form-group :is(input,select,textarea):focus-visible,body.admin-rooms-ui143 .room-form-box button:focus-visible { outline:2px solid #0f9488; outline-offset:2px; }
+:is(html[data-theme="dark"],html[data-admin-theme="dark"],html.dark,body.dark,body.dark-mode) body.admin-rooms-ui143,
+body.admin-rooms-ui143:is(.dark,.dark-mode,[data-theme="dark"]) { --room-form-line:#496075; --room-form-surface:#233547; --room-form-ink:#f1f5f9; --room-form-muted:#c5d4e3; }
+@media(max-width:1150px){body.admin-rooms-ui143 .room-schedule-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
+@media(max-width:800px){body.admin-rooms-ui143 .room-info-grid,body.admin-rooms-ui143 .room-pricing-grid,body.admin-rooms-ui143 .room-schedule-grid{grid-template-columns:repeat(2,minmax(0,1fr));}body.admin-rooms-ui143 .category-inline-box{grid-template-columns:repeat(2,minmax(0,1fr));}body.admin-rooms-ui143 #addCategoryBtn{justify-self:start;} }
+@media(max-width:600px){body.admin-rooms-ui143 .room-form-box{padding:14px;}body.admin-rooms-ui143 :is(.room-category-section,.room-form-section){padding:12px;}body.admin-rooms-ui143 .room-info-grid,body.admin-rooms-ui143 .room-pricing-grid,body.admin-rooms-ui143 .room-content-grid,body.admin-rooms-ui143 .room-photo-grid,body.admin-rooms-ui143 .category-inline-box{grid-template-columns:minmax(0,1fr);}body.admin-rooms-ui143 .room-form-group :is(input[type=number],input[type=time]){max-width:100%;}body.admin-rooms-ui143 .room-form-actions :is(.btn-main,.btn-light),body.admin-rooms-ui143 #addCategoryBtn{width:100%;}body.admin-rooms-ui143 .room-form-group :is(input:not([type=hidden]),select,textarea){font-size:16px;} }
+
+/* UI-156C: collapsible editor and independently scrollable inventory. */
+body.admin-rooms-ui143 .room-form-disclosure { padding:0; margin-bottom:14px; scroll-margin-top:110px; }
+body.admin-rooms-ui143 .room-form-disclosure > summary { display:flex; align-items:center; gap:12px; padding:16px 18px; cursor:pointer; list-style:none; border-radius:inherit; min-width:0; }
+body.admin-rooms-ui143 .room-form-disclosure > summary::-webkit-details-marker { display:none; }
+body.admin-rooms-ui143 .room-form-disclosure > summary:focus-visible,
+body.admin-rooms-ui143 .room-inventory-scroll:focus-visible { outline:2px solid #0f9488; outline-offset:3px; }
+body.admin-rooms-ui143 .room-disclosure-icon { display:grid; place-items:center; width:36px; height:36px; flex:0 0 36px; border-radius:10px; color:#0f766e; background:#dff4f1; font-size:1.5rem; font-weight:600; }
+body.admin-rooms-ui143 .room-disclosure-copy { min-width:0; flex:1; }
+body.admin-rooms-ui143 .room-disclosure-copy h2 { margin:0 0 4px; font-size:1.12rem; }
+body.admin-rooms-ui143 .room-disclosure-hint { display:block; color:var(--room-form-muted); font-size:.83rem; line-height:1.4; }
+body.admin-rooms-ui143 .room-disclosure-chevron { flex-shrink:0; transition:transform .18s ease; }
+body.admin-rooms-ui143 .room-form-disclosure[open] .room-disclosure-chevron { transform:rotate(180deg); }
+body.admin-rooms-ui143 .room-disclosure-content { padding:0 18px 18px; }
+body.admin-rooms-ui143 .room-inventory-scroll { max-height:clamp(320px,calc(100vh - 370px),680px); max-height:clamp(320px,calc(100dvh - 370px),680px); overflow-y:auto; overscroll-behavior-y:contain; scrollbar-gutter:stable; scrollbar-width:thin; scrollbar-color:#879bab transparent; padding:2px 8px 4px 2px; border-radius:10px; min-width:0; }
+body.admin-rooms-ui143 .room-inventory-scroll .room-list-grid { align-items:start; }
+body.admin-rooms-ui143 .rooms-admin-hero { padding:16px 20px; margin-bottom:14px; }
+body.admin-rooms-ui143 .rooms-admin-hero .quick-actions { margin-top:10px; }
+html[data-admin-theme="dark"] body.admin-rooms-ui143 .room-disclosure-hint { color:var(--ad-muted,#c5d4e3); }
+html[data-admin-theme="dark"] body.admin-rooms-ui143 .room-disclosure-icon { color:#99f6e4; background:#1b4548; }
+html[data-admin-theme="dark"] body.admin-rooms-ui143 .room-inventory-scroll { scrollbar-color:#71889b #192b3b; }
+@media(max-width:600px){
+ body.admin-rooms-ui143 .room-form-disclosure > summary { padding:12px; gap:9px; }
+ body.admin-rooms-ui143 .room-disclosure-content { padding:0 12px 12px; }
+ body.admin-rooms-ui143 .room-inventory-scroll { max-height:clamp(280px,58dvh,520px); padding-right:5px; }
+ body.admin-rooms-ui143 .room-form-actions { flex-wrap:wrap; }
+}
+@media(prefers-reduced-motion:reduce){body.admin-rooms-ui143 .room-disclosure-chevron {transition:none;}}
+
+/* UI-156C2: explicit search action with enough room for typed queries. */
+body.admin-rooms-ui143 .rooms-search-input-wrap input { padding-right:96px; min-width:0; }
+body.admin-rooms-ui143 #searchRoomBtn { background:#0f766e; color:#fff; font-weight:700; padding:9px 14px; }
+body.admin-rooms-ui143 #searchRoomBtn:hover:not(:disabled) { background:#115e59; }
+body.admin-rooms-ui143 #searchRoomBtn:focus-visible { outline:2px solid #14b8a6; outline-offset:2px; }
+body.admin-rooms-ui143 #searchRoomBtn:disabled { opacity:.55; cursor:not-allowed; }

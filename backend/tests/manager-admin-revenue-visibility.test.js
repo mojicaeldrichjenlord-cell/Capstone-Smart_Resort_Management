@@ -9,14 +9,15 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "../..");
 const read = relative => fs.readFileSync(path.join(root, relative), "utf8");
 
-test("Admin cards use explicit online/manual reservation labels without changing IDs", () => {
+test("Admin grouped cards preserve online/manual labels and financial estimate IDs", () => {
   const html = read("frontend/adminHTML/admin.html");
-  assert.match(html, /<div class="overview-label">Online Reservation Today<\/div>/);
-  assert.match(html, /<div class="overview-label">Manual Reservation Today<\/div>/);
+  assert.match(html, /<div class="overview-label">Reservations Today<\/div>/);
+  assert.match(html, /Online<\/span><strong id="onlineToday"/);
+  assert.match(html, /Manual<\/span><strong id="walkinToday"/);
   assert.match(html, /id="onlineToday"/);
   assert.match(html, /id="walkinToday"/);
   assert.match(html, /id="todayRevenue"/);
-  assert.match(html, />Today Revenue</);
+  assert.match(html, /Today's Collections \(Estimate\)/);
   assert.match(html, /admin-reports\.html/);
 });
 

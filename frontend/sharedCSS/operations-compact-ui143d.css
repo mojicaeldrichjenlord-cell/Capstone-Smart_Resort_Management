@@ -1,0 +1,167 @@
+@import url("../sharedCSS/unified-theme-ui153.css?v=20261205-ui153");
+/* UI-143D: compact operational layouts, scoped to the six Manager and
+   Housekeeping pages. Screen-only; no role, booking, or cleaning-state changes. */
+@media screen {
+  body[data-ops-ui143d] :is(.manager-page,.hk-page) {
+    width:min(1240px,calc(100% - 32px)); margin:20px auto 40px; min-width:0;
+  }
+  body[data-ops-ui143d] :is(.manager-hero,.hk-hero) {
+    padding:clamp(16px,2.4vw,24px); border-radius:18px; gap:16px;
+  }
+  body[data-ops-ui143d] :is(.manager-hero,.hk-hero) h1 {
+    margin:6px 0 8px; font-size:clamp(1.5rem,2.8vw,2.15rem); line-height:1.2;
+    overflow-wrap:anywhere;
+  }
+  body[data-ops-ui143d] :is(.manager-hero > span,.hk-hero > div:first-child > span) {line-height:1.5;}
+  body[data-ops-ui143d] .account-line {margin-top:14px;padding-top:12px;flex-wrap:wrap;gap:8px;}
+  body[data-ops-ui143d] :is(.manager-activity,.hk-panel) {
+    min-width:0;margin-top:14px;padding:clamp(12px,1.8vw,18px);border-radius:16px;
+  }
+  body[data-ops-ui143d] :is(.manager-activity,.hk-panel,.manager-report-section) h2 {font-size:1.15rem;line-height:1.35;margin:0 0 6px;}
+  body[data-ops-ui143d] :is(.manager-activity p,.hk-panel-header p) {margin:6px 0 10px;line-height:1.5;}
+  body[data-ops-ui143d] :is(.manager-status,.hk-status) {margin:10px 0;line-height:1.5;overflow-wrap:anywhere;}
+  body[data-ops-ui143d] .manager-report-section {margin-top:16px;}
+  body[data-ops-ui143d] .manager-grid {
+    grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px;
+  }
+  body[data-ops-ui143d] :is(.manager-grid article,.hk-summary article,.hk-manager-stats > div) {
+    min-width:0;min-height:0;padding:13px;border-radius:13px;gap:6px;overflow-wrap:anywhere;
+  }
+  body[data-ops-ui143d] .manager-grid article :is(h2,h3) {font-size:.94rem;margin:0;}
+  body[data-ops-ui143d] .manager-grid article strong {margin-top:4px;font-size:clamp(1.4rem,2.5vw,2rem);}
+  body[data-ops-ui143d] .manager-grid article small {margin-top:2px;line-height:1.4;}
+  body[data-ops-ui143d] :is(.hk-summary,.hk-manager-stats) {gap:10px;margin:12px 0;}
+  body[data-ops-ui143d] .hk-summary {grid-template-columns:repeat(5,minmax(0,1fr));}
+  body[data-ops-ui143d] :is(.hk-summary article,.hk-manager-stats > div) strong {font-size:1.55rem;line-height:1.2;}
+  body[data-ops-ui143d] .hk-user-card {min-width:0;max-width:320px;padding:12px 15px;border-radius:13px;overflow-wrap:anywhere;}
+  body[data-ops-ui143d] .manager-filters {
+    gap:10px;max-width:980px;margin:12px 0;align-items:flex-end;
+  }
+  body[data-ops-ui143d] .manager-filters label {flex:0 1 240px;min-width:0;gap:5px;overflow-wrap:anywhere;}
+  body[data-ops-ui143d] .manager-filters label:has(input[type="search"]) {flex:1 1 280px;max-width:360px;}
+  body[data-ops-ui143d] .manager-filters label:has(input[type="date"]) {flex:0 1 210px;}
+  body[data-ops-ui143d] #hkCreateForm label {flex:1 1 260px;max-width:330px;}
+  body[data-ops-ui143d] :is(.manager-filters,.hk-filters,.manager-inventory-dialog,.hk-manager-task-heading) :is(input,select) {
+    box-sizing:border-box;min-width:0;max-width:100%;min-height:42px;padding:8px 10px;border-radius:9px;
+  }
+  body[data-ops-ui143d] .hk-filters {display:grid;grid-template-columns:minmax(0,190px) auto;gap:6px 8px;align-items:end;}
+  body[data-ops-ui143d] .hk-filters label {grid-column:1/-1;}
+  body[data-ops-ui143d] .hk-panel-header {gap:10px;}
+  body[data-ops-ui143d] .hk-manager-task-heading label {min-width:0;width:min(100%,210px);}
+  body[data-ops-ui143d] :is(.manager-filters button,.hk-filters button,.manager-refresh,.hk-action,.manager-dialog-actions button) {
+    min-height:42px;padding:8px 13px;border-radius:9px;max-width:100%;
+  }
+  body[data-ops-ui143d] :is(.manager-row-actions button,.manager-inventory-edit) {min-height:36px;max-width:100%;white-space:normal;overflow-wrap:anywhere;}
+  body[data-ops-ui143d] :is(.activity-scroll,.hk-table-region) {min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;}
+  body[data-ops-ui143d] :is(.manager-activity,.hk-table-region) :is(th,td) {padding:9px 10px;line-height:1.4;}
+  body[data-ops-ui143d] .manager-task-table select {max-width:210px;min-width:130px;}
+  body[data-ops-ui143d] .manager-inventory-dialog {width:min(480px,calc(100% - 24px));padding:18px;border-radius:16px;max-height:90dvh;overflow-y:auto;}
+  body[data-ops-ui143d] .manager-inventory-dialog form {gap:9px;}
+  body[data-ops-ui143d] .manager-inventory-dialog input[type="number"] {width:min(100%,230px);}
+  body[data-ops-ui143d] .hk-manager-proof-dialog {width:min(700px,calc(100% - 24px));padding:16px;border-radius:16px;max-height:90dvh;overflow-y:auto;}
+  body[data-ops-ui143d] .hk-manager-proof-head {flex-wrap:wrap;gap:8px;}
+  body[data-ops-ui143d] .hk-manager-proof-head h2 {font-size:1.15rem;overflow-wrap:anywhere;}
+  body[data-ops-ui143d] .hk-manager-proof-image {object-fit:contain;max-height:min(58dvh,520px);margin-top:8px;}
+  body[data-ops-ui143d] .hk-manager-proof-actions {gap:8px;margin-top:10px;}
+  body[data-ops-ui143d] .hk-proof-upload {padding:10px;gap:7px;border-radius:12px;width:min(100%,310px);min-width:0;}
+  body[data-ops-ui143d] .hk-proof-upload input[type="file"] {width:100%;min-width:0;max-width:100%;}
+  body[data-ops-ui143d] .hk-proof-upload .hk-proof-preview {max-width:100%;max-height:180px;object-fit:contain;}
+  body[data-ops-ui143d] .hk-proof-upload .hk-proof-actions {gap:6px;}
+  body[data-ops-ui143d] .hk-proof-upload .hk-proof-actions button {flex:0 1 auto;}
+  body[data-ops-ui143d] .permission-note {padding:10px 12px;margin-top:12px;line-height:1.5;}
+  body[data-ops-ui143d] :is(.manager-list-note,.permission-note,.hk-proof-help) {overflow-wrap:anywhere;}
+  body[data-ops-ui143d] .operations-theme-toggle {
+    min-height:42px;white-space:nowrap;flex:0 0 auto;padding:8px 12px;border-radius:10px;
+  }
+  body[data-ops-ui143d] :is(.operations-theme-toggle,.hk-proof-upload input,.hk-manager-proof-dialog button):focus-visible {outline:3px solid #38bdf8;outline-offset:2px;}
+  /* Keep table headers available while scrolling long lists on larger screens. */
+  @media (min-width:761px) {
+    body[data-ops-ui143d] :is(.activity-scroll,.hk-table-region) {max-height:min(62vh,560px);overflow:auto;}
+    body[data-ops-ui143d] .hk-table-region th {position:sticky;top:0;z-index:1;}
+  }
+  @media (max-width:1100px) {
+    body[data-ops-ui143d="manager"] .manager-navbar {flex-wrap:wrap;gap:8px;padding:10px 16px;}
+    body[data-ops-ui143d="manager"] .manager-nav {width:100%;overflow-x:auto;gap:6px;padding-bottom:4px;scrollbar-width:thin;}
+    body[data-ops-ui143d="manager"] .manager-nav a {flex:0 0 auto;}
+  }
+  @media (max-width:900px) {
+    body[data-ops-ui143d] .manager-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+    body[data-ops-ui143d] .hk-summary {grid-template-columns:repeat(3,minmax(0,1fr));}
+  }
+  @media (max-width:760px) {
+    body[data-ops-ui143d] :is(.manager-page,.hk-page) {width:calc(100% - 24px);margin:14px auto 32px;}
+    body[data-ops-ui143d] :is(.manager-filters label,.manager-filters label:has(input[type="search"]),.manager-filters label:has(input[type="date"]),#hkCreateForm label) {flex:1 1 100%;max-width:100%;}
+    body[data-ops-ui143d] :is(.manager-filters,.hk-filters,.manager-inventory-dialog,.hk-manager-task-heading,.hk-proof-upload,.manager-task-table) :is(input,select) {min-height:44px;font-size:16px;}
+    body[data-ops-ui143d] :is(.manager-filters button,.hk-filters button,.manager-refresh,.hk-action,.manager-row-actions button,.manager-inventory-edit,.manager-dialog-actions button,.hk-manager-proof-dialog button,.operations-theme-toggle,.manager-nav button,.hk-navbar button,.manager-nav a) {min-height:44px;}
+    body[data-ops-ui143d] :is(.activity-scroll,.hk-table-region) {max-height:none;}
+    body[data-ops-ui143d] :is(.manager-task-table,.hk-task-list-table) tbody {gap:9px;}
+    body[data-ops-ui143d] :is(.manager-task-table,.hk-task-list-table) tr {padding:9px;border-radius:12px;}
+    body[data-ops-ui143d] :is(.manager-task-table,.hk-task-list-table) td {padding:7px 3px;overflow-wrap:anywhere;min-width:0;}
+    body[data-ops-ui143d] :is(.manager-task-table,.hk-task-list-table) td::before {flex:0 0 88px;}
+    body[data-ops-ui143d] .manager-task-table td select {min-width:0;max-width:100%;}
+    body[data-ops-ui143d] .hk-task-list-table .hk-proof-upload {width:100%;}
+    body[data-ops-ui143d] .hk-proof-upload .hk-proof-actions button {flex:1 1 100%;}
+    body[data-ops-ui143d] .hk-summary {grid-template-columns:repeat(2,minmax(0,1fr));}
+    body[data-ops-ui143d] .hk-user-card {max-width:none;}
+    body[data-ops-ui143d] .hk-hero {grid-template-columns:minmax(0,1fr);}
+    body[data-ops-ui143d] .hk-filters {grid-template-columns:minmax(0,1fr) auto;width:100%;}
+    body[data-ops-ui143d] .hk-filters button {white-space:normal;}
+  }
+  @media(max-width:480px) {
+    body[data-ops-ui143d="housekeeping"] .hk-navbar {display:grid;grid-template-columns:1fr 1fr;gap:6px 8px;}
+    body[data-ops-ui143d="housekeeping"] .hk-brand {grid-column:1/-1;}
+    body[data-ops-ui143d] .hk-filters {grid-template-columns:minmax(0,1fr);}
+    body[data-ops-ui143d] .hk-manager-proof-actions button {width:100%;}
+  }
+  @media(max-width:350px) {
+    body[data-ops-ui143d] :is(.manager-grid,.hk-summary,.hk-manager-stats) {grid-template-columns:minmax(0,1fr);}
+  }
+
+  /* Soft slate theme, only for these two roles. Keep status badges distinct. */
+  html[data-ops-theme="dark"] body[data-ops-ui143d] {
+    color:#f1f5f9;background:#172535;color-scheme:dark;
+  }
+  html[data-ops-theme="dark"] body[data-ops-ui143d] :is(.manager-navbar,.hk-navbar,.manager-hero) {background:linear-gradient(135deg,#142b3e,#20534f);}
+  html[data-ops-theme="dark"] body[data-ops-ui143d] :is(.manager-grid article,.manager-activity,.hk-manager-stats > div,.hk-hero,.hk-panel,.hk-summary article,.manager-inventory-dialog,.hk-manager-proof-dialog,.action-confirm-dialog,.logout-confirm-dialog) {
+    background:#24364a;color:#f1f5f9;border-color:#526779;
+  }
+  html[data-ops-theme="dark"] body[data-ops-ui143d] :is(.manager-grid p,.manager-grid small,.manager-activity p,.manager-status,.manager-list-note,.hk-status,.hk-panel-header p,.hk-hero > div:first-child > span,.hk-user-card small,.hk-proof-help,#hkProofMessage,.logout-confirm-dialog p,.manager-mobile-table-hint,.hk-mobile-table-hint) {color:#c5d2df;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d] :is(.manager-grid h2,.manager-grid h3,.manager-report-section h2,.manager-trend-row,.manager-filters label,.hk-filters label,.hk-manager-task-heading label,.hk-manager-assign-details summary,.hk-manager-stats span,.hk-summary article span,.logout-confirm-dialog h2) {color:#e7eef6;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d] :is(.manager-grid article strong,.hk-manager-stats strong,.hk-summary article strong,.manager-trend-row strong,.hk-user-card span,.hk-hero p) {color:#99f6e4;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d] :is(.manager-filters,.hk-filters,.manager-inventory-dialog,.hk-manager-task-heading,.manager-task-table) :is(input,select) {background:#1b2d3f;color:#f1f5f9;border-color:#526779;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d] :is(.manager-activity,.hk-table-region) th {background:#1b2d3f;color:#e7eef6;border-color:#526779;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d] :is(.manager-activity,.hk-table-region) td {border-color:#526779;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d] :is(.manager-activity,.hk-table-region) tbody tr:hover {background:#2b4055;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d] .manager-task-table tbody tr[data-status="cleaned"] {background:#203f43;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d] :is(.hk-user-card,.hk-proof-upload,.permission-note,.customer-booking-note,.action-confirm-reminder,.manager-financial-note) {background:#1b3440;color:#e2f5f3;border-color:#526779;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d] :is(.hk-proof-upload label,.hk-proof-upload input[type="file"],.hk-proof-submitted) {color:#a7f3d0;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d] :is(.hk-proof-error,.action-confirm-error) {color:#fecaca!important;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d] :is(.hk-proof-preview,.hk-manager-proof-image,.manager-trend-track) {background:#192b3a;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d] :is(.manager-inventory-edit,.hk-manager-proof-head button,.hk-manager-proof-actions button:not(.manager-approve),.logout-confirm-cancel,.action-confirm-keep) {background:#35485b;color:#f1f5f9;border-color:#7791a6;}
+  html[data-ops-theme="dark"] body[data-ops-ui143d] .action-confirm-reminder a {color:#99f6e4;}
+  @media(max-width:760px) {
+    html[data-ops-theme="dark"] body[data-ops-ui143d] :is(.manager-task-table,.hk-task-list-table) tr {background:#24364a;border-color:#526779;}
+    html[data-ops-theme="dark"] body[data-ops-ui143d] :is(.manager-task-table,.hk-task-list-table) td::before {color:#c5d2df;}
+  }
+}
+
+/* UI-153A: keep Housekeeping theme switch beside Logout, not centered. */
+@media screen {
+  body[data-ops-ui143d="housekeeping"] .hk-navbar {
+    justify-content:flex-end;gap:12px;
+  }
+  body[data-ops-ui143d="housekeeping"] .hk-navbar > .hk-brand {
+    margin-inline-end:auto;min-width:0;
+  }
+  body[data-ops-ui143d="housekeeping"] .hk-navbar > #logoutBtn {
+    flex-shrink:0;white-space:nowrap;
+  }
+  @media(max-width:480px) {
+    body[data-ops-ui143d="housekeeping"] .hk-navbar {
+      grid-template-columns:minmax(0,1fr) auto auto;gap:6px 8px;
+    }
+    body[data-ops-ui143d="housekeeping"] .hk-navbar > .hk-brand {grid-column:1/-1;}
+    body[data-ops-ui143d="housekeeping"] .hk-navbar > #operationsThemeToggle {grid-column:2;justify-self:end;}
+    body[data-ops-ui143d="housekeeping"] .hk-navbar > #logoutBtn {grid-column:3;justify-self:end;}
+  }
+}

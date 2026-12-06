@@ -59,8 +59,9 @@ let allGuestBookings = [];
 let selectedGuestAdjustmentBookingId = null;
 
 let guestAdjustmentPaidExtraGuestTotal = 0;
-// Prevent Front Desk from saving until the Admin-set rate is confirmed.
-let guestAdjustmentRateLoaded = false;
+// Require a verified paid-charge summary before submitting.
+let guestAdjustmentChargesLoaded = false;
+let guestAdjustmentLoadGeneration = 0;
 
 // ============================================================
 // STEP 3F-B2 STATE
@@ -215,6 +216,19 @@ function setupGuestEvents() {
   // STEP 3F-B1: Guest Adjustment modal events
   // ----------------------------------------------------------
 
+  document.getElementById("extraGuestRateInput")?.addEventListener("input", updateGuestAdjustmentPreview);
+  document.querySelectorAll("#guestAdjustmentModal [data-extra-rate]").forEach(button => {
+    button.addEventListener("click", () => {
+      if (window.ArvicFDLoading.isBusy("guest-adjustment")) return;
+      const field = document.getElementById("extraGuestRateInput");
+      if (!field) return;
+      field.value = Number(button.dataset.extraRate).toFixed(2);
+      const guide = button.closest("details");
+      if (guide) guide.open = false;
+      updateGuestAdjustmentPreview();
+    });
+  });
+
   document
     .getElementById(
       "actualGuestCountInput",
@@ -356,8 +370,11 @@ function setupGuestEvents() {
 // ============================================================
 
 async function loadGuestBookings() {
+  const loading=window.ArvicFDLoading;
+  const release=loading.begin("guest-list",document.getElementById("refreshBtn"),"Refreshing...",loading.ids(["searchInput","arrivalFilter"]));
+  if(!release)return;
   setGuestRecords(`
-    <div class="guest-state-box">
+    <div class="guest-state-box action-loading-status" role="status" aria-busy="true">
       Loading guest records...
     </div>
   `);
@@ -413,7 +430,7 @@ async function loadGuestBookings() {
         "Failed to load guest records.",
       "error",
     );
-  }
+  } finally {release();}
 }
 
 // ============================================================
@@ -1327,107 +1344,100 @@ async function checkInGuest(
         .estimated_entrance_fee,
     );
 
-  const confirmed = confirm(
-    [
-      "Check in this guest and allow entry?",
-      "",
-      `Current remaining accommodation balance: ₱${formatMoney(
-        remainingBalance,
-      )}`,
-      `Estimated entrance fee: ₱${formatMoney(
-        entranceFee,
-      )} (finalized after guest/entrance adjustment)`,
-      "",
-      "Check In / Allow Entry does NOT collect or mark the remaining accommodation balance as paid.",
-      remainingBalance > 0
-        ? "After entry, use Accommodation Balance to collect the remaining accommodation payment."
-        : "Accommodation is already fully paid.",
-      "Entrance fee collection remains separate after Guest Adjustment and Entrance Adjustment.",
-    ].join("\n"),
-  );
+  await window.ArvicConfirm.run({
+    title: "Check in this guest and allow entry?",
+    message: [
+        `Current remaining accommodation balance: ₱${formatMoney(remainingBalance)}`,
+        `Estimated entrance fee: ₱${formatMoney(entranceFee)} (finalized after guest/entrance adjustment)`,
+        "",
+        "Check In / Allow Entry does NOT collect or mark the remaining accommodation balance as paid.",
+        remainingBalance > 0 ? "After entry, use Accommodation Balance to collect the remaining accommodation payment." : "Accommodation is already fully paid.",
+        "Entrance fee collection remains separate after Guest Adjustment and Entrance Adjustment."
+      ].join("\n"),
+    confirmLabel: "Check In / Allow Entry",
+    danger: false,
+    action: async () => {
+      const originalText =
+        button?.textContent ||
+        "Check In / Allow Entry";
 
-  if (!confirmed) {
-    return;
-  }
+      try {
+        if (button) {
+          button.disabled = true;
+          button.textContent =
+            "Checking In...";
+        }
 
-  const originalText =
-    button?.textContent ||
-    "Check In / Allow Entry";
+        const response =
+          await fetch(
+            `${API_BASE}/bookings/${bookingId}/check-in`,
+            {
+              method: "PUT",
+              headers: {
+                "Content-Type":
+                  "application/json",
+                Authorization: `Bearer ${frontDeskToken}`,
+              },
+            },
+          );
 
-  try {
-    if (button) {
-      button.disabled = true;
-      button.textContent =
-        "Checking In...";
+        const data =
+          await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            data.message ||
+              "Failed to check in guest.",
+          );
+        }
+
+        showMessage(
+          remainingBalance > 0
+            ? "Guest checked in successfully. Remaining accommodation balance is still unpaid and can now be collected through Accommodation Balance."
+            : "Guest checked in successfully. The reservation is now inside the resort.",
+          "success",
+        );
+
+        await loadGuestBookings();
+
+        const filter =
+          document.getElementById(
+            "arrivalFilter",
+          );
+
+        if (filter) {
+          filter.value =
+            "inside";
+          applyGuestFilters();
+        }
+      } catch (error) {
+        console.error(
+          "frontdesk checkInGuest error:",
+          error,
+        );
+
+        showMessage(
+          error.message ||
+            "Failed to check in guest.",
+          "error",
+        );
+        throw error;
+      } finally {
+        if (
+          button &&
+          document.body.contains(
+            button,
+          )
+        ) {
+          button.disabled =
+            false;
+
+          button.textContent =
+            originalText;
+        }
+      }
     }
-
-    const response =
-      await fetch(
-        `${API_BASE}/bookings/${bookingId}/check-in`,
-        {
-          method: "PUT",
-          headers: {
-            "Content-Type":
-              "application/json",
-            Authorization: `Bearer ${frontDeskToken}`,
-          },
-        },
-      );
-
-    const data =
-      await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        data.message ||
-          "Failed to check in guest.",
-      );
-    }
-
-    showMessage(
-      remainingBalance > 0
-        ? "Guest checked in successfully. Remaining accommodation balance is still unpaid and can now be collected through Accommodation Balance."
-        : "Guest checked in successfully. The reservation is now inside the resort.",
-      "success",
-    );
-
-    await loadGuestBookings();
-
-    const filter =
-      document.getElementById(
-        "arrivalFilter",
-      );
-
-    if (filter) {
-      filter.value =
-        "inside";
-      applyGuestFilters();
-    }
-  } catch (error) {
-    console.error(
-      "frontdesk checkInGuest error:",
-      error,
-    );
-
-    showMessage(
-      error.message ||
-        "Failed to check in guest.",
-      "error",
-    );
-  } finally {
-    if (
-      button &&
-      document.body.contains(
-        button,
-      )
-    ) {
-      button.disabled =
-        false;
-
-      button.textContent =
-        originalText;
-    }
-  }
+  });
 }
 
 // ============================================================
@@ -1487,6 +1497,7 @@ function findGuestBookingById(
 async function openGuestAdjustmentModal(
   bookingId,
 ) {
+  if(window.ArvicFDLoading.isBusy("guest-adjustment"))return;
   const booking =
     findGuestBookingById(
       bookingId,
@@ -1545,13 +1556,13 @@ async function openGuestAdjustmentModal(
       booking,
     );
 
-  // Front Desk must not interact with this field at all.
-  // .disabled removes mouse and keyboard focus; JavaScript still updates
-  // .value to show the fresh Admin-set rate and calculate the preview.
-  rateInput.readOnly = true;
-  rateInput.disabled = true;
-  rateInput.value = "250.00";
-  guestAdjustmentRateLoaded = false;
+  rateInput.readOnly = false;
+  rateInput.disabled = false;
+  rateInput.value = booking.actual_guest_count == null || Number(actualInput.value) <= getBookedGuestCount(booking) ? "250.00" : "";
+  guestAdjustmentChargesLoaded = false;
+  const generation = ++guestAdjustmentLoadGeneration;
+  const guide = modal.querySelector(".guest-rate-guide");
+  if (guide) guide.open = false;
 
   guestAdjustmentPaidExtraGuestTotal =
     0;
@@ -1576,57 +1587,20 @@ async function openGuestAdjustmentModal(
 
   updateGuestAdjustmentPreview();
 
-  // Fetch the current resort rate for every modal open (not localStorage).
-  // The backend independently enforces this rate when saving the charge.
-  await loadAdminExtraGuestRate(bookingId);
-
-  await loadGuestAdjustmentChargeSummary(
-    bookingId,
-  );
-
+  await loadGuestAdjustmentChargeSummary(bookingId, generation);
+  if (generation !== guestAdjustmentLoadGeneration) return;
   updateGuestAdjustmentPreview();
 }
 
-// Read-only Front Desk rate from signed API: Admin changes persist in MySQL.
-// Never trust the editable DOM field or browser-supplied rate on the server.
-async function loadAdminExtraGuestRate(bookingId) {
-  const rateInput = document.getElementById("extraGuestRateInput");
-  const status = document.getElementById("extraGuestRateStatus");
-  if (status) status.textContent = "Loading current resort rate...";
-  try {
-    const response = await fetch(`${API_BASE}/guest-rate/frontdesk`, {
-      headers: { Authorization: requireFrontDeskFinancialAuthorization() },
-    });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || "Unable to load rate.");
-    const rate = Number(data.extra_guest_rate);
-    if (!Number.isFinite(rate) || rate < 0 || rate > 100000) {
-      throw new Error("Invalid extra guest rate from server.");
-    }
-    // Modal can be closed or reopened while an old request is in-flight.
-    if (selectedGuestAdjustmentBookingId !== Number(bookingId)) return null;
-    guestAdjustmentRateLoaded = true;
-    if (rateInput) rateInput.value = rate.toFixed(2);
-    if (status) status.textContent =
-      "Rate is set by the Admin. Front Desk cannot edit it.";
-    updateGuestAdjustmentPreview();
-    return rate;
-  } catch (error) {
-    if (selectedGuestAdjustmentBookingId !== Number(bookingId)) return null;
-    guestAdjustmentRateLoaded = false;
-    if (status) status.textContent = "Rate unavailable. Saving is disabled.";
-    showMessage(error.message || "Unable to load extra guest rate.", "error");
-    return null;
-  }
-}
-
-function closeGuestAdjustmentModal() {
+function closeGuestAdjustmentModal(force=false) {
+  if(force!==true&&window.ArvicFDLoading.isBusy("guest-adjustment"))return;
   selectedGuestAdjustmentBookingId =
     null;
 
   guestAdjustmentPaidExtraGuestTotal =
     0;
-  guestAdjustmentRateLoaded = false;
+  guestAdjustmentChargesLoaded = false;
+  guestAdjustmentLoadGeneration++;
 
   document
     .getElementById(
@@ -1642,7 +1616,7 @@ function closeGuestAdjustmentModal() {
 }
 
 async function loadGuestAdjustmentChargeSummary(
-  bookingId,
+  bookingId, generation,
 ) {
   const paidText =
     document.getElementById(
@@ -1690,6 +1664,16 @@ async function loadGuestAdjustmentChargeSummary(
         ? data.charges
         : [];
 
+    if (generation !== guestAdjustmentLoadGeneration) return;
+    const rateInput = document.getElementById("extraGuestRateInput");
+    const existing = charges.find(charge =>
+      String(charge.charge_name || "").trim().toLowerCase() === "extra guest charge" &&
+      Number(charge.is_paid || 0) !== 1);
+    const priorRate = String(existing?.charge_note || "").match(/Current rate: ₱([\d.]+) per extra guest/);
+    if (rateInput && !rateInput.value && priorRate && parseGuestAdjustmentRate(priorRate[1]) !== null) {
+      rateInput.value = Number(priorRate[1]).toFixed(2);
+    }
+    guestAdjustmentChargesLoaded = true;
     guestAdjustmentPaidExtraGuestTotal =
       charges
         .filter(
@@ -1731,6 +1715,8 @@ async function loadGuestAdjustmentChargeSummary(
           0,
         );
   } catch (error) {
+    if (generation !== guestAdjustmentLoadGeneration) return;
+    guestAdjustmentChargesLoaded = false;
     console.error(
       "loadGuestAdjustmentChargeSummary error:",
       error,
@@ -1744,13 +1730,19 @@ async function loadGuestAdjustmentChargeSummary(
       "error",
     );
   } finally {
-    if (paidText) {
+    if (generation === guestAdjustmentLoadGeneration && paidText) {
       paidText.textContent =
         `₱${formatMoney(
           guestAdjustmentPaidExtraGuestTotal,
         )}`;
     }
   }
+}
+
+function parseGuestAdjustmentRate(value) {
+  if (typeof value !== "string" || !/^\d+(?:\.\d{1,2})?$/.test(value.trim())) return null;
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 && number <= 100000 ? number : null;
 }
 
 function updateGuestAdjustmentPreview() {
@@ -1808,14 +1800,8 @@ function updateGuestAdjustmentPreview() {
       ),
     );
 
-  const extraGuestRate =
-    Math.max(
-      0,
-      Number(
-        rateInput?.value ||
-          0,
-      ),
-    );
+  const parsedRate = parseGuestAdjustmentRate(rateInput?.value);
+  const extraGuestRate = parsedRate ?? 0;
 
   const extraGuests =
     Math.max(
@@ -1824,9 +1810,9 @@ function updateGuestAdjustmentPreview() {
       0,
     );
 
-  const extraGuestCharge =
-    extraGuests *
-    extraGuestRate;
+  const extraGuestCharge = Math.round(extraGuests * Math.round(extraGuestRate * 100)) / 100;
+  const live = document.querySelector("#guestAdjustmentModal .guest-rate-live-amount");
+  if (live) live.textContent = parsedRate === null ? "Enter rate" : `₱${formatMoney(extraGuestCharge)}`;
 
   const additionalAmountDue =
     Math.max(
@@ -1850,10 +1836,7 @@ function updateGuestAdjustmentPreview() {
   }
 
   if (chargePreview) {
-    chargePreview.textContent =
-      `₱${formatMoney(
-        extraGuestCharge,
-      )}`;
+    chargePreview.textContent = parsedRate === null ? "Enter rate" : `₱${formatMoney(extraGuestCharge)}`;
   }
 
   if (paidText) {
@@ -1864,10 +1847,8 @@ function updateGuestAdjustmentPreview() {
   }
 
   if (dueText) {
-    dueText.textContent =
-      `₱${formatMoney(
-        additionalAmountDue,
-      )}`;
+    dueText.textContent = !guestAdjustmentChargesLoaded ? "Not verified" :
+      parsedRate === null ? "Enter rate" : `₱${formatMoney(additionalAmountDue)}`;
   }
 }
 
@@ -1897,86 +1878,10 @@ async function readJsonResponseSafely(
   }
 }
 
-async function confirmGuestAdjustmentWasSaved(
-  bookingId,
-  expectedActualGuestCount,
-) {
-  try {
-    const response =
-      await fetch(
-        `${API_BASE}/bookings?scope=all`,
-        {
-          method: "GET",
-          headers: {
-            Accept:
-              "application/json",
-            Authorization: requireFrontDeskFinancialAuthorization(),
-          },
-          cache: "no-store",
-        },
-      );
-
-    if (!response.ok) {
-      return false;
-    }
-
-    const data =
-      await response.json();
-
-    const bookings =
-      Array.isArray(data)
-        ? data
-        : Array.isArray(
-              data?.bookings,
-            )
-          ? data.bookings
-          : [];
-
-    const booking =
-      bookings.find(
-        (item) =>
-          Number(
-            item?.id,
-          ) ===
-          Number(
-            bookingId,
-          ),
-      );
-
-    if (!booking) {
-      return false;
-    }
-
-    const actualGuestCount =
-      Number(
-        booking
-          .actual_guest_count ??
-          booking
-            .actual_guests ??
-          booking.guests ??
-          0,
-      );
-
-    return (
-      actualGuestCount ===
-      Number(
-        expectedActualGuestCount,
-      )
-    );
-  } catch (error) {
-    console.warn(
-      "Guest Adjustment verification failed:",
-      error,
-    );
-
-    return false;
-  }
-}
-
 async function finishGuestAdjustmentSuccess(
   successMessage,
 ) {
-  closeGuestAdjustmentModal();
+  closeGuestAdjustmentModal(true);
 
   showMessage(
     successMessage ||
@@ -2011,6 +1916,20 @@ async function finishGuestAdjustmentSuccess(
 }
 
 async function saveGuestAdjustment() {
+  const loading=window.ArvicFDLoading;
+  if (loading.isBusy("guest-adjustment")) return;
+  const countTab = document.getElementById("guestAdjustmentModal-section-0-tab");
+  const reviewTab = document.getElementById("guestAdjustmentModal-section-1-tab");
+  if (countTab?.getAttribute("aria-selected") === "true" && reviewTab) {
+    reviewTab.click();
+    return;
+  }
+  const release=loading.begin("guest-adjustment",document.getElementById("saveGuestAdjustmentBtn"),"Applying...",[...loading.ids(["actualGuestCountInput","extraGuestRateInput","closeGuestAdjustmentBtn","cancelGuestAdjustmentBtn"]),...document.querySelectorAll("#guestAdjustmentModal [data-extra-rate], #guestAdjustmentModal .fd-tab-trigger")]);
+  if(!release)return;
+  try {await saveGuestAdjustmentRequest();} finally {release();}
+}
+
+async function saveGuestAdjustmentRequest() {
   const booking =
     findGuestBookingById(
       selectedGuestAdjustmentBookingId,
@@ -2053,11 +1972,7 @@ async function saveGuestAdjustment() {
         0,
     );
 
-  const extraGuestRate =
-    Number(
-      rateInput?.value ||
-        0,
-    );
+  const extraGuestRate = parseGuestAdjustmentRate(rateInput?.value);
 
   if (
     !Number.isInteger(
@@ -2072,46 +1987,13 @@ async function saveGuestAdjustment() {
     return;
   }
 
-  if (!guestAdjustmentRateLoaded) {
-    showMessage("Cannot verify Admin-set guest rate. Reopen Guest Adjustment.", "error");
+  if (!guestAdjustmentChargesLoaded) {
+    showMessage("Cannot verify previous paid charges. Reopen Guest Adjustment.", "error");
     return;
   }
 
-  if (
-    !Number.isFinite(
-      extraGuestRate,
-    ) ||
-    extraGuestRate < 0
-  ) {
-    showMessage(
-      "Extra guest rate cannot be negative.",
-      "error",
-    );
-    return;
-  }
-
-  const bookedGuests =
-    getBookedGuestCount(
-      booking,
-    );
-
-  const extraGuests =
-    Math.max(
-      actualGuestCount -
-        bookedGuests,
-      0,
-    );
-
-  if (
-    extraGuests > 0 &&
-    extraGuestRate <= 0
-  ) {
-    showMessage(
-      "Enter the extra guest rate before applying this adjustment.",
-      "error",
-    );
-
-    rateInput?.focus();
+  if (extraGuestRate === null) {
+    showMessage("Enter a valid extra guest rate from ₱0 to ₱100,000, up to two decimal places.", "error");
     return;
   }
 
@@ -2121,15 +2003,6 @@ async function saveGuestAdjustment() {
       "Front Desk session is missing. Please log in again before adjusting guests.",
       "error",
     );
-    return;
-  }
-
-  // Refresh the rate immediately before saving. If Admin changed it
-  // while this modal was open, show the new preview and require re-confirmation.
-  const currentRate = await loadAdminExtraGuestRate(reservationId);
-  if (currentRate === null) return;
-  if (currentRate !== extraGuestRate) {
-    showMessage("Admin updated the rate. Please review the new total before saving.", "error");
     return;
   }
 
@@ -2158,10 +2031,9 @@ async function saveGuestAdjustment() {
           },
           body:
             JSON.stringify({
-              // The server uses the Admin-managed rate; do NOT submit a
-              // browser-editable price (prevents fee tampering).
               actual_guest_count:
                 actualGuestCount,
+              extra_guest_rate: extraGuestRate,
             }),
         },
       );
@@ -2190,25 +2062,8 @@ async function saveGuestAdjustment() {
       error,
     );
 
-    const wasSaved =
-      await confirmGuestAdjustmentWasSaved(
-        reservationId,
-        actualGuestCount,
-      );
-
-    if (wasSaved) {
-      await finishGuestAdjustmentSuccess(
-        "Guest adjustment saved successfully.",
-      );
-
-      return;
-    }
-
-    showMessage(
-      error.message ||
-        "Failed to apply guest adjustment.",
-      "error",
-    );
+    // Actual count alone cannot prove the selected rate was saved.
+    showMessage((error.message || "Failed to apply guest adjustment.") + " Refresh and review saved charges before retrying.", "error");
   } finally {
     if (saveBtn) {
       saveBtn.disabled =
@@ -2387,6 +2242,7 @@ function formatEntranceAdjustmentType(
 async function openEntranceAdjustmentModal(
   bookingId,
 ) {
+  if(window.ArvicFDLoading.isBusy("entrance-adjustment"))return;
   const booking =
     findGuestBookingById(
       bookingId,
@@ -2451,7 +2307,8 @@ async function openEntranceAdjustmentModal(
   await loadEntranceAdjustment();
 }
 
-function closeEntranceAdjustmentModal() {
+function closeEntranceAdjustmentModal(force=false) {
+  if(force!==true&&window.ArvicFDLoading.isBusy("entrance-adjustment"))return;
   selectedEntranceAdjustmentBookingId =
     null;
 
@@ -3392,6 +3249,13 @@ function validateEntranceAdjustmentInput() {
 // ------------------------------------------------------------
 
 async function saveEntranceAdjustment() {
+  const loading=window.ArvicFDLoading;
+  const release=loading.begin("entrance-adjustment",document.getElementById("saveEntranceAdjustmentBtn"),"Applying...",loading.ids(["entranceSeniorPaxInput","entrancePwdPaxInput","entranceKidFreePaxInput","entranceAdjustmentNoteInput","closeEntranceAdjustmentBtn","cancelEntranceAdjustmentBtn","removeEntranceAdjustmentBtn","collectEntranceFeeBtn","reconcileEntranceOverpaymentBtn"]));
+  if(!release)return;
+  try {await saveEntranceAdjustmentRequest();} finally {release();}
+}
+
+async function saveEntranceAdjustmentRequest() {
   if (
     !selectedEntranceAdjustmentBookingId
   ) {
@@ -3479,7 +3343,7 @@ async function saveEntranceAdjustment() {
       "success",
     );
 
-    closeEntranceAdjustmentModal();
+    closeEntranceAdjustmentModal(true);
 
     await loadGuestBookings();
 
@@ -3531,100 +3395,100 @@ async function removeEntranceAdjustment() {
     return;
   }
 
-  const confirmed =
-    confirm(
-      "Remove all Senior Citizen, PWD, and qualified kid entrance adjustments for this reservation?",
-    );
+  await window.ArvicConfirm.run({
+    title: "Remove entrance adjustments?",
+    message: "This removes all Senior Citizen, PWD, and qualified kid entrance adjustments for this reservation.",
+    confirmLabel: "Remove Adjustments",
+    danger: true,
+    action: async () => {
+      const removeBtn =
+        document.getElementById(
+          "removeEntranceAdjustmentBtn",
+        );
 
-  if (!confirmed) {
-    return;
-  }
+      const originalText =
+        removeBtn?.textContent ||
+        "Remove Adjustment";
 
-  const removeBtn =
-    document.getElementById(
-      "removeEntranceAdjustmentBtn",
-    );
+      try {
+        if (removeBtn) {
+          removeBtn.disabled =
+            true;
 
-  const originalText =
-    removeBtn?.textContent ||
-    "Remove Adjustment";
+          removeBtn.textContent =
+            "Removing...";
+        }
 
-  try {
-    if (removeBtn) {
-      removeBtn.disabled =
-        true;
+        const response =
+          await fetch(
+            `${API_BASE}/bookings/${Number(
+              selectedEntranceAdjustmentBookingId,
+            )}/discounts`,
+            {
+              method:
+                "DELETE",
+              headers: {
+                Authorization: requireFrontDeskFinancialAuthorization(),
+                Accept:
+                  "application/json",
+              },
+            },
+          );
 
-      removeBtn.textContent =
-        "Removing...";
+        const data =
+          await response.json();
+
+        if (!response.ok) {
+          throw new Error(
+            data.message ||
+              "Failed to remove entrance adjustment.",
+          );
+        }
+
+        showMessage(
+          data.message ||
+            "Entrance adjustments removed successfully.",
+          "success",
+        );
+
+        closeEntranceAdjustmentModal();
+
+        await loadGuestBookings();
+
+        const filter =
+          document.getElementById(
+            "arrivalFilter",
+          );
+
+        if (filter) {
+          filter.value =
+            "inside";
+
+          applyGuestFilters();
+        }
+      } catch (error) {
+        console.error(
+          "removeEntranceAdjustment error:",
+          error,
+        );
+
+        showMessage(
+          error.message ||
+            "Failed to remove entrance adjustment.",
+          "error",
+        );
+        throw error;
+      } finally {
+        if (removeBtn) {
+          removeBtn.disabled =
+            false;
+
+          removeBtn.textContent =
+            originalText;
+        }
+      }
     }
-
-    const response =
-      await fetch(
-        `${API_BASE}/bookings/${Number(
-          selectedEntranceAdjustmentBookingId,
-        )}/discounts`,
-        {
-          method:
-            "DELETE",
-          headers: {
-            Authorization: requireFrontDeskFinancialAuthorization(),
-            Accept:
-              "application/json",
-          },
-        },
-      );
-
-    const data =
-      await response.json();
-
-    if (!response.ok) {
-      throw new Error(
-        data.message ||
-          "Failed to remove entrance adjustment.",
-      );
-    }
-
-    showMessage(
-      data.message ||
-        "Entrance adjustments removed successfully.",
-      "success",
-    );
-
-    closeEntranceAdjustmentModal();
-
-    await loadGuestBookings();
-
-    const filter =
-      document.getElementById(
-        "arrivalFilter",
-      );
-
-    if (filter) {
-      filter.value =
-        "inside";
-
-      applyGuestFilters();
-    }
-  } catch (error) {
-    console.error(
-      "removeEntranceAdjustment error:",
-      error,
-    );
-
-    showMessage(
-      error.message ||
-        "Failed to remove entrance adjustment.",
-      "error",
-    );
-  } finally {
-    if (removeBtn) {
-      removeBtn.disabled =
-        false;
-
-      removeBtn.textContent =
-        originalText;
-    }
-  }
+  });
 }
 
 // ------------------------------------------------------------
@@ -3711,118 +3575,110 @@ async function reconcileEntranceOverpayment() {
       ? "Refunded to Guest"
       : "Payment Correction / Void";
 
-  const confirmed =
-    confirm(
-      [
-        "Confirm entrance overpayment reconciliation?",
-        "",
-        `Type: ${label}`,
-        `Current server-calculated overpayment: ₱${formatMoney(amount)}`,
-        "",
-        "The original entrance collection will be preserved for audit history.",
-        "A separate reconciliation record will reduce the net entrance collected amount.",
-      ].join("\n"),
-    );
+  await window.ArvicConfirm.run({
+    title: "Confirm entrance overpayment reconciliation?",
+    message: [`Type: ${label}`, `Current server-calculated overpayment: ₱${formatMoney(amount)}`, "", "The original entrance collection will be preserved for audit history.", "A separate reconciliation record will reduce the net entrance collected amount."].join("\n"),
+    confirmLabel: "Confirm Reconciliation",
+    danger: true,
+    action: async () => {
+      const button =
+        document.getElementById(
+          "reconcileEntranceOverpaymentBtn",
+        );
 
-  if (!confirmed) {
-    return;
-  }
+      const originalText =
+        button?.textContent ||
+        "Confirm Overpayment Reconciliation";
 
-  const button =
-    document.getElementById(
-      "reconcileEntranceOverpaymentBtn",
-    );
+      try {
+        if (button) {
+          button.disabled = true;
+          button.textContent =
+            "Reconciling...";
+        }
 
-  const originalText =
-    button?.textContent ||
-    "Confirm Overpayment Reconciliation";
+        const response =
+          await fetch(
+            `${API_BASE}/bookings/${Number(
+              selectedEntranceAdjustmentBookingId,
+            )}/entrance-reconciliation`,
+            {
+              method: "POST",
+              headers: {
+                Authorization: requireFrontDeskFinancialAuthorization(),
+                "Content-Type":
+                  "application/json",
+              },
+              body: JSON.stringify({
+                reconciliation_type:
+                  reconciliationType,
+                note,
+              }),
+            },
+          );
 
-  try {
-    if (button) {
-      button.disabled = true;
-      button.textContent =
-        "Reconciling...";
+        const data =
+          await readJsonResponseSafely(
+            response,
+          );
+
+        if (!response.ok) {
+          throw new Error(
+            data.message ||
+              "Failed to reconcile entrance overpayment.",
+          );
+        }
+
+        showMessage(
+          data.message ||
+            "Entrance overpayment reconciled successfully.",
+          "success",
+        );
+
+        const noteInput =
+          document.getElementById(
+            "entranceReconciliationNote",
+          );
+
+        if (noteInput) {
+          noteInput.value = "";
+        }
+
+        await loadEntranceAdjustment();
+        await loadGuestBookings();
+
+        const filter =
+          document.getElementById(
+            "arrivalFilter",
+          );
+
+        if (filter) {
+          filter.value = "inside";
+          applyGuestFilters();
+        }
+      } catch (error) {
+        console.error(
+          "reconcileEntranceOverpayment error:",
+          error,
+        );
+
+        showMessage(
+          error.message ||
+            "Failed to reconcile entrance overpayment.",
+          "error",
+        );
+        throw error;
+      } finally {
+        if (button) {
+          button.disabled = false;
+          button.textContent =
+            originalText;
+        }
+
+        updateEntranceAdjustmentPreview();
+      }
     }
-
-    const response =
-      await fetch(
-        `${API_BASE}/bookings/${Number(
-          selectedEntranceAdjustmentBookingId,
-        )}/entrance-reconciliation`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: requireFrontDeskFinancialAuthorization(),
-            "Content-Type":
-              "application/json",
-          },
-          body: JSON.stringify({
-            reconciliation_type:
-              reconciliationType,
-            note,
-          }),
-        },
-      );
-
-    const data =
-      await readJsonResponseSafely(
-        response,
-      );
-
-    if (!response.ok) {
-      throw new Error(
-        data.message ||
-          "Failed to reconcile entrance overpayment.",
-      );
-    }
-
-    showMessage(
-      data.message ||
-        "Entrance overpayment reconciled successfully.",
-      "success",
-    );
-
-    const noteInput =
-      document.getElementById(
-        "entranceReconciliationNote",
-      );
-
-    if (noteInput) {
-      noteInput.value = "";
-    }
-
-    await loadEntranceAdjustment();
-    await loadGuestBookings();
-
-    const filter =
-      document.getElementById(
-        "arrivalFilter",
-      );
-
-    if (filter) {
-      filter.value = "inside";
-      applyGuestFilters();
-    }
-  } catch (error) {
-    console.error(
-      "reconcileEntranceOverpayment error:",
-      error,
-    );
-
-    showMessage(
-      error.message ||
-        "Failed to reconcile entrance overpayment.",
-      "error",
-    );
-  } finally {
-    if (button) {
-      button.disabled = false;
-      button.textContent =
-        originalText;
-    }
-
-    updateEntranceAdjustmentPreview();
-  }
+  });
 }
 
 // ============================================================

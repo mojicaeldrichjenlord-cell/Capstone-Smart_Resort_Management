@@ -180,6 +180,7 @@ function setupReportEvents() {
 
   if (clearBtn) {
     clearBtn.addEventListener("click", () => {
+      if(window.ArvicAdminLoading.isBusy("report-read"))return;
       setDateInputsToToday();
       loadTodayReports();
     });
@@ -187,6 +188,7 @@ function setupReportEvents() {
 
   if (printBtn) {
     printBtn.addEventListener("click", () => {
+      if(window.ArvicAdminLoading.isBusy("report-read"))return;
       updatePrintReportMeta();
       // Prepare text tables for printing; chart canvases are screen-only.
       window.ArvicReportPresentation?.preparePrint();
@@ -210,6 +212,7 @@ function setupReportEvents() {
 
 // Display report data for the currently selected today-only view.
 async function loadTodayReports() {
+  if(window.ArvicAdminLoading.isBusy("report-read"))return;
   activeReportMode = "today";
   activeStartDate = getTodayDateString();
   activeEndDate = getTodayDateString();
@@ -219,6 +222,7 @@ async function loadTodayReports() {
 
 // Build a custom date-range query and request matching reservation data.
 async function loadFilteredReports(startDate, endDate) {
+  if(window.ArvicAdminLoading.isBusy("report-read"))return;
   activeReportMode = "custom";
   activeStartDate = startDate;
   activeEndDate = endDate;
@@ -234,6 +238,9 @@ async function loadFilteredReports(startDate, endDate) {
 // Fetch reporting inputs using the signed Admin token, then refresh all report components.
 // A failed request displays an error rather than outdated report figures.
 async function fetchReports(url) {
+  const loading=window.ArvicAdminLoading;
+  const release=loading.begin("report-read",{button:document.getElementById("applyReportFilterBtn"),controls:loading.byIds(["reportStartDate","reportEndDate","clearReportFilterBtn","printReportBtn","reportAccommodationMetric","reportActivityMetric"]),status:document.getElementById("adminReportLoading"),label:"Loading Reports..."});
+  if(!release)return;
   try {
     hideReportError();
 
@@ -282,7 +289,7 @@ async function fetchReports(url) {
     paidChargesLoaded = false;
     renderReports([]);
     updatePrintReportMeta();
-  }
+  } finally {release();}
 }
 
 // ============================================================
@@ -292,6 +299,7 @@ async function fetchReports(url) {
 
 // Normalize the start/end dates and stop requests with an invalid backwards date range.
 function applyReportFilters() {
+  if(window.ArvicAdminLoading.isBusy("report-read"))return;
   let startDate = document.getElementById("reportStartDate")?.value || "";
   let endDate = document.getElementById("reportEndDate")?.value || "";
 
@@ -435,7 +443,7 @@ function renderBookingStatusChart(bookings) {
   }
 
   bookingStatusChart = new Chart(canvas, {
-    type: "bar",
+    type: "doughnut",
     data: {
       labels: ["Approved", "Completed", "Cancelled", "No-Show"],
       datasets: [
@@ -448,13 +456,13 @@ function renderBookingStatusChart(bookings) {
             STATUS_COLORS.cancelled,
             STATUS_COLORS.no_show,
           ],
-          borderRadius: 12,
-          borderSkipped: false,
-          maxBarThickness: 42,
+          borderWidth: 0,
+          hoverOffset: 5,
         },
       ],
     },
-    options: getBarChartOptions(),
+    options: getDoughnutChartOptions("count"),
+    plugins: [reportDonutCenter],
   });
 }
 
@@ -493,13 +501,13 @@ function renderBookingSourceChart(bookings) {
         {
           data: [sourceCounts.Online, sourceCounts.Manual],
           backgroundColor: [REPORT_COLORS.blue, REPORT_COLORS.tealSoft],
-          borderColor: "#FFFFFF",
-          borderWidth: 4,
-          hoverOffset: 8,
+          borderWidth: 0,
+          hoverOffset: 5,
         },
       ],
     },
-    options: getDoughnutChartOptions(),
+    options: getDoughnutChartOptions("count"),
+    plugins: [reportDonutCenter],
   });
 }
 
@@ -618,7 +626,7 @@ function renderSalesByCategoryChart(bookings) {
   }
 
   salesByCategoryChart = new Chart(canvas, {
-    type: "bar",
+    type: "doughnut",
     data: {
       labels: finalLabels,
       datasets: [
@@ -631,13 +639,13 @@ function renderSalesByCategoryChart(bookings) {
             REPORT_COLORS.purple,
             REPORT_COLORS.gray,
           ],
-          borderRadius: 12,
-          borderSkipped: false,
-          maxBarThickness: 42,
+          borderWidth: 0,
+          hoverOffset: 5,
         },
       ],
     },
-    options: getMoneyBarChartOptions(),
+    options: getDoughnutChartOptions("money"),
+    plugins: [reportDonutCenter],
   });
 }
 
@@ -734,7 +742,7 @@ function renderSlotUsageChart(bookings) {
   }
 
   slotUsageChart = new Chart(canvas, {
-    type: "bar",
+    type: "doughnut",
     data: {
       labels: finalLabels,
       datasets: [
@@ -744,13 +752,13 @@ function renderSlotUsageChart(bookings) {
           backgroundColor: finalLabels.map(
             (_, index) => MINIMAL_PALETTE[index % MINIMAL_PALETTE.length],
           ),
-          borderRadius: 12,
-          borderSkipped: false,
-          maxBarThickness: 42,
+          borderWidth: 0,
+          hoverOffset: 5,
         },
       ],
     },
-    options: getBarChartOptions(),
+    options: getDoughnutChartOptions("count"),
+    plugins: [reportDonutCenter],
   });
 }
 
@@ -907,13 +915,13 @@ function renderMonthlyCancellationChart(bookings) {
             if (label === "No-Show") return REPORT_COLORS.purple;
             return REPORT_COLORS.blue;
           }),
-          borderColor: "#FFFFFF",
-          borderWidth: 4,
-          hoverOffset: 8,
+          borderWidth: 0,
+          hoverOffset: 5,
         },
       ],
     },
-    options: getDoughnutChartOptions(),
+    options: getDoughnutChartOptions("count"),
+    plugins: [reportDonutCenter],
   });
 }
 
@@ -1049,38 +1057,51 @@ function getLineChartOptions() {
   };
 }
 
-function getDoughnutChartOptions() {
+// UI-145: one center total and readable HTML legend from the same dataset.
+// The legend is intentionally not a toggle, so the denominator never changes.
+function donutTotal(values){
+  return values.reduce((sum,value)=>sum+(Number.isFinite(Number(value))&&Number(value)>0?Number(value):0),0);
+}
+function donutValue(value,kind){
+  return kind==="money"?"₱"+Number(value).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2}):Number(value).toLocaleString("en-PH");
+}
+const reportDonutCenter={
+  id:"arvicReportDonutCenter",
+  afterDraw(chart){
+    const dataset=chart.data.datasets[0];
+    const total=donutTotal(dataset.data);
+    const meta=chart.getDatasetMeta(0);
+    const arc=meta.data[0];
+    if(!arc||!Number.isFinite(arc.x)||!Number.isFinite(arc.y)||!arc.innerRadius)return;
+    const kind=chart.options.plugins.arvicReportDonutCenter?.kind||"count";
+    const ctx=chart.ctx;
+    const color=getComputedStyle(chart.canvas).getPropertyValue("--report-donut-ink").trim()||"#334155";
+    const label=getComputedStyle(chart.canvas).getPropertyValue("--report-donut-muted").trim()||"#64748b";
+    const text=donutValue(total,kind);
+    let size=Math.min(24,Math.max(12,arc.innerRadius*.46));
+    ctx.save();ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.font="700 "+size+"px Arial, sans-serif";
+    while(size>8&&ctx.measureText(text).width>arc.innerRadius*1.7){size--;ctx.font="700 "+size+"px Arial, sans-serif";}
+    ctx.fillStyle=color;ctx.fillText(text,arc.x,arc.y-6,arc.innerRadius*1.7);
+    ctx.font="600 10px Arial, sans-serif";ctx.fillStyle=label;
+    ctx.fillText(kind==="money"?"Estimated total":"Total shown",arc.x,arc.y+14,arc.innerRadius*1.7);
+    ctx.restore();
+  }
+};
+function getDoughnutChartOptions(kind="count") {
   return {
-    responsive: true,
-    maintainAspectRatio: false,
-    cutout: "68%",
-    animation: {
-      duration: 450,
-    },
-    layout: {
-      padding: 8,
-    },
-    plugins: {
-      legend: {
-        display: true,
-        position: "bottom",
-        labels: getLegendStyle(),
-      },
-      tooltip: {
-        callbacks: {
-          label: (context) => {
-            const total = context.dataset.data.reduce((sum, value) => {
-              return sum + Number(value || 0);
-            }, 0);
-
-            const value = Number(context.raw || 0);
-            const percent = total ? ((value / total) * 100).toFixed(1) : "0.0";
-
-            return `${context.label}: ${value} (${percent}%)`;
-          },
-        },
-      },
-    },
+    responsive:true,maintainAspectRatio:false,cutout:"70%",
+    animation:{duration:window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches?0:250},
+    layout:{padding:8},
+    plugins:{
+      arvicReportDonutCenter:{kind},
+      legend:{display:false},
+      tooltip:{callbacks:{label:context=>{
+        const total=donutTotal(context.dataset.data),value=Number(context.raw||0);
+        const percent=total?((value/total)*100).toFixed(1):"0.0";
+        return context.label+": "+donutValue(value,kind)+" ("+percent+"%)";
+      }}}
+    }
   };
 }
 

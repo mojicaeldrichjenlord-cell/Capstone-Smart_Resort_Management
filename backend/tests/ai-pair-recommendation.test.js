@@ -74,8 +74,13 @@ test("Ordinary comparison and one-room inquiries retain existing routing",()=>{
 test("Pair route precedes single-room preview in API",()=>{
   const source=fs.readFileSync(path.join(__dirname,"../controllers/ai/geminiChatController.js"),"utf8");
   assert.ok(source.indexOf("if (isPairRecommendationQuestion(message))")>0);
-  assert.ok(source.indexOf("if (isPairRecommendationQuestion(message))")<
-    source.indexOf("if (isVerifiedPreviewRequest(message)"));
+  const pair=source.indexOf("if (isPairRecommendationQuestion(message))");
+  const preview=source.indexOf("if ((isVerifiedPreviewRequest(message) || semanticSimple || simplePersonal) && !previewMustUseBookingFlow");
+  assert.ok(pair>0 && preview>pair);
+  const handler=source.slice(pair,source.indexOf("// AI-50:",pair));
+  assert.match(handler,/delete context\.room_id/);
+  assert.match(handler,/delete context\.room_name/);
+  assert.match(handler,/pair\.rows\.map/);
   assert.match(source,/mode: "verified_pair_recommendation"/);
   assert.match(source,/context\.compared_room_ids = comparison\.rows\.map/);
 });

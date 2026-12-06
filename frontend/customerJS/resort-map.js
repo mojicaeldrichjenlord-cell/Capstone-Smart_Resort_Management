@@ -90,6 +90,7 @@ function setupMapControls() {
 
   filterButtons.forEach((button) => {
     button.addEventListener("click", () => {
+      if(customerMapLoading)return;
       currentMapFilter = button.dataset.filter || "all";
 
       filterButtons.forEach((btn) => btn.classList.remove("active"));
@@ -131,10 +132,27 @@ function setupMapControls() {
 // SECTION 6: Load map and accommodation data
 // ============================================================
 
+let customerMapLoading=false;
 async function loadCustomerMap() {
+  if(customerMapLoading)return;
+  customerMapLoading=true;
+  const layoutStatus=document.getElementById("customerMapLayoutStatus");
+  const filters=Array.from(document.querySelectorAll(".map-filter-btn"));
+  const navigation=["prevMarkerBtn","nextMarkerBtn"].map(id=>document.getElementById(id)).filter(Boolean);
+  layoutStatus.setAttribute("aria-busy","true");
+  for(const el of [...filters,...navigation])el.disabled=true;
   try {
-    const markerResponse = await fetch(`${API_BASE}/map-markers`);
-    const markerData = await markerResponse.json();
+    try {
+      const state=await window.ArvicMapLayout.load(document.getElementById("customerResortMapImage"));
+      layoutStatus.textContent=state.custom?"Current published resort map.":"Original resort map.";
+    } catch(error) {
+      layoutStatus.textContent="Current map could not be loaded. Refresh to try again; markers are hidden until the map is verified.";
+      mapMarkers=[];
+      renderFallbackMessage();
+      return;
+    }
+    layoutStatus.textContent="Loading map markers and accommodations...";
+    const {response:markerResponse,data:markerData}=await window.ArvicLoading.requestJson(`${API_BASE}/map-markers`);
 
     if (!markerResponse.ok) {
       throw new Error(markerData.message || "Failed to load map markers.");
@@ -142,8 +160,7 @@ async function loadCustomerMap() {
 
     mapMarkers = Array.isArray(markerData) ? markerData : markerData.markers || [];
 
-    const roomResponse = await fetch(`${API_BASE}/rooms`);
-    const roomData = await roomResponse.json();
+    const {response:roomResponse,data:roomData}=await window.ArvicLoading.requestJson(`${API_BASE}/rooms`);
 
     if (!roomResponse.ok) {
       throw new Error(roomData.message || "Failed to load accommodations.");
@@ -151,6 +168,7 @@ async function loadCustomerMap() {
 
     accommodations = Array.isArray(roomData) ? roomData : roomData.rooms || [];
 
+    layoutStatus.textContent="Resort map loaded.";
     if (!mapMarkers.length) {
       renderNoMarkersMessage();
       return;
@@ -168,7 +186,13 @@ async function loadCustomerMap() {
     }
   } catch (error) {
     console.error("loadCustomerMap error:", error);
+    mapMarkers=[];
+    layoutStatus.textContent="Unable to load map details. Refresh to try again.";
     renderFallbackMessage();
+  } finally {
+    customerMapLoading=false;layoutStatus.removeAttribute("aria-busy");
+    for(const el of filters)el.disabled=false;
+    updateNavigationState(getFilteredMarkers());
   }
 }
 
@@ -287,6 +311,7 @@ function selectMarker(markerId) {
 }
 
 function showPreviousMarker() {
+  if(customerMapLoading)return;
   const filteredMarkers = getFilteredMarkers();
   if (!filteredMarkers.length) return;
 
@@ -301,6 +326,7 @@ function showPreviousMarker() {
 }
 
 function showNextMarker() {
+  if(customerMapLoading)return;
   const filteredMarkers = getFilteredMarkers();
   if (!filteredMarkers.length) return;
 
@@ -411,7 +437,7 @@ function showAccommodationDetails(room, marker) {
   const status = String(room.status || "available").toLowerCase();
   const isAvailable = status === "available";
 
-  setImage("infoImage", room.image || "images/no-image.jpg");
+  setImage("infoImage", room.image || "");
 
   setText(
     "infoName",
@@ -443,7 +469,7 @@ function showAccommodationDetails(room, marker) {
 }
 
 function showMarkerOnlyDetails(marker) {
-  setImage("infoImage", "images/no-image.jpg");
+  setImage("infoImage", "");
   setText("infoName", marker.name || "Map Marker");
 
   setText(
@@ -475,7 +501,7 @@ function renderNoFilteredMarkersMessage() {
 
   updateMapFilterCount(0);
 
-  setImage("infoImage", "images/no-image.jpg");
+  setImage("infoImage", "");
   setText("infoName", `No ${getFilterLabel(currentMapFilter)} markers found`);
 
   setText(
@@ -504,7 +530,7 @@ function renderNoMarkersMessage() {
 
   updateMapFilterCount(0);
 
-  setImage("infoImage", "images/no-image.jpg");
+  setImage("infoImage", "");
   setText("infoName", "No map markers yet");
 
   setText(
@@ -533,7 +559,7 @@ function renderFallbackMessage() {
 
   updateMapFilterCount(0);
 
-  setImage("infoImage", "images/no-image.jpg");
+  setImage("infoImage", "");
   setText("infoName", "Map details unavailable");
 
   setText(
@@ -609,51 +635,14 @@ function setText(id, value) {
 }
 
 // ============================================================
-// SECTION 14: Image resolver
-// Fixes image paths because resort-map.html is now inside customerHTML.
+// SECTION 14: Accommodation photo loading
+// Keep the map background independent of the selected marker's preview.
 // ============================================================
 
 function setImage(id, src) {
   const img = document.getElementById(id);
-
   if (!img) return;
-
-  img.src = resolveImagePath(src || "images/no-image.jpg");
-
-  img.onerror = () => {
-    img.src = "../images/no-image.jpg";
-  };
-}
-
-function resolveImagePath(value) {
-  const imagePath = String(value || "").trim();
-
-  if (!imagePath) {
-    return "../images/no-image.jpg";
-  }
-
-  if (
-    imagePath.startsWith("http://") ||
-    imagePath.startsWith("https://") ||
-    imagePath.startsWith("data:") ||
-    imagePath.startsWith("blob:")
-  ) {
-    return imagePath;
-  }
-
-  if (imagePath.startsWith("../")) {
-    return imagePath;
-  }
-
-  if (imagePath.startsWith("/uploads/")) {
-    return `http://127.0.0.1:5000${imagePath}`;
-  }
-
-  if (imagePath.startsWith("uploads/")) {
-    return `http://127.0.0.1:5000/${imagePath}`;
-  }
-
-  return `../${imagePath}`;
+  window.ArvicAccommodationImages.load(img, src);
 }
 
 function formatMoney(value) {

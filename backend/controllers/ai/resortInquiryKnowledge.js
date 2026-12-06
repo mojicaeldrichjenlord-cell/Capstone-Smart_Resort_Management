@@ -509,13 +509,16 @@ function matchUnverifiedResortPolicy(message, context = {}) {
   const park = /\b(?:parking|park|paradahan|mag[ -]?park)\b/i.test(t);
   // Generic refund/booking/pricing requests have their own verified handlers.
   if (/\b(?:refund|cancellation|cancel|downpayment|booking\s+status|room\s+price|room\s+rate)\b/i.test(t)) return null;
-  return { kind: wifi ? "wifi" : "food", mentionsParking: park };
+  return { kind: wifi ? "wifi" : "food", mentionsParking: park, ...(wifi && /\b(?:password|speed|mbps|signal|fast|reliable)\b/i.test(t) ? {wifiDetail:true} : {}) };
 }
 
 function getUnverifiedResortPolicyReply(match, language) {
   if (!match) return null;
   // AI-65: This formerly unverified fallback must not contradict the
   // client-confirmed zero-corkage policy when other matchers miss a paraphrase.
+  if (match.kind === "wifi") {
+    return verifiedGuestAmenitiesReply({wifi:true,wifiDetail:Boolean(match.wifiDetail),parking:match.mentionsParking},language);
+  }
   if (match.kind === "food") {
     const parking = match.mentionsParking
       ? verifiedGuestAmenitiesReply({parking:true},language) + " " : "";
