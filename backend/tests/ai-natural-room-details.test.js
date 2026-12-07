@@ -155,10 +155,10 @@ function extractFastHandler(source, startText, endText, globals) {
     language:payload.extracted_context?.language_style,
   }));
   // Use the actual response-style helper with the fixture's input detector.
-  const start=source.indexOf("function detectReplyLanguage(message) {");
-  const end=source.indexOf("// Combine details from the current question",start);
-  assert.ok(start>=0&&end>start);
-  const detectReplyLanguage=new Function("detectLanguageFromMessage",source.slice(start,end)+"return detectReplyLanguage;")(globals.detectLanguageFromMessage);
+  const helperStart=source.indexOf("function detectReplyLanguage(message) {");
+  const helperEnd=source.indexOf("// Combine details from the current question",helperStart);
+  assert.ok(helperStart>=0&&helperEnd>helperStart);
+  const detectReplyLanguage=new Function("detectLanguageFromMessage",source.slice(helperStart,helperEnd)+"return detectReplyLanguage;")(globals.detectLanguageFromMessage);
   const currentGlobals={requestedAmenities, resolveAmenityTarget, multiAmenityReply, requestedCategory, wantsFocusedRoomOverview,sendSuccess,...globals,detectReplyLanguage};
   return new Function(...Object.keys(currentGlobals),
     "return (async function(){ " + expression + "\nreturn null; })()"
