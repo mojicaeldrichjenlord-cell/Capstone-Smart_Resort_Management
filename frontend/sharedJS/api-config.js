@@ -22,6 +22,12 @@ const API_BASE =
 (() => {
   "use strict";
   const META = "arvic_active_account_v1";
+  const CUSTOMER_IDLE_MS = 15 * 60 * 1000;
+  // Browser-profile inactivity logout; signed server token lifetime is unchanged.
+  function idleExpired(user, meta, now=Date.now()) {
+    return roleOf(user?.role)==="customer" && meta?.identity===identity(user) &&
+      Number.isFinite(meta.lastActivity) && now-meta.lastActivity>=CUSTOMER_IDLE_MS;
+  }
   const KEYS = {customer:"customerToken",admin:"adminToken",frontdesk:"frontDeskToken",manager:"managerToken",housekeeping:"housekeepingToken"};
   const PREFIX = {customer:"cus1",admin:"adm1",frontdesk:"fd1",manager:"mgr1",housekeeping:"hk1"};
   const ROUTES = {customer:"../customerHTML/index.html",admin:"../adminHTML/admin.html",frontdesk:"../frontdeskHTML/frontdeskDashboard.html",manager:"../managerHTML/managerDashboard.html",housekeeping:"../housekeepingHTML/housekeepingDashboard.html"};
@@ -53,6 +59,7 @@ const API_BASE =
     const user=profile(),id=identity(user);
     if(!id) return null;
     const meta=parse(localStorage.getItem(META));
+    if(idleExpired(user,meta))return null;
     const tab=tabInfo(user);
     if(tab) {
       const expires=Math.max(tab.expires,meta?.identity===id?Number(meta.expires)||0:0);
@@ -63,6 +70,7 @@ const API_BASE =
     return {user,identity:id,expires:meta?.identity===id?meta.expires:null};
   }
   function clearTab() {
+    stopIdleTimer();
     releaseLease();
     Object.values(KEYS).forEach(k=>sessionStorage.removeItem(k));
     const discard=[];
@@ -96,9 +104,10 @@ const API_BASE =
       const epoch=previous?.identity===info.identity && existing && previous.epoch ? previous.epoch : nonce();
       // A new generation is lease-managed only when every session starts here.
       const managed=await holdLease();
-      localStorage.setItem(META,JSON.stringify({identity:info.identity,expires:Math.max(info.expires,existing?.expires||0),epoch,leaseManaged:managed&&(!existing||previous?.leaseManaged===true)}));
+      localStorage.setItem(META,JSON.stringify({identity:info.identity,expires:Math.max(info.expires,existing?.expires||0),epoch,leaseManaged:managed&&(!existing||previous?.leaseManaged===true),...(roleOf(user.role)==="customer"?{lastActivity:Date.now()}: {})}));
       localStorage.setItem("user",JSON.stringify({...user,role:roleOf(user.role)}));
       currentEpoch=epoch;
+      scheduleIdleCheck();
       LEGACY_AI.forEach(k=>localStorage.removeItem(k));
     };
     if(navigator.locks?.request) return navigator.locks.request("arvic-account-login-v1",{mode:"exclusive"},write);
@@ -118,7 +127,7 @@ const API_BASE =
   const authPage=/\/authHTML\/(?:login|register)\.html$/i.test(path);
   const landingPage=path==="/"||/\/landing\.html$/i.test(path);
   const currentUser=profile();
-  const initial=tabInfo(currentUser);
+  const initial=idleExpired(currentUser,parse(localStorage.getItem(META)))?null:tabInfo(currentUser);
   function roleAllowed(user) {
     const role=roleOf(user?.role);
     if(/\/adminHTML\/admin-walkin(?:-payment)?\.html$/i.test(path))return role==="frontdesk"||role==="admin";
@@ -153,11 +162,54 @@ const API_BASE =
   // Existing sessions from AUTH-98 get a generation without changing their account.
   if(initial){
     const existing=active(),old=metadata();
-    if(existing)localStorage.setItem(META,JSON.stringify({identity:existing.identity,expires:existing.expires,epoch:old?.identity===existing.identity&&old.epoch?old.epoch:nonce(),leaseManaged:old?.identity===existing.identity&&old.leaseManaged===true}));
+    if(existing)localStorage.setItem(META,JSON.stringify({identity:existing.identity,expires:existing.expires,epoch:old?.identity===existing.identity&&old.epoch?old.epoch:nonce(),leaseManaged:old?.identity===existing.identity&&old.leaseManaged===true,...(roleOf(existing.user.role)==="customer"?{lastActivity:old?.identity===existing.identity&&Number.isFinite(old.lastActivity)?old.lastActivity:Date.now()}: {})}));
     void holdLease();
   }
   let currentEpoch=initial?metadata()?.epoch:null;
   let leaving=false;
+  let idleTimer=null;
+  function stopIdleTimer(){
+    if(idleTimer!==null){window.clearTimeout?.(idleTimer);idleTimer=null;}
+  }
+  function expireIdleAccount(){
+    const user=profile(),meta=metadata();
+    if(!idleExpired(user,meta))return false;
+    // Re-read the generation and timestamp before clearing the shared account.
+    // An active sibling tab or a newly authenticated account must not be evicted.
+    const latest=metadata();
+    if(latest?.epoch!==meta.epoch||latest.lastActivity!==meta.lastActivity||
+       identity(profile())!==meta.identity||!idleExpired(profile(),latest))return false;
+    signOut();
+    if(protectedPage){
+      // Use the existing protected-page logout path, without a user confirmation.
+      leave();
+    }
+    return true;
+  }
+  function scheduleIdleCheck(){
+    stopIdleTimer();
+    if(leaving||expireIdleAccount())return;
+    const user=profile(),meta=metadata();
+    if(roleOf(user?.role)!=="customer"||meta?.identity!==identity(user)||
+       !Number.isFinite(meta.lastActivity)||typeof window.setTimeout!=="function")return;
+    idleTimer=window.setTimeout(scheduleIdleCheck,
+      Math.max(1,meta.lastActivity+CUSTOMER_IDLE_MS-Date.now()));
+  }
+  function recordCustomerActivity(event){
+    if(leaving||event?.isTrusted!==true||document.hidden)return;
+    if(expireIdleAccount())return;
+    const user=profile(),meta=metadata(),info=tabInfo(user);
+    if(roleOf(user?.role)!=="customer"||!info||!currentEpoch||
+       meta?.identity!==info.identity||meta.epoch!==currentEpoch)return;
+    const now=Date.now();
+    // Bound storage traffic during typing/scrolling without counting API polling.
+    if(Number.isFinite(meta.lastActivity)&&now-meta.lastActivity<1000)return;
+    const latest=metadata();
+    if(latest?.epoch!==currentEpoch||latest.identity!==info.identity||
+       identity(profile())!==info.identity)return;
+    localStorage.setItem(META,JSON.stringify({...latest,lastActivity:Math.max(now,Number(latest.lastActivity)||0)}));
+    scheduleIdleCheck();
+  }
   function leave() {
     if(leaving)return;leaving=true;
     clearTab();
@@ -177,14 +229,14 @@ const API_BASE =
     const msg=event.data;
     if(!msg||typeof msg!=="object")return;
     const user=profile(),meta=metadata(),info=tabInfo(user);
-    if(msg.type==="request"&&!leaving&&info&&meta?.identity===info.identity&&meta.epoch&&currentEpoch===meta.epoch&&
+    if(msg.type==="request"&&!leaving&&info&&!idleExpired(user,meta)&&meta?.identity===info.identity&&meta.epoch&&currentEpoch===meta.epoch&&
        msg.identity===info.identity&&msg.epoch===meta.epoch&&
        typeof msg.nonce==="string"&&/^[a-f0-9]{32}$/.test(msg.nonce)){
       channel.postMessage({type:"reply",nonce:msg.nonce,identity:info.identity,epoch:meta.epoch,token:sessionStorage.getItem(KEYS[roleOf(user.role)])});
     }else if(msg.type==="reply"){
       const request=pending.get(msg.nonce);
       if(request&&msg.identity===request.identity&&msg.epoch===request.epoch&&
-         meta?.identity===request.identity&&meta.epoch===request.epoch&&identity(user)===request.identity&&tokenInfo(msg.token,user)){
+         meta?.identity===request.identity&&meta.epoch===request.epoch&&identity(user)===request.identity&&!idleExpired(user,meta)&&tokenInfo(msg.token,user)){
         request.finish(msg.token);
       }
     }
@@ -210,9 +262,10 @@ const API_BASE =
           if(!info)return null;
           clearTab();
           await holdLease();
-          if(metadata()?.epoch!==latest.epoch||identity(profile())!==existing.identity){releaseLease();return null;}
+          if(metadata()?.epoch!==latest.epoch||identity(profile())!==existing.identity||idleExpired(profile(),metadata())){releaseLease();return null;}
           sessionStorage.setItem(KEYS[roleOf(user.role)],token);
           currentEpoch=latest.epoch;
+          scheduleIdleCheck();
           return token;
         }
       }else await new Promise(resolve=>setTimeout(resolve,250));
@@ -242,7 +295,7 @@ const API_BASE =
         location.replace(dashboard(existing.user));
         return true;
       }
-      if(await requestToken(existing)){
+      if(await requestToken(existing)&&active()){
         // A protected URL for this role can reopen itself with the new tab token.
         if(protectedPage&&roleAllowed(existing.user))location.reload();
         else location.replace(dashboard(existing.user));
@@ -253,6 +306,13 @@ const API_BASE =
     })().finally(()=>{restoring=null;});
     return restoring;
   }
+  // Adopt legacy metadata once, without refreshing an already tracked idle deadline.
+  const legacy=metadata(),legacyUser=profile();
+  if(roleOf(legacyUser?.role)==="customer"&&legacy?.identity===identity(legacyUser)&&
+     !Number.isFinite(legacy.lastActivity)){
+    localStorage.setItem(META,JSON.stringify({...legacy,lastActivity:Date.now()}));
+  }
+  expireIdleAccount();
   const gate=active();
   if(protectedPage&&!initial){
     suspendPage();
@@ -267,15 +327,22 @@ const API_BASE =
     // the login, registration or landing UI.
     void restoreAndRoute().catch(()=>{});
   }
+  for(const event of ["pointerdown","keydown","touchstart","wheel","click"]){
+    window.addEventListener(event,recordCustomerActivity,{passive:true});
+  }
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)scheduleIdleCheck();});
   window.addEventListener("storage",event=>{
     if(event.key==="user"||event.key===null){
       const ownIdentity=initial?.identity||tabInfo()?.identity;
       if(currentEpoch&&(event.key===null||!event.newValue||identity(parse(event.newValue))!==ownIdentity))leave();
     }
     if(event.key===META&&currentEpoch&&parse(event.newValue)?.epoch!==currentEpoch)leave();
+    if(event.key===META&&!leaving)scheduleIdleCheck();
   });
   window.addEventListener("pageshow",event=>{
+    scheduleIdleCheck();
     if(event.persisted&&protectedPage&&(!tabInfo()||identity(profile())!==initial?.identity||metadata()?.epoch!==currentEpoch))leave();
   });
+  scheduleIdleCheck();
   window.ArvicAccountSession=Object.freeze({active,identity,assertCompatible,establish,signOut,endTab:clearTab,restoreAndRoute,tabInfo,CONFLICT});
 })();
