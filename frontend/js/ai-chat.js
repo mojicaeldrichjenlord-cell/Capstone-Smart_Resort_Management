@@ -149,6 +149,7 @@ async function sendAiMessage(options = {}) {
   const payload = {
     message,
     recent_turns: recentTurns,
+    conversation_style: "receptionist_v2",
     ...pageContext,
     context: freshSearch ? getStoredAiContext() : storedContext,
     // AI-44: Voice transcripts use the very same per-message language

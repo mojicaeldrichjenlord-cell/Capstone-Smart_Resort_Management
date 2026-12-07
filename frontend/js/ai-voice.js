@@ -246,6 +246,9 @@
     controls.live.disabled = !canSpeak();
     controls.live.classList.toggle("active", state.live);
     controls.interrupt.hidden = !(state.live && state.mode === "live-speaking");
+    if (controls.confirm) controls.confirm.hidden = !(state.live && state.mode === "live-review");
+    if (controls.retry) controls.retry.hidden = !(state.live && state.mode === "live-review");
+    if (controls.replay) controls.replay.hidden = state.live || !replayText;
     // Input language is detected automatically; there is no language selector.
     // Avoid changing transcription providers in the middle of recording.
     if (controls.inputMode) {
@@ -497,6 +500,31 @@
     active.context.close().catch(() => {});
   }
 
+  function retryEmptyLive(session) {
+    if (!state.live || state.session !== session) return;
+    if (++state.emptyTurns >= 3) {stopConversation("No speech detected after several attempts. You can start again or type.");return;}
+    state.mode = "live-listening"; updateControls();
+    status("Hindi ko po kayo masyadong narinig. Please try again.");
+    scheduleListen(session);
+  }
+  function reviewLiveTranscript(text, session) {
+    if (!state.live || state.session !== session) return;
+    const input = document.getElementById("aiChatInput");
+    if (!input) return;
+    input.value = text; state.mode = "live-review"; updateControls(); revealVoiceOptions();
+    status("Tama po ba ang narinig ko? Review or edit the transcript, then Send Transcript or Try Again.");
+  }
+  function voiceTopicHint() {
+    try {
+      const context = typeof getStoredAiContext === "function" ? getStoredAiContext() : {};
+      const turns = typeof getAiRecentConversationTurns === "function" ? getAiRecentConversationTurns("") : [];
+      const last = String(turns.filter(t=>t.role==="user").at(-1)?.text || "");
+      if (/paypal|payment|bayad|entrance|downpayment/i.test(last)) return "payment";
+      if (context?.availability_pending || /booking|check.in|date|schedule/i.test(last)) return "booking";
+      if (context?.room_id || context?.recommendation_category || /room|cottage|accommodation/i.test(last)) return "accommodation";
+    } catch (_) {}
+    return "general";
+  }
   function finishRecordedInput(send = true) {
     const active = recording;
     if (!active) {
@@ -506,22 +534,23 @@
       return;
     }
     const { kind, session, prefix, parts, context, count, heard } = active;
+    const clipped = kind === "live" && count/context.sampleRate >= 13.8;
     // Never spend a Gemini transcription request on a silent mic,
     // including manual dictation stopped before any actual speech.
     const wav = send && count > 4000 && heard
       ? makeWav(parts, context.sampleRate) : null;
     cancelRecordedInput();
     if (!wav) {
-      if (kind === "live") stopConversation("No speech detected. Try Start Conversation again.");
+      if (kind === "live") retryEmptyLive(session);
       else { state.mode = "idle"; updateControls(); status("No speech detected. Try again."); }
       return;
     }
     state.mode = kind === "live" ? "live-thinking" : "dictation-transcribing";
     updateControls();
-    void transcribeRecording(wav, kind, session, prefix);
+    void transcribeRecording(wav, kind, session, prefix, clipped);
   }
 
-  async function transcribeRecording(wav, kind, session, prefix) {
+  async function transcribeRecording(wav, kind, session, prefix, clipped = false) {
     const token = sessionStorage.getItem("customerToken");
     if (!token) {
       failInput(kind,"Please log in again to use voice.");
@@ -538,6 +567,7 @@
         method: "POST", headers: {
           "Content-Type": "audio/wav",
           "X-Arvic-Voice-Language": "auto",
+          "X-Arvic-Voice-Topic": voiceTopicHint(),
           "Authorization": "Bearer " + token
         }, body: wav, signal: controller.signal
       });
@@ -554,15 +584,18 @@
       if (kind === "dictation") {
         input.value = [prefix, text].filter(Boolean).join(" ");
         state.mode = "idle"; updateControls();
-        status(text ? "Transcript ready. Review/edit it, then press Send."
+        status(text ? (body.needs_confirmation ? "Please confirm or correct the uncertain words before sending." : "Transcript ready. Review/edit it, then press Send.")
           : "No speech detected. Try again or type.");
+      } else if (text && (body.needs_confirmation === true || clipped)) {
+        state.emptyTurns = 0; reviewLiveTranscript(text, session);
       } else if (text) {
+        state.emptyTurns = 0;
         input.value = text;
         state.mode = "live-thinking"; updateControls();
         status("Processing your question…");
         await handleVoiceTurn(session);
       } else {
-        stopConversation("No speech detected. Tap Start Conversation again.");
+        retryEmptyLive(session);
       }
     } catch (error) {
       if (transcriptionController!==controller || (controller.signal.aborted&&!timedOut)) return;
@@ -630,7 +663,7 @@
         // Allow natural pauses in Taglish without cutting off the sentence.
         // Keep WAV under the backend's 500 KB audio limit (14 s at 16 kHz).
         if (elapsed >= 14 || (kind === "live" && active.heard &&
-          elapsed - active.lastSpeech >= 1.6)) {
+          elapsed - active.lastSpeech >= 2.2)) {
           finishRecordedInput(true);
         }
       };
@@ -665,6 +698,7 @@
   function beginVoiceInput(kind) {
     // Multilingual input uses Gemini audio auto-detection whenever available;
     // browser speech recognition is a limited device-language fallback only.
+    if (kind === "live" && state.mode === "live-speaking") return false;
     if (canRecord() && !useBrowserFallback) {
       return startRecordedInput(kind);
     }
@@ -832,13 +866,15 @@
       if (state.recognizer !== recognizer) return;
       let pending = "";
       let final = "";
-      for (let i = event.resultIndex; i < event.results.length; i++) {
+      // Rebuild from the complete indexed result list. Some engines re-emit
+      // finalized segments; appending them again duplicates words.
+      for (let i = 0; i < event.results.length; i++) {
         const result = event.results[i];
         const transcript = chooseVoiceRecognitionAlternative(result);
         if (result.isFinal) final += transcript + " ";
         else pending += transcript;
       }
-      if (final) state.finalText += final;
+      state.finalText = final;
       const text = [state.draftPrefix, state.finalText.trim(), pending.trim()]
         .filter(Boolean).join(" ").slice(0, state.transcriptLimit);
       input.value = normalizeArvicVoiceTranscript(text);
@@ -884,11 +920,7 @@
       }
       if (utterance) {
         state.emptyTurns = 0;
-        input.value = utterance;
-        state.mode = "live-thinking";
-        updateControls();
-        status("Processing your question...");
-        handleVoiceTurn(session);
+        reviewLiveTranscript(utterance, session); // device-language fallback is not reliably multilingual
       } else {
         state.emptyTurns++;
         if (state.emptyTurns >= 3) {
@@ -916,6 +948,9 @@
 
   async function handleVoiceTurn(session) {
     // sendAiMessage is the EXISTING guarded Gemini chat/fallback pipeline.
+    const spoken = String(document.getElementById("aiChatInput")?.value || "").trim();
+    if (!spoken) {reviewLiveTranscript("",session);return;}
+    const ending = /^(?:thanks(?: so much)?|thank you(?: so much)?|salamat(?: po)?|maraming salamat(?: po)?|okay na(?: po)?|ok na(?: po)?|no thanks|hindi na(?: po)?|wala na(?: po)?|that.s all|bye|goodbye|paalam(?: po)?)[.!?\s]*$/i.test(spoken);
     let responseText = "";
     try {
       responseText = await sendAiMessage({ source: "voice" });
@@ -932,6 +967,7 @@
     status("AI is speaking. Use Interrupt to ask another question.");
     speakReply(responseText, ok => {
       if (!ok || !state.live || state.session !== session) return;
+      if (ending) {stopConversation("Voice conversation ended. Thank you!");return;}
       state.mode = "live-listening";
       updateControls();
       status("AI finished. Listening for your next question…");
@@ -948,6 +984,8 @@
       return;
     }
     if (state.mode === "dictation-transcribing") return;
+    if (typeof stopActiveReadAloud === "function") stopActiveReadAloud();
+    cancelSpeech();
     useBrowserFallback=false;recordingTried=false;browserTried=false;
     void beginVoiceInput("dictation");
   }
@@ -971,7 +1009,8 @@
     cancelSpeech(); // invalidates prior speech callbacks
     clearRestart();
     status("AI interrupted. Listening to you…");
-    void beginVoiceInput("live");
+    state.mode = "live-listening"; updateControls();
+    scheduleListen(state.session);
   }
 
   function readAloud(text, onDone = null) {
@@ -1008,6 +1047,8 @@
       '<div class="ai-voice-actions">',
       '<button id="aiVoiceInterrupt" type="button" hidden>Interrupt AI</button>',
       '<button id="aiVoiceReplay" type="button" hidden>Play Reply</button>',
+      '<button id="aiVoiceConfirm" type="button" hidden>Send Transcript</button>',
+      '<button id="aiVoiceRetry" type="button" hidden>Try Again</button>',
       '</div>',
       '<p id="aiVoiceStatus" role="status" aria-live="polite">',
       'Gemini mic ready · transcription uses credits.</p>',
@@ -1022,6 +1063,8 @@
       live: panel.querySelector("#aiVoiceLive"),
       interrupt: panel.querySelector("#aiVoiceInterrupt"),
       replay: panel.querySelector("#aiVoiceReplay"),
+      confirm: panel.querySelector("#aiVoiceConfirm"),
+      retry: panel.querySelector("#aiVoiceRetry"),
       status: panel.querySelector("#aiVoiceStatus"),
       info: panel.querySelector("#aiVoiceInfo"),
     };
@@ -1039,8 +1082,18 @@
       else startConversation();
     });
     controls.interrupt.addEventListener("click", interruptConversation);
+    controls.confirm?.addEventListener("click",()=>{
+      if(!state.live||state.mode!=="live-review")return;
+      if(!String(document.getElementById("aiChatInput")?.value||"").trim()){status("Please enter the words you want to send, or tap Try Again.");return;}
+      state.mode="live-thinking";updateControls();status("Processing your question…");void handleVoiceTurn(state.session);
+    });
+    controls.retry?.addEventListener("click",()=>{
+      if(!state.live||state.mode!=="live-review")return;
+      const input=document.getElementById("aiChatInput");if(input)input.value="";
+      state.mode="live-listening";updateControls();scheduleListen(state.session);
+    });
     controls.replay.addEventListener("click",()=>{
-      const text=replayText;if(!text)return;
+      const text=replayText;if(!text||state.live)return;
       // Direct gesture gives browser TTS the best chance on iOS.
       speakReply(text,ok=>{if(ok)status("Finished reading aloud.");},true);
     });
