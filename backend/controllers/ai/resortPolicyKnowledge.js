@@ -12,15 +12,15 @@ const OFFICIAL_RESORT_PHONE_ALTERNATIVE = "0967-817-0662";
 
 const CANCELLATION_GUIDANCE = Object.freeze({
   "english": "You can cancel an eligible pending or approved booking in My Bookings within 24 hours of making the booking and before scheduled check-in begins, provided you have not checked in. Cancellation does not automatically refund a payment.",
-  "tagalog": "Maaari po ninyong i-cancel sa My Bookings ang eligible na pending o approved reservation sa loob ng 24 oras mula nang mag-book at bago magsimula ang nakatakdang check-in, basta hindi pa naka-check-in. Hindi po automatic ang refund.",
-  "taglish": "Puwede po mag-cancel sa My Bookings ng eligible pending or approved booking within 24 hours of booking at bago magsimula ang scheduled check-in, basta hindi pa naka-check-in. Hindi automatic ang refund.",
+  "tagalog": "Puwede po ninyong i-cancel sa My Bookings ang eligible na pending o approved reservation sa loob ng 24 oras mula nang mag-book. Dapat hindi pa nagsisimula ang scheduled check-in at hindi pa kayo naka-check-in. Hindi po automatic ang refund.",
+  "taglish": "Puwede po kayong mag-cancel ng eligible pending or approved booking sa My Bookings within 24 hours of booking. Dapat hindi pa nagsisimula ang scheduled check-in at hindi pa kayo naka-check-in. Hindi automatic ang refund.",
   "spanish": "Puede cancelar una reserva pendiente o aprobada que cumpla los requisitos en My Bookings dentro de las 24 horas posteriores a la reserva y antes del inicio del check-in programado, si aún no ha ingresado. Cancelar no genera un reembolso automático.",
   "mandarin": "符合条件且尚未入住的待处理或已批准订单，可在预订后24小时内且在预定入住时间开始前通过 My Bookings 取消。取消预订不会自动退款。"
 });
 const CANCELLATION_REFUND_GUIDANCE = Object.freeze({
   "english": "You can cancel an eligible pending or approved booking in My Bookings within 24 hours of making the booking and before scheduled check-in begins, provided you have not checked in. Cancellation does not automatically refund a payment. Refund requests are reviewed manually by resort management; contact them about your specific case.",
-  "tagalog": "Maaari po ninyong i-cancel sa My Bookings ang eligible na pending o approved reservation sa loob ng 24 oras mula nang mag-book at bago magsimula ang nakatakdang check-in, basta hindi pa naka-check-in. Hindi po automatic ang refund. Mano-manong sinusuri ng resort management ang refund requests; makipag-ugnayan po sa kanila.",
-  "taglish": "Puwede po mag-cancel sa My Bookings ng eligible pending or approved booking within 24 hours of booking at bago magsimula ang scheduled check-in, basta hindi pa naka-check-in. Hindi automatic ang refund. Manual po itong nire-review ng resort management; contact them for your specific case.",
+  "tagalog": "Puwede po ninyong i-cancel sa My Bookings ang eligible na pending o approved reservation sa loob ng 24 oras mula nang mag-book. Dapat hindi pa nagsisimula ang scheduled check-in at hindi pa kayo naka-check-in. Hindi po automatic ang refund. Sinusuri nang manual ng resort management ang refund requests. Puwede po kayong makipag-usap sa kanila.",
+  "taglish": "Puwede po kayong mag-cancel ng eligible pending or approved booking sa My Bookings within 24 hours of booking. Dapat hindi pa nagsisimula ang scheduled check-in at hindi pa kayo naka-check-in. Hindi automatic ang refund. Manual po itong nire-review ng resort management; contact them for your specific case.",
   "spanish": "Puede cancelar una reserva pendiente o aprobada que cumpla los requisitos en My Bookings dentro de las 24 horas posteriores a la reserva y antes del inicio del check-in programado, si aún no ha ingresado. Cancelar no genera un reembolso automático. La administración revisa manualmente las solicitudes de reembolso; consulte su caso con el resort.",
   "mandarin": "符合条件且尚未入住的待处理或已批准订单，可在预订后24小时内且在预定入住时间开始前通过 My Bookings 取消。取消预订不会自动退款。 退款申请由度假村管理人员人工审核，请联系度假村了解具体情况。"
 });
@@ -38,15 +38,15 @@ const ANSWERS = Object.freeze({
   cancellation: CANCELLATION_GUIDANCE,
   refund: {
     english: "Refunds are not processed automatically by this booking system. Resort management reviews refund requests and disputes manually, based on the resort's policies and verified payments. Cancellation alone does not guarantee a refund. Please contact resort management for your specific case.",
-    tagalog: "Hindi po automatic ang refund sa booking system. Mano-manong sinusuri ng resort management ang refund requests at disputes batay sa policies at verified payments. Hindi po garantisadong may refund kapag nag-cancel. Makipag-ugnayan po sa management para sa inyong request.",
-    taglish: "Hindi po automatic ang refund sa system. Manual na nirereview ng resort management ang requests base sa policies at verified payment. Hindi guaranteed ang refund dahil lang sa cancellation. Please contact management po para sa specific case ninyo.",
+    tagalog: "Hindi po automatic ang refund sa booking system. Sinusuri nang manual ng resort management ang refund requests at disputes batay sa policies at verified payments. Hindi po garantisadong may refund kapag nag-cancel. Puwede po kayong makipag-usap sa management tungkol sa request ninyo.",
+    taglish: "Hindi po automatic ang refund sa system. Manual na nire-review ng resort management ang requests base sa policies at verified payment. Hindi guaranteed ang refund dahil lang sa cancellation. Puwede po kayong makipag-usap sa management tungkol sa refund request ninyo.",
     spanish: "El sistema no procesa reembolsos automáticamente. La administración del resort revisa cada solicitud según sus políticas y los pagos verificados. Cancelar no garantiza un reembolso. Consulte con la administración.",
     mandarin: "本系统不会自动退款。度假村管理人员会根据政策和已核实的付款记录人工审核退款或争议。取消预订不保证退款，请联系管理人员。",
   },
   cancellationRefund: CANCELLATION_REFUND_GUIDANCE,
   entrance: {
     english: "The entrance fee is separate from the accommodation downpayment. The booking page shows an estimate, while Front Desk finalizes entrance fees, guest adjustments and applicable discounts onsite. Please check your booking details for the estimate; I cannot quote one fixed entrance price.",
-    tagalog: "Hiwalay po ang entrance fee sa accommodation downpayment. Estimate lang po ang nasa booking page; fina-finalize ng Front Desk ang entrance fees, actual guests at applicable discounts onsite. Pakitingnan po ang estimate sa booking details.",
+    tagalog: "Hiwalay po ang entrance fee sa accommodation downpayment. Estimate lang po ang nasa booking page. Sa Front Desk po malalaman ang final entrance fee batay sa actual guests at applicable discounts. Pakitingnan po ang estimate sa booking details.",
     taglish: "Separate po ang entrance fee sa accommodation downpayment. Estimate lang po ang nasa booking page; Front Desk ang magfi-finalize ng entrance fee, actual guests at applicable discounts onsite. Please check your booking details po.",
     spanish: "La entrada se cobra por separado del anticipo del alojamiento. El importe mostrado al reservar es una estimación; recepción confirma cargos y descuentos aplicables al llegar.",
     mandarin: "入场费不包含在住宿订金中。预订页面显示的为预估金额，前台会在现场根据实际人数和适用优惠确定费用。",
@@ -129,8 +129,8 @@ const REFUND_PHONE_GUIDANCE = Object.freeze({
 
 const REFUND_FACEBOOK_GUIDANCE = Object.freeze({
   english: "For help with your refund request, please message the resort's official Facebook page:",
-  tagalog: "Para po sa tulong sa refund request, maaari po kayong mag-message sa official Facebook page ng resort:",
-  taglish: "Para po sa refund assistance, message ninyo ang official Facebook page ng resort:",
+  tagalog: "Para sa tulong sa refund request, puwede po kayong mag-message sa official Facebook page ng resort:",
+  taglish: "Para po sa refund assistance, mag-message lang sa official Facebook page ng resort:",
   spanish: "Para recibir ayuda con su solicitud de reembolso, escriba a la página oficial de Facebook del resort:",
   mandarin: "如需退款申请方面的协助，请向度假村官方 Facebook 页面发送消息：",
 });

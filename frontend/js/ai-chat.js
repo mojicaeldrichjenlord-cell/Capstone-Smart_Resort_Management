@@ -1369,12 +1369,12 @@ function offlineFaqFollowUp(answer,message,language,recentTurns) {
   const t=String(message||"").toLowerCase(), history=Array.isArray(recentTurns)?recentTurns:[];
   const all=history.filter(x=>x.role==="user").map(x=>x.text).join(" ")+" "+t;
   const offers=[
-    [/parking|paradahan|mag[ -]?park/i,/location|address|lokasyon|nasaan/i,["Would you like the resort's address?","Gusto po ba ninyong malaman ang lokasyon ng resort?","Gusto niyo po bang malaman ang location ng resort?"]],
-    [/wi[ -]?fi/i,/amenities|inclusions|kasama sa/i,["Would you like to know about accommodation amenities?","Nais po ba ninyong malaman ang mga kasama sa accommodation?","Gusto niyo po bang malaman ang accommodation amenities?"]],
-    [/pool|swimming|palanguyan/i,/entrance|admission|bayad sa pagpasok/i,["Would you like to know about entrance fees?","Nais po ba ninyong malaman ang bayad sa pagpasok?","Gusto niyo po bang malaman ang entrance fees?"]],
-    [/food|corkage|pagkain|pets?|aso|pusa/i,/facilities|pasilidad/i,["Would you like to know about resort facilities?","Nais po ba ninyong malaman ang mga pasilidad ng resort?","Gusto niyo po bang malaman ang resort facilities?"]],
-    [/address|location|lokasyon|nasaan/i,/parking|paradahan/i,["Would you like to know about parking policy?","Nais po ba ninyong malaman ang paradahan?","Gusto niyo po bang malaman ang parking?"]],
-    [/entrance|operating hours|opening hours|open 24/i,/day tour|night|overnight|schedule/i,["Would you like to know about day tour and night schedules?","Nais po ba ninyong malaman ang mga oras ng day tour at overnight?","Gusto niyo po bang malaman ang Day Tour at Night schedules?"]]
+    [/parking|paradahan|mag[ -]?park/i,/location|address|lokasyon|nasaan/i,["Would you like to know where we're located?","Gusto po ba ninyong malaman kung saan kami matatagpuan?","Gusto niyo po bang malaman kung saan kami located?"]],
+    [/wi[ -]?fi/i,/amenities|inclusions|kasama sa/i,["Would you like to know about accommodation amenities?","Gusto po ba ninyong malaman ang mga kasama sa accommodation?","Gusto niyo po bang malaman ang accommodation amenities?"]],
+    [/pool|swimming|palanguyan/i,/entrance|admission|bayad sa pagpasok/i,["Would you like to know about entrance fees?","Gusto po ba ninyong malaman ang bayad sa pagpasok?","Gusto niyo po bang malaman ang entrance fees?"]],
+    [/food|corkage|pagkain|pets?|aso|pusa/i,/facilities|pasilidad/i,["Would you like to know about resort facilities?","Gusto po ba ninyong malaman ang mga pasilidad ng resort?","Gusto niyo po bang malaman ang resort facilities?"]],
+    [/address|location|lokasyon|nasaan/i,/parking|paradahan/i,["Would you like to know about parking policy?","Gusto po ba ninyong malaman ang paradahan?","Gusto niyo po bang malaman ang parking?"]],
+    [/entrance|operating hours|opening hours|open 24/i,/day tour|night|overnight|schedule/i,["Would you like to know about day tour and night schedules?","Gusto po ba ninyong malaman ang mga oras ng day tour at overnight?","Gusto niyo po bang malaman ang Day Tour at Night schedules?"]]
   ];
   for (const [topic,known,questions] of offers) {
     const q=questions[["english","tagalog","taglish"].indexOf(language)];
@@ -1627,9 +1627,9 @@ function getOfflineVerifiedResortReply(message, language, context) {
       "Libre po ang parking, pero hindi pa confirmed ang specific detail. Pakitanong po sa Front Desk: 0956-912-5625.",
       "Free po ang parking, pero hindi pa confirmed yung detail na iyon. Pa-check sa Front Desk: 0956-912-5625."
     ) : reply(
-      "Yes! Free parking is available for every vehicle type, including motorcycles, cars, vans, and buses.",
-      "Opo, libre ang parking para sa anumang sasakyan, kasama ang motor, kotse, van at bus.",
-      "Yes po, may free parking para sa kahit anong vehicle—motor, kotse, van, o bus. Walang parking fee."
+      "Yes! We offer free parking for all types of vehicles, including motorcycles, cars, vans, and buses.",
+      "Opo! Libre ang paradahan para sa lahat ng uri ng sasakyan, tulad ng motorsiklo, kotse, van, at bus.",
+      "Yes po! May free parking tayo para sa lahat ng sasakyan—motor, kotse, van, o bus. Walang parking fee."
     ));
   }
   if (address) return withReply(reply(

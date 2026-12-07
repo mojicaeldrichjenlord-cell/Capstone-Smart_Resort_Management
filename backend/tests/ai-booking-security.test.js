@@ -2523,7 +2523,7 @@ test("Follow-up: parking FAQ and affirmative continuation use verified zero-call
   assert.equal(first.status,200);
   assert.equal(first.body.mode,"verified_resort_inquiry");
   assert.match(first.body.reply,/free parking/i);
-  assert.match(first.body.reply,/Would you like the resort's address\?$/);
+  assert.match(first.body.reply,/Would you like to know where we're located\?$/);
   const second=await post("/api/ai/chat",{message:"Yes",context:first.body.extracted_context,
     recent_turns:[{role:"user",text:"Is parking free?"},{role:"assistant",text:first.body.reply}]});
   assert.equal(second.status,200);
@@ -2535,7 +2535,7 @@ test("Follow-up: parking FAQ and affirmative continuation use verified zero-call
 });
 test("Follow-up: explicit conversation ending has no forced question",async()=>{
   const result=await post("/api/ai/chat",{message:"Salamat po, okay na.",
-    context:{language_style:"taglish"},recent_turns:[{role:"user",text:"May parking ba?"},{role:"assistant",text:"Libre ang parking. Gusto niyo po bang malaman ang location ng resort?"}]});
+    context:{language_style:"taglish"},recent_turns:[{role:"user",text:"May parking ba?"},{role:"assistant",text:"Libre ang parking. Gusto niyo po bang malaman kung saan kami located?"}]});
   assert.equal(result.status,200);
   assert.equal(result.body.mode,"resort_greeting");
   assert.match(result.body.reply,/Walang anuman/i);

@@ -37,9 +37,9 @@ function question(key, language) {
     "Gusto ba nimo mahibalo unsaon pag-book online?"
   ][i];
   if (key==="location") return [
-    "Would you like the resort's address?",
-    "Gusto niyo po bang malaman ang location ng resort?",
-    "Gusto po ba ninyong malaman ang lokasyon ng resort?",
+    "Would you like to know where we're located?",
+    "Gusto niyo po bang malaman kung saan kami located?",
+    "Gusto po ba ninyong malaman kung saan kami matatagpuan?",
     "¿Le gustaría conocer la ubicación del resort?",
     "想了解度假村的地址吗？",
     "Gusto ba nimo mahibalo sa lokasyon sa resort?"
@@ -47,7 +47,7 @@ function question(key, language) {
   return [
     "Would you like to know about "+label+"?",
     "Gusto niyo po bang malaman ang "+label+"?",
-    "Nais po ba ninyong malaman ang "+label+"?",
+    "Gusto po ba ninyong malaman ang "+label+"?",
     "¿Le gustaría conocer "+label+"?",
     "想了解"+label+"吗？",
     "Gusto ba nimo mahibalo bahin sa "+label+"?"

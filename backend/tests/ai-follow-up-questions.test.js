@@ -50,3 +50,27 @@ test("Voice and typed responses share the same helper without changing voice sou
  const p=reply("parking","Free parking.");
  assert.deepEqual(withFollowUp(p,{message:"parking",input_source:"voice"}),withFollowUp(p,{message:"parking"}));
 });
+
+
+test("Plain-language parking wording retains the complete verified vehicle policy",()=>{
+ const match=matchResortInquiry("May parking ba?");
+ for(const [lang,expected] of [
+ ["english",/free parking for all types of vehicles, including motorcycles, cars, vans, and buses/i],
+ ["tagalog",/Libre ang paradahan para sa lahat ng uri ng sasakyan, tulad ng motorsiklo, kotse, van, at bus/],
+ ["taglish",/free parking tayo para sa lahat ng sasakyan—motor, kotse, van, o bus/i]
+ ]) assert.match(getResortInquiryReply(match,lang),expected);
+});
+test("New natural location wording still resolves short replies",()=>{
+ for(const lang of ["english","tagalog","taglish"]){
+  const q=question("location",lang);
+  assert.equal(acceptedOffer("Yes",[{role:"assistant",text:"Parking answer. "+q}]).key,"location");
+ }
+});
+test("Complete answers take precedence over response length for chat and voice",()=>{
+ const fs=require("node:fs"),path=require("node:path");
+ const source=fs.readFileSync(path.join(__dirname,"../controllers/ai/geminiChatController.js"),"utf8");
+ assert.match(source,/Completeness takes priority over this length guide/);
+ assert.match(source,/Answer every part of a multi-part question/);
+ assert.match(source,/never omit verified conditions or a requested detail/);
+ assert.match(source,/a follow-up must never replace a requested detail/);
+});
