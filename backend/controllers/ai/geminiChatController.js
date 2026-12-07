@@ -168,7 +168,9 @@ function normalizeLanguageStyle(value) {
 
   if (!text) return null;
   if (text.includes("taglish") || text.includes("filipino")) return "taglish";
-  if (text.includes("tagalog")) return "tagalog";
+  // Chat defaults to conversational Taglish, including legacy Filipino context.
+  // Explicit Translate to Tagalog uses its own unchanged translation endpoint.
+  if (text.includes("tagalog")) return "taglish";
   if (text.includes("bisaya") || text.includes("cebuano") || text.includes("binisaya")) return "bisaya";
   if (text.includes("spanish") || text.includes("español")) return "spanish";
   if (text.includes("mandarin") || text.includes("chinese") ||
@@ -300,6 +302,12 @@ function detectLanguageFromMessage(message) {
   if (tagalogScore >= 1 && englishScore >= 1) return "taglish";
 
   return null;
+}
+
+// Preserve actual language classification; choose conversational style separately.
+function detectReplyLanguage(message) {
+  const language = detectLanguageFromMessage(message);
+  return language === "tagalog" ? "taglish" : language;
 }
 
 // Combine details from the current question with useful context from earlier chat turns.
@@ -743,7 +751,7 @@ Payment method rules:
 - This field is for the existing customer online booking flow only. Never describe GCash or Maya as a direct online checkout method; manual wallet inquiries are informational and handled separately.
 
 language_style rules:
-- Return "tagalog" if the message is mostly Tagalog.
+- Return "taglish" if the message is mostly Tagalog or Filipino. Natural Taglish is the default for Filipino conversations.
 - Return "taglish" if the message is mixed Tagalog and English.
 - Return "spanish" if the message is mostly Spanish.
 - Return "mandarin" if the message is Mandarin Chinese (including Simplified Chinese characters).
@@ -929,7 +937,7 @@ async function buildQuotaLimitedAccommodationReply(payload, requestCatalog = nul
   // contain enough tokens for the full conversation language detector.
   const shortFilipinoQuestion = /\b(?:magkano|paano|bayad|puwede|pwede|kailangan|po)\b/i.test(message);
   const language = 
-    detectLanguageFromMessage(message) ||
+    detectReplyLanguage(message) ||
     (shortFilipinoQuestion ? "taglish" : null) ||
     normalizeLanguageStyle(context.language_style) || "english";
   context.language_style = language;
@@ -1140,7 +1148,7 @@ exports.chatWithGemini = async (req, res) => {
     }
 
     const followUpTurns = normalizeRecentTurns(req.body.recent_turns);
-    const followUpLanguage = () => detectLanguageFromMessage(message) ||
+    const followUpLanguage = () => detectReplyLanguage(message) ||
       normalizeLanguageStyle(req.body.context?.language_style) ||
       normalizeLanguageStyle(req.body.language_style) || "taglish";
     const sendSuccess = payload => res.status(200).json(withFollowUp(payload, {
@@ -1188,7 +1196,7 @@ exports.chatWithGemini = async (req, res) => {
     const recentScopeTurns = normalizeRecentTurns(req.body.recent_turns);
     // A bare "magkano?" or "what do you recommend?" refers to this resort
     // chatbot but lacks the single essential detail. Ask one question first.
-    const clarificationLanguage = detectLanguageFromMessage(message) ||
+    const clarificationLanguage = detectReplyLanguage(message) ||
       normalizeLanguageStyle(scopeContext.language_style) || "taglish";
     // Preserve explicit off-topic restrictions even for a recall-shaped message.
     const recallReply = !isExplicitlyUnrelated(message) &&
@@ -1256,7 +1264,7 @@ exports.chatWithGemini = async (req, res) => {
     }
     if (isExplicitlyUnrelated(message) || (!knownScope && semanticIntent?.scope !== "resort")) {
       const language = 
-        detectLanguageFromMessage(message) ||
+        detectReplyLanguage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(scopeContext.language_style) || "taglish";
       return sendSuccess({
@@ -1275,7 +1283,7 @@ exports.chatWithGemini = async (req, res) => {
     // General methods are a resort policy, not a selected-room price quote.
     // Keep this after scope validation and before any catalog/room handler.
     if (isGeneralPaymentOptionsQuestion(message) || paymentChannel) {
-      const detected=detectLanguageFromMessage(message);
+      const detected=detectReplyLanguage(message);
       const language=detected || (/^(?:ano|anu|anong|paano|pano)\b|\b(?:nyo|niyo|ninyo|po)\b/i.test(message) ? "taglish" :
         /^(?:unsa)\b/i.test(message) ? "bisaya" :
         /[\u3400-\u9fff]/u.test(message) ? "mandarin" :
@@ -1325,7 +1333,7 @@ exports.chatWithGemini = async (req, res) => {
     if (roomPriceFollowup?.kind === "cheaper" && validDate(scopeContext.check_in) &&
         ["day_tour","night","day_extended","night_extended"].includes(scopeContext.slot_preference) &&
         roomPriceFollowup.guests > 0) {
-      const language = detectLanguageFromMessage(message) || clarificationLanguage;
+      const language = detectReplyLanguage(message) || clarificationLanguage;
       const result = await liveAvailability({message,context:scopeContext,extracted:{},
         catalog:await getAccommodationCatalog(),today:getResortTodayText(),language,
         handler:require("../shared/bookingController").checkItemAvailability,cheaper:roomPriceFollowup});
@@ -1348,7 +1356,7 @@ exports.chatWithGemini = async (req, res) => {
     if (!simpleInventoryInquiry && scheduleTurn(message, scopeContext, semanticIntent || {})) {
       const interpreted = semanticIntent || await extractStructuredIntent(message, scopeContext, recentScopeTurns);
       if (interpreted.scope === "resort" || (knownScope && interpreted.scope !== "unrelated")) {
-        const language = detectLanguageFromMessage(message) || normalizeLanguageStyle(interpreted.language_style) || clarificationLanguage;
+        const language = detectReplyLanguage(message) || normalizeLanguageStyle(interpreted.language_style) || clarificationLanguage;
         const result = await liveAvailability({message,context:scopeContext,extracted:interpreted,catalog:await getAccommodationCatalog(),today:getResortTodayText(),language,handler:require("../shared/bookingController").checkItemAvailability});
         return sendSuccess(result);
       }
@@ -1359,7 +1367,7 @@ exports.chatWithGemini = async (req, res) => {
     // Fresh read-only DB rows; rate comparisons stay within the room/cottage
     // category and the SAME stay slot. Never claim confirmed availability.
     if (roomPriceFollowup) {
-      const language = detectLanguageFromMessage(message) ||
+      const language = detectReplyLanguage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(scopeContext.language_style) || "taglish";
       const confirmedGroup = Number(roomPriceFollowup.guests) > 0;
@@ -1412,7 +1420,7 @@ exports.chatWithGemini = async (req, res) => {
     // existing approved policy helpers first; only attach an OPTIONAL card
     // for an active room verified against the fresh admin-managed catalog.
     const compoundPolicy = compoundTopics(message);
-    const compoundLanguage = detectLanguageFromMessage(message) ||
+    const compoundLanguage = detectReplyLanguage(message) ||
       normalizeLanguageStyle(req.body.language_style) ||
       normalizeLanguageStyle(scopeContext.language_style) || "taglish";
     // For languages without localized verified replies, retain the normal
@@ -1493,7 +1501,7 @@ exports.chatWithGemini = async (req, res) => {
     // Deterministic existence-only answers: no invented inventory/menu/pricing.
     const verifiedFacilities = matchVerifiedResortFacilities(message);
     if (verifiedFacilities) {
-      const language = detectLanguageFromMessage(message) ||
+      const language = detectReplyLanguage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(scopeContext.language_style) || "taglish";
       return sendSuccess({
@@ -1511,7 +1519,7 @@ exports.chatWithGemini = async (req, res) => {
     // login and contact facts. Show safe first-party booking links in the UI;
     // never claim the chatbot itself creates or confirms a reservation.
     // Other foreign languages continue through the grounded Gemini path.
-    const conciergeLanguage = detectLanguageFromMessage(message) ||
+    const conciergeLanguage = detectReplyLanguage(message) ||
       normalizeLanguageStyle(req.body.language_style) ||
       normalizeLanguageStyle(scopeContext.language_style) || "taglish";
     const supportedConciergeLanguages = new Set([
@@ -1592,7 +1600,7 @@ exports.chatWithGemini = async (req, res) => {
     // Only match permissions, not questions about equipment INCLUDED in rooms.
     const leisurePolicy = matchVerifiedLeisurePolicies(message);
     if (leisurePolicy) {
-      const language = detectLanguageFromMessage(message) ||
+      const language = detectReplyLanguage(message) ||
         guessInquiryLanguage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(scopeContext.language_style) || "taglish";
@@ -1617,7 +1625,7 @@ exports.chatWithGemini = async (req, res) => {
     // Check BEFORE old unverified and per-room routes, zero Gemini credits.
     const verifiedGuestPolicy = matchVerifiedGuestAmenities(message);
     if (verifiedGuestPolicy) {
-      const language = detectLanguageFromMessage(message) ||
+      const language = detectReplyLanguage(message) ||
         guessInquiryLanguage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(scopeContext.language_style) || "taglish";
@@ -1704,7 +1712,7 @@ exports.chatWithGemini = async (req, res) => {
     // calls, database access or invented pet exceptions.
     const petPolicy = matchVerifiedPetPolicy(message);
     if (petPolicy) {
-      const language = detectLanguageFromMessage(message) ||
+      const language = detectReplyLanguage(message) ||
         guessInquiryLanguage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(scopeContext.language_style) || "taglish";
@@ -1721,7 +1729,7 @@ exports.chatWithGemini = async (req, res) => {
     // AI-47: Standalone requests for services with no approved source get
     // a clear answer instead of prompting Gemini to invent a policy.
     // The verified resort-policy and accommodation fast paths remain separate.
-    const currentGuestLanguage = detectLanguageFromMessage(message);
+    const currentGuestLanguage = detectReplyLanguage(message);
     const unknownService = matchUnverifiedServiceQuestion(message);
     if (unknownService) {
       const language = currentGuestLanguage ||
@@ -1742,7 +1750,7 @@ exports.chatWithGemini = async (req, res) => {
     // confirmed on the official booking/payment page.
     if (isGeneralOnlineDownpaymentQuestion(message)) {
       const language = 
-        detectLanguageFromMessage(message) ||
+        detectReplyLanguage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(req.body.context?.language_style) ||
         "english";
@@ -1771,7 +1779,7 @@ exports.chatWithGemini = async (req, res) => {
     const resortInquiry = matchResortInquiry(message);
     if (resortInquiry) {
       const language = 
-        detectLanguageFromMessage(message) ||
+        detectReplyLanguage(message) ||
         guessInquiryLanguage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(req.body.context?.language_style) ||
@@ -1802,7 +1810,7 @@ exports.chatWithGemini = async (req, res) => {
     );
     if (unverifiedPolicy) {
       const language = 
-        detectLanguageFromMessage(message) ||
+        detectReplyLanguage(message) ||
         guessInquiryLanguage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(savedInquiryContext.language_style) || "english";
@@ -1831,7 +1839,7 @@ exports.chatWithGemini = async (req, res) => {
         const guests = explicitGuestCount(message) ||
           savedGuestCount({ guests: req.body.guests }) ||
           savedGuestCount(scopeContext);
-        const language = detectLanguageFromMessage(message) ||
+        const language = detectReplyLanguage(message) ||
           normalizeLanguageStyle(req.body.language_style) ||
           normalizeLanguageStyle(scopeContext.language_style) || "taglish";
         const recommendation = pairRecommendation(pair, guests, language);
@@ -1867,7 +1875,7 @@ exports.chatWithGemini = async (req, res) => {
       const comparisonCatalog = await getAccommodationCatalog();
       const comparison = selectComparisonRooms(comparisonCatalog, message);
       if (comparison) {
-        const language = detectLanguageFromMessage(message) ||
+        const language = detectReplyLanguage(message) ||
           normalizeLanguageStyle(req.body.language_style) ||
           normalizeLanguageStyle(scopeContext.language_style) || "taglish";
         const context = { ...scopeContext, language_style: language };
@@ -1918,7 +1926,7 @@ exports.chatWithGemini = async (req, res) => {
       const language = 
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(recommendationSaved.language_style) ||
-        detectLanguageFromMessage(message) || "taglish";
+        detectReplyLanguage(message) || "taglish";
       const catalog = await getAccommodationCatalog();
       // Use a fresh query expression with an explicit group size, never a
       // previously recommended room ID. SQL stays read-only.
@@ -1978,7 +1986,7 @@ exports.chatWithGemini = async (req, res) => {
       else if (hasCompoundParty(message)) guestCount = 0;
       if (!guestCount) {
         const language = 
-          detectLanguageFromMessage(message) ||
+          detectReplyLanguage(message) ||
           (/\b(?:ano|anong|magandang|masusuggest|massuggest|po|kayo)\b/i.test(message)
             ? "taglish" : null) ||
           normalizeLanguageStyle(req.body.language_style) ||
@@ -2012,7 +2020,7 @@ exports.chatWithGemini = async (req, res) => {
       const saved = req.body.context && typeof req.body.context === "object" &&
         !Array.isArray(req.body.context) ? req.body.context : {};
       const language = 
-        detectLanguageFromMessage(message) || guessInquiryLanguage(message) ||
+        detectReplyLanguage(message) || guessInquiryLanguage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(saved.language_style) || "taglish";
       const sql = "SELECT c.name AS category_name, " +
@@ -2049,7 +2057,7 @@ exports.chatWithGemini = async (req, res) => {
     );
     if (cheapestIntent) {
       const language = 
-        detectLanguageFromMessage(message) || guessInquiryLanguage(message) ||
+        detectReplyLanguage(message) || guessInquiryLanguage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(savedCheapestContext.language_style) || "taglish";
       let priceSelection = { lowest: null, items: [] };
@@ -2127,7 +2135,7 @@ exports.chatWithGemini = async (req, res) => {
       const catalog = await getAccommodationCatalog();
       const room = resolvePaymentRoom(catalog, message, savedContext, recent);
       const language = 
-        detectLanguageFromMessage(message) ||
+        detectReplyLanguage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(savedContext.language_style) || "english";
       const nextContext = mergeContext(savedContext, {
@@ -2153,7 +2161,7 @@ exports.chatWithGemini = async (req, res) => {
     // verified policy lines instead of incorrectly answering in English.
     if (policyKind && !["bisaya","japanese","korean","french","german","arabic"].includes(currentGuestLanguage)) {
       const language = 
-        detectLanguageFromMessage(message) ||
+        detectReplyLanguage(message) ||
         inferPolicyLanguage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(req.body.context?.language_style) ||
@@ -2206,7 +2214,7 @@ exports.chatWithGemini = async (req, res) => {
       const language = 
         (/\b(?:may|anong|ano|mga|para|sa|po|patingin|pakita|larawan|litrato|tao)\b/i.test(String(message))
           ? "taglish" : null) ||
-        detectLanguageFromMessage(message) ||
+        detectReplyLanguage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(savedContext.language_style) || "english";
       const previewCatalog = await getAccommodationCatalog();
@@ -2253,7 +2261,7 @@ exports.chatWithGemini = async (req, res) => {
     const generalAmenityLanguage = 
       (/\b(?:ano|anong|mga|may|meron|kasama|po|kubo)\b/i.test(message)
         ? "taglish" : null) ||
-      detectLanguageFromMessage(message) ||
+      detectReplyLanguage(message) ||
       normalizeLanguageStyle(req.body.context?.language_style) || "english";
     // AI-111: resolve the latest named accommodation before using saved focus.
     const namedAmenityKinds = requestedAmenities(message);
@@ -2320,7 +2328,7 @@ exports.chatWithGemini = async (req, res) => {
           const language = 
             (/\b(?:ilang|ilan|may|meron|ba|po|kasama|libreng?|sa|ng)\b/i.test(message)
               ? "taglish" : null) ||
-            detectLanguageFromMessage(message) ||
+            detectReplyLanguage(message) ||
             normalizeLanguageStyle(req.body.language_style) ||
             normalizeLanguageStyle(req.body.context?.language_style) || "english";
           const savedContext = req.body.context &&
@@ -2402,7 +2410,7 @@ exports.chatWithGemini = async (req, res) => {
             // "Does it have a CR?" should receive a natural English reply.
             (/^(?:does|do|is|are|has|have|can|what|which|will)\b/i.test(String(message).trim())
               ? "english" : null) ||
-            detectLanguageFromMessage(message) ||
+            detectReplyLanguage(message) ||
             normalizeLanguageStyle(req.body.language_style) ||
             normalizeLanguageStyle(req.body.context?.language_style) || "english";
           const savedContext =
@@ -2442,7 +2450,7 @@ exports.chatWithGemini = async (req, res) => {
       const language = 
         (/\b(?:may|meron|ba|bang|yung|po|sya|siya|niya|nya)\b/i.test(message)
           ? "taglish" : null) ||
-        detectLanguageFromMessage(message) ||
+        detectReplyLanguage(message) ||
         normalizeLanguageStyle(saved.language_style) || "english";
       const needsReselect = Boolean(
         explicitlyNamedAmenityRoom || unresolvedNamedAmenityRoom ||
@@ -2520,7 +2528,7 @@ exports.chatWithGemini = async (req, res) => {
               ? "english" : null) ||
             (/\b(?:ano|anong|meron|kasama|po|mga|kwarto)\b/i.test(message)
               ? "taglish" : null) ||
-            detectLanguageFromMessage(message) ||
+            detectReplyLanguage(message) ||
             normalizeLanguageStyle(req.body.language_style) ||
             normalizeLanguageStyle(saved.language_style) || "english";
           return sendSuccess({
@@ -2578,7 +2586,7 @@ exports.chatWithGemini = async (req, res) => {
             ? "taglish" : null) ||
           (/^(?:tell me|can you tell|describe|what|more details)/i.test(String(message).trim())
             ? "english" : null) ||
-          detectLanguageFromMessage(message) ||
+          detectReplyLanguage(message) ||
           normalizeLanguageStyle(req.body.language_style) ||
           normalizeLanguageStyle(req.body.context?.language_style) || "english";
         const savedContext = req.body.context &&
@@ -2642,12 +2650,12 @@ exports.chatWithGemini = async (req, res) => {
     // A semantic availability interpretation can also be reached without any
     // recognized keyword. Use the same fixed-slot checker in that case.
     if (extractedContext.scope === "resort" && scheduleTurn(message, requestContext, extractedContext)) {
-      const language = detectLanguageFromMessage(message) || normalizeLanguageStyle(extractedContext.language_style) || clarificationLanguage;
+      const language = detectReplyLanguage(message) || normalizeLanguageStyle(extractedContext.language_style) || clarificationLanguage;
       const result = await liveAvailability({message,context:requestContext,extracted:extractedContext,catalog:requestCatalog || await getAccommodationCatalog(),today:getResortTodayText(),language,handler:require("../shared/bookingController").checkItemAvailability});
       return sendSuccess(result);
     }
     if (extractedContext.scope === "unrelated") {
-      const language = detectLanguageFromMessage(message) || normalizeLanguageStyle(requestContext.language_style) || "taglish";
+      const language = detectReplyLanguage(message) || normalizeLanguageStyle(requestContext.language_style) || "taglish";
       return sendSuccess({success:true,mode:"resort_scope_only",resort_scope_allowed:false,reply:resortOnlyReply(language),extracted_context:mergeContext(requestContext,{language_style:language}),matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
     }
     const mergedContext = mergeContext(requestContext, extractedContext);
@@ -2661,6 +2669,8 @@ exports.chatWithGemini = async (req, res) => {
     // AI-44/47: Every turn—including voice—uses the current guest language.
     const isSpokenTurn = req.body.input_source === "voice";
     if (detectedLanguage) mergedContext.language_style = detectedLanguage;
+    // Preserve non-Filipino language choice; normalize older or model-generated Tagalog styles.
+    if (mergedContext.language_style === "tagalog") mergedContext.language_style = "taglish";
 
     // Never silently roll an explicitly past booking date to the next year.
     // Only Gemini extraction may choose a future year for an AMBIGUOUS
@@ -2915,7 +2925,7 @@ Your name is "Arvic Seaside Resort AI Assistant". Say it ONLY if directly asked 
 Never reintroduce yourself each reply or begin routine replies with "Welcome",
 "I'm your AI assistant", or a scripted resort introduction.
 Be warm, natural and helpful like a friendly resort receptionist, not a robot.
-Respond DIRECTLY to what the guest just said, using conversational wording. Use complete, grammatically correct sentences, correct punctuation, and familiar words. In English, sound like a helpful receptionist speaking plain, fluent English; in Tagalog and Taglish, use everyday Filipino, natural word order, and familiar resort terms. Avoid stiff literal translations, unnecessary introductions, repeated resort names, jargon, and incomplete fragments. Explain the answer before asking the follow-up; a follow-up must never replace a requested detail. Put the informative answer first and the single follow-up question last. For general payment-method inquiries, explain the verified online, same-day walk-in, and Facebook/Messenger payment options without asking for an accommodation first. Only ask for a room or slot when needed for a specific price or availability estimate.
+Respond DIRECTLY to what the guest just said, using conversational wording. Use complete, grammatically correct sentences, correct punctuation, and familiar words. In English, sound like a helpful receptionist speaking plain, fluent English; for Filipino conversations, default to natural everyday Taglish, using familiar English resort terms rather than deep or literal Tagalog. Keep the same complete facts in text and spoken replies. Avoid stiff literal translations, unnecessary introductions, repeated resort names, jargon, and incomplete fragments. Explain the answer before asking the follow-up; a follow-up must never replace a requested detail. Put the informative answer first and the single follow-up question last. For general payment-method inquiries, explain the verified online, same-day walk-in, and Facebook/Messenger payment options without asking for an accommodation first. Only ask for a room or slot when needed for a specific price or availability estimate.
 Normal replies: 1-2 short sentences for a simple question, roughly 10-35 words when sufficient. Completeness takes priority over this length guide. Answer every part of a multi-part question, with all relevant verified conditions, numbers and next steps. Use additional short sentences or a clear list when needed; never cut an answer short to fit the guide. End informative resort answers with ONE useful, topic-specific follow-up question; omit it for greetings, acknowledgments, explicit endings, refusals or errors. Do not duplicate an existing question.
 Text chat should be natural and concise too, not just voice mode.
 Do not repeat saved booking details or greet the customer every turn.
@@ -2935,7 +2945,7 @@ The CURRENT guest message controls reply language, not any old saved chat
 settings or earlier voice transcript. If they switch languages during the
 conversation, switch too. Respect their natural Tagalog/English mix,
 Cebuano/Bisaya, Spanish, Mandarin, or any other discernible language.
-Keep the guest's natural level of formality; never force a literal translation
+Keep the guest's natural level of formality; use conversational Taglish for Filipino chat unless using the separate explicit translation action; never force a literal translation
 of an English template or use robotic acknowledgements every turn.
 Mandarin replies use Chinese characters even when the guest types pinyin.
 For other clearly recognized languages, answer naturally in that language.
@@ -3086,7 +3096,7 @@ ${message}
     if (status === 429 || status === 503) {
       try {
         const backup = await buildQuotaLimitedAccommodationReply(req.body, requestCatalog);
-        if (backup) return res.status(200).json(withFollowUp(backup, {message:req.body.message,recentTurns:normalizeRecentTurns(req.body.recent_turns),language:normalizeLanguageStyle(req.body.context?.language_style) || detectLanguageFromMessage(req.body.message) || "taglish",context:req.body.context || {}}));
+        if (backup) return res.status(200).json(withFollowUp(backup, {message:req.body.message,recentTurns:normalizeRecentTurns(req.body.recent_turns),language:normalizeLanguageStyle(req.body.context?.language_style) || detectReplyLanguage(req.body.message) || "taglish",context:req.body.context || {}}));
       } catch (fallbackError) {
         console.warn("AI database fallback unavailable:", fallbackError.message);
       }

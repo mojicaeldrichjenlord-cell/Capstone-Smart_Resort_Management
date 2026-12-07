@@ -2590,3 +2590,18 @@ test("Payment option choice continues to the verified booking or walk-in handler
   assert.equal(queries.length,0);
   assert.equal(modelCalls,0);
 });
+
+
+test("Pure Filipino FAQ defaults to everyday Taglish for typed and spoken turns",async()=>{
+ for(const input_source of ["text","voice"]){
+   const r=await post("/api/ai/chat",{message:"May libre ba kayong paradahan?",input_source,context:{language_style:"tagalog"}});
+   assert.equal(r.status,200);
+   assert.equal(r.body.mode,"verified_resort_inquiry");
+   assert.equal(r.body.extracted_context.language_style,"taglish");
+   assert.match(r.body.reply,/free parking/i);
+   assert.match(r.body.reply,/\?$/);
+   assert.doesNotMatch(r.body.reply,/libreng paradahan|maaari|sa pamamagitan ng/i);
+ }
+ assert.equal(modelCalls,0);
+ assert.equal(queries.length,0);
+});

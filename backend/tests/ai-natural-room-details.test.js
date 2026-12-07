@@ -154,7 +154,12 @@ function extractFastHandler(source, startText, endText, globals) {
     message:globals.message,recentTurns:[],context:globals.req.body.context || {},
     language:payload.extracted_context?.language_style,
   }));
-  const currentGlobals={requestedAmenities, resolveAmenityTarget, multiAmenityReply, requestedCategory, wantsFocusedRoomOverview,sendSuccess,...globals};
+  // Use the actual response-style helper with the fixture's input detector.
+  const helperStart=source.indexOf("function detectReplyLanguage(message) {");
+  const helperEnd=source.indexOf("// Combine details from the current question",helperStart);
+  assert.ok(helperStart>=0&&helperEnd>helperStart);
+  const detectReplyLanguage=new Function("detectLanguageFromMessage",source.slice(helperStart,helperEnd)+"return detectReplyLanguage;")(globals.detectLanguageFromMessage);
+  const currentGlobals={requestedAmenities, resolveAmenityTarget, multiAmenityReply, requestedCategory, wantsFocusedRoomOverview,sendSuccess,...globals,detectReplyLanguage};
   return new Function(...Object.keys(currentGlobals),
     "return (async function(){ " + expression + "\nreturn null; })()"
   )(...Object.values(currentGlobals));
