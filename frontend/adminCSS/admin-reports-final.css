@@ -38,6 +38,12 @@
   body.reports-minimal-page.admin-manager-tone #reportNotesToggle {padding:6px 9px;border:1px solid var(--r-line);border-radius:7px;background:var(--r-soft);color:var(--r-ink);font:inherit;font-weight:700;cursor:pointer;}
   body.reports-minimal-page.admin-manager-tone .revenue-report-disclaimer[data-report-collapsed] {display:none!important;}
   body.reports-minimal-page.admin-manager-tone .chart-grid {gap:10px;align-items:start;}
+  @media(min-width:851px) {
+    /* Pair the two Overview donuts without stretching unrelated report cards. */
+    body.reports-minimal-page.admin-manager-tone .chart-grid > .chart-box:has(:is(#bookingStatusChart,#bookingSourceChart)) {align-self:stretch;}
+    body.reports-minimal-page.admin-manager-tone .chart-grid > .chart-box:has(:is(#bookingStatusChart,#bookingSourceChart)) .chart-header {min-height:3.8rem;}
+    body.reports-minimal-page.admin-manager-tone .chart-grid > .chart-box:has(:is(#bookingStatusChart,#bookingSourceChart)) .report-donut-layout {flex:1;}
+  }
   body.reports-minimal-page.admin-manager-tone .chart-grid > [data-report-tab-hidden] {display:none!important;}
   body.reports-minimal-page.admin-manager-tone .chart-grid.has-no-bookings {display:none!important;}
   body.reports-minimal-page.admin-manager-tone .chart-box,

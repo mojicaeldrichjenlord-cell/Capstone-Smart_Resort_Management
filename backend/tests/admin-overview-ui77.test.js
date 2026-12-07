@@ -30,7 +30,8 @@ function harness(){
   const ctx={
     document:{getElementById:get},
     setText:(id,value)=>{get(id).textContent=String(value);},
-    getPhilippineDateKey:v=>v||"today",
+    adminOverviewRange:null,
+    getPhilippineDateKey:v=>v||"2026-12-07",
     getPaymentStatus:b=>b.payment,
     getReservationStatus:b=>b.status,
     getBookingSource:b=>b.source,
@@ -45,10 +46,10 @@ function harness(){
 test("UI-77 existing counters and revenue remain intact while daily sources combine",()=>{
   const h=harness();
   h.update([
-    {source:"online",created_at:"today",payment:"partially_paid",status:"approved",amount:500},
-    {source:"manual",created_at:"today",payment:"paid",status:"approved",amount:1500},
-    {source:"online",created_at:"today",payment:"paid",status:"completed",amount:1000},
-    {source:"manual",created_at:"yesterday",payment:"paid",status:"completed",amount:0}
+    {source:"online",created_at:"2026-12-07",payment:"partially_paid",status:"approved",amount:500},
+    {source:"manual",created_at:"2026-12-07",payment:"paid",status:"approved",amount:1500},
+    {source:"online",created_at:"2026-12-07",payment:"paid",status:"completed",amount:1000},
+    {source:"manual",created_at:"2026-12-06",payment:"paid",status:"completed",amount:0}
   ]);
   for(const [id,value] of Object.entries({totalBookings:"4",approvedCount:"2",partiallyPaidCount:"1",paidCount:"3",onlineToday:"2",walkinToday:"1",reservationsToday:"3",guestsInside:"7",todayRevenue:"₱3000.00"})){
     assert.equal(h.get(id).textContent,value,id);

@@ -21,6 +21,7 @@
 // ============================================================
 
 let allBookings = [];
+let adminOverviewRange = null;
 
 // ============================================================
 // PHILIPPINE DATE / TIME HELPERS
@@ -115,6 +116,7 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   setupEvents();
+  setupAdminOverviewPeriod();
   loadBookings();
 });
 
@@ -278,7 +280,7 @@ function setReservationsContent(html) {
 
 async function loadBookings() {
   const loading=window.ArvicAdminLoading;
-  const release=loading.begin("reservations-read",{button:document.getElementById("refreshBtn"),controls:loading.byIds(["searchInput","statusFilter","paymentStatusFilter","paymentMethodFilter"]),label:"Refreshing..."});
+  const release=loading.begin("reservations-read",{button:document.getElementById("refreshBtn"),controls:loading.byIds(["searchInput","statusFilter","paymentStatusFilter","paymentMethodFilter","adminOverviewStart","adminOverviewEnd","adminOverviewApply","adminOverviewReset"]),label:"Refreshing..."});
   if(!release)return;
   try {
     setReservationsContent(`
@@ -339,25 +341,30 @@ function updateSummaryCards(bookings) {
   const today =
     getPhilippineDateKey();
 
+  const range = adminOverviewRange || getDefaultAdminOverviewRange(today);
+  const periodBookings = filterAdminOverviewBookings(bookings, range);
+  if (!adminOverviewRange) syncAdminOverviewPeriodInputs(range);
+  setText("adminOverviewPeriodStatus", `Showing reservations created ${range.start} to ${range.end} (PHT). Guests Inside and today’s metrics remain current.`);
+
   const totalBookings =
-    bookings.length;
+    periodBookings.length;
 
   const partiallyPaidCount =
-    bookings.filter(
+    periodBookings.filter(
       (booking) =>
         getPaymentStatus(booking) ===
         "partially_paid",
     ).length;
 
   const approvedCount =
-    bookings.filter(
+    periodBookings.filter(
       (booking) =>
         getReservationStatus(booking) ===
         "approved",
     ).length;
 
   const paidCount =
-    bookings.filter(
+    periodBookings.filter(
       (booking) =>
         getPaymentStatus(booking) ===
         "paid",
@@ -374,7 +381,7 @@ function updateSummaryCards(bookings) {
         getBookingSource(booking);
 
       return (
-        createdDate === today &&
+        Boolean(booking.created_at) && createdDate === today &&
         source !== "manual"
       );
     }).length;
@@ -387,7 +394,7 @@ function updateSummaryCards(bookings) {
         );
 
       return (
-        createdDate === today &&
+        Boolean(booking.created_at) && createdDate === today &&
         getBookingSource(booking) ===
           "manual"
       );
@@ -463,6 +470,50 @@ function updateSummaryCards(bookings) {
     "todayRevenue",
     `₱${formatMoney(todayRevenue)}`,
   );
+}
+
+// Dashboard date scope affects counts only; never filters the operational record list.
+function getDefaultAdminOverviewRange(today = getPhilippineDateKey()) {
+  return {start: today.slice(0, 7) + "-01", end: today};
+}
+
+function filterAdminOverviewBookings(bookings, range) {
+  return bookings.filter(booking => {
+    if (!booking.created_at) return false;
+    const day = getPhilippineDateKey(booking.created_at);
+    return Boolean(day) && day >= range.start && day <= range.end;
+  });
+}
+
+function syncAdminOverviewPeriodInputs(range) {
+  const start = document.getElementById("adminOverviewStart");
+  const end = document.getElementById("adminOverviewEnd");
+  if (start) start.value = range.start;
+  if (end) end.value = range.end;
+}
+
+function setupAdminOverviewPeriod() {
+  const form = document.getElementById("adminOverviewPeriodForm");
+  const start = document.getElementById("adminOverviewStart");
+  const end = document.getElementById("adminOverviewEnd");
+  const reset = document.getElementById("adminOverviewReset");
+  if (!form || !start || !end || !reset) return;
+  syncAdminOverviewPeriodInputs(getDefaultAdminOverviewRange());
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (window.ArvicAdminLoading.isBusy("reservations-read")) return;
+    if (!start.value || !end.value || start.value > end.value) {
+      setText("adminOverviewPeriodStatus", "Choose a valid date range. Start Date cannot be after End Date.");
+      return;
+    }
+    adminOverviewRange = {start: start.value, end: end.value};
+    updateSummaryCards(allBookings);
+  });
+  reset.addEventListener("click", () => {
+    if (window.ArvicAdminLoading.isBusy("reservations-read")) return;
+    adminOverviewRange = null;
+    updateSummaryCards(allBookings);
+  });
 }
 
 // UI-145: share of exactly the two existing summary counts, not resort occupancy.
