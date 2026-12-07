@@ -268,6 +268,20 @@
           <div class="report-donut-legend" id="slotUsageChartLegend" aria-label="Chart values and shares"></div>
         </div>
 
+        <div class="chart-box">
+          <div class="chart-header">
+            <h2>Monthly Cancellation Summary</h2>
+            <p>
+              Compares approved/completed, cancelled and no-show reservations. Other statuses are excluded.
+            </p>
+          </div>
+
+          <div class="chart-canvas-wrap">
+            <canvas id="monthlyCancellationChart" role="img" aria-label="Chart data is listed below"></canvas>
+          </div>
+          <div class="report-donut-legend" id="monthlyCancellationChartLegend" aria-label="Chart values and shares"></div>
+        </div>
+
         <section class="report-chart-group" aria-labelledby="reportActivityMetricTitle">
           <div class="report-chart-group-heading">
             <h2 id="reportActivityMetricTitle">Reservation &amp; Guest Activity</h2>
@@ -303,22 +317,6 @@
           </div>
         </div>
         </section>
-
-
-
-        <div class="chart-box">
-          <div class="chart-header">
-            <h2>Monthly Cancellation Summary</h2>
-            <p>
-              Compares approved/completed, cancelled and no-show reservations. Other statuses are excluded.
-            </p>
-          </div>
-
-          <div class="chart-canvas-wrap">
-            <canvas id="monthlyCancellationChart" role="img" aria-label="Chart data is listed below"></canvas>
-          </div>
-          <div class="report-donut-legend" id="monthlyCancellationChartLegend" aria-label="Chart values and shares"></div>
-        </div>
       </section>
 
       <!-- Print uses readable data tables instead of printing oversized chart
