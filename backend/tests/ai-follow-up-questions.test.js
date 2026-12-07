@@ -91,3 +91,14 @@ test("Question ordering preserves clarification-only and URL replies",()=>{
   assert.equal(withFollowUp(p,{message:"room"}).reply,reply);
  }
 });
+
+
+test("Backend history keeps the payment follow-up within the existing 240-character budget",()=>{
+ const {normalizeRecentTurns}=require("../controllers/ai/aiConversationStyle");
+ const {generalPaymentOptionsReply,resolvePaymentOptionChoice}=require("../controllers/ai/aiFocusedPaymentReply");
+ const reply=generalPaymentOptionsReply("english");
+ const turns=normalizeRecentTurns([{role:"user",text:"What are your payment options?"},{role:"assistant",text:reply}]);
+ assert.ok(turns[1].text.length<=240);
+ assert.match(turns[1].text,/Are you planning to book online or walk in\?$/);
+ assert.equal(resolvePaymentOptionChoice("online",turns).message,"How do I book online?");
+});

@@ -7,10 +7,15 @@ function normalizeRecentTurns(input) {
   return input.slice(-12)
     .filter((entry) => entry && typeof entry === "object" &&
       ["user", "assistant"].includes(entry.role) && typeof entry.text === "string")
-    .map((entry) => ({
-      role: entry.role,
-      text: entry.text.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 240),
-    }))
+    .map((entry) => {
+      const clean=entry.text.replace(/[\u0000-\u001f\u007f]/g, " ").trim();
+      // Match the browser's bounded history: keep the final follow-up visible
+      // even if an API client sends a full, long assistant response.
+      const text=entry.role==="assistant" && clean.length>240 && /[?？؟]\s*$/u.test(clean)
+        ? clean.slice(0,87)+" … "+clean.slice(-150)
+        : clean.slice(0,240);
+      return {role:entry.role,text};
+    })
     .filter((entry) => entry.text)
     .slice(-6);
 }
