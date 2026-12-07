@@ -20,7 +20,7 @@ function answer(q,lang="taglish") {
 }
 
 test("Own food and drinks allowed with verified zero corkage",()=>{
-  assert.match(answer("Pwede ba magdala ng sariling pagkain at inumin?","tagalog"),/maaari po kayong magdala ng sariling pagkain at inumin/i);
+  assert.match(answer("Pwede ba magdala ng sariling pagkain at inumin?","tagalog"),/puwede po kayong magdala ng sariling pagkain at inumin/i);
   assert.match(answer("Can we bring our own food and drinks?","english"),/you may bring your own food and drinks/);
   const corkage=answer("Is there a corkage fee for outside food?","english");
   assert.match(corkage,/may bring/);
@@ -41,7 +41,7 @@ test("Wi-Fi password/speed aren't invented",()=>{
 });
 test("Pool is always open and has no particular swimwear restrictions",()=>{
   assert.match(answer("Can we swim at 2 AM?","english"),/pool is always open, including at night/);
-  assert.match(answer("May restrictions ba sa damit sa pool?","tagalog"),/walang partikular na pagbabawal sa kasuotang panlangoy/);
+  assert.match(answer("May restrictions ba sa damit sa pool?","tagalog"),/Wala pong partikular na pagbabawal sa damit pang-swimming/);
   assert.equal(isResortQuestion("Can we swim at 2 AM?"),true);
 });
 test("Pool fee, lifeguards, age/depth requirements are NOT fabricated",()=>{

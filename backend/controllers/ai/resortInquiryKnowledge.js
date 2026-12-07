@@ -44,7 +44,7 @@ const SHORT_ANSWERS = Object.freeze({
   parkingEntrance: {
     english: "Parking is free for any vehicle. Entrance fees are separate from accommodation payments. Our Front Desk will confirm the applicable charges onsite.",
     taglish: "Free po ang parking para sa lahat ng sasakyan. Separate naman po ang entrance fee, at sa Front Desk malalaman ang final entrance charges pagdating ninyo.",
-    tagalog: "Libre po ang paradahan para sa lahat ng sasakyan. Hiwalay ang entrance fee, at sa Front Desk po malalaman ang tamang bayad pagdating ninyo.",
+    tagalog: "Libre po ang paradahan para sa lahat ng sasakyan. Hiwalay po ang entrance fee, at sa Front Desk malalaman ang tamang bayad pagdating ninyo.",
     spanish: "El estacionamiento es gratis para cualquier vehículo. La entrada se cobra aparte y recepción confirma la tarifa aplicable.",
     mandarin: "各种车辆均可免费停车。入场费另计，具体金额请向前台确认。",
   },

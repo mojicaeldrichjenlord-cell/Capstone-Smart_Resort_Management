@@ -12,15 +12,15 @@ const OFFICIAL_RESORT_PHONE_ALTERNATIVE = "0967-817-0662";
 
 const CANCELLATION_GUIDANCE = Object.freeze({
   "english": "You can cancel an eligible pending or approved booking in My Bookings within 24 hours of making the booking and before scheduled check-in begins, provided you have not checked in. Cancellation does not automatically refund a payment.",
-  "tagalog": "Puwede po ninyong i-cancel sa My Bookings ang eligible na pending o approved reservation sa loob ng 24 oras mula nang mag-book. Dapat hindi pa nagsisimula ang scheduled check-in at hindi pa kayo naka-check-in. Hindi po automatic ang refund.",
-  "taglish": "Puwede po kayong mag-cancel ng eligible pending or approved booking sa My Bookings within 24 hours of booking. Dapat hindi pa nagsisimula ang scheduled check-in at hindi pa kayo naka-check-in. Hindi automatic ang refund.",
+  "tagalog": "Puwede po ninyong i-cancel sa My Bookings ang eligible na pending o approved reservation sa loob ng 24 oras mula nang mag-book at bago magsimula ang scheduled check-in. Dapat hindi pa kayo naka-check-in. Hindi po automatic ang refund.",
+  "taglish": "Puwede po kayong mag-cancel ng eligible pending or approved booking sa My Bookings within 24 hours of booking at bago magsimula ang scheduled check-in. Dapat hindi pa kayo naka-check-in. Hindi automatic ang refund.",
   "spanish": "Puede cancelar una reserva pendiente o aprobada que cumpla los requisitos en My Bookings dentro de las 24 horas posteriores a la reserva y antes del inicio del check-in programado, si aún no ha ingresado. Cancelar no genera un reembolso automático.",
   "mandarin": "符合条件且尚未入住的待处理或已批准订单，可在预订后24小时内且在预定入住时间开始前通过 My Bookings 取消。取消预订不会自动退款。"
 });
 const CANCELLATION_REFUND_GUIDANCE = Object.freeze({
   "english": "You can cancel an eligible pending or approved booking in My Bookings within 24 hours of making the booking and before scheduled check-in begins, provided you have not checked in. Cancellation does not automatically refund a payment. Refund requests are reviewed manually by resort management; contact them about your specific case.",
-  "tagalog": "Puwede po ninyong i-cancel sa My Bookings ang eligible na pending o approved reservation sa loob ng 24 oras mula nang mag-book. Dapat hindi pa nagsisimula ang scheduled check-in at hindi pa kayo naka-check-in. Hindi po automatic ang refund. Sinusuri nang manual ng resort management ang refund requests. Puwede po kayong makipag-usap sa kanila.",
-  "taglish": "Puwede po kayong mag-cancel ng eligible pending or approved booking sa My Bookings within 24 hours of booking. Dapat hindi pa nagsisimula ang scheduled check-in at hindi pa kayo naka-check-in. Hindi automatic ang refund. Manual po itong nire-review ng resort management; contact them for your specific case.",
+  "tagalog": "Puwede po ninyong i-cancel sa My Bookings ang eligible na pending o approved reservation sa loob ng 24 oras mula nang mag-book at bago magsimula ang scheduled check-in. Dapat hindi pa kayo naka-check-in. Hindi po automatic ang refund. Sinusuri nang manual ng resort management ang refund requests. Puwede po kayong makipag-usap sa kanila.",
+  "taglish": "Puwede po kayong mag-cancel ng eligible pending or approved booking sa My Bookings within 24 hours of booking at bago magsimula ang scheduled check-in. Dapat hindi pa kayo naka-check-in. Hindi automatic ang refund. Manual po itong nire-review ng resort management; contact them for your specific case.",
   "spanish": "Puede cancelar una reserva pendiente o aprobada que cumpla los requisitos en My Bookings dentro de las 24 horas posteriores a la reserva y antes del inicio del check-in programado, si aún no ha ingresado. Cancelar no genera un reembolso automático. La administración revisa manualmente las solicitudes de reembolso; consulte su caso con el resort.",
   "mandarin": "符合条件且尚未入住的待处理或已批准订单，可在预订后24小时内且在预定入住时间开始前通过 My Bookings 取消。取消预订不会自动退款。 退款申请由度假村管理人员人工审核，请联系度假村了解具体情况。"
 });
