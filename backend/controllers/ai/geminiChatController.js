@@ -1118,7 +1118,7 @@ function reservationRecallReply(message, context, language) {
 
 // Handle a guest's AI conversation with English, Filipino or Taglish responses.
 // Availability comes from database queries; the assistant must not create bookings or payments.
-const { closing, closingReply, resolveReceptionistMessage, receptionistIntake, enhanceReceptionistReply } = require("./aiReceptionistV2");
+const { closing, closingReply, resolveReceptionistMessage, receptionistIntake, focusedSlotRateRequest, enhanceReceptionistReply } = require("./aiReceptionistV2");
 
 exports.chatWithGemini = async (req, res) => {
   let requestCatalog = null;
@@ -1234,10 +1234,12 @@ exports.chatWithGemini = async (req, res) => {
     const datedPriceInquiry = /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}\b|\b\d{1,2}[/-]\d{1,2}\b/i.test(message);
     const simpleInventoryInquiry = Boolean(inventoryCountIntent || (cheapestListingIntent && !datedPriceInquiry && !scopeContext.availability_pending));
     const simplePersonal = isPersonalizedRecommendation(message) && !hasCompoundParty(message) && !/\b(?:budget|under|below|less than|price|rates?|aircon|wifi|amenit(?:y|ies)|bed|parking|entrance|pool|cheaper|compare|overnight|day tour|night|tomorrow|bukas|today|date|slot|available|availability)\b|₱|\d{4}-\d{2}-\d{2}/i.test(message);
-    let semanticIntent = receptionist ? receptionistIntake(message, scopeContext, recentScopeTurns) : null;
+    const intakeIntent = receptionist ? receptionistIntake(message, scopeContext, recentScopeTurns) : null;
+    let semanticIntent = intakeIntent;
+    const slotRate = receptionist ? focusedSlotRateRequest(message, scopeContext, recentScopeTurns) : null;
     const generalBrowse = generalAccommodationInquiry(message);
     const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) ||
-      pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal;
+      pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal || slotRate;
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
     const orphanNumeric = !knownScope && /^\s*\d{1,3}\s*(?:am|pm)?\s*(?:pala|po|kami|guests?|pax)?\s*[.!?]?$/i.test(message);
     if (!knownScope && !orphanNumeric && !semanticIntent && !isExplicitlyUnrelated(message)) {
@@ -1259,6 +1261,23 @@ exports.chatWithGemini = async (req, res) => {
         matched_rooms: [], catalog_recommendations: [],
         alternative_dates: [], booking_preview: null, recommendation_cards: [],
       });
+    }
+
+    if (slotRate) {
+      const catalog = await getAccommodationCatalog();
+      const room = catalog.find(r => Number(r.id) === slotRate.id &&
+        String(r.room_name || "").toLowerCase() === slotRate.name.toLowerCase() &&
+        String(r.status || "").toLowerCase() === "available");
+      const lang = normalizeLanguageStyle(scopeContext.language_style) || clarificationLanguage;
+      const ph = ["taglish","tagalog"].includes(lang);
+      const value = Number(slotRate.slot === "night" ? room?.overnight_price : room?.day_price);
+      const label = slotRate.slot === "night" ? "overnight" : "day tour";
+      const reply = room && Number.isFinite(value) && value > 0
+        ? (ph ? "Ang listed "+label+" rate po ng "+room.room_name+" ay "+formatCurrency(value)+". Hindi pa ito confirmation ng slot availability."
+              : "The listed "+label+" rate for "+room.room_name+" is "+formatCurrency(value)+". This does not confirm slot availability.")
+        : unknownRecordReply(lang);
+      return res.status(200).json({success:true,mode:"verified_focused_slot_rate",reply,
+        extracted_context:{...scopeContext,language_style:lang},matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
     }
 
     // QA-131: answer simple room/cottage existence directly and use fresh
@@ -1317,7 +1336,7 @@ exports.chatWithGemini = async (req, res) => {
     if (!simpleInventoryInquiry && scheduleTurn(message, scopeContext, semanticIntent || {})) {
       const interpreted = semanticIntent || await extractStructuredIntent(message, scopeContext, recentScopeTurns);
       if (interpreted.scope === "resort" || (knownScope && interpreted.scope !== "unrelated")) {
-        const language = detectLanguageFromMessage(message) || normalizeLanguageStyle(interpreted.language_style) || clarificationLanguage;
+        const language = normalizeLanguageStyle(intakeIntent?.language_style) || detectLanguageFromMessage(message) || normalizeLanguageStyle(interpreted.language_style) || clarificationLanguage;
         const result = await liveAvailability({message,context:scopeContext,extracted:interpreted,catalog:await getAccommodationCatalog(),today:getResortTodayText(),language,handler:require("../shared/bookingController").checkItemAvailability});
         return res.status(200).json(result);
       }

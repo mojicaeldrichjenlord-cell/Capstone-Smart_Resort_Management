@@ -4,6 +4,7 @@
 const {explicitGuestCount}=require("./aiRecommendationIntake");
 const {isExplicitlyUnrelated}=require("./aiResortScopeGuard");
 const {normalizeRecentTurns}=require("./aiConversationStyle");
+const {requestedCategory}=require("./aiVerifiedPreview");
 const clean=v=>String(v||"").trim().replace(/[.!?。！？]+$/u,"").trim().toLowerCase();
 const closing=v=>/^(?:thanks(?: so much| a lot)?|thank you(?: so much)?|salamat(?: po| nang marami| po nang marami)?|maraming salamat(?: po)?|okay na(?: po)?|ok na(?: po)?|no thanks|no thank you|hindi na(?: po)?|wala na(?: po)?|that's all|that is all|bye|goodbye|paalam(?: po)?)$/iu.test(clean(v));
 const yes=v=>/^(?:yes(?: please| po)?|oo(?: po)?|opo|sige(?: po)?|sure(?: po)?|okay(?: po)?|ok(?: po)?)$/i.test(clean(v));
@@ -29,8 +30,23 @@ function languageFor(message,context={}){
 }
 function resolveReceptionistMessage(message,context={},turns=[]){
  if(isExplicitlyUnrelated(message)||closing(message))return message;
+ const history=normalizeRecentTurns(turns);
+ const previous=lastAssistant(history);
+ const priorUser=history.slice(0,-1).reverse().find(t=>t.role==="user")?.text||"";
+ if(!previous)return message;
+ const raw=clean(message);
+ const ph=["tagalog","taglish"].includes(languageFor(message,context));
+ if(/^(?:how much|magkano|hm|presyo)(?:\s+po)?$/i.test(raw)){
+   if(/\bentrance\s+fees?\b/i.test(priorUser)||questions.find(q=>q.key==="entrance"&&[q.en,q.ph].some(s=>previous.endsWith(s))))return ph?"Magkano po ang entrance fee?":"How much is the entrance fee?";
+   if(/\b(?:paypal|downpayment|deposit)\b/i.test(priorUser))return ph?"Magkano po ang accommodation downpayment?":"How much is the accommodation downpayment?";
+ }
+ if(/^(?:what about|how about|paano (?:pag|kung))\s+(?:overnight|day tour)(?:\s+po)?$|^(?:overnight|day tour)\s+naman(?:\s+po)?$/i.test(raw)&&
+    /\b(?:how much|magkano|presyo|rates?|prices?)\b/i.test(priorUser)&&!/\b(?:entrance|payment|deposit|downpayment|balance)\b/i.test(priorUser)&&!context.room_id){
+   const category=requestedCategory(priorUser)||context.recommendation_category;
+   const type=["cottage","shade","pool_shade","nipa_hut"].includes(category)?"cottages":category==="room"?"rooms":"";
+   if(type)return ph?"Magkano po ang "+(/overnight/i.test(raw)?"overnight":"day tour")+" rates ng "+type+"?":"What are the "+(/overnight/i.test(raw)?"overnight":"day tour")+" rates for "+type+"?";
+ }
  if(!yes(message)&&!how(message))return message;
- const previous=lastAssistant(turns);
  if(!previous)return message;
  const offered=questions.find(q=>previous.endsWith(q.en)||previous.endsWith(q.ph));
  const contactOffer=/(?:front desk contact details|contact details ng Front Desk|contact details ng front desk)\?$/i.test(previous);
@@ -40,6 +56,18 @@ function resolveReceptionistMessage(message,context={},turns=[]){
  const lang=languageFor(message,context);
  const filipino={booking:"Paano po mag-book online?",payment:"Paano po ang PayPal downpayment?",entrance:"Paano po ang entrance fees?",contact:"Ano po ang contact details ng Front Desk?",schedule:"I-check po ang accommodation availability",amenities:"Ano po ang accommodation amenities?",inclusions:"Ano pa po ang kasama sa accommodation?",parking:"May parking po ba sa resort?",food:"Pwede po bang magdala ng sariling pagkain?",facilities:"Ano po ang facilities ng resort?"};
  return ["tagalog","taglish"].includes(lang)?filipino[question.key]:question.query;
+}
+// A price comparison is not a new booking request. Keep a focused, freshly
+// validated room and do not silently change the selected booking slot.
+function focusedSlotRateRequest(message,context={},turns=[]){
+ const q=clean(message);
+ if(isExplicitlyUnrelated(message)||!Number.isSafeInteger(Number(context.room_id))||Number(context.room_id)<1||!context.room_name)return null;
+ if(!/^(?:(?:what about|how about|paano (?:pag|kung))\s+)?(?:overnight|day tour|night)(?:\s+(?:naman|po)){0,2}$/i.test(q))return null;
+ const history=normalizeRecentTurns(turns),previous=lastAssistant(history);
+ const prior=history.slice(0,-1).reverse().find(t=>t.role==="user")?.text||"";
+ if(!previous||!/\b(?:how much|magkano|presyo|rates?|prices?)\b/i.test(prior)||/\b(?:entrance|payment|deposit|downpayment|balance)\b/i.test(prior))return null;
+ if(!previous.toLowerCase().includes(String(context.room_name).toLowerCase())&&!prior.toLowerCase().includes(String(context.room_name).toLowerCase()))return null;
+ return {id:Number(context.room_id),name:String(context.room_name),slot:/\b(?:overnight|night)\b/i.test(q)?"night":"day_tour"};
 }
 function receptionistIntake(message,context={},turns=[]){
  if(isExplicitlyUnrelated(message)||context.availability_pending!==true)return null;
@@ -93,4 +121,4 @@ function enhanceReceptionistReply(data,message,context={},turns=[]){
  if(!candidate)return data;
  return {...data,reply:reply+(reply.endsWith(".")||reply.endsWith("!")?" ":". ")+say(candidate.en,candidate.ph)};
 }
-module.exports={closing,closingReply,resolveReceptionistMessage,receptionistIntake,enhanceReceptionistReply};
+module.exports={closing,closingReply,resolveReceptionistMessage,receptionistIntake,focusedSlotRateRequest,enhanceReceptionistReply};

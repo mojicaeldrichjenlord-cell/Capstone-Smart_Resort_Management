@@ -1,6 +1,6 @@
 "use strict";
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
-const {closing,resolveReceptionistMessage,receptionistIntake,enhanceReceptionistReply}=require("../controllers/ai/aiReceptionistV2");
+const {closing,resolveReceptionistMessage,receptionistIntake,focusedSlotRateRequest,enhanceReceptionistReply}=require("../controllers/ai/aiReceptionistV2");
 const turns=text=>[{role:"assistant",text}];
 test("Receptionist resolves only a specific immediate affirmative offer",()=>{
  assert.equal(resolveReceptionistMessage("Oo",{language_style:"taglish"},turns("Gusto niyo po bang malaman kung paano mag-book online?")),"Paano po mag-book online?");
@@ -41,4 +41,66 @@ test("Voice review, quiet gap, replay isolation and bounded WAV remain wired",()
  assert.match(v,/elapsed - active\.lastSpeech >= 2\.2/);assert.match(v,/state\.finalText = final/);
  assert.match(v,/if\(!text\|\|state\.live\)return/);assert.match(v,/retryEmptyLive\(session\)/);
  assert.match(s,/UNCERTAIN_SPEECH/);assert.match(s,/never fill in missing words/);assert.match(s,/500 \* 1024/);
+});
+
+test("Short price and overnight questions inherit the actual previous topic",()=>{
+ const t=[{role:"user",text:"Pwede po bang magbayad through PayPal?"},{role:"assistant",text:"Yes po, 50% accommodation downpayment via PayPal. Gusto niyo po bang malaman kung paano ang entrance fees?"}];
+ assert.equal(resolveReceptionistMessage("How much?",{language_style:"taglish"},t),"Magkano po ang entrance fee?");
+ const p=[{role:"user",text:"How much is day tour for Family Room A?"},{role:"assistant",text:"The listed rate for Family Room A is ₱2,000."}];
+ const context={room_id:5,room_name:"Family Room A",slot_preference:"day_tour"};
+ assert.equal(focusedSlotRateRequest("What about overnight?",context,p).slot,"night");
+ assert.equal(focusedSlotRateRequest("What about overnight?",context,turns("We have a pool.")),null);
+ assert.equal(context.slot_preference,"day_tour");
+});
+test("Actual chat controller carries four guests and overnight to the verified slot check",async()=>{
+ const vm=require("node:vm"),{createRequire}=require("node:module");
+ const controllerPath=path.join(__dirname,"../controllers/ai/geminiChatController.js");
+ const localRequire=createRequire(controllerPath);
+ const rooms=[{id:5,room_name:"Family Room A",status:"available",category_name:"Room",capacity:4,day_price:2000,overnight_price:3000,extended_price:4000}];
+ const checked=[],queries=[];
+ const stubRequire=id=>{
+   if(id==="@google/genai")return {GoogleGenAI:class{}};
+   if(id==="../../config/db")return {promise:()=>({query:async(sql)=>{assert.match(sql,/^\s*SELECT\b/i);queries.push(sql);return [rooms];}})};
+   if(id==="./geminiResilience")return {generateGemini:async()=>({text:JSON.stringify({scope:"resort",intent:"ask_availability",recommendation_category:"room",language_style:"taglish"})}),geminiPublicError:()=>({status:500,body:{success:false}}),geminiErrorStatus:()=>500};
+   if(id==="../shared/bookingController")return {checkItemAvailability:async(req,res)=>{checked.push(req.body);return res.status(200).json({available:true,schedule:{check_out_date:req.body.check_in_date,check_in_time:"19:00:00",check_out_time:"05:00:00"}});}};
+   return localRequire(id);
+ };
+ const exports={};
+ vm.runInNewContext(fs.readFileSync(controllerPath,"utf8"),{require:stubRequire,exports,process:{env:{GEMINI_API_KEY:"mock-key"}},console,Date,Intl},{filename:controllerPath});
+ let ctx={},history=[];
+ async function turn(message){
+   let data,code;
+   const res={status(n){code=n;return this;},json(v){data=v;return this;}};
+   await exports.chatWithGemini({body:{message,context:ctx,recent_turns:history,conversation_style:"receptionist_v2"}},res);
+   assert.equal(code,200);assert.equal(data.success,true);
+   ctx=JSON.parse(JSON.stringify(data.extracted_context||{}));
+   history.push({role:"user",text:message},{role:"assistant",text:data.reply});return data;
+ }
+ let r=await turn("May available ba kayong room?");
+ assert.match(r.reply,/Ilan po kayong guests\?/);assert.equal(r.recommendation_cards.length,0);
+ r=await turn("Apat kami");assert.equal(ctx.guests,4);assert.match(r.reply,/overnight stay po\?/i);
+ r=await turn("Overnight");assert.equal(ctx.slot_preference,"night");assert.equal(ctx.guests,4);assert.match(r.reply,/Anong date/);
+ const date=new Date(Date.now()+7*86400000).toISOString().slice(0,10);
+ r=await turn(date);assert.equal(ctx.guests,4);assert.equal(ctx.slot_preference,"night");assert.equal(ctx.check_in,date);
+ assert.equal(checked.length,1);assert.equal(checked[0].slot_type,"night");assert.equal(r.recommendation_cards[0].availability_verified,true);
+ const before=queries.length;
+ r=await turn("Salamat po!");assert.equal(r.conversation_ended,true);assert.doesNotMatch(r.reply,/\?/);assert.equal(queries.length,before);
+ r=await turn("Who was Napoleon?");assert.equal(r.resort_scope_allowed,false);
+});
+test("Transcription endpoint preserves eight user examples and flags uncertain speech",async()=>{
+ const {createTranscribeVoice}=require("../controllers/ai/geminiSpeechController");
+ const examples=["Magkano po ang entrance fee?","May available ba kayong room for tomorrow?","Good for ten persons po sana.","Paano mag-book ng overnight accommodation?","Pwede bang magbayad through PayPal?","Apat na adults at dalawang bata.","How much yung cottage kapag day tour?","May available ba sa December eighteen?"];
+ const old=process.env.GEMINI_API_KEY;process.env.GEMINI_API_KEY="mock-key";
+ try{
+   const audio=Buffer.alloc(64);audio.write("RIFF",0);audio.write("WAVE",8);
+   for(const spoken of [...examples,"UNCERTAIN_SPEECH: December eight","NO_SPEECH"]){
+     let calls=0,data,code;
+     const transcribe=createTranscribeVoice({client:()=>({}),generate:async(_client,payload)=>{calls++;assert.match(payload[0].parts[0].text,/preserve original words and meaningful code-switching/);assert.match(payload[0].parts[0].text,/dates, amounts, negation/);assert.equal(payload[0].parts[1].inlineData.mimeType,"audio/wav");return {text:spoken};}});
+     await transcribe({body:audio,get:h=>h.toLowerCase()==="content-type"?"audio/wav":"booking"},{set(){},status(n){code=n;return this;},json(v){data=v;return this;}});
+     assert.equal(code,200);assert.equal(calls,1);
+     if(spoken.startsWith("UNCERTAIN")){assert.equal(data.needs_confirmation,true);assert.equal(data.transcript,"December eight");}
+     else if(spoken==="NO_SPEECH")assert.equal(data.transcript,"");
+     else assert.equal(data.transcript,spoken);
+   }
+ }finally{if(old===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=old;}
 });

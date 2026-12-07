@@ -858,3 +858,14 @@ test("Manual read aloud releases a dictation microphone",()=>{
  const h=mount();h.fire("aiMicBtn");assert.equal(h.recognitionInstances[0].started,true);
  h.voice.readAloud("Hello");assert.equal(h.recognitionInstances[0].started,false);assert.equal(h.voice.getState().mode,"idle");assert.equal(h.requests.length,0);
 });
+
+test("Eight multilingual fixture transcripts survive the actual dictation path without edits or automatic sends",async()=>{
+ const examples=["Magkano po ang entrance fee?","May available ba kayong room for tomorrow?","Good for ten persons po sana.","Paano mag-book ng overnight accommodation?","Pwede bang magbayad through PayPal?","Apat na adults at dalawang bata.","How much yung cottage kapag day tour?","May available ba sa December eighteen?"];
+ for(const recordedTranscript of examples){
+  const h=mount({audioAvailable:true,customerToken:"test-token",recordedTranscript});
+  h.fire("aiMicBtn");await h.settle();for(let i=0;i<4;i++)h.audioProcessors[0].feed(.1);
+  h.fire("aiMicBtn");await h.settle();
+  assert.equal(h.nodes.aiChatInput.value,recordedTranscript);assert.equal(h.requests.length,0);
+  assert.equal(h.transcriptionRequests.length,1);
+ }
+});
