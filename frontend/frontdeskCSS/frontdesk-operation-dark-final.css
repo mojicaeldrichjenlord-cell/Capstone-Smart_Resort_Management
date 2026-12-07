@@ -1,0 +1,270 @@
+/* FD-FINAL: operation modal contrast. Screen-only, dark-only, Front Desk-only.
+   Loaded after the shared theme. Pair every semantic surface with its foreground.
+   Do not alter layout, visibility, calculations, or operational state. */
+@media screen {
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.guest-adjustment-summary-item,
+    .guest-adjustment-payment-row,
+    .guest-rate-guide,
+    .current-entrance-adjustment-box.empty,
+    .entrance-adjustment-meta-item,
+    .entrance-breakdown-row.final-fee,
+    .stay-availability-status.muted,
+    #addAccommodationSlotStatus,
+    .extra-bed-summary-item,
+    .additional-charges-summary-item,
+    .additional-charges-empty,
+    .additional-charge-row,
+    .unpaid-summary-item,
+    .unpaid-charges-state,
+    .unpaid-category-box,
+    .unpaid-charges-status-note,
+    .accommodation-balance-summary-item,
+    .accommodation-balance-detail-grid > div,
+    .accommodation-balance-status-note,
+    .accommodation-balance-payment-box,
+    .fd-tab-nav,
+    .fd-tab-footer) {
+    background: #203145 !important;
+    border-color: #577084 !important;
+    color: #f1f5f9 !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.guest-adjustment-charge-preview,
+    .guest-rate-live-preview,
+    .entrance-breakdown-row.remaining-fee,
+    .stay-preview,
+    .stay-availability-status.checking,
+    #addAccommodationSlotStatus[data-state="checking"],
+    .additional-charges-policy-note,
+    .unpaid-charges-policy-note,
+    .accommodation-balance-policy-note,
+    .accommodation-balance-paypal-section,
+    .accommodation-balance-paypal-amount,
+    .accommodation-balance-paypal-status.info) {
+    background: #1e3553 !important;
+    border-color: #527aa8 !important;
+    color: #bfdbfe !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.guest-adjustment-note,
+    .current-entrance-adjustment-box:not(.empty),
+    .entrance-adjustment-meta-item.wide,
+    .entrance-adjustment-breakdown,
+    .entrance-adjustment-policy-note,
+    .stay-availability-status.available,
+    #addAccommodationSlotStatus[data-state="ready"],
+    .extra-bed-status-note,
+    .additional-charge-row.paid,
+    .additional-charge-status.paid,
+    .unpaid-summary-item.paid,
+    .unpaid-charges-state.settled,
+    .unpaid-charges-status-note.settled,
+    .accommodation-balance-summary-item.paid,
+    .accommodation-balance-status-note.settled,
+    .accommodation-balance-paypal-status.success) {
+    background: #193d38 !important;
+    border-color: #328f77 !important;
+    color: #bbf7d0 !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.guest-adjustment-payment-row.due-row,
+    .entrance-breakdown-row.overpaid-fee,
+    .stay-financial-note,
+    #addAccommodationSlotStatus[data-state="error"],
+    .extra-bed-breakdown,
+    .extra-bed-breakdown-row.due,
+    .additional-charge-row.unpaid,
+    .additional-charge-status.unpaid,
+    .unpaid-summary-item.due,
+    .unpaid-charge-row,
+    .unpaid-charge-title span,
+    .unpaid-charges-status-note.due,
+    .accommodation-balance-summary-item.due,
+    .accommodation-balance-status-note.due,
+    .accommodation-balance-status-note.warning,
+    .accommodation-balance-warning) {
+    background: #463820 !important;
+    border-color: #a27d40 !important;
+    color: #fde68a !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.entrance-adjustment-policy-note.invalid,
+    .stay-availability-status.unavailable,
+    .extra-bed-status-note.invalid,
+    .additional-charges-empty.error,
+    .unpaid-charges-state.error,
+    .unpaid-charges-status-note.error,
+    .accommodation-balance-status-note.error,
+    .accommodation-balance-paypal-status.error,
+    #addAccommodationSlot option:disabled,
+    .entrance-adjustment-remove-btn,
+    .delete-additional-charge-btn) {
+    background: #492d35 !important;
+    border-color: #a85a63 !important;
+    color: #fecaca !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.additional-charges-form) {
+    background: #362d4d !important;
+    border-color: #78649e !important;
+    color: #e9d5ff !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.guest-adjustment-summary-item,
+    .guest-adjustment-payment-row,
+    .guest-rate-guide,
+    .current-entrance-adjustment-box.empty,
+    .entrance-adjustment-meta-item,
+    .entrance-breakdown-row.final-fee,
+    .stay-availability-status.muted,
+    #addAccommodationSlotStatus,
+    .extra-bed-summary-item,
+    .additional-charges-summary-item,
+    .additional-charges-empty,
+    .additional-charge-row,
+    .unpaid-summary-item,
+    .unpaid-charges-state,
+    .unpaid-category-box,
+    .unpaid-charges-status-note,
+    .accommodation-balance-summary-item,
+    .accommodation-balance-detail-grid > div,
+    .accommodation-balance-status-note,
+    .accommodation-balance-payment-box,
+    .fd-tab-nav,
+    .fd-tab-footer,
+    .guest-adjustment-charge-preview,
+    .guest-rate-live-preview,
+    .entrance-breakdown-row.remaining-fee,
+    .stay-preview,
+    .stay-availability-status.checking,
+    #addAccommodationSlotStatus[data-state="checking"],
+    .additional-charges-policy-note,
+    .unpaid-charges-policy-note,
+    .accommodation-balance-policy-note,
+    .accommodation-balance-paypal-section,
+    .accommodation-balance-paypal-amount,
+    .accommodation-balance-paypal-status.info,
+    .guest-adjustment-note,
+    .current-entrance-adjustment-box:not(.empty),
+    .entrance-adjustment-meta-item.wide,
+    .entrance-adjustment-breakdown,
+    .entrance-adjustment-policy-note,
+    .stay-availability-status.available,
+    #addAccommodationSlotStatus[data-state="ready"],
+    .extra-bed-status-note,
+    .additional-charge-row.paid,
+    .additional-charge-status.paid,
+    .unpaid-summary-item.paid,
+    .unpaid-charges-state.settled,
+    .unpaid-charges-status-note.settled,
+    .accommodation-balance-summary-item.paid,
+    .accommodation-balance-status-note.settled,
+    .accommodation-balance-paypal-status.success,
+    .guest-adjustment-payment-row.due-row,
+    .entrance-breakdown-row.overpaid-fee,
+    .stay-financial-note,
+    #addAccommodationSlotStatus[data-state="error"],
+    .extra-bed-breakdown,
+    .extra-bed-breakdown-row.due,
+    .additional-charge-row.unpaid,
+    .additional-charge-status.unpaid,
+    .unpaid-summary-item.due,
+    .unpaid-charge-row,
+    .unpaid-charges-status-note.due,
+    .accommodation-balance-summary-item.due,
+    .accommodation-balance-status-note.due,
+    .accommodation-balance-status-note.warning,
+    .accommodation-balance-warning,
+    .entrance-adjustment-policy-note.invalid,
+    .stay-availability-status.unavailable,
+    .extra-bed-status-note.invalid,
+    .additional-charges-empty.error,
+    .unpaid-charges-state.error,
+    .unpaid-charges-status-note.error,
+    .accommodation-balance-status-note.error,
+    .accommodation-balance-paypal-status.error,
+    .additional-charges-form) :where(h3, h4, p, span, strong, b, small, label, caption, th, td, summary) {
+    color: inherit !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.additional-charge-status.paid) {
+    background: #193d38 !important;
+    border-color: #328f77 !important;
+    color: #bbf7d0 !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.additional-charge-status.unpaid,
+    .unpaid-charge-title span) {
+    background: #463820 !important;
+    border-color: #a27d40 !important;
+    color: #fde68a !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.entrance-breakdown-row, .current-entrance-adjustment-line, .current-entrance-adjustment-title, .extra-bed-breakdown-row, .unpaid-category-row, .unpaid-charge-amount, .additional-charge-main p, .additional-charge-side small) {
+    color: inherit !important;
+    border-color: #577084 !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.entrance-breakdown-row.final-fee) {
+    background: #203145 !important;
+    border-color: #577084 !important;
+    color: #f1f5f9 !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.entrance-breakdown-row.remaining-fee) {
+    background: #1e3553 !important;
+    border-color: #527aa8 !important;
+    color: #bfdbfe !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.entrance-breakdown-row.overpaid-fee,
+    .extra-bed-breakdown-row.due) {
+    background: #463820 !important;
+    border-color: #a27d40 !important;
+    color: #fde68a !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) .extra-bed-breakdown-row.overpaid {
+    color: #fecaca !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where([class$='-header'], .stay-modal-header) p {
+    color: #d5e2ee !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where([class$='-eyebrow'], .stay-modal-eyebrow) {
+    color: #a5f3e5 !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.guest-adjustment-form-group, .entrance-adjustment-form-group, .stay-form-group, .extra-bed-form-group, .additional-charges-form-group, .accommodation-balance-payment-field) :where(label, small) {
+    color: #d5e2ee !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.fd-tab-trigger, .guest-rate-guide button) {
+    color: #d5e2ee !important;
+    border-color: #577084 !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.fd-tab-trigger:hover, .guest-rate-guide button:hover) {
+    background: #2c4054 !important;
+    color: #f1f5f9 !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.fd-tab-trigger.is-active, .fd-tab-trigger[aria-selected="true"]) {
+    background: #0f766e !important;
+    color: #ffffff !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(button[class$='-cancel-btn'], button[class$='-close-btn']) {
+    background: #203145 !important;
+    border-color: #577084 !important;
+    color: #f1f5f9 !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(button[class$='-cancel-btn']:hover, button[class$='-close-btn']:hover) {
+    background: #2c4054 !important;
+    color: #f1f5f9 !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(button[class$='-save-btn'], button[class$='-primary-btn'], button[class$='-collect-btn'], .final-checkout-complete-btn):not(:disabled) {
+    background: #0f766e !important;
+    border-color: #328f77 !important;
+    color: #ffffff !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(button[class$='-save-btn'], button[class$='-primary-btn'], button[class$='-collect-btn'], .final-checkout-complete-btn):hover:not(:disabled) {
+    background: #115e59 !important;
+    color: #ffffff !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(button:disabled, input:disabled, select:disabled, textarea:disabled) {
+    background: #34495d !important;
+    border-color: #577084 !important;
+    color: #d5e2ee !important;
+    opacity: 1 !important;
+    -webkit-text-fill-color: #d5e2ee !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(input:not([type='checkbox']):not([type='radio']), select, textarea):focus-visible, html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(button, summary):focus-visible {
+    outline: 2px solid #a5f3e5 !important;
+    outline-offset: 2px;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone :is(#guestAdjustmentModal, #entranceAdjustmentModal, #addAccommodationModal, #extendStayModal, #extraBedModal, #additionalChargesModal, #unpaidChargesModal, #accommodationBalanceModal, #finalCheckoutModal) :where(.fd-tab-panel, .fd-tab-body, [class$='-modal-box']) {
+    scrollbar-color: #577084 #203145;
+  }
+}
