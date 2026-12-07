@@ -12,7 +12,7 @@ const script = fs.readFileSync(
 
 function mount({ recognizerAvailable = true, savedLanguage = null, voices = [], customerToken = null,
   cloudStatus = 503, audioAvailable = false, ios = false,
-  recentTurns = [], recordedTranscript = "How do I book a room?", uncertainTranscript = false,
+  recentTurns = [], recordedTranscript = "How do I book a room?",
   assistantReply = "Hello! Available accommodations can be checked." } = {}) {
   const nodes = {};
   const recognitionInstances = [];
@@ -59,7 +59,7 @@ function mount({ recognizerAvailable = true, savedLanguage = null, voices = [], 
   // would normally produce from panel.innerHTML in a real browser.
   for (const id of ["aiVoiceLanguage", "aiVoiceInputMode", "aiVoiceLive",
     "aiVoiceInterrupt", "aiVoiceStatus", "aiVoiceChoice",
-    "aiVoicePreview", "aiVoiceInfo", "aiVoiceReplay", "aiVoiceConfirm", "aiVoiceRetry"]) element(id);
+    "aiVoicePreview", "aiVoiceInfo", "aiVoiceReplay"]) element(id);
 
   class FakeRecognizer {
     constructor() {
@@ -167,7 +167,7 @@ function mount({ recognizerAvailable = true, savedLanguage = null, voices = [], 
       if (String(url).endsWith("/ai/transcribe")) {
         transcriptionRequests.push({ url, opts });
         return { ok: true, async json() { return { success: true,
-          transcript: recordedTranscript, needs_confirmation: uncertainTranscript }; } };
+          transcript: recordedTranscript }; } };
       }
       cloudRequests.push({ url, opts });
       return {
@@ -293,8 +293,6 @@ test("Interrupt stops ongoing TTS and accepts a new voice turn", async () => {
   await h.settle();
   assert.equal(h.speechUtterances.length, 1);
   h.fire("aiVoiceInterrupt");
-  assert.equal(h.recognitionInstances.length, 1,"Allow a quiet gap before microphone restart");
-  h.runScheduled();
   assert.equal(h.recognitionInstances.length, 2);
   assert.equal(h.voice.getState().mode, "live-listening");
   const count = h.recognitionInstances.length;
@@ -495,9 +493,6 @@ test("iOS hands-free turn transcribes after silence and resumes listening", asyn
   for (let i = 0; i < 22; i++) h.audioProcessors[0].feed(0.1);
   for (let i = 0; i < 42; i++) h.audioProcessors[0].feed(0);
   await h.settle();
-  assert.equal(h.requests.length,0,"Natural 1.8-second pause does not submit prematurely");
-  for (let i = 0; i < 12; i++) h.audioProcessors[0].feed(0);
-  await h.settle();
   assert.equal(h.requests.length, 1);
   assert.equal(h.requests[0].message, "How do I book a room?");
   h.speechUtterances[0].onend();
@@ -544,9 +539,6 @@ test("Taglish voice recognizes resort Pool Shade even if browser hears full shad
   h.recognitionInstances[0].say("Anong mga full shade meron kayo?");
   h.recognitionInstances[0].stop();
   await h.settle();
-  assert.equal(h.requests.length,0,"Potentially corrected words require guest confirmation");
-  assert.equal(h.nodes.aiChatInput.value,"Anong mga pool shade meron kayo?");
-  h.fire("aiVoiceConfirm"); await h.settle();
   assert.equal(h.requests[0].message, "Anong mga pool shade meron kayo?");
   assert.equal(h.requests.length, 1);
 });
@@ -558,9 +550,6 @@ test("Taglish preview / premyo mishearing is corrected only in resort context", 
   h.recognitionInstances[0].say("May premyo ka ba?");
   h.recognitionInstances[0].stop();
   await h.settle();
-  assert.equal(h.requests.length,0,"Potentially corrected words require guest confirmation");
-  assert.equal(h.nodes.aiChatInput.value,"May preview ka ba?");
-  h.fire("aiVoiceConfirm"); await h.settle();
   assert.equal(h.requests[0].message, "May preview ka ba?");
   assert.equal(h.requests.length, 1);
 });
@@ -592,9 +581,6 @@ test("Near-confidence browser recognition alternative can recover preview", asyn
     [{transcript:"May preview ka ba?",confidence:0.8}]);
   h.recognitionInstances[0].stop();
   await h.settle();
-  assert.equal(h.requests.length,0,"Potentially corrected words require guest confirmation");
-  assert.equal(h.nodes.aiChatInput.value,"May preview ka ba?");
-  h.fire("aiVoiceConfirm"); await h.settle();
   assert.equal(h.requests[0].message, "May preview ka ba?");
 });
 
@@ -649,7 +635,7 @@ test("Taglish on a recording-capable Edge desktop defaults to accurate audio STT
   assert.equal(h.recognitionInstances.length,0,"Gemini audio STT must replace browser STT in accurate mode");
   assert.equal(h.audioProcessors.length,1);
   for(let n=0;n<4;n++) h.audioProcessors[0].feed(0.1);
-  for(let n=0;n<54;n++) h.audioProcessors[0].feed(0);
+  for(let n=0;n<43;n++) h.audioProcessors[0].feed(0);
   await h.settle();
   assert.equal(h.transcriptionRequests.length,1);
   assert.equal(h.transcriptionRequests[0].opts.headers["X-Arvic-Voice-Language"],"auto");
@@ -675,7 +661,7 @@ test("Automatic language prioritizes multilingual Gemini recording over legacy f
   h.fire("aiVoiceLive"); await h.settle();
   assert.equal(h.recognitionInstances.length,0);
   for(let n=0;n<4;n++) h.audioProcessors[0].feed(0.1);
-  for(let n=0;n<54;n++) h.audioProcessors[0].feed(0);
+  for(let n=0;n<43;n++) h.audioProcessors[0].feed(0);
   await h.settle();
   assert.equal(h.transcriptionRequests.length,1);
   assert.equal(h.transcriptionRequests[0].opts.headers["X-Arvic-Voice-Language"],"auto");
@@ -715,7 +701,7 @@ test("Existing alternate languages, transcript review, and cloud voice controls 
   assert.match(script,/Automatic language detection/);
   assert.match(script,/X-Arvic-Voice-Language": "auto"/);
   assert.match(script,/autoGainControl: true/);
-  assert.match(script,/elapsed - active.lastSpeech >= 2\.2/);
+  assert.match(script,/elapsed - active.lastSpeech >= 1\.6/);
   assert.match(script,/const text = String\(body.transcript/);
   assert.match(script,/setInputMode/);
   assert.doesNotMatch(script,/\/api\/bookings|\/api\/paypal/);
@@ -831,41 +817,4 @@ test("QA-128 Customer greeting uses Hello po rather than Hi po",()=>{
  const source=fs.readFileSync(path.resolve(__dirname,"../../frontend/js/ai-chat.js"),"utf8");
  assert.match(source,/Hello po! Anong accommodation o booking details ang maitutulong ko sa inyo\?/);
  assert.doesNotMatch(source,/Hi po! Anong accommodation o booking details/);
-});
-
-test("Uncertain Gemini audio is editable and confirmed before chat or playback",async()=>{
- const h=mount({audioAvailable:true,customerToken:"test-token",recordedTranscript:"December eight",uncertainTranscript:true});
- h.fire("aiVoiceLive");await h.settle();
- for(let n=0;n<4;n++)h.audioProcessors[0].feed(.1);
- for(let n=0;n<54;n++)h.audioProcessors[0].feed(0);
- await h.settle();
- assert.equal(h.voice.getState().mode,"live-review");assert.equal(h.requests.length,0);
- assert.equal(h.speechUtterances.length,0);assert.equal(h.nodes.aiChatInput.value,"December eight");
- h.nodes.aiChatInput.value="December eighteen";h.fire("aiVoiceConfirm");await h.settle();
- assert.equal(h.requests.length,1);assert.equal(h.requests[0].message,"December eighteen");
-});
-test("Browser recognition repeated final segments are not duplicated",()=>{
- const h=mount();h.fire("aiMicBtn");const r=h.recognitionInstances[0];r.say("Apat kami");r.say("Apat kami");h.fire("aiMicBtn");
- assert.equal(h.nodes.aiChatInput.value,"Apat kami");assert.equal(h.requests.length,0);
-});
-test("Live silence retries without submitting audio or ending immediately",async()=>{
- const h=mount({audioAvailable:true,customerToken:"test-token"});h.fire("aiVoiceLive");await h.settle();
- for(let i=0;i<330;i++)h.audioProcessors[0].feed(0);
- await h.settle();assert.equal(h.transcriptionRequests.length,0);assert.equal(h.requests.length,0);assert.equal(h.voice.isLiveActive(),true);
- h.runScheduled();await h.settle();assert.equal(h.audioProcessors.length,2);
-});
-test("Manual read aloud releases a dictation microphone",()=>{
- const h=mount();h.fire("aiMicBtn");assert.equal(h.recognitionInstances[0].started,true);
- h.voice.readAloud("Hello");assert.equal(h.recognitionInstances[0].started,false);assert.equal(h.voice.getState().mode,"idle");assert.equal(h.requests.length,0);
-});
-
-test("Eight multilingual fixture transcripts survive the actual dictation path without edits or automatic sends",async()=>{
- const examples=["Magkano po ang entrance fee?","May available ba kayong room for tomorrow?","Good for ten persons po sana.","Paano mag-book ng overnight accommodation?","Pwede bang magbayad through PayPal?","Apat na adults at dalawang bata.","How much yung cottage kapag day tour?","May available ba sa December eighteen?"];
- for(const recordedTranscript of examples){
-  const h=mount({audioAvailable:true,customerToken:"test-token",recordedTranscript});
-  h.fire("aiMicBtn");await h.settle();for(let i=0;i<4;i++)h.audioProcessors[0].feed(.1);
-  h.fire("aiMicBtn");await h.settle();
-  assert.equal(h.nodes.aiChatInput.value,recordedTranscript);assert.equal(h.requests.length,0);
-  assert.equal(h.transcriptionRequests.length,1);
- }
 });

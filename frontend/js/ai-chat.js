@@ -149,7 +149,6 @@ async function sendAiMessage(options = {}) {
   const payload = {
     message,
     recent_turns: recentTurns,
-    conversation_style: "receptionist_v2",
     ...pageContext,
     context: freshSearch ? getStoredAiContext() : storedContext,
     // AI-44: Voice transcripts use the very same per-message language
@@ -347,11 +346,7 @@ function getAiRecentConversationTurns(currentMessage) {
   const turns = getStoredChatHistory()
     .filter((entry) => entry?.type === "message" &&
       ["user", "assistant"].includes(entry.role) && typeof entry.text === "string")
-    .map(({ role, text }) => {
-      const t = text.trim();
-      // Keep the latest question at the end of long assistant replies.
-      return {role,text:role==="assistant"&&t.length>240?t.slice(0,112)+" … "+t.slice(-124):t.slice(0,240)};
-    });
+    .map(({ role, text }) => ({ role, text: text.trim().slice(0, 240) }));
   if (turns.length && turns[turns.length - 1].role === "user" &&
       turns[turns.length - 1].text === String(currentMessage).trim().slice(0, 240)) {
     turns.pop();

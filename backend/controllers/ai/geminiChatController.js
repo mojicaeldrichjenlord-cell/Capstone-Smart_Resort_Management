@@ -1118,20 +1118,9 @@ function reservationRecallReply(message, context, language) {
 
 // Handle a guest's AI conversation with English, Filipino or Taglish responses.
 // Availability comes from database queries; the assistant must not create bookings or payments.
-const { closing, closingReply, resolveReceptionistMessage, receptionistIntake, focusedSlotRateRequest, enhanceReceptionistReply } = require("./aiReceptionistV2");
-
 exports.chatWithGemini = async (req, res) => {
   let requestCatalog = null;
   try {
-    const originalMessage = req.body.message;
-    const receptionist = req.body.conversation_style === "receptionist_v2";
-    if (receptionist) {
-      const context = req.body.context || {};
-      const turns = req.body.recent_turns;
-      const originalJson = res.json.bind(res);
-      res.json = data => originalJson(enhanceReceptionistReply(data, originalMessage, context, turns));
-      if (typeof originalMessage === "string") req.body = {...req.body, message:resolveReceptionistMessage(originalMessage, context, turns)};
-    }
     const { message } = req.body;
 
     if (!process.env.GEMINI_API_KEY) {
@@ -1146,13 +1135,6 @@ exports.chatWithGemini = async (req, res) => {
         success: false,
         message: "Message is required.",
       });
-    }
-
-    if (receptionist && closing(originalMessage)) {
-      const context = req.body.context || {};
-      return res.status(200).json({success:true, mode:"conversation_closed", conversation_ended:true,
-        reply:closingReply(originalMessage, context), extracted_context:context,
-        matched_rooms:[], catalog_recommendations:[], alternative_dates:[], booking_preview:null, recommendation_cards:[]});
     }
 
     // AI-44: Recognize a short Romanized Mandarin greeting as a greeting,
@@ -1234,15 +1216,13 @@ exports.chatWithGemini = async (req, res) => {
     const datedPriceInquiry = /\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}\b|\b\d{1,2}[/-]\d{1,2}\b/i.test(message);
     const simpleInventoryInquiry = Boolean(inventoryCountIntent || (cheapestListingIntent && !datedPriceInquiry && !scopeContext.availability_pending));
     const simplePersonal = isPersonalizedRecommendation(message) && !hasCompoundParty(message) && !/\b(?:budget|under|below|less than|price|rates?|aircon|wifi|amenit(?:y|ies)|bed|parking|entrance|pool|cheaper|compare|overnight|day tour|night|tomorrow|bukas|today|date|slot|available|availability)\b|₱|\d{4}-\d{2}-\d{2}/i.test(message);
-    const intakeIntent = receptionist ? receptionistIntake(message, scopeContext, recentScopeTurns) : null;
-    let semanticIntent = intakeIntent;
-    const slotRate = receptionist ? focusedSlotRateRequest(message, scopeContext, recentScopeTurns) : null;
+    let semanticIntent = null;
     const generalBrowse = generalAccommodationInquiry(message);
     const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) ||
-      pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal || slotRate;
+      pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal;
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
     const orphanNumeric = !knownScope && /^\s*\d{1,3}\s*(?:am|pm)?\s*(?:pala|po|kami|guests?|pax)?\s*[.!?]?$/i.test(message);
-    if (!knownScope && !orphanNumeric && !semanticIntent && !isExplicitlyUnrelated(message)) {
+    if (!knownScope && !orphanNumeric && !isExplicitlyUnrelated(message)) {
       semanticIntent = await extractStructuredIntent(message, scopeContext, recentScopeTurns);
     }
     if (isExplicitlyUnrelated(message) || (!knownScope && semanticIntent?.scope !== "resort")) {
@@ -1261,23 +1241,6 @@ exports.chatWithGemini = async (req, res) => {
         matched_rooms: [], catalog_recommendations: [],
         alternative_dates: [], booking_preview: null, recommendation_cards: [],
       });
-    }
-
-    if (slotRate) {
-      const catalog = await getAccommodationCatalog();
-      const room = catalog.find(r => Number(r.id) === slotRate.id &&
-        String(r.room_name || "").toLowerCase() === slotRate.name.toLowerCase() &&
-        String(r.status || "").toLowerCase() === "available");
-      const lang = normalizeLanguageStyle(scopeContext.language_style) || clarificationLanguage;
-      const ph = ["taglish","tagalog"].includes(lang);
-      const value = Number(slotRate.slot === "night" ? room?.overnight_price : room?.day_price);
-      const label = slotRate.slot === "night" ? "overnight" : "day tour";
-      const reply = room && Number.isFinite(value) && value > 0
-        ? (ph ? "Ang listed "+label+" rate po ng "+room.room_name+" ay "+formatCurrency(value)+". Hindi pa ito confirmation ng slot availability."
-              : "The listed "+label+" rate for "+room.room_name+" is "+formatCurrency(value)+". This does not confirm slot availability.")
-        : unknownRecordReply(lang);
-      return res.status(200).json({success:true,mode:"verified_focused_slot_rate",reply,
-        extracted_context:{...scopeContext,language_style:lang},matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
     }
 
     // QA-131: answer simple room/cottage existence directly and use fresh
@@ -1336,7 +1299,7 @@ exports.chatWithGemini = async (req, res) => {
     if (!simpleInventoryInquiry && scheduleTurn(message, scopeContext, semanticIntent || {})) {
       const interpreted = semanticIntent || await extractStructuredIntent(message, scopeContext, recentScopeTurns);
       if (interpreted.scope === "resort" || (knownScope && interpreted.scope !== "unrelated")) {
-        const language = normalizeLanguageStyle(intakeIntent?.language_style) || detectLanguageFromMessage(message) || normalizeLanguageStyle(interpreted.language_style) || clarificationLanguage;
+        const language = detectLanguageFromMessage(message) || normalizeLanguageStyle(interpreted.language_style) || clarificationLanguage;
         const result = await liveAvailability({message,context:scopeContext,extracted:interpreted,catalog:await getAccommodationCatalog(),today:getResortTodayText(),language,handler:require("../shared/bookingController").checkItemAvailability});
         return res.status(200).json(result);
       }
@@ -2906,7 +2869,6 @@ Be warm, natural and helpful like a friendly resort receptionist, not a robot.
 Respond DIRECTLY to what the guest just said, using conversational wording.
 Normal replies: 1-2 short sentences, roughly 10-35 words; at most ONE useful follow-up question.
 Text chat should be natural and concise too, not just voice mode.
-${receptionist ? `For this receptionist conversation, end informative replies with one natural question related to the current topic or next useful decision, unless the guest is ending the conversation or a question would be redundant. Use the latest user message and recent turns to understand short answers; never repeat known dates, counts or preferences. Acknowledge briefly and vary phrasing. For a single amenity, only offer a closely related detail, never an unrelated sales question. Acknowledge a clear goodbye or refusal without another question. Follow existing factual and scope safeguards above all else.` : ""}
 Do not repeat saved booking details or greet the customer every turn.
 Understand intent across paraphrases, slang, typos, speech transcripts and mixed languages. Never ask again for information the customer has already provided or that is clearly established in the current conversation. If there are several plausible meanings, ask one specific clarifying question rather than guessing. A missing verified resort fact is different from an unclear customer intent.
 For recommendations: warmly acknowledge the guest’s specific needs, explain why the first verified option fits, and offer one useful next step. Let cards show remaining details; do not recite them or say merely “matching accommodations”.
