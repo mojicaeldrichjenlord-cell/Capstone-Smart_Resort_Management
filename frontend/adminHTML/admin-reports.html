@@ -39,6 +39,7 @@
   <link rel="stylesheet" href="../adminCSS/admin-donuts-ui145.css?v=20261130-ui145" />
   <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
   <link rel="stylesheet" href="../adminCSS/admin-dark-ui153.css?v=20261205-ui153" />
+  <link rel="stylesheet" href="../adminCSS/admin-reports-final.css?v=20261207-reports-final" />
 </head>
 
   <body class="has-fixed-navbar reports-minimal-page admin-manager-tone admin-compact-ui143b">
@@ -88,7 +89,7 @@
       <!-- ======================================================
          DATE FILTER PANEL
       ======================================================= -->
-      <section class="reports-panel">
+      <section class="reports-panel report-compact-filters">
         <h2>Filter Report</h2>
 
         <p>
@@ -133,6 +134,9 @@
         <div class="stat-card">
           <h3>Total Reservations</h3>
           <p id="totalBookingsCount">0</p>
+          <div class="report-kpi-detail"><span>Approved <strong id="approvedBookingsCount">0</strong></span><span>Completed <strong id="completedBookingsCount">0</strong></span></div>
+          <div class="report-kpi-detail"><span>Online <strong id="onlineBookingsCount">0</strong></span><span>Walk-in / Manual <strong id="manualBookingsCount">0</strong></span></div>
+          <div class="report-source-track" aria-hidden="true"><span id="reportOnlineBar"></span><span id="reportManualBar"></span></div>
         </div>
         <div class="stat-card">
           <h3>Estimated Guests</h3>
@@ -142,22 +146,9 @@
           <h3>Booking Collections Estimate</h3>
           <p id="totalRevenueAmount">₱0.00</p>
         </div>
-        <div class="stat-card report-breakdown-card">
-          <h3>Reservation Sources</h3>
-          <div class="report-breakdown-row"><span>Online</span><strong id="onlineBookingsCount">0</strong></div>
-          <div class="report-breakdown-row"><span>Walk-in / Manual</span><strong id="manualBookingsCount">0</strong></div>
-          <div class="report-source-track" aria-hidden="true">
-            <span id="reportOnlineBar"></span><span id="reportManualBar"></span>
-          </div>
-        </div>
-        <div class="stat-card report-breakdown-card">
-          <h3>Reservation Status</h3>
-          <div class="report-breakdown-row"><span>Approved</span><strong id="approvedBookingsCount">0</strong></div>
-          <div class="report-breakdown-row"><span>Completed</span><strong id="completedBookingsCount">0</strong></div>
-        </div>
         <div class="stat-card report-breakdown-card" aria-label="Paid charge reconciliation">
-          <h3>Additional Charges</h3>
-          <div class="report-breakdown-row"><span>Paid additional charges</span><strong id="paidBookingChargesAmount">Loading…</strong></div>
+          <h3>Paid Additional Charges</h3>
+          <p id="paidBookingChargesAmount">Loading…</p>
           <div class="report-breakdown-row"><span>Extra bed already counted</span><strong id="paidBedOverlapAmount">Loading…</strong></div>
           <small class="report-breakdown-note">Paid charges in the selected period include extra beds; overlap is shown separately to avoid double-counting.</small>
         </div>
@@ -165,7 +156,8 @@
 
       <!-- UI-34: Admin chose a simpler report. Keep a truthful accounting
            disclaimer even though refund and correction cards are hidden. -->
-      <p class="revenue-report-disclaimer" role="note">
+      <div class="report-notes-control"><button type="button" id="reportNotesToggle" aria-expanded="false" aria-controls="reportAccountingNote">Financial reporting notes <span aria-hidden="true">▾</span></button><span>Estimates, not audited net revenue.</span></div>
+      <p class="revenue-report-disclaimer" role="note" id="reportAccountingNote">
         Collection figures are <strong>estimates from reservation payment snapshots</strong>,
         not audited net revenue. Paid additional charges and possible duplicate extra-bed
         amounts appear above. Refunds, payment corrections, and differences between
@@ -180,6 +172,12 @@
       <p id="adminReportLoading" class="action-loading-status" role="status" aria-live="polite" hidden>Loading report data...</p>
       <p id="reportEmptyOverview" class="report-empty-overview" role="status" hidden></p>
 
+      <nav class="report-section-tabs" aria-label="Report categories">
+        <button type="button" data-report-section="overview" aria-pressed="true">Overview</button>
+        <button type="button" data-report-section="accommodation" aria-pressed="false">Accommodation</button>
+        <button type="button" data-report-section="activity" aria-pressed="false">Guest Activity</button>
+        <button type="button" data-report-section="collections" aria-pressed="false">Collections</button>
+      </nav>
       <section class="chart-grid">
         <div class="chart-box">
           <div class="chart-header">
@@ -338,6 +336,7 @@
     <script src="../sharedJS/admin-action-loading-ui134e.js?v=20261130-ui134e"></script>
     <script src="../adminJS/admin-reports.js?v=20261130-ui134e"></script>
     <script src="../adminJS/admin-reports-presentation.js?v=20261130-ui145"></script>
+    <script src="../adminJS/admin-reports-final.js?v=20261207-reports-final"></script>
     <script src="../adminJS/admin-mobile-nav.js"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>
