@@ -52,3 +52,48 @@ html[data-frontdesk-theme="dark"] body.frontdesk-dashboard-ui142 {
 @media(max-width:900px){.frontdesk-dashboard-ui142 .fd-overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:650px){.frontdesk-dashboard-ui142 .fd-overview-header{align-items:stretch;flex-direction:column;gap:12px;}.frontdesk-dashboard-ui142 .fd-overview-grid{grid-template-columns:minmax(0,1fr);}.frontdesk-dashboard-ui142 .fd-overview-card{padding:13px;}.frontdesk-dashboard-ui142 .fd-overview-metrics{gap:8px;}.frontdesk-dashboard-ui142 .fd-overview-metrics article>strong{font-size:1.55rem;}.frontdesk-dashboard-ui142 .fd-overview-card h2{font-size:.88rem;}}
 @media(prefers-reduced-motion:reduce){.frontdesk-dashboard-ui142 #fdDashboardRefresh[aria-busy="true"]::before{animation:none;}}
+
+/* FINAL-05: dashboard-only hero, matching the existing Reservation Records palette. */
+.frontdesk-dashboard-ui142 .fd-overview-header {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);
+  align-items:center;gap:16px;padding:clamp(16px,2.5vw,26px);
+  margin:12px 0 16px;border:1px solid transparent;border-radius:24px;
+  background:linear-gradient(135deg,#172554 0%,#0f766e 100%);
+  color:#fff;box-shadow:0 16px 34px rgba(15,23,42,.12);
+}
+.frontdesk-dashboard-ui142 .fd-overview-heading {min-width:0;overflow-wrap:anywhere;}
+.frontdesk-dashboard-ui142 .fd-overview-header h1 {color:#fff;line-height:1.15;}
+.frontdesk-dashboard-ui142 .fd-overview-header p {color:#f1f5f9;line-height:1.45;}
+.frontdesk-dashboard-ui142 .fd-overview-header .fd-overview-eyebrow {color:#e2e8f0;letter-spacing:.13em;}
+.frontdesk-dashboard-ui142 .fd-overview-header #fdDashboardStatus {margin-top:12px;font-size:.84rem;color:#e2e8f0;}
+.frontdesk-dashboard-ui142 .fd-overview-header .fd-overview-toolbar {
+  display:flex;flex-direction:column;align-items:flex-end;gap:9px;margin:0;
+  min-width:0;max-width:280px;
+}
+.frontdesk-dashboard-ui142 .fd-overview-header .fd-overview-account {
+  align-self:stretch;min-width:0;max-width:100%;overflow-wrap:anywhere;
+  background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.25);
+  color:#fff;padding:10px 14px;border-radius:12px;
+}
+.frontdesk-dashboard-ui142 .fd-overview-header .fd-overview-account strong {color:#fff;}
+.frontdesk-dashboard-ui142 .fd-overview-header .fd-overview-account :is(span,small) {color:#f1f5f9;}
+.frontdesk-dashboard-ui142 .fd-overview-header #fdDashboardRefresh {
+  justify-content:center;background:rgba(255,255,255,.12);
+  border:1px solid rgba(255,255,255,.3);color:#fff;font-weight:700;
+}
+.frontdesk-dashboard-ui142 .fd-overview-header #fdDashboardRefresh:hover:not(:disabled) {background:rgba(255,255,255,.22);}
+.frontdesk-dashboard-ui142 .fd-overview-header #fdDashboardRefresh:focus-visible {outline:3px solid #fff;outline-offset:3px;}
+.frontdesk-dashboard-ui142 .fd-overview-header #fdDashboardRefresh:disabled {cursor:wait;}
+html[data-frontdesk-theme="dark"] body.frontdesk-dashboard-ui142 .fd-overview-header {
+  background:linear-gradient(120deg,#142b3e,#185e63);
+  border-color:rgba(133,176,189,.19);box-shadow:0 12px 28px rgba(8,20,33,.19);
+}
+@media(max-width:650px) {
+  .frontdesk-dashboard-ui142 .fd-overview-header {grid-template-columns:minmax(0,1fr);gap:12px;border-radius:18px;}
+  .frontdesk-dashboard-ui142 .fd-overview-header .fd-overview-toolbar {flex-direction:row;align-items:center;max-width:none;}
+  .frontdesk-dashboard-ui142 .fd-overview-header .fd-overview-account {flex:1 1 0;}
+  .frontdesk-dashboard-ui142 .fd-overview-header #fdDashboardRefresh {flex:none;}
+}
+@media(max-width:360px) {
+  .frontdesk-dashboard-ui142 .fd-overview-header .fd-overview-toolbar {flex-direction:column;align-items:stretch;}
+}

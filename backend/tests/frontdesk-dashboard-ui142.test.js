@@ -39,3 +39,23 @@ test("UI-142 uses the existing signed read-only booking API and no shortcut card
  for(const id of ["fdSourceTotal","fdArrivalsCount","fdInsideGuests","fdCheckoutCount","fdSourceDonut","fdUpcomingRows","fdDashboardRefresh"])assert.match(html,new RegExp('id="'+id+'"'));
  assert.match(html,/logout-confirm\.js/);
 });
+
+test("FINAL-05 dashboard hero retains live account, status and refresh controls exactly once",()=>{
+ const hero=html.match(/<section class="fd-overview-header">[\s\S]*?<\/section>/)?.[0];
+ assert.ok(hero);
+ for(const id of ["fdDashboardDate","fdDashboardStatus","accountName","accountEmail","fdDashboardRefresh"]){
+   assert.match(hero,new RegExp('id="'+id+'"'));
+   assert.equal((html.match(new RegExp('id="'+id+'"',"g"))||[]).length,1);
+ }
+ assert.match(hero,/id="fdDashboardStatus" role="status" aria-live="polite"/);
+ assert.match(hero,/id="fdDashboardRefresh" type="button"/);
+ assert.match(html,/frontdesk-dashboard-ui142\.css\?v=20261207-hero/);
+});
+test("FINAL-05 dashboard hero matches reservation palette and supports dark and narrow layouts",()=>{
+ const styles=fs.readFileSync(path.join(root,"frontdeskCSS/frontdesk-dashboard-ui142.css"),"utf8");
+ assert.match(styles,/\.fd-overview-header\s*\{[^}]*linear-gradient\(135deg,#172554 0%,#0f766e 100%\)/);
+ assert.match(styles,/html\[data-frontdesk-theme="dark"\] body\.frontdesk-dashboard-ui142 \.fd-overview-header\s*\{[^}]*linear-gradient\(120deg,#142b3e,#185e63\)/);
+ assert.match(styles,/@media\(max-width:650px\)\s*\{\s*\.frontdesk-dashboard-ui142 \.fd-overview-header\s*\{grid-template-columns:minmax\(0,1fr\)/);
+ assert.match(styles,/#fdDashboardRefresh\[aria-busy="true"\]::before/);
+ assert.match(styles,/#fdDashboardRefresh:focus-visible/);
+});

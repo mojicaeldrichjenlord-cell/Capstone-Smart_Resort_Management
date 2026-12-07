@@ -16,7 +16,7 @@
     <script src="../sharedJS/frontdesk-theme-toggle.js?v=20261205-ui153"></script>
     <link rel="stylesheet" href="../frontdeskCSS/frontdesk-theme-toggle.css?v=20261205-ui153" />
     <link rel="stylesheet" href="../frontdeskCSS/frontdesk-dark-fd01.css?v=20261126-fddm06" />
-    <link rel="stylesheet" href="../frontdeskCSS/frontdesk-dashboard-ui142.css?v=20261130-ui142" />
+    <link rel="stylesheet" href="../frontdeskCSS/frontdesk-dashboard-ui142.css?v=20261207-hero" />
   <link rel="stylesheet" href="../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152" />
 </head>
 
@@ -42,21 +42,21 @@
     ======================================================= -->
     <main class="frontdesk-wrapper">
       <section class="fd-overview-header">
-        <div>
+        <div class="fd-overview-heading">
           <p class="fd-overview-eyebrow">DAILY OPERATIONS</p>
           <h1>Front Desk Dashboard</h1>
           <p id="fdDashboardDate">Philippine time</p>
+          <p id="fdDashboardStatus" role="status" aria-live="polite">Loading reservation overview...</p>
         </div>
-        <div class="fd-overview-account">
-          <span>Logged in as</span>
-          <strong id="accountName">Front Desk Staff</strong>
-          <small id="accountEmail">-</small>
+        <div class="fd-overview-toolbar">
+          <div class="fd-overview-account">
+            <span>Logged in as</span>
+            <strong id="accountName">Front Desk Staff</strong>
+            <small id="accountEmail">-</small>
+          </div>
+          <button id="fdDashboardRefresh" type="button">Refresh</button>
         </div>
       </section>
-      <div class="fd-overview-toolbar">
-        <p id="fdDashboardStatus" role="status" aria-live="polite">Loading reservation overview...</p>
-        <button id="fdDashboardRefresh" type="button">Refresh</button>
-      </div>
       <section id="fdDashboardData" aria-busy="true" aria-label="Reservation overview">
         <div class="fd-overview-metrics ui152-fd-metrics">
           <article class="fd-overview-card"><h2>Expected Arrivals Today</h2><strong id="fdArrivalsCount">—</strong><p>Confirmed, not yet checked in</p></article>
