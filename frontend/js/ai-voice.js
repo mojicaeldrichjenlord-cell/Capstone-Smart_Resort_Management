@@ -76,6 +76,8 @@
   let manualReadDone = null;
   let playingUrl = null;
   let cloudUnavailable = false;
+  let gestureAudio = null;
+  let pendingCloudReplay = null;
 
   function voiceApiBase() {
     // Use the same local/Render API selection already used by the resort.
@@ -85,7 +87,10 @@
   }
 
   function releaseCloudPlayback() {
+    pendingCloudReplay = null;
     if (playingAudio) {
+      playingAudio.onended = null;
+      playingAudio.onerror = null;
       playingAudio.pause();
       playingAudio.removeAttribute("src");
       playingAudio.load();
@@ -95,6 +100,25 @@
       URL.revokeObjectURL(playingUrl);
       playingUrl = null;
     }
+  }
+
+  // Safari grants playback permission to individual media elements. Prepare a
+  // reusable element directly inside a user gesture, before any network await.
+  // The two silent PCM samples are local; no network request or Azure credit.
+  const SILENT_AUDIO = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQIAAACAgA==";
+  function prepareCloudPlayback() {
+    if (cloudUnavailable || !sessionStorage.getItem("customerToken") || typeof Audio !== "function") return;
+    if (playingAudio || gestureAudio) return;
+    try {
+      const audio = new Audio();
+      gestureAudio = audio;
+      audio.preload = "auto";
+      audio.playsInline = true;
+      audio.setAttribute?.("playsinline", "");
+      audio.src = SILENT_AUDIO;
+      // Best effort: actual playback still handles browser autoplay rejection.
+      Promise.resolve(audio.play()).catch(() => {});
+    } catch (_) { /* A later explicit Play Reply gesture can recover playback. */ }
   }
 
   // Detect reply voice from the actual utterance, not the old dropdown.
@@ -113,7 +137,7 @@
       return "french";
     if (/\b(?:guten\s+tag|danke|zimmer|buchung|übernachtung|preise?|schwimmbad)\b/iu.test(text))
       return "german";
-    if (/\b(?:po|opo|kayo|meron|may|kwarto|kuwarto|magkano|paano|saan|ilan|puwede|pwede|yung|ninyo|niyo|salamat)\b/i.test(text))
+    if (/\b(?:po|opo|kayo|kami|meron|mayroong|kwarto|kuwarto|magkano|paano|saan|ilan|puwede|pwede|yung|ninyo|niyo|salamat|walang|wala|libre|kasama|ang|mga|naman|natin|kailangan|bayad|bawal|magandang|araw)\b/i.test(text))
       return "taglish";
     return "english";
   }
@@ -319,7 +343,7 @@
     return chosen;
   }
 
-  async function playBlessicaCloud(content, serial, onFinish, useBrowser) {
+  async function playBlessicaCloud(content, serial, onFinish, useBrowser, watchdog) {
     // This endpoint verifies the signed customer token and keeps the Azure key
     // exclusively on the backend. Do not send password/payment details.
     const token = sessionStorage.getItem("customerToken");
@@ -346,25 +370,59 @@
       const blob = await response.blob();
       if (serial !== state.speechSequence) return true;
       playingUrl = URL.createObjectURL(blob);
-      const audio = new Audio();
+      const audio = gestureAudio || new Audio();
       playingAudio = audio;
+      audio.playsInline = true;
+      audio.setAttribute?.("playsinline", "");
       audio.src = playingUrl;
       audio.onended = () => {
-        if (serial !== state.speechSequence) return;
+        if (serial !== state.speechSequence || playingAudio !== audio) return;
+        setReplay("");
         releaseCloudPlayback();
         onFinish();
       };
       audio.onerror = () => {
-        if (serial !== state.speechSequence) return;
+        if (serial !== state.speechSequence || playingAudio !== audio) return;
+        setReplay("");
         releaseCloudPlayback();
         status("Blessica playback failed; using browser voice.");
+        watchdog();
         useBrowser();
       };
-      await audio.play();
-      if (serial !== state.speechSequence) return true;
-      if (controls?.info) controls.info.textContent =
-        "Voice output: Microsoft Blessica Neural (cloud audio).";
-      status("Speaking with Microsoft Blessica (Filipino).");
+      let attempting = false;
+      const play = async () => {
+        if (attempting || serial !== state.speechSequence || playingAudio !== audio) return;
+        attempting = true;
+        try {
+          await audio.play();
+          if (serial !== state.speechSequence || playingAudio !== audio) return;
+          pendingCloudReplay = null;
+          setReplay("");
+          if (controls?.info) controls.info.textContent =
+            "Voice output: Microsoft Blessica Neural (cloud audio).";
+          status("Speaking with Microsoft Blessica (Filipino).");
+          watchdog();
+        } catch (error) {
+          if (serial !== state.speechSequence || playingAudio !== audio) return;
+          if (error?.name === "NotAllowedError") {
+            // Do not substitute a device voice, discard this MP3, or restart
+            // the microphone. Replay the same paid audio on the next tap.
+            clearPlaybackTimer();
+            pendingCloudReplay = play;
+            if (controls?.info) controls.info.textContent =
+              "Voice output: Microsoft Blessica Neural (ready to play).";
+            setReplay(content);
+            status("Tap Play Reply to hear Microsoft Blessica.");
+            return;
+          }
+          setReplay("");
+          releaseCloudPlayback();
+          status("Blessica playback failed; using browser voice.");
+          watchdog();
+          useBrowser();
+        } finally { attempting = false; }
+      };
+      await play();
       return true;
     } catch (error) {
       if (serial !== state.speechSequence) return true;
@@ -421,6 +479,9 @@
       const utterance = new window.SpeechSynthesisUtterance(content);
       const chosenVoice = selectSpeechVoice(utterance);
       reportBrowserVoice(chosenVoice);
+      if (state.language === "taglish" && controls?.info && !/blessica/i.test(String(chosenVoice?.name || ""))) {
+        controls.info.textContent += " (Browser fallback — Blessica unavailable.)";
+      }
       utterance.rate = isIOS ? 1 : 0.98;
       utterance.pitch = 1;
       utterance.onend = () => finish(true);
@@ -435,9 +496,9 @@
     };
 
     if (state.language === "taglish" && !browserOnly) {
-      // Cloud voice produces the SAME Filipina voice in Chrome and Edge.
+      // Cloud voice is independent of installed browser voices.
       // Browser TTS is only the graceful fallback when Azure is not ready.
-      playBlessicaCloud(content, serial, finish, speakInBrowser)
+      playBlessicaCloud(content, serial, finish, speakInBrowser, watchdog)
         .then(played => {
           if (!played && serial === state.speechSequence) speakInBrowser();
         })
@@ -958,6 +1019,7 @@
       stopRecognition(true); cancelRecordedInput(); state.mode = "idle";
     }
     cancelSpeech();
+    prepareCloudPlayback();
     useBrowserFallback=false;recordingTried=false;browserTried=false;
     state.live = true; state.session++; state.emptyTurns = 0;
     const input = document.getElementById("aiChatInput");
@@ -977,6 +1039,7 @@
   function readAloud(text, onDone = null) {
     if (state.live) stopConversation("Voice conversation stopped to play this reply.");
     state.language = inferReplyLanguage(text);
+    if (state.language === "taglish") prepareCloudPlayback();
     status("Reading response in " + getLocale().label + "…");
     // Keep manual reply lifecycle separate from hands-free live speech.
     speakReply(text, ok => {if(ok)status("Finished reading aloud.");}, false,
@@ -1041,8 +1104,10 @@
     controls.interrupt.addEventListener("click", interruptConversation);
     controls.replay.addEventListener("click",()=>{
       const text=replayText;if(!text)return;
-      // Direct gesture gives browser TTS the best chance on iOS.
-      speakReply(text,ok=>{if(ok)status("Finished reading aloud.");},true);
+      if (pendingCloudReplay) { void pendingCloudReplay(); return; }
+      // A retry after a genuine synthesis failure uses the normal cloud-first path.
+      if (inferReplyLanguage(text) === "taglish") prepareCloudPlayback();
+      speakReply(text,ok=>{if(ok)status("Finished reading aloud.");},false);
     });
  
     document.getElementById("aiChatClose")?.addEventListener("click", () =>
@@ -1054,7 +1119,7 @@
       stopConversation("");
     });
     document.addEventListener("visibilitychange",()=>{
-      if(document.hidden&&(state.live||state.mode!=="idle"||manualReadDone))stopConversation("Voice paused while the page was in the background. Tap Start Conversation to resume.");
+      if(document.hidden&&(state.live||state.mode!=="idle"||manualReadDone||pendingCloudReplay))stopConversation("Voice paused while the page was in the background. Tap Start Conversation to resume.");
     });
 
     if (window.isSecureContext===false) {

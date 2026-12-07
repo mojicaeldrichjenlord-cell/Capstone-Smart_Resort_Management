@@ -11,7 +11,7 @@ const script = fs.readFileSync(
 );
 
 function mount({ recognizerAvailable = true, savedLanguage = null, voices = [], customerToken = null,
-  cloudStatus = 503, audioAvailable = false, ios = false,
+  cloudStatus = 503, audioAvailable = false, ios = false, blockCloudOnce = false,
   recentTurns = [], recordedTranscript = "How do I book a room?",
   assistantReply = "Hello! Available accommodations can be checked." } = {}) {
   const nodes = {};
@@ -96,7 +96,15 @@ function mount({ recognizerAvailable = true, savedLanguage = null, voices = [], 
   // Browser-only speech tests and optional Azure speech tests use fake APIs.
   class FakeCloudAudio {
     constructor() { cloudAudio.push(this); }
-    play() { this.played = true; return Promise.resolve(); }
+    play() {
+      this.played = true;
+      this.sources = [...(this.sources||[]),this.src];
+      if(blockCloudOnce && String(this.src).startsWith("blob:")){
+        blockCloudOnce=false;
+        return Promise.reject(Object.assign(new Error("Autoplay blocked"),{name:"NotAllowedError"}));
+      }
+      return Promise.resolve();
+    }
     pause() { this.paused = true; }
     removeAttribute() {}
     load() {}
@@ -739,7 +747,7 @@ test("QA-126 cloud Read Aloud stop aborts pending request and prevents stale fal
  assert.equal(h.cloudRequests[0].opts.signal.aborted,true);
  await h.settle();
  assert.deepEqual(ended,[false]);
- assert.equal(h.cloudAudio.length,0);
+ assert.ok(h.cloudAudio.every(audio=>!(audio.sources||[]).some(src=>String(src).startsWith('blob:'))));
  assert.equal(h.speechUtterances.length,0);
 });
 test("QA-126 cloud audio stops after playback starts and reset callback fires once",async()=>{
@@ -749,9 +757,10 @@ test("QA-126 cloud audio stops after playback starts and reset callback fires on
  await h.settle();
  const audio=h.cloudAudio[0];
  assert.equal(audio.played,true);
+ const staleEnd=audio.onended;
  h.voice.stopReadAloud();
  assert.equal(audio.paused,true);
- audio.onended();
+ staleEnd();
  assert.deepEqual(ended,[false]);
 });
 test("QA-126 reply buttons toggle and switch safely with browser and cloud callbacks",()=>{
@@ -817,4 +826,50 @@ test("QA-128 Customer greeting uses Hello po rather than Hi po",()=>{
  const source=fs.readFileSync(path.resolve(__dirname,"../../frontend/js/ai-chat.js"),"utf8");
  assert.match(source,/Hello po! Anong accommodation o booking details ang maitutulong ko sa inyo\?/);
  assert.doesNotMatch(source,/Hi po! Anong accommodation o booking details/);
+});
+
+
+test("Mobile autoplay block replays the original Blessica MP3 without a second synthesis or device voice",async()=>{
+ const h=mount({ios:true,customerToken:"signed-token",cloudStatus:200,blockCloudOnce:true,
+   voices:[{name:"Device Filipino",lang:"fil-PH"}]});
+ const done=[];
+ h.voice.readAloud("Libre ang paradahan para sa lahat ng sasakyan.",ok=>done.push(ok));
+ await h.settle();
+ assert.equal(h.cloudRequests.length,1);
+ assert.equal(h.cloudAudio.length,1,"reuse the element prepared during the user gesture");
+ assert.match(h.cloudAudio[0].sources[0],/^data:audio\/wav/);
+ assert.equal(h.cloudAudio[0].sources[1],"blob:mock-blessica-mp3");
+ assert.match(h.nodes.aiVoiceStatus.textContent,/Tap Play Reply.*Blessica/);
+ assert.equal(h.nodes.aiVoiceReplay.hidden,false);
+ assert.equal(h.speechUtterances.length,0);
+ assert.deepEqual(done,[]);
+ h.fire("aiVoiceReplay");await h.settle();
+ assert.equal(h.cloudRequests.length,1);
+ assert.equal(h.cloudAudio[0].sources[2],"blob:mock-blessica-mp3");
+ assert.equal(h.speechUtterances.length,0);
+ assert.match(h.nodes.aiVoiceInfo.textContent,/Blessica Neural \(cloud audio\)/);
+ h.cloudAudio[0].onended();
+ assert.deepEqual(done,[true]);
+ assert.equal(h.nodes.aiVoiceReplay.hidden,true);
+});
+test("Cancel blocked cloud playback discards the saved MP3 and callback exactly once",async()=>{
+ const h=mount({ios:true,customerToken:"signed-token",cloudStatus:200,blockCloudOnce:true});
+ const done=[];
+ h.voice.readAloud("Salamat po!",ok=>done.push(ok));await h.settle();
+ h.voice.stopReadAloud();
+ assert.deepEqual(done,[false]);
+ assert.equal(h.nodes.aiVoiceReplay.hidden,true);
+ h.fire("aiVoiceReplay");await h.settle();
+ assert.equal(h.cloudRequests.length,1);
+ assert.equal(h.cloudAudio[0].sources.filter(x=>String(x).startsWith("blob:")).length,1);
+ assert.equal(h.speechUtterances.length,0);
+});
+test("Signed Firefox-like device without installed voices can play the same cloud MP3",async()=>{
+ const h=mount({recognizerAvailable:false,audioAvailable:true,customerToken:"signed-token",cloudStatus:200,voices:[]});
+ h.voice.readAloud("May libreng parking po tayo.");await h.settle();
+ assert.equal(h.cloudRequests.length,1);
+ assert.equal(h.cloudAudio.length,1);
+ assert.equal(h.speechUtterances.length,0);
+ assert.match(h.nodes.aiVoiceInfo.textContent,/Microsoft Blessica Neural/);
+ h.cloudAudio[0].onended();
 });
