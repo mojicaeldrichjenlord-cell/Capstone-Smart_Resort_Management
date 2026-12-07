@@ -1,0 +1,33 @@
+/* DEV-FINAL-04: compact dashboard date-range controls. Screen-only. */
+@media screen {
+  body.admin-manager-tone .ui152-admin-overview .admin-overview-period {
+    grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;
+    gap:6px 14px;margin:0;padding:9px 12px;border:1px solid #dce5ed;border-radius:10px;
+    background:#ffffff;color:#14283a;
+  }
+  body.admin-manager-tone .admin-period-heading h2 {font-size:1rem;margin:0 0 2px;}
+  body.admin-manager-tone .admin-period-heading p,
+  body.admin-manager-tone #adminOverviewPeriodStatus {font-size:.76rem;color:#52657b;margin:0;line-height:1.4;}
+  body.admin-manager-tone .admin-period-heading {flex:1;min-width:0;}
+  body.admin-manager-tone #adminOverviewToggle {display:inline-flex;align-items:center;gap:9px;min-height:36px;padding:7px 11px;border:1px solid #cbd5e1;border-radius:7px;background:#f3f7fa;color:#14283a;font:inherit;font-weight:700;font-size:.83rem;cursor:pointer;white-space:nowrap;}
+  body.admin-manager-tone .admin-period-chevron {width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-top:-4px;}
+  body.admin-manager-tone #adminOverviewToggle[aria-expanded="true"] .admin-period-chevron {transform:rotate(225deg);margin-top:4px;}
+  body.admin-manager-tone .admin-period-controls {display:flex;align-items:end;gap:7px;flex-wrap:wrap;flex:1 0 100%;padding-top:9px;border-top:1px solid #dce5ed;}
+  body.admin-manager-tone .admin-period-controls[hidden] {display:none!important;}
+  body.admin-manager-tone .admin-period-controls label {display:flex;flex-direction:column;gap:3px;font-size:.74rem;font-weight:700;min-width:0;}
+  body.admin-manager-tone .admin-period-controls input {width:148px;max-width:100%;min-height:36px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:7px;background:#f8fafc;color:#14283a;font:inherit;font-size:.85rem;}
+  body.admin-manager-tone .admin-period-controls button {min-height:36px;border:1px solid #cbd5e1;border-radius:7px;padding:7px 11px;font:inherit;font-weight:700;font-size:.83rem;color:#14283a;background:#f3f7fa;cursor:pointer;}
+  body.admin-manager-tone #adminOverviewApply {background:#0f766e;color:#fff;border-color:#0f766e;}
+  body.admin-manager-tone #adminOverviewApply:hover:not(:disabled) {background:#115e59;}
+  body.admin-manager-tone :is(#adminOverviewToggle,.admin-period-controls button,.admin-period-controls input):focus-visible {outline:2px solid #0f766e;outline-offset:2px;}
+  body.admin-manager-tone .admin-period-controls :disabled {opacity:.65;cursor:wait;}
+  html[data-admin-theme="dark"] body.admin-manager-tone .admin-overview-period {background:#24364a;color:#f1f5f9;border-color:#526779;}
+  html[data-admin-theme="dark"] body.admin-manager-tone :is(.admin-period-heading p,#adminOverviewPeriodStatus) {color:#c5d2df;}
+  html[data-admin-theme="dark"] body.admin-manager-tone .admin-period-controls {border-color:#526779;}
+  html[data-admin-theme="dark"] body.admin-manager-tone :is(#adminOverviewToggle,#adminOverviewReset) {background:#1b2d3f;color:#f1f5f9;border-color:#526779;}
+  html[data-admin-theme="dark"] body.admin-manager-tone :is(#adminOverviewToggle,.admin-period-controls button,.admin-period-controls input):focus-visible {outline-color:#99f6e4;}
+  @media(max-width:550px) {
+    body.admin-manager-tone .admin-period-controls {width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));}
+    body.admin-manager-tone .admin-period-controls input {width:100%;}
+  }
+}

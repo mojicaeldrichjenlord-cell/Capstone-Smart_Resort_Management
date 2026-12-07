@@ -1,0 +1,84 @@
+/* DEV-FINAL-03: Staff Directory screen-only theme; no layout or account logic changes. */
+@media screen {
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell :is(.staff-table-wrap, .staff-table-wrap table, .staff-table-wrap tbody) {
+    background: #24364a !important;
+    background-image: none !important;
+    color: #f1f5f9 !important;
+    border-color: #526779 !important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell :is(.staff-table-wrap thead, .staff-table-wrap thead tr, .staff-table-wrap thead th) {
+    background: #1b2d3f !important;
+    background-image: none !important;
+    color: #f1f5f9 !important;
+    border-color: #526779 !important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell :is(.staff-table-wrap tbody tr, .staff-table-wrap tbody td) {
+    background: #24364a !important;
+    background-image: none !important;
+    color: #f1f5f9 !important;
+    border-color: #526779 !important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell :is(.staff-table-wrap tbody tr:nth-child(even), .staff-table-wrap tbody tr:nth-child(even) td) {
+    background: #203145 !important;
+    background-image: none !important;
+    color: #f1f5f9 !important;
+    border-color: #526779 !important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell :is(.staff-table-wrap tbody tr:hover, .staff-table-wrap tbody tr:hover td, .staff-table-wrap tbody tr:focus-within, .staff-table-wrap tbody tr:focus-within td) {
+    background: #2c4054 !important;
+    background-image: none !important;
+    color: #f1f5f9 !important;
+    border-color: #526779 !important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell :is(.staff-table-wrap button, .staff-card .staff-secondary) {
+    background: #1b3440 !important;
+    background-image: none !important;
+    color: #a5f3e5 !important;
+    border-color: #577084 !important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell :is(.staff-table-wrap button:hover:not(:disabled), .staff-card .staff-secondary:hover:not(:disabled)) {
+    background: #284953 !important;
+    background-image: none !important;
+    color: #d5fff6 !important;
+    border-color: #70d7c7 !important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell :is(.staff-table-wrap .staff-tag) {
+    background: #193d38 !important;
+    background-image: none !important;
+    color: #bbf7d0 !important;
+    border-color: #328f77 !important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell :is(.staff-table-wrap .staff-tag.disabled) {
+    background: #463820 !important;
+    background-image: none !important;
+    color: #fde68a !important;
+    border-color: #a27d40 !important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell :is(.staff-card .staff-primary) {
+    background: #0f766e !important;
+    background-image: none !important;
+    color: #ffffff !important;
+    border-color: #328f77 !important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell :is(.staff-card .staff-primary:hover:not(:disabled)) {
+    background: #115e59 !important;
+    background-image: none !important;
+    color: #ffffff !important;
+    border-color: #328f77 !important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell :is(.staff-card button:disabled, .staff-card input:disabled, .staff-card select:disabled) {
+    background: #34495d !important;
+    background-image: none !important;
+    color: #d5e2ee !important;
+    border-color: #577084 !important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell .staff-card :is(h2,h3,label) {color:#f1f5f9!important;}
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell :is(.staff-description,.staff-section-heading p) {color:#c5d2df!important;opacity:1;}
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell .staff-card hr {border-color:#526779!important;}
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell .staff-table-wrap {scrollbar-color:#577084 #203145;}
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell .staff-card :is(button:disabled,input:disabled,select:disabled) {opacity:1!important;-webkit-text-fill-color:#d5e2ee!important;}
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell :is(button,input,select,.staff-table-wrap):focus-visible {outline:2px solid #a5f3e5!important;outline-offset:2px;}
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell .staff-page-status {color:#c5d2df!important;}
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell #staffPageStatus[data-staff-feedback="success"] {color:#a5f3e5!important;}
+  html[data-admin-theme="dark"] body.admin-manager-tone .staff-shell #staffPageStatus[data-staff-feedback="error"] {color:#fecaca!important;}
+}

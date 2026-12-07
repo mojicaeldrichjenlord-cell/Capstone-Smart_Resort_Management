@@ -1,0 +1,118 @@
+/* DEV-FINAL-02: Reports only; compact screen layout and explicit print palette. */
+@media screen {
+  html body.reports-minimal-page.admin-manager-tone {
+    --r-card:#ffffff;--r-ink:#14283a;--r-muted:#52657b;--r-line:#dce5ec;--r-soft:#f3f7fa;--r-accent:#0f766e;
+    --report-text:var(--r-ink);--report-muted:var(--r-muted);--report-border:var(--r-line);
+  }
+  html[data-admin-theme="dark"] body.reports-minimal-page.admin-manager-tone {
+    --r-card:#24364a;--r-ink:#f1f5f9;--r-muted:#c5d2df;--r-line:#526779;--r-soft:#1b2d3f;--r-accent:#99f6e4;
+  }
+  body.reports-minimal-page.admin-manager-tone .reports-shell {width:min(1240px,calc(100% - 36px));margin-bottom:24px;}
+  body.reports-minimal-page.admin-manager-tone .admin-top-link {margin:4px 0 7px;}
+  /* Match the Accommodation Management hero, keeping report print styles separate. */
+  html body.reports-minimal-page.admin-manager-tone .reports-hero {
+    background:linear-gradient(135deg,#172554 0%,#0f766e 100%)!important;
+    color:#ffffff!important;padding:20px 24px!important;margin:0 0 12px;
+    border:0!important;border-radius:16px;position:relative;overflow:hidden;box-shadow:none!important;
+  }
+  html[data-admin-theme="dark"] body.reports-minimal-page.admin-manager-tone .reports-hero {
+    background:linear-gradient(135deg,#142b3e,#20534f)!important;
+  }
+  body.reports-minimal-page.admin-manager-tone .reports-hero::after {
+    content:"";display:block;position:absolute;top:-50px;right:-50px;width:200px;height:200px;
+    border-radius:50%;background:rgba(255,255,255,.08);filter:blur(6px);pointer-events:none;
+  }
+  html body.reports-minimal-page.admin-manager-tone .reports-hero h1 {
+    color:#ffffff!important;font-size:clamp(1.5rem,2.2vw,1.95rem);margin:0 0 5px;
+  }
+  html body.reports-minimal-page.admin-manager-tone .reports-hero > p {
+    font-size:.88rem;line-height:1.55;color:#ffffff!important;opacity:1;
+  }
+  @media(max-width:600px) {
+    html body.reports-minimal-page.admin-manager-tone .reports-hero {padding:16px!important;border-radius:12px;}
+  }
+  body.reports-minimal-page.admin-manager-tone .report-compact-filters {display:grid;grid-template-columns:minmax(220px,1fr) auto;gap:6px 12px;padding:11px 14px;margin-bottom:10px;align-items:end;}
+  body.reports-minimal-page.admin-manager-tone .report-compact-filters h2 {grid-column:1/-1;margin:0;font-size:.92rem;}
+  body.reports-minimal-page.admin-manager-tone .report-compact-filters > p {grid-column:1/-1;color:var(--r-muted)!important;margin:0 0 2px;font-size:.76rem;opacity:1;}
+  body.reports-minimal-page.admin-manager-tone .filter-grid {grid-template-columns:repeat(2,minmax(0,1fr));margin:0;max-width:none;gap:8px;}
+  body.reports-minimal-page.admin-manager-tone .filter-grid input {min-height:36px;padding:7px 9px;}
+  body.reports-minimal-page.admin-manager-tone .report-filter-actions {gap:7px;margin:0;}
+  body.reports-minimal-page.admin-manager-tone .report-filter-actions button {width:auto;min-height:36px;padding:7px 12px;white-space:nowrap;}
+  html body.reports-minimal-page.admin-manager-tone .report-filter-actions .btn-primary {background:#0f766e!important;color:#ffffff!important;border-color:#0f766e!important;}
+  html body.reports-minimal-page.admin-manager-tone .report-filter-actions .btn-primary:hover:not(:disabled) {background:#115e59!important;}
+  body.reports-minimal-page.admin-manager-tone .stats-grid {grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:0 0 9px;}
+  body.reports-minimal-page.admin-manager-tone .stat-card {padding:11px 12px;min-width:0;}
+  body.reports-minimal-page.admin-manager-tone .stat-card h3 {font-size:.73rem;margin-bottom:4px;color:var(--r-muted)!important;}
+  body.reports-minimal-page.admin-manager-tone .stat-card p {font-size:clamp(1.15rem,2vw,1.55rem);line-height:1.2;overflow-wrap:anywhere;}
+  body.reports-minimal-page.admin-manager-tone .report-kpi-detail {display:flex;flex-wrap:wrap;gap:3px 10px;margin-top:5px;color:var(--r-muted);font-size:.73rem;}
+  body.reports-minimal-page.admin-manager-tone .report-kpi-detail strong {color:var(--r-ink);font-variant-numeric:tabular-nums;}
+  body.reports-minimal-page.admin-manager-tone .report-breakdown-row {padding:4px 0;font-size:.73rem;}
+  body.reports-minimal-page.admin-manager-tone .report-breakdown-note {font-size:.7rem;color:var(--r-muted)!important;}
+  body.reports-minimal-page.admin-manager-tone .report-source-track {margin-top:5px;height:4px;}
+  body.reports-minimal-page.admin-manager-tone .report-section-tabs {display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--r-line);margin:0 0 9px;scrollbar-width:thin;}
+  body.reports-minimal-page.admin-manager-tone .report-section-tabs button {flex:0 0 auto;min-height:40px;padding:8px 13px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--r-muted);font:inherit;font-weight:700;cursor:pointer;white-space:nowrap;}
+  body.reports-minimal-page.admin-manager-tone .report-section-tabs button[aria-pressed="true"] {color:var(--r-accent);border-bottom-color:var(--r-accent);background:var(--r-soft);}
+  body.reports-minimal-page.admin-manager-tone :is(.report-section-tabs button,#reportNotesToggle):focus-visible {outline:2px solid var(--r-accent);outline-offset:-2px;}
+  body.reports-minimal-page.admin-manager-tone .report-notes-control {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 7px;color:var(--r-muted);font-size:.76rem;}
+  body.reports-minimal-page.admin-manager-tone #reportNotesToggle {padding:6px 9px;border:1px solid var(--r-line);border-radius:7px;background:var(--r-soft);color:var(--r-ink);font:inherit;font-weight:700;cursor:pointer;}
+  body.reports-minimal-page.admin-manager-tone .revenue-report-disclaimer[data-report-collapsed] {display:none!important;}
+  body.reports-minimal-page.admin-manager-tone .chart-grid {gap:10px;align-items:start;}
+  @media(min-width:851px) {
+    /* Pair the two Overview donuts without stretching unrelated report cards. */
+    body.reports-minimal-page.admin-manager-tone .chart-grid > .chart-box:has(:is(#bookingStatusChart,#bookingSourceChart)) {align-self:stretch;}
+    body.reports-minimal-page.admin-manager-tone .chart-grid > .chart-box:has(:is(#bookingStatusChart,#bookingSourceChart)) .chart-header {min-height:3.8rem;}
+    body.reports-minimal-page.admin-manager-tone .chart-grid > .chart-box:has(:is(#bookingStatusChart,#bookingSourceChart)) .report-donut-layout {flex:1;}
+  }
+  body.reports-minimal-page.admin-manager-tone .chart-grid > [data-report-tab-hidden] {display:none!important;}
+  body.reports-minimal-page.admin-manager-tone .chart-grid.has-no-bookings {display:none!important;}
+  body.reports-minimal-page.admin-manager-tone .chart-box,
+  body.reports-minimal-page.admin-manager-tone .report-chart-group {padding:12px;border-radius:11px;min-height:0;}
+  html body.reports-minimal-page.admin-manager-tone .report-chart-group .report-chart-view {background:transparent!important;border:0!important;padding:0;}
+  body.reports-minimal-page.admin-manager-tone .chart-header {margin-bottom:6px;}
+  body.reports-minimal-page.admin-manager-tone .chart-header p {color:var(--r-muted)!important;font-size:.76rem;opacity:1;}
+  body.reports-minimal-page.admin-manager-tone .report-chart-group-heading {gap:5px 8px;margin-bottom:7px;}
+  body.reports-minimal-page.admin-manager-tone .report-chart-group-heading h2 {flex:1 1 auto;}
+  body.reports-minimal-page.admin-manager-tone .report-chart-group-heading label {color:var(--r-muted)!important;}
+  body.reports-minimal-page.admin-manager-tone .report-chart-selector {width:auto;min-height:32px;}
+  body.reports-minimal-page.admin-manager-tone .chart-canvas-wrap {height:178px;min-height:178px;}
+  html body.reports-minimal-page.admin-manager-tone .chart-box canvas {height:178px!important;max-height:178px!important;min-height:0!important;background:transparent!important;}
+  body.reports-minimal-page.admin-manager-tone .chart-box.is-empty .chart-canvas-wrap {display:none!important;}
+  body.reports-minimal-page.admin-manager-tone .chart-box.is-empty {min-height:0;}
+  html body.reports-minimal-page.admin-manager-tone .chart-empty-state {background:var(--r-soft)!important;color:var(--r-muted)!important;padding:10px;border-radius:7px;opacity:1;}
+  body.reports-minimal-page.admin-manager-tone .report-donut-layout {display:grid;grid-template-columns:minmax(112px, .8fr) minmax(0,1.2fr);gap:12px;align-items:center;}
+  body.reports-minimal-page.admin-manager-tone .report-donut-layout .chart-canvas-wrap {height:150px;min-height:150px;min-width:0;}
+  html body.reports-minimal-page.admin-manager-tone .report-donut-layout canvas {height:150px!important;max-height:150px!important;}
+  body.reports-minimal-page.admin-manager-tone .report-donut-legend {margin:0;gap:2px;}
+  body.reports-minimal-page.admin-manager-tone .report-donut-row {gap:6px;padding:5px 0;color:var(--r-ink)!important;border-color:var(--r-line);font-size:.78rem;}
+  body.reports-minimal-page.admin-manager-tone .report-donut-share {color:var(--r-muted)!important;min-width:34px;}
+  /* Explicit canvas-scoped palette wins over stale generic theme classes. */
+  html[data-admin-theme="light"] body.reports-minimal-page.admin-manager-tone .chart-box canvas {--report-donut-ink:#14283a;--report-donut-muted:#52657b;}
+  html[data-admin-theme="dark"] body.reports-minimal-page.admin-manager-tone .chart-box canvas {--report-donut-ink:#f1f5f9;--report-donut-muted:#c5d2df;}
+  @media(max-width:850px) {
+    body.reports-minimal-page.admin-manager-tone .report-compact-filters {grid-template-columns:1fr;}
+    body.reports-minimal-page.admin-manager-tone .stats-grid {grid-template-columns:repeat(2,minmax(0,1fr));}
+    body.reports-minimal-page.admin-manager-tone .chart-grid {grid-template-columns:minmax(0,1fr);}
+  }
+  @media(max-width:460px) {
+    body.reports-minimal-page.admin-manager-tone .reports-shell {width:calc(100% - 20px);}
+    body.reports-minimal-page.admin-manager-tone .report-filter-actions button {flex:1 1 auto;min-height:40px;}
+    body.reports-minimal-page.admin-manager-tone .report-donut-layout {grid-template-columns:minmax(0,1fr);gap:5px;}
+    body.reports-minimal-page.admin-manager-tone .report-donut-layout .chart-canvas-wrap {height:145px;min-height:145px;}
+  }
+}
+/* Always light on paper. Keep all nine existing print table datasets regardless
+   of the selected screen tab, and never change the saved theme to print. */
+@media print {
+  @page {size:A4 portrait;margin:10mm;}
+  html,html[data-admin-theme] {color-scheme:light!important;background:#ffffff!important;color:#111827!important;}
+  html body.reports-minimal-page.admin-manager-tone {color-scheme:light!important;background:#ffffff!important;color:#111827!important;--report-text:#111827;--report-muted:#374151;--report-border:#d1d5db;--report-card:#ffffff;}
+  html body.reports-minimal-page.admin-manager-tone :is(.reports-shell,.reports-hero,.stat-card,.report-print-details,.print-data-section,.revenue-report-disclaimer) {background:#ffffff!important;color:#111827!important;box-shadow:none!important;}
+  html body.reports-minimal-page.admin-manager-tone :is(.stats-grid,.report-print-details,.print-report-meta,.revenue-report-disclaimer) :is(h2,h3,p,span,strong,small,td,th) {color:#111827!important;}
+  html body.reports-minimal-page.admin-manager-tone :is(.navbar,.admin-top-link,.reports-panel,.report-section-tabs,.report-notes-control,.chart-grid,.report-source-track,#adminReportLoading,#reportEmptyOverview) {display:none!important;}
+  html body.reports-minimal-page.admin-manager-tone .revenue-report-disclaimer {display:block!important;}
+  html body.reports-minimal-page.admin-manager-tone .stats-grid {display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:4px!important;}
+  html body.reports-minimal-page.admin-manager-tone .report-kpi-detail {display:flex;flex-wrap:wrap;gap:3px 6px;font-size:7pt;color:#111827!important;}
+  html body.reports-minimal-page.admin-manager-tone .report-kpi-detail strong {color:#111827!important;}
+  html body.reports-minimal-page.admin-manager-tone .report-print-details {display:block!important;}
+  html body.reports-minimal-page.admin-manager-tone .print-data-table th {background:#f3f4f6!important;}
+}
