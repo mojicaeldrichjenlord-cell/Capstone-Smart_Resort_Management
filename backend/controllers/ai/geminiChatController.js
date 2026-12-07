@@ -1,4 +1,5 @@
 ﻿const { GoogleGenAI } = require("@google/genai");
+const { withFollowUp, acceptedOffer, isClosing, closingReply } = require("./aiFollowUpQuestions");
 const db = require("../../config/db");
 const { generateGemini, geminiPublicError, geminiErrorStatus } = require("./geminiResilience");
 // Verified policy knowledge uses no paid Gemini calls or customer booking writes.
@@ -1121,7 +1122,7 @@ function reservationRecallReply(message, context, language) {
 exports.chatWithGemini = async (req, res) => {
   let requestCatalog = null;
   try {
-    const { message } = req.body;
+    let { message } = req.body;
 
     if (!process.env.GEMINI_API_KEY) {
       return res.status(500).json({
@@ -1137,13 +1138,38 @@ exports.chatWithGemini = async (req, res) => {
       });
     }
 
+    const followUpTurns = normalizeRecentTurns(req.body.recent_turns);
+    const followUpLanguage = () => detectLanguageFromMessage(message) ||
+      normalizeLanguageStyle(req.body.context?.language_style) ||
+      normalizeLanguageStyle(req.body.language_style) || "taglish";
+    const sendSuccess = payload => res.status(200).json(withFollowUp(payload, {
+      message, recentTurns: followUpTurns, language: followUpLanguage(),
+      context: req.body.context || {},
+    }));
+    // Only an explicit, fixed resort offer can resolve a short affirmative.
+    // Never interpret arbitrary assistant text as a command or booking action.
+    if (!isExplicitlyUnrelated(message) && followUpTurns.at(-1)?.role === "assistant") {
+      if (isClosing(message)) {
+        return sendSuccess({
+          success:true, mode:"resort_greeting", reply:closingReply(followUpLanguage()),
+          extracted_context:mergeContext(req.body.context || {}, {language_style:followUpLanguage()}),
+          matched_rooms:[], catalog_recommendations:[], alternative_dates:[],
+          booking_preview:null, recommendation_cards:[],
+        });
+      }
+      const offer = acceptedOffer(message, followUpTurns);
+      if (offer && followUpTurns.some(t => t.role === "user" && isResortQuestion(t.text))) {
+        message = offer.message;
+      }
+    }
+
     // AI-44: Recognize a short Romanized Mandarin greeting as a greeting,
     // without charging a Gemini call or weakening resort-only restrictions.
     if (/^\s*(?:ni\s*hao(?:\s*ma)?|nihao|xie\s*xie)[!?.。！？，,\s]*$/i.test(String(message))) {
       const greeting = /xie\s*xie/i.test(String(message))
         ? "不客气！需要了解 Arvic Seaside Resort 的房间或预订吗？"
         : "你好！欢迎咨询 Arvic Seaside Resort。想了解客房、价格还是预订呢？";
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "resort_greeting", reply: greeting,
         extracted_context: mergeContext(req.body?.context || {}, { language_style: "mandarin" }),
         matched_rooms: [], catalog_recommendations: [],
@@ -1167,7 +1193,7 @@ exports.chatWithGemini = async (req, res) => {
     const recallReply = !isExplicitlyUnrelated(message) &&
       reservationRecallReply(message, scopeContext, clarificationLanguage);
     if (recallReply) {
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "reservation_context_recall", reply: recallReply,
         extracted_context: {...scopeContext, language_style: clarificationLanguage},
         matched_rooms: [], catalog_recommendations: [],
@@ -1179,7 +1205,7 @@ exports.chatWithGemini = async (req, res) => {
     // conversation. Only use the canned clarification for a context-free turn.
     const hasRelevantContext = Boolean(scopeContext.room_id || scopeContext.room_name || scopeContext.guests || recentScopeTurns.some(turn => turn.role === "user" && isResortQuestion(turn.text)));
     if (clarification && !hasRelevantContext && !scheduleTurn(message, scopeContext)) {
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "clarification_needed", reply: clarification,
         extracted_context: mergeContext(scopeContext, {
           language_style: clarificationLanguage,
@@ -1230,7 +1256,7 @@ exports.chatWithGemini = async (req, res) => {
         detectLanguageFromMessage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(scopeContext.language_style) || "taglish";
-      return res.status(200).json({
+      return sendSuccess({
         success: true,
         mode: "resort_scope_only",
         resort_scope_allowed: false,
@@ -1266,7 +1292,7 @@ exports.chatWithGemini = async (req, res) => {
         intent:cards.length?"ask_recommendation":"ask_availability",
         recommendation_category:generalBrowse.category};
       delete next.room_id;delete next.room_name;delete next.guests;
-      return res.status(200).json({success:true,mode:"verified_accommodation_preview",
+      return sendSuccess({success:true,mode:"verified_accommodation_preview",
         reply,extracted_context:next,matched_rooms:[],catalog_recommendations:[],
         alternative_dates:[],booking_preview:null,recommendation_cards:cards});
     }
@@ -1280,7 +1306,7 @@ exports.chatWithGemini = async (req, res) => {
       const result = await liveAvailability({message,context:scopeContext,extracted:{},
         catalog:await getAccommodationCatalog(),today:getResortTodayText(),language,
         handler:require("../shared/bookingController").checkItemAvailability,cheaper:roomPriceFollowup});
-      return res.status(200).json(result);
+      return sendSuccess(result);
     }
 
     // Reject explicitly supplied invalid complete windows before any catalog read.
@@ -1288,7 +1314,7 @@ exports.chatWithGemini = async (req, res) => {
       ["check_in","check_out","check_in_time","check_out_time"].filter(key=>req.body[key]!=null).map(key=>[key,req.body[key]])) };
     if (["check_in","check_out","check_in_time","check_out_time"].every(key=>req.body[key]!=null)) {
       const validation=validateAiStayWindow(suppliedWindow,getResortTodayText());
-      if(!validation.valid) return res.status(200).json({
+      if(!validation.valid) return sendSuccess({
         success:true,mode:"invalid_window",reason:validation.reason,
         reply:clarificationLanguage==="english"?"That stay schedule is invalid or already in the past. Please choose a valid future date and fixed slot.":"Hindi po valid ang schedule o past date na ito. Pili po ng valid future date at fixed slot.",
         extracted_context:suppliedWindow,matched_rooms:[],catalog_recommendations:[],
@@ -1301,7 +1327,7 @@ exports.chatWithGemini = async (req, res) => {
       if (interpreted.scope === "resort" || (knownScope && interpreted.scope !== "unrelated")) {
         const language = detectLanguageFromMessage(message) || normalizeLanguageStyle(interpreted.language_style) || clarificationLanguage;
         const result = await liveAvailability({message,context:scopeContext,extracted:interpreted,catalog:await getAccommodationCatalog(),today:getResortTodayText(),language,handler:require("../shared/bookingController").checkItemAvailability});
-        return res.status(200).json(result);
+        return sendSuccess(result);
       }
     }
 
@@ -1344,7 +1370,7 @@ exports.chatWithGemini = async (req, res) => {
         nextContext.room_id = Number(selection.rows[0].id);
         nextContext.room_name = selection.rows[0].room_name;
       }
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "verified_room_price_followup",
         reply: confirmedGroup
           ? roomPriceFollowupReply(selection, language)
@@ -1427,7 +1453,7 @@ exports.chatWithGemini = async (req, res) => {
         delete nextContext.room_id;
         delete nextContext.room_name;
       }
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "verified_compound_guest_inquiry",
         inquiry_topic: Object.keys(compoundPolicy)
           .filter(k => compoundPolicy[k]).join(","),
@@ -1447,7 +1473,7 @@ exports.chatWithGemini = async (req, res) => {
       const language = detectLanguageFromMessage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(scopeContext.language_style) || "taglish";
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "verified_resort_facilities",
         reply: verifiedResortFacilitiesReply(verifiedFacilities, language),
         inquiry_topic: [verifiedFacilities.store && "convenience_store",
@@ -1481,7 +1507,7 @@ exports.chatWithGemini = async (req, res) => {
         Boolean(requestedCategory(message));
       const overview = asksRatesToo
         ? catalogRateOverview(await getAccommodationCatalog(), message, conciergeLanguage) : null;
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "concierge_" + kind,
         reply: conciergeGuideReply(kind, conciergeLanguage) +
           (overview ? "\n\n" + overview.reply : ""),
@@ -1521,14 +1547,14 @@ exports.chatWithGemini = async (req, res) => {
         delete nextContext.room_id;
         delete nextContext.room_name;
         if(choice.rows.length===1){nextContext.room_id=choice.rows[0].id;nextContext.room_name=choice.rows[0].room_name;}
-        return res.status(200).json({
+        return sendSuccess({
           success:true,mode:"verified_personalized_rates",reply:choice.reply,
           extracted_context:nextContext,matched_rooms:[],catalog_recommendations:[],
           alternative_dates:[],booking_preview:null,recommendation_cards:verifiedAccommodationCards(choice.rows,false)
         });
       }
       const overview = catalogRateOverview(catalog, message, language);
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "verified_catalog_rates",
         reply: overview.reply,
         extracted_context: mergeContext(scopeContext, { language_style: language }),
@@ -1547,7 +1573,7 @@ exports.chatWithGemini = async (req, res) => {
         guessInquiryLanguage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(scopeContext.language_style) || "taglish";
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "verified_leisure_policies",
         inquiry_topic: [
           leisurePolicy.alcohol && "alcoholic_drinks",
@@ -1615,7 +1641,7 @@ exports.chatWithGemini = async (req, res) => {
           const amenityText = mixedAmenityKinds.length===1
             ? amenityReply(room,mixedAmenityKinds[0],message,language)
             : multiAmenityReply(room,mixedAmenityKinds,language);
-          return res.status(200).json({
+          return sendSuccess({
             success:true,mode:"verified_accommodation_amenity",
             reply:amenityText+" "+verifiedGuestAmenitiesReply(wifiPolicy,language),
             extracted_context:mergeContext(scopeContext,{room_id:room.id,room_name:room.room_name,language_style:language}),
@@ -1626,7 +1652,7 @@ exports.chatWithGemini = async (req, res) => {
         const safeContext={...scopeContext};
         delete safeContext.room_id;
         delete safeContext.room_name;
-        return res.status(200).json({
+        return sendSuccess({
           success:true,mode:"accommodation_selection_needed",
           reply:verifiedGuestAmenitiesReply(verifiedGuestPolicy,language)+" "+(filipino
             ? "Aling accommodation po ang tinutukoy ninyo para ma-check ko ang iba pang amenities?"
@@ -1635,7 +1661,7 @@ exports.chatWithGemini = async (req, res) => {
           matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]
         });
       }
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "verified_guest_policies",
         inquiry_topic: [
           verifiedGuestPolicy.wifi && "wifi",
@@ -1659,7 +1685,7 @@ exports.chatWithGemini = async (req, res) => {
         guessInquiryLanguage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(scopeContext.language_style) || "taglish";
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "verified_pet_policy",
         inquiry_topic: "pets",
         reply: verifiedPetPolicyReply(petPolicy, language),
@@ -1677,7 +1703,7 @@ exports.chatWithGemini = async (req, res) => {
     if (unknownService) {
       const language = currentGuestLanguage ||
         normalizeLanguageStyle(scopeContext.language_style) || "english";
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "unverified_resort_service",
         inquiry_topic: unknownService,
         reply: unknownRecordReply(language),
@@ -1702,7 +1728,7 @@ exports.chatWithGemini = async (req, res) => {
           !Array.isArray(req.body.context) ? req.body.context : {},
         { language_style: language, payment_method: "paypal" },
       );
-      return res.status(200).json({
+      return sendSuccess({
         success: true,
         mode: "policy_answer",
         reply: getNaturalDownpaymentReply(language),
@@ -1729,7 +1755,7 @@ exports.chatWithGemini = async (req, res) => {
         "english";
       const saved = req.body.context && typeof req.body.context === "object" &&
         !Array.isArray(req.body.context) ? req.body.context : {};
-      return res.status(200).json({
+      return sendSuccess({
         success: true,
         mode: "verified_resort_inquiry",
         inquiry_topic: resortInquiry.topic,
@@ -1757,7 +1783,7 @@ exports.chatWithGemini = async (req, res) => {
         guessInquiryLanguage(message) ||
         normalizeLanguageStyle(req.body.language_style) ||
         normalizeLanguageStyle(savedInquiryContext.language_style) || "english";
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "unverified_resort_policy",
         inquiry_topic: unverifiedPolicy.kind,
         reply: getUnverifiedResortPolicyReply(unverifiedPolicy, language),
@@ -1799,7 +1825,7 @@ exports.chatWithGemini = async (req, res) => {
           context.room_id = recommendation.chosen.id;
           context.room_name = recommendation.chosen.room_name;
         }
-        return res.status(200).json({
+        return sendSuccess({
           success: true, mode: "verified_pair_recommendation",
           reply: recommendation.reply,
           extracted_context: context,
@@ -1839,7 +1865,7 @@ exports.chatWithGemini = async (req, res) => {
           comparison.rows.every(room =>
             String(room.status || "").trim().toLowerCase() === "available")
           ? comparison.rows : [];
-        return res.status(200).json({
+        return sendSuccess({
           success: true,
           mode: "verified_accommodation_comparison",
           reply: comparisonReply(comparison, language),
@@ -1893,7 +1919,7 @@ exports.chatWithGemini = async (req, res) => {
         updated.room_id = selection.rows[0].id;
         updated.room_name = selection.rows[0].room_name;
       }
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "verified_accommodation_preview",
         reply: recommendationFollowUp.corrected
           ? (language === "english" ? "Noted, " :
@@ -1943,7 +1969,7 @@ exports.chatWithGemini = async (req, res) => {
         // personal recommendation before the guest gives their party size.
         delete updated.room_id;
         delete updated.room_name;
-        return res.status(200).json({
+        return sendSuccess({
           success: true, mode: "recommendation_needs_guest_count",
           reply: guestCountQuestion(language),
           extracted_context: updated,
@@ -1978,7 +2004,7 @@ exports.chatWithGemini = async (req, res) => {
         ? ["%" + countIntent.subtype + " room%"] : [];
       const [countRows] = await db.promise().query(sql, params);
       const counts = countSummary(countRows, countIntent);
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "verified_accommodation_count",
         reply: countReply(counts, countIntent, language),
         extracted_context: mergeContext(saved, { language_style: language }),
@@ -2055,7 +2081,7 @@ exports.chatWithGemini = async (req, res) => {
         delete resultContext.room_id;
         delete resultContext.room_name;
       }
-      return res.status(200).json({
+      return sendSuccess({
         success: true,
         mode: "verified_cheapest_accommodation",
         reply: cheapestReply(priceSelection, cheapestIntent, language),
@@ -2085,7 +2111,7 @@ exports.chatWithGemini = async (req, res) => {
         language_style: language,
         ...(room ? { room_id: room.id, room_name: room.room_name } : {}),
       });
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "verified_accommodation_payment",
         reply: paymentReply(message, nextContext, room, language),
         extracted_context: nextContext,
@@ -2114,7 +2140,7 @@ exports.chatWithGemini = async (req, res) => {
           !Array.isArray(req.body.context) ? req.body.context : {},
         { language_style: language },
       );
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "policy_answer", policy_topic: policyKind,
         reply: getPolicyReply(policyKind, language),
         extracted_context: policyContext,
@@ -2188,7 +2214,7 @@ exports.chatWithGemini = async (req, res) => {
         nextContext.intent = "ask_recommendation";
         nextContext.recommendation_category = selection.category || "room";
       }
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "verified_accommodation_preview",
         reply: verifiedPreviewReply(selection, language),
         extracted_context: nextContext,
@@ -2225,7 +2251,7 @@ exports.chatWithGemini = async (req, res) => {
     if (categoryReply) {
       const savedContext = req.body.context && typeof req.body.context === "object" &&
         !Array.isArray(req.body.context) ? req.body.context : {};
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "verified_category_amenities",
         reply: categoryReply,
         extracted_context: mergeContext(savedContext, {
@@ -2277,7 +2303,7 @@ exports.chatWithGemini = async (req, res) => {
           const savedContext = req.body.context &&
             typeof req.body.context === "object" && !Array.isArray(req.body.context)
             ? req.body.context : {};
-          return res.status(200).json({
+          return sendSuccess({
             success: true,
             mode: "verified_accommodation_free_entrance",
             reply: verifiedFreeEntranceReply(record, language),
@@ -2359,7 +2385,7 @@ exports.chatWithGemini = async (req, res) => {
           const savedContext =
             req.body.context && typeof req.body.context === "object" &&
             !Array.isArray(req.body.context) ? req.body.context : {};
-          return res.status(200).json({
+          return sendSuccess({
             success: true,
             mode: "verified_accommodation_amenity",
             reply: amenityKinds.length > 1
@@ -2407,7 +2433,7 @@ exports.chatWithGemini = async (req, res) => {
         : (filipino
           ? "Aling room po ang tinutukoy niyo? Paki-select yung accommodation preview para ma-check ko ang exact details."
           : "Which accommodation do you mean? Please select its preview so I can check the correct details.");
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "accommodation_selection_needed",
         reply,
         extracted_context: mergeContext(safeSaved, { language_style: language }),
@@ -2474,7 +2500,7 @@ exports.chatWithGemini = async (req, res) => {
             detectLanguageFromMessage(message) ||
             normalizeLanguageStyle(req.body.language_style) ||
             normalizeLanguageStyle(saved.language_style) || "english";
-          return res.status(200).json({
+          return sendSuccess({
             success: true, mode: "verified_natural_room_details",
             reply: naturalRoomDetailsReply(room, language),
             extracted_context: mergeContext(saved, {
@@ -2535,7 +2561,7 @@ exports.chatWithGemini = async (req, res) => {
         const savedContext = req.body.context &&
           typeof req.body.context === "object" && !Array.isArray(req.body.context)
           ? req.body.context : {};
-        return res.status(200).json({
+        return sendSuccess({
           success: true, mode: "verified_accommodation_overview",
           reply: focusedRoomOverview(overviewRecord, language),
           extracted_context: mergeContext(savedContext, {
@@ -2554,7 +2580,7 @@ exports.chatWithGemini = async (req, res) => {
         !Array.isArray(req.body.context) ? { ...req.body.context } : {};
       delete saved.room_id;
       delete saved.room_name;
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "accommodation_selection_needed",
         reply: "That accommodation listing may have changed. Please select its latest card again so I can give you the correct details.",
         extracted_context: saved,
@@ -2595,11 +2621,11 @@ exports.chatWithGemini = async (req, res) => {
     if (extractedContext.scope === "resort" && scheduleTurn(message, requestContext, extractedContext)) {
       const language = detectLanguageFromMessage(message) || normalizeLanguageStyle(extractedContext.language_style) || clarificationLanguage;
       const result = await liveAvailability({message,context:requestContext,extracted:extractedContext,catalog:requestCatalog || await getAccommodationCatalog(),today:getResortTodayText(),language,handler:require("../shared/bookingController").checkItemAvailability});
-      return res.status(200).json(result);
+      return sendSuccess(result);
     }
     if (extractedContext.scope === "unrelated") {
       const language = detectLanguageFromMessage(message) || normalizeLanguageStyle(requestContext.language_style) || "taglish";
-      return res.status(200).json({success:true,mode:"resort_scope_only",resort_scope_allowed:false,reply:resortOnlyReply(language),extracted_context:mergeContext(requestContext,{language_style:language}),matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
+      return sendSuccess({success:true,mode:"resort_scope_only",resort_scope_allowed:false,reply:resortOnlyReply(language),extracted_context:mergeContext(requestContext,{language_style:language}),matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
     }
     const mergedContext = mergeContext(requestContext, extractedContext);
     if (extractedContext.recommendation_category && extractedContext.intent === "ask_recommendation") mergedContext.recommendation_category = extractedContext.recommendation_category;
@@ -2646,7 +2672,7 @@ exports.chatWithGemini = async (req, res) => {
         spanish: "Las fechas u horas no son válidas o ya pasaron. Indique fechas y horas futuras válidas de entrada y salida. No se ha comprobado disponibilidad ni creado una reserva.",
         mandarin: "入住日期或时间无效，或已过去。请提供有效的未来入住和退房日期及时间。尚未核查房源，也没有创建预订。",
       }[language] || "Please provide valid future check-in and check-out dates and times.";
-      return res.status(200).json({
+      return sendSuccess({
         success: true, mode: "invalid_window", reason: validation.reason,
         reply, extracted_context: mergedContext, matched_rooms: [],
         catalog_recommendations: [], alternative_dates: [],
@@ -2867,7 +2893,7 @@ Never reintroduce yourself each reply or begin routine replies with "Welcome",
 "I'm your AI assistant", or a scripted resort introduction.
 Be warm, natural and helpful like a friendly resort receptionist, not a robot.
 Respond DIRECTLY to what the guest just said, using conversational wording.
-Normal replies: 1-2 short sentences, roughly 10-35 words; at most ONE useful follow-up question.
+Normal replies: 1-2 short sentences, roughly 10-35 words. End informative resort answers with ONE useful, topic-specific follow-up question; omit it for greetings, acknowledgments, explicit endings, refusals or errors. Do not duplicate an existing question.
 Text chat should be natural and concise too, not just voice mode.
 Do not repeat saved booking details or greet the customer every turn.
 Understand intent across paraphrases, slang, typos, speech transcripts and mixed languages. Never ask again for information the customer has already provided or that is clearly established in the current conversation. If there are several plausible meanings, ask one specific clarifying question rather than guessing. A missing verified resort fact is different from an unclear customer intent.
@@ -2905,7 +2931,7 @@ LIVE SPOKEN CONVERSATION (important):
 - Speak naturally like a warm, attentive human resort receptionist, not a text-reading robot.
 - Respond directly to what the guest just said, as in a real conversation.
 - Usually use one or two short sentences, ideally under 55 words.
-- Ask at most ONE useful follow-up question per turn.
+- End informative spoken replies with ONE natural, relevant question, unless the guest is greeting, acknowledging, ending the conversation, or the reply is a refusal or error.
 - Avoid repetitive greetings, stiff scripts, excessive apologies, bullet lists, numbered lists, and repeating dates/guest counts unnecessarily.
 - Do not recite saved context or booking summaries unless the guest asks.
 - Use natural conversational pacing and everyday words suitable for speech.
@@ -2939,7 +2965,7 @@ ${resortInquiryPromptLines()}
   Do not write Markdown headings or decorative symbols.
 - Keep replies easy to read in a chat window.
 - Keep replies practical and short, unless the user explicitly asks for a detailed explanation.
-- Ask no more than ONE short, relevant follow-up question per turn.
+- End informative replies with ONE short, relevant follow-up question. Prefer a useful next step about the current topic; avoid repeated offers, known details and generic booking pressure. Respect conversation endings and do not add a second question.
 - Do not repeat saved details unless useful.
 - Do not ask again for information that is already saved.
 - If details are incomplete, ask ONLY for the missing important detail(s).
@@ -3021,7 +3047,7 @@ ${message}
       policyText: policyPromptLines() + "\n" + resortInquiryPromptLines(),
     });
     const failedMoneyCheck = groundedReply !== modelReply;
-    return res.status(200).json({
+    return sendSuccess({
       success: true,
       ...(failedMoneyCheck ? { mode: "grounding_fallback" } : {}),
       reply: groundedReply,
@@ -3037,7 +3063,7 @@ ${message}
     if (status === 429 || status === 503) {
       try {
         const backup = await buildQuotaLimitedAccommodationReply(req.body, requestCatalog);
-        if (backup) return res.status(200).json(backup);
+        if (backup) return res.status(200).json(withFollowUp(backup, {message:req.body.message,recentTurns:normalizeRecentTurns(req.body.recent_turns),language:normalizeLanguageStyle(req.body.context?.language_style) || detectLanguageFromMessage(req.body.message) || "taglish",context:req.body.context || {}}));
       } catch (fallbackError) {
         console.warn("AI database fallback unavailable:", fallbackError.message);
       }

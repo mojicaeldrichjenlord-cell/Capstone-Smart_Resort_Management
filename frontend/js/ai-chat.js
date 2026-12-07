@@ -257,7 +257,7 @@ async function sendAiMessage(options = {}) {
       return busyReply;
     }
 
-    const fallback = getOfflineFallbackReply(message, storedContext, pageContext);
+    const fallback = getOfflineFallbackReply(message, storedContext, pageContext, recentTurns);
     const mergedFallbackContext = mergeContext(storedContext, fallback.context || {});
     saveAiContext(mergedFallbackContext);
 
@@ -346,7 +346,15 @@ function getAiRecentConversationTurns(currentMessage) {
   const turns = getStoredChatHistory()
     .filter((entry) => entry?.type === "message" &&
       ["user", "assistant"].includes(entry.role) && typeof entry.text === "string")
-    .map(({ role, text }) => ({ role, text: text.trim().slice(0, 240) }));
+    .map(({ role, text }) => {
+      const clean=text.trim();
+      // Preserve an ending question within the same 240-character history budget.
+      if(role==="assistant" && clean.length>240 && /[?？؟]\s*$/u.test(clean)) {
+        const tail=clean.slice(-150);
+        return {role,text:clean.slice(0,87)+" … "+tail};
+      }
+      return {role,text:clean.slice(0,240)};
+    });
   if (turns.length && turns[turns.length - 1].role === "user" &&
       turns[turns.length - 1].text === String(currentMessage).trim().slice(0, 240)) {
     turns.pop();
@@ -1355,7 +1363,27 @@ function createBookingFromPreview(preview, button) {
   window.location.href = aiBookingUrl(accommodationId,preview.booking_selection || {check_in:preview.check_in,slot_type:preview.slot_type,stay_duration:preview.stay_duration,guests:preview.guests});
 }
 
-function getOfflineFallbackReply(message, storedContext = {}, pageContext = {}) {
+// Offline verified answers keep their original facts. No network or voice changes.
+function offlineFaqFollowUp(answer,message,language,recentTurns) {
+  if (!answer || /[?？؟]/u.test(answer) || !["english","tagalog","taglish"].includes(language)) return answer;
+  const t=String(message||"").toLowerCase(), history=Array.isArray(recentTurns)?recentTurns:[];
+  const all=history.filter(x=>x.role==="user").map(x=>x.text).join(" ")+" "+t;
+  const offers=[
+    [/parking|paradahan|mag[ -]?park/i,/location|address|lokasyon|nasaan/i,["Would you like the resort's address?","Gusto po ba ninyong malaman ang lokasyon ng resort?","Gusto niyo po bang malaman ang location ng resort?"]],
+    [/wi[ -]?fi/i,/amenities|inclusions|kasama sa/i,["Would you like to know about accommodation amenities?","Nais po ba ninyong malaman ang mga kasama sa accommodation?","Gusto niyo po bang malaman ang accommodation amenities?"]],
+    [/pool|swimming|palanguyan/i,/entrance|admission|bayad sa pagpasok/i,["Would you like to know about entrance fees?","Nais po ba ninyong malaman ang bayad sa pagpasok?","Gusto niyo po bang malaman ang entrance fees?"]],
+    [/food|corkage|pagkain|pets?|aso|pusa/i,/facilities|pasilidad/i,["Would you like to know about resort facilities?","Nais po ba ninyong malaman ang mga pasilidad ng resort?","Gusto niyo po bang malaman ang resort facilities?"]],
+    [/address|location|lokasyon|nasaan/i,/parking|paradahan/i,["Would you like to know about parking policy?","Nais po ba ninyong malaman ang paradahan?","Gusto niyo po bang malaman ang parking?"]],
+    [/entrance|operating hours|opening hours|open 24/i,/day tour|night|overnight|schedule/i,["Would you like to know about day tour and night schedules?","Nais po ba ninyong malaman ang mga oras ng day tour at overnight?","Gusto niyo po bang malaman ang Day Tour at Night schedules?"]]
+  ];
+  for (const [topic,known,questions] of offers) {
+    const q=questions[["english","tagalog","taglish"].indexOf(language)];
+    if(topic.test(t)&&!known.test(all)&&!known.test(answer)&&!history.some(x=>x.role==="assistant"&&x.text.includes(q))) return answer+" "+q;
+  }
+  return answer;
+}
+
+function getOfflineFallbackReply(message, storedContext = {}, pageContext = {}, recentTurns = []) {
   const text = String(message || "").toLowerCase();
   const context = {
     ...storedContext,
@@ -1375,7 +1403,10 @@ function getOfflineFallbackReply(message, storedContext = {}, pageContext = {}) 
   const verifiedResortReply = getOfflineVerifiedResortReply(
     message, inquiryLanguage, merged
   );
-  if (verifiedResortReply) return verifiedResortReply;
+  if (verifiedResortReply) {
+    const actualLanguage=["english","tagalog","taglish"].includes(inquiryLanguage)?inquiryLanguage:"english";
+    return {...verifiedResortReply,reply:offlineFaqFollowUp(verifiedResortReply.reply,message,actualLanguage,recentTurns)};
+  }
 
   if (detectedLanguage === "tagalog") {
     return getTagalogFallbackReply(text, merged);
