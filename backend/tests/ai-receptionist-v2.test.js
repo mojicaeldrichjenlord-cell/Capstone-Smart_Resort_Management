@@ -61,7 +61,7 @@ test("Actual chat controller carries four guests and overnight to the verified s
  const stubRequire=id=>{
    if(id==="@google/genai")return {GoogleGenAI:class{}};
    if(id==="../../config/db")return {promise:()=>({query:async(sql)=>{assert.match(sql,/^\s*SELECT\b/i);queries.push(sql);return [rooms];}})};
-   if(id==="./geminiResilience")return {generateGemini:async()=>({text:JSON.stringify({scope:"resort",intent:"ask_availability",recommendation_category:"room",language_style:"taglish"})}),geminiPublicError:()=>({status:500,body:{success:false}}),geminiErrorStatus:()=>500};
+   if(id==="./geminiResilience")return {generateGemini:async(_client,prompt)=>({text:JSON.stringify(String(prompt).includes('"Who was Napoleon?"')?{scope:"unrelated",intent:"general_question",language_style:"english"}:{scope:"resort",intent:"ask_availability",recommendation_category:"room",language_style:"taglish"})}),geminiPublicError:()=>({status:500,body:{success:false}}),geminiErrorStatus:()=>500};
    if(id==="../shared/bookingController")return {checkItemAvailability:async(req,res)=>{checked.push(req.body);return res.status(200).json({available:true,schedule:{check_out_date:req.body.check_in_date,check_in_time:"19:00:00",check_out_time:"05:00:00"}});}};
    return localRequire(id);
  };
@@ -85,6 +85,7 @@ test("Actual chat controller carries four guests and overnight to the verified s
  assert.equal(checked.length,1);assert.equal(checked[0].slot_type,"night");assert.equal(r.recommendation_cards[0].availability_verified,true);
  const before=queries.length;
  r=await turn("Salamat po!");assert.equal(r.conversation_ended,true);assert.doesNotMatch(r.reply,/\?/);assert.equal(queries.length,before);
+ r=await turn("Who is Jose Rizal?");assert.equal(r.resort_scope_allowed,false);
  r=await turn("Who was Napoleon?");assert.equal(r.resort_scope_allowed,false);
 });
 test("Transcription endpoint preserves eight user examples and flags uncertain speech",async()=>{
@@ -103,4 +104,13 @@ test("Transcription endpoint preserves eight user examples and flags uncertain s
      else assert.equal(data.transcript,spoken);
    }
  }finally{if(old===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=old;}
+});
+
+test("A verified availability reply offers booking guidance rather than rechecking the same slot",()=>{
+ const result={success:true,mode:"verified_live_availability",reply:"Available po ang Family Room A sa 2026-12-18 noong chineck ko.",extracted_context:{language_style:"taglish",guests:4,check_in:"2026-12-18",slot_preference:"night"},recommendation_cards:[{id:5,availability_verified:true}]};
+ const next=enhanceReceptionistReply(result,"December 18",{},[]);
+ assert.match(next.reply,/mag-book online\?$/);assert.ok(next.reply.startsWith(result.reply));
+ const fees={success:true,mode:"policy_answer",reply:"Entrance fees are separate and payable onsite. The accommodation downpayment is 50% via PayPal.",extracted_context:{language_style:"english"}};
+ const further=enhanceReceptionistReply(fees,"How do I pay?");
+ assert.doesNotMatch(further.reply,/Would you like to know how entrance fees are handled\?/);
 });

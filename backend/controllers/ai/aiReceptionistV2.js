@@ -110,6 +110,7 @@ function enhanceReceptionistReply(data,message,context={},turns=[]){
  if(/payment|paypal|downpayment|deposit|balance|bayad/i.test(topic))keys.push("entrance","booking");
  if(/booking|reservation|concierge_booking|mag.book/i.test(topic))keys.push("payment","schedule");
  if(/parking|location|address|directions|contact/i.test(topic))keys.push("parking","facilities");
+ if(/hours|opening|open\s+(?:today|tomorrow)|operat(?:ing|ion)|check.in|check.out/i.test(topic))keys.push("facilities","schedule");
  if(/verified_accommodation_amenity|aircon|bathroom|(?:\bcr\b)/i.test(topic)&&(next.room_id||next.room_name))keys.push("inclusions");
  if(/pet|refund|cancel/i.test(topic))keys.push("contact");
  if(/pool|wifi|wi-fi|amenit|facilit|restobar|store|pet|aircon|bathroom|(?:\bcr\b)/i.test(topic))keys.push("facilities","food");
@@ -117,7 +118,19 @@ function enhanceReceptionistReply(data,message,context={},turns=[]){
  if(/refund|cancel|special.event|unverified/i.test(topic))keys.push("contact");
  const recent=normalizeRecentTurns(turns).filter(t=>t.role==="assistant").map(t=>t.text).join("\n");
  const avoid={booking:/how (?:do|to) (?:i |we )?book|mag.book|booking steps/i,payment:/paypal|downpayment|deposit|payment/i,entrance:/entrance|admission/i,contact:/contact|hotline|phone/i,schedule:/availability|available|schedule|check.in|slot/i,amenities:/amenit|aircon|wifi|bathroom|(?:\bcr\b)/i,inclusions:/inclusions?|what else|ano pa|kasama/i,parking:/parking/i,food:/food|corkage|pagkain/i,facilities:/facilit/i};
- const candidate=[...new Set(keys)].map(k=>questions.find(q=>q.key===k)).find(q=>q&&!avoid[q.key].test(String(message))&&!recent.includes(q.en)&&!recent.includes(q.ph));
+ // Avoid asking for something already answered in this turn. For a verified
+ // live slot, offer the secure booking handoff, not a duplicate date check.
+ const answered={
+   booking:/(?:\b(?:step|steps)\b.*\bbooking\b|\b1\.\s*(?:log|mag-login)|(?:here.s how|ganito|madali lang po).{0,40}(?:book|booking))/is,
+   payment:/\b(?:50\s*%|50\s+percent|half)\b.{0,100}\b(?:paypal|deposit|downpayment)\b|\bpaypal\b.{0,100}\b50\s*%/is,
+   entrance:/\bentrance\s+fees?\b.{0,90}\b(?:onsite|separate|hiwalay|resort|front desk)\b/is,
+   contact:/\b09\d{2}[-\s]?\d{3}[-\s]?\d{4}\b|[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/i,
+   schedule:/\bavailable\b.{0,100}\b(?:20\d{2}-\d{2}-\d{2}|at the time of checking|noong chineck)\b/is,
+   parking:/\b(?:free|libre|complimentary)\b.{0,30}\bparking\b|\bparking\b.{0,30}\b(?:free|libre)\b/is,
+   food:/\b(?:no|walang?)\s+corkage\b/i
+ };
+ if(mode==="verified_live_availability"&&data.recommendation_cards?.some(c=>c.availability_verified===true))keys.unshift("booking");
+ const candidate=[...new Set(keys)].map(k=>questions.find(q=>q.key===k)).find(q=>q&&!avoid[q.key].test(String(message))&&!answered[q.key]?.test(reply)&&!recent.includes(q.en)&&!recent.includes(q.ph));
  if(!candidate)return data;
  return {...data,reply:reply+(reply.endsWith(".")||reply.endsWith("!")?" ":". ")+say(candidate.en,candidate.ph)};
 }
