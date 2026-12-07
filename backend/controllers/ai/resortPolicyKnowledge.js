@@ -29,7 +29,7 @@ const POLICY_FACTS = Object.freeze({
   cancellation: "Customers may cancel their own pending/approved reservations in My Bookings within 24 hours of making the booking and before scheduled check-in begins, provided they have not checked in. Front Desk handles checked-in reservations. Cancelling does not automatically reverse any payment.",
   refund: `Automated refunds and dispute decisions are outside the current system scope. Management handles refund requests manually and determines eligibility according to resort policy and verified payment records. Do not promise a refund or quote an amount. After explaining the manual process, suggest contacting the resort using its official Facebook page (${OFFICIAL_RESORT_FACEBOOK_URL}), Front Desk (${OFFICIAL_RESORT_PHONE_PRIMARY}), or alternative number (${OFFICIAL_RESORT_PHONE_ALTERNATIVE}).`,
   entrance: "Entrance fees are separate from the 50% online accommodation downpayment. The booking page may show an estimate; actual entrance fees, guest adjustments and applicable verified discounts are finalized and collected onsite by Front Desk. Do not quote a fixed entrance price.",
-  walkin: "Front Desk can create same-day manual walk-in reservations. Full accommodation payment is handled onsite for walk-ins. Actual slots and charges must be checked before confirming.",
+  walkin: "Front Desk can create same-day manual walk-in reservations. Full accommodation payment is handled onsite for walk-ins using Cash, GCash or Maya. Actual slots and charges must be checked before confirming. Facebook/Messenger manual reservations accept GCash or Maya with 50% accommodation downpayment or full payment. Manual wallet payments require valid transaction reference and proof. Entrance fees are separate.",
   booking: "Customer online reservations require at least two calendar days ahead in Asia/Manila, fixed slot validation, and a 50% accommodation downpayment through PayPal only. Successful capture confirms the booking. The remaining balance and separate entrance fees are paid onsite. The AI provides information and preliminary suggestions only; it cannot confirm or pay for bookings.",
   schedule: "Customer booking uses preset Day Tour and Night slots rather than custom check-in or checkout times. Rooms: Day 7 AM-5 PM, Night 7 PM-5 AM; cottages/huts/shades: Day 6 AM-5 PM, Night 6 PM-5 AM; pavilions/function areas: Day 8 AM-6 PM, Night 8 PM-6 AM. Day/Night 22- or 23-hour extended slots are separate fixed options by category. The secure booking page shows final times and availability.",
 });
@@ -52,11 +52,11 @@ const ANSWERS = Object.freeze({
     mandarin: "入场费不包含在住宿订金中。预订页面显示的为预估金额，前台会在现场根据实际人数和适用优惠确定费用。",
   },
   walkin: {
-    english: "Yes, Front Desk can assist with same-day walk-in reservations. The accommodation is subject to availability, and the walk-in accommodation payment is handled onsite. Please contact Front Desk to confirm the slot and charges.",
-    tagalog: "Opo, tumatanggap po ang Front Desk ng same-day walk-in reservations, depende sa availability. Onsite po ang accommodation payment. I-confirm po muna sa Front Desk ang schedule at total charges.",
-    taglish: "Yes po, puwedeng same-day walk-in sa Front Desk, subject to availability. Onsite po ang accommodation payment. Please confirm the available slot and charges with Front Desk.",
-    spanish: "Sí, recepción puede asistir con reservas presenciales para el mismo día, sujetas a disponibilidad. El pago del alojamiento se gestiona en el resort.",
-    mandarin: "可以，前台可协助办理当天现场预订，但须确认房源和时段。现场办理住宿付款，请先向前台确认。",
+    english: "Yes, Front Desk can assist with same-day walk-in reservations. The accommodation is subject to availability, and full accommodation payment is handled onsite by Cash, GCash or Maya. Please contact Front Desk to confirm the slot and charges.",
+    tagalog: "Opo, tumatanggap po ang Front Desk ng same-day walk-in reservations, depende sa availability. Onsite po ang full accommodation payment gamit ang Cash, GCash o Maya. I-confirm po muna sa Front Desk ang schedule at total charges.",
+    taglish: "Yes po, puwedeng same-day walk-in sa Front Desk, subject to availability. Onsite po ang full accommodation payment via Cash, GCash or Maya. Please confirm the available slot and charges with Front Desk.",
+    spanish: "Sí, recepción puede asistir con reservas presenciales para el mismo día, sujetas a disponibilidad. El pago completo del alojamiento se realiza en el resort en efectivo, por GCash o Maya.",
+    mandarin: "可以，前台可协助办理当天现场预订，但须确认房源和时段。可在现场使用现金、GCash 或 Maya 支付全额住宿费，请先向前台确认。",
   },
   booking: {
     english: "I can help you explore accommodations and check preliminary availability, but I cannot confirm or pay for a reservation in chat. To book, choose your accommodation and dates on the Customer booking page, then complete the secure payment steps.",
@@ -96,9 +96,9 @@ const NATURAL_POLICY_REPLIES = Object.freeze({
     taglish: "Separate po ang entrance fee sa 50% accommodation downpayment. Estimate muna sa booking page; Front Desk po ang magko-confirm onsite.",
   },
   walkin: {
-    english: "Yes, Front Desk handles same-day walk-ins, subject to availability. Accommodation payment is settled onsite; please confirm the slot with Front Desk.",
-    tagalog: "Opo, puwedeng same-day walk-in basta may available na slot. Sa Front Desk po ang accommodation payment.",
-    taglish: "Yes po, puwedeng same-day walk-in, subject to availability. Onsite po ang accommodation payment sa Front Desk; pa-confirm po muna ang slot.",
+    english: "Yes, Front Desk handles same-day walk-ins, subject to availability. Full accommodation payment is settled onsite by Cash, GCash or Maya; please confirm the slot with Front Desk.",
+    tagalog: "Opo, puwedeng same-day walk-in basta may available na slot. Sa Front Desk po ang accommodation payment: buong bayad gamit ang Cash, GCash o Maya.",
+    taglish: "Yes po, puwedeng same-day walk-in, subject to availability. Onsite po ang accommodation payment sa Front Desk: full payment via Cash, GCash or Maya; pa-confirm po muna ang slot.",
   },
   cancellation: CANCELLATION_GUIDANCE,
 });

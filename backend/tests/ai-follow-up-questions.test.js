@@ -99,6 +99,25 @@ test("Backend history keeps the payment follow-up within the existing 240-charac
  const reply=generalPaymentOptionsReply("english");
  const turns=normalizeRecentTurns([{role:"user",text:"What are your payment options?"},{role:"assistant",text:reply}]);
  assert.ok(turns[1].text.length<=240);
- assert.match(turns[1].text,/Are you planning to book online or walk in\?$/);
+ assert.match(turns[1].text,/Are you planning to book online, walk in, or reserve through Facebook\/Messenger\?$/);
  assert.equal(resolvePaymentOptionChoice("online",turns).message,"How do I book online?");
+});
+
+
+test("All six payment FAQ languages preserve three distinct reservation channels",()=>{
+ const {generalPaymentOptionsReply,isGeneralPaymentOptionsQuestion,paymentChannelReply,matchPaymentChannelQuestion}=require("../controllers/ai/aiFocusedPaymentReply");
+ for(const language of ["english","tagalog","taglish","bisaya","spanish","mandarin"]){
+   const reply=generalPaymentOptionsReply(language);
+   for(const method of ["PayPal","GCash","Maya","Facebook/Messenger"]) assert.ok(reply.includes(method),language+" "+method);
+   assert.match(reply,/[?？]$/u);
+ }
+ for(const q of ["ano ano mga payment options nyo","ano-ano ang mga payment options nyo","ano ano po mga payment methods nyo"]) assert.equal(isGeneralPaymentOptionsQuestion(q),true,q);
+ assert.equal(matchPaymentChannelQuestion("pag walk in"),"walkin");
+ assert.equal(matchPaymentChannelQuestion("Pwede ba GCash sa walk-in?"),"walkin");
+ assert.equal(matchPaymentChannelQuestion("Pwede ba Maya sa online booking?"),"online");
+ assert.equal(matchPaymentChannelQuestion("Facebook/Messenger reservation"),"facebook");
+ assert.equal(matchPaymentChannelQuestion("How much is Family Room A for walk-in?"),null);
+ assert.match(paymentChannelReply("walkin","english"),/Cash, GCash, or Maya.*Full accommodation payment/);
+ assert.match(paymentChannelReply("facebook","english"),/GCash or Maya.*50%.*full accommodation payment/);
+ assert.match(paymentChannelReply("online","english"),/PayPal only.*not direct website checkout methods/);
 });

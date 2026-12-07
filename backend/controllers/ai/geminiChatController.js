@@ -24,7 +24,7 @@ const { isFreeEntranceQuestion, explicitEntranceRoomName, verifiedFreeEntranceRe
 const { wantsFocusedRoomOverview, focusedRoomOverview } = require("./aiAccommodationDetails");
 const { isVerifiedPreviewRequest, selectVerifiedPreviews, verifiedPreviewReply,
   requestedCategory, hasCompoundParty } = require("./aiVerifiedPreview");
-const { isRoomPaymentInquiry, resolvePaymentRoom, paymentReply, isGeneralPaymentOptionsQuestion, generalPaymentOptionsReply, resolvePaymentOptionChoice } =
+const { isRoomPaymentInquiry, resolvePaymentRoom, paymentReply, isGeneralPaymentOptionsQuestion, generalPaymentOptionsReply, resolvePaymentOptionChoice, matchPaymentChannelQuestion, paymentChannelReply } =
   require("./aiFocusedPaymentReply");
 const { compoundTopics, compoundRoom, compoundGuestReply,
   asksForAccommodationRecommendation } = require("./aiCompoundGuestInquiry");
@@ -740,6 +740,7 @@ Time rules:
 Payment method rules:
 - If user says cash, cash on arrival, or pay in person, set payment_method to "cash".
 - If user says online payment, paypal, pay online, gcash, or card, set payment_method to "paypal".
+- This field is for the existing customer online booking flow only. Never describe GCash or Maya as a direct online checkout method; manual wallet inquiries are informational and handled separately.
 
 language_style rules:
 - Return "tagalog" if the message is mostly Tagalog.
@@ -1244,7 +1245,8 @@ exports.chatWithGemini = async (req, res) => {
     const simplePersonal = isPersonalizedRecommendation(message) && !hasCompoundParty(message) && !/\b(?:budget|under|below|less than|price|rates?|aircon|wifi|amenit(?:y|ies)|bed|parking|entrance|pool|cheaper|compare|overnight|day tour|night|tomorrow|bukas|today|date|slot|available|availability)\b|₱|\d{4}-\d{2}-\d{2}/i.test(message);
     let semanticIntent = null;
     const generalBrowse = generalAccommodationInquiry(message);
-    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) ||
+    const paymentChannel = matchPaymentChannelQuestion(message);
+    const knownScope = isGeneralPaymentOptionsQuestion(message) || Boolean(paymentChannel) || generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) ||
       pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal;
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
     const orphanNumeric = !knownScope && /^\s*\d{1,3}\s*(?:am|pm)?\s*(?:pala|po|kami|guests?|pax)?\s*[.!?]?$/i.test(message);
@@ -1271,7 +1273,7 @@ exports.chatWithGemini = async (req, res) => {
 
     // General methods are a resort policy, not a selected-room price quote.
     // Keep this after scope validation and before any catalog/room handler.
-    if (isGeneralPaymentOptionsQuestion(message)) {
+    if (isGeneralPaymentOptionsQuestion(message) || paymentChannel) {
       const detected=detectLanguageFromMessage(message);
       const language=detected || (/^(?:ano|anu|anong|paano|pano)\b|\b(?:nyo|niyo|ninyo|po)\b/i.test(message) ? "taglish" :
         /^(?:unsa)\b/i.test(message) ? "bisaya" :
@@ -1279,8 +1281,9 @@ exports.chatWithGemini = async (req, res) => {
         /^(?:¿|qué|cuáles|cómo)/iu.test(message) ? "spanish" : "english");
       if (["english","tagalog","taglish","bisaya","spanish","mandarin"].includes(language)) {
         return sendSuccess({
-          success:true, mode:"verified_payment_options", inquiry_topic:"payment",
-          reply:generalPaymentOptionsReply(language),
+          success:true, mode:paymentChannel==="walkin"?"policy_answer":"verified_payment_options", inquiry_topic:"payment",
+          ...(paymentChannel==="walkin"?{policy_topic:"walkin"}:{}),
+          reply:paymentChannel ? paymentChannelReply(paymentChannel,language) : generalPaymentOptionsReply(language),
           extracted_context:mergeContext(scopeContext,{language_style:language}),
           matched_rooms:[], catalog_recommendations:[], alternative_dates:[],
           booking_preview:null, recommendation_cards:[],
@@ -2911,7 +2914,7 @@ Your name is "Arvic Seaside Resort AI Assistant". Say it ONLY if directly asked 
 Never reintroduce yourself each reply or begin routine replies with "Welcome",
 "I'm your AI assistant", or a scripted resort introduction.
 Be warm, natural and helpful like a friendly resort receptionist, not a robot.
-Respond DIRECTLY to what the guest just said, using conversational wording. Use complete, grammatically correct sentences, correct punctuation, and familiar words. In English, sound like a helpful receptionist speaking plain, fluent English; in Tagalog and Taglish, use everyday Filipino, natural word order, and familiar resort terms. Avoid stiff literal translations, unnecessary introductions, repeated resort names, jargon, and incomplete fragments. Explain the answer before asking the follow-up; a follow-up must never replace a requested detail. Put the informative answer first and the single follow-up question last. For general payment-method inquiries, explain the verified online and same-day walk-in payment options without asking for an accommodation first. Only ask for a room or slot when needed for a specific price or availability estimate.
+Respond DIRECTLY to what the guest just said, using conversational wording. Use complete, grammatically correct sentences, correct punctuation, and familiar words. In English, sound like a helpful receptionist speaking plain, fluent English; in Tagalog and Taglish, use everyday Filipino, natural word order, and familiar resort terms. Avoid stiff literal translations, unnecessary introductions, repeated resort names, jargon, and incomplete fragments. Explain the answer before asking the follow-up; a follow-up must never replace a requested detail. Put the informative answer first and the single follow-up question last. For general payment-method inquiries, explain the verified online, same-day walk-in, and Facebook/Messenger payment options without asking for an accommodation first. Only ask for a room or slot when needed for a specific price or availability estimate.
 Normal replies: 1-2 short sentences for a simple question, roughly 10-35 words when sufficient. Completeness takes priority over this length guide. Answer every part of a multi-part question, with all relevant verified conditions, numbers and next steps. Use additional short sentences or a clear list when needed; never cut an answer short to fit the guide. End informative resort answers with ONE useful, topic-specific follow-up question; omit it for greetings, acknowledgments, explicit endings, refusals or errors. Do not duplicate an existing question.
 Text chat should be natural and concise too, not just voice mode.
 Do not repeat saved booking details or greet the customer every turn.
@@ -2997,7 +3000,7 @@ ${resortInquiryPromptLines()}
 - Briefly explain why each recommended room matches.
 - If there are no exact matches, say that clearly and mention alternative dates if provided.
 - A booking suggestion is NOT a reservation. For accommodation preview cards, refer to the Book This button (Log In to Book This on the public landing page), then confirm dates, slot price, and payment on the secure reservation page. Only say Continue to Booking when that actual booking confirmation button is present.
-- Explain that online downpayments use PayPal; the secure Customer booking/payment page verifies the final amount. Do not promise cash on arrival for online reservations.
+- Explain that online downpayments use PayPal; the secure Customer booking/payment page verifies the final amount. Do not promise cash, GCash, or Maya as direct website checkout options for online reservations. Walk-ins accept Cash, GCash or Maya, full accommodation payment only; Facebook/Messenger staff-recorded reservations accept GCash or Maya, 50% downpayment or full payment. Manual wallet payments require a valid reference and proof. Do not conflate these channels.
 - Online guests do NOT choose arbitrary check-in or check-out hours: the resort uses preset Day Tour and Night booking slots.
 - When a guest wants to book, ask whether they prefer Day Tour (umaga/morning) or Night (gabi/evening), never ask "What exact time would you like to check in or check out?"
 - The booking page automatically determines the exact check-in and check-out times for the selected accommodation and slot. Do not offer a custom 2 PM check-in or 12 PM checkout.

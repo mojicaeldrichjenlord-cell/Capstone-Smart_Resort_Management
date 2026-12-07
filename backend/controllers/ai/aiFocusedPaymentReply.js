@@ -30,28 +30,90 @@ function isGeneralInventoryRateQuestion(text) {
 function isGeneralPaymentOptionsQuestion(message) {
   const text=String(message||"").normalize("NFKC").toLowerCase().trim().replace(/[?？.!。！]+$/u,"").trim();
   if (!text || text.length>180) return false;
-  return /^(?:(?:what (?:are|is) (?:your|the|available) |what |which )(?:payment (?:options?|methods?|modes?)|(?:modes?|methods?) of payment)(?: (?:do you (?:accept|offer|have)|can (?:i|we) use|are available|at (?:the resort|arvic seaside(?: resort)?)))?|(?:payment (?:options?|methods?|modes?)|(?:modes?|methods?) of payment)(?: (?:po|nyo|niyo|ninyo|n'yo))?|(?:what (?:forms|types) of payment do you accept)|(?:how can (?:i|we) pay(?: at the resort)?)|(?:how do (?:i|we) pay)|(?:ano|anu)(?: po)? (?:ang |yung |yong |yung mga |ang mga |mga )?(?:payment (?:options?|methods?|modes?)|(?:modes?|methods?) of payment|paraan ng pagbabayad|paraan ng pagbayad)(?: (?:po|nyo|niyo|ninyo|n'yo|sa resort)){0,3}|(?:anong|anong mga) (?:payment (?:options?|methods?|modes?)|paraan ng pagbabayad)(?: (?:po|nyo|niyo|ninyo|n'yo)){0,3}|(?:paano|pano)(?: po)? (?:ang )?(?:magbayad|magbayad sa resort|pagbabayad)(?: po)?|(?:unsa(?: ang)?(?: mga)? (?:payment (?:options?|methods?)|paagi sa pagbayad)(?: ninyo| nimo)?))$/iu.test(text) ||
+  return /^(?:ano|anu)[ -]+(?:ano|anu)(?: po)? (?:ang )?(?:mga )?(?:payment (?:options?|methods?|modes?)|paraan ng pagbabayad)(?: (?:po|nyo|niyo|ninyo|n'yo|sa resort)){0,3}$/iu.test(text) ||
+    /^(?:(?:what (?:are|is) (?:your|the|available) |what |which )(?:payment (?:options?|methods?|modes?)|(?:modes?|methods?) of payment)(?: (?:do you (?:accept|offer|have)|can (?:i|we) use|are available|at (?:the resort|arvic seaside(?: resort)?)))?|(?:payment (?:options?|methods?|modes?)|(?:modes?|methods?) of payment)(?: (?:po|nyo|niyo|ninyo|n'yo))?|(?:what (?:forms|types) of payment do you accept)|(?:how can (?:i|we) pay(?: at the resort)?)|(?:how do (?:i|we) pay)|(?:ano|anu)(?: po)? (?:ang |yung |yong |yung mga |ang mga |mga )?(?:payment (?:options?|methods?|modes?)|(?:modes?|methods?) of payment|paraan ng pagbabayad|paraan ng pagbayad)(?: (?:po|nyo|niyo|ninyo|n'yo|sa resort)){0,3}|(?:anong|anong mga) (?:payment (?:options?|methods?|modes?)|paraan ng pagbabayad)(?: (?:po|nyo|niyo|ninyo|n'yo)){0,3}|(?:paano|pano)(?: po)? (?:ang )?(?:magbayad|magbayad sa resort|pagbabayad)(?: po)?|(?:unsa(?: ang)?(?: mga)? (?:payment (?:options?|methods?)|paagi sa pagbayad)(?: ninyo| nimo)?))$/iu.test(text) ||
     /^(?:¿)?(?:qué métodos de pago aceptan|cuáles son (?:sus|los) métodos de pago|cómo puedo pagar)$/iu.test(text) ||
     /^(?:你们)?(?:支持哪些付款方式|有哪些支付方式|有哪些付款方式|可以怎么付款)$/u.test(text);
 }
 const PAYMENT_OPTION_QUESTIONS={
-  english:"Are you planning to book online or walk in?",
-  taglish:"Online booking po ba ang balak ninyo o walk-in?",
-  tagalog:"Magbu-book po ba kayo online o walk-in?",
-  bisaya:"Mag-book ba mo online o walk-in?",
-  spanish:"¿Planea reservar en línea o llegar sin reserva?",
-  mandarin:"您打算在线预订还是当天到店预订？"
+  english:"Are you planning to book online, walk in, or reserve through Facebook/Messenger?",
+  taglish:"Online booking, walk-in, o Facebook/Messenger reservation po ba ang balak ninyo?",
+  tagalog:"Alin po ang balak ninyong gamitin: online booking, walk-in, o Facebook/Messenger?",
+  bisaya:"Online booking, walk-in, o Facebook/Messenger reservation ba ang inyong plano?",
+  spanish:"¿Planea reservar en línea, llegar sin reserva o reservar por Facebook/Messenger?",
+  mandarin:"您打算在线预订、当天到店预订，还是通过 Facebook/Messenger 预订？"
+};
+// AI knowledge only. Mirrors the manual reservation validation in bookingController.js.
+const PAYMENT_CHANNELS={
+  english:{
+    intro:"Our payment methods depend on how you book.",
+    online:"Online booking: Pay a 50% accommodation downpayment through PayPal only. Your booking is automatically confirmed once payment succeeds. The remaining accommodation balance and separate entrance fees are paid at the resort.",
+    walkin:"Walk-in: Cash, GCash, or Maya. Full accommodation payment is made at the resort for same-day reservations, subject to availability.",
+    facebook:"Facebook/Messenger reservation: GCash or Maya, with a choice of 50% accommodation downpayment or full accommodation payment. Any remaining accommodation balance and separate entrance fees are paid at the resort.",
+    proof:"For manual GCash or Maya payments, a valid transaction reference and payment proof are required.",
+    next:"Would you like to know the booking process?"
+  },
+  taglish:{
+    intro:"Depende po sa paraan ng pag-book ang payment options natin.",
+    online:"Online booking: 50% accommodation downpayment via PayPal only. Automatic ang booking confirmation kapag successful ang payment. Sa resort na po babayaran ang remaining balance at entrance fees.",
+    walkin:"Walk-in: Cash, GCash, or Maya. Full payment po ng accommodation sa resort para sa same-day reservations, depende sa availability.",
+    facebook:"Facebook/Messenger reservation: GCash or Maya, puwedeng 50% downpayment o full payment ng accommodation. Sa resort po babayaran ang remaining balance, kung meron, at separate entrance fees.",
+    proof:"Para sa manual GCash o Maya payments, kailangan po ng valid transaction reference at payment proof.",
+    next:"Gusto niyo po bang malaman ang booking process?"
+  },
+  tagalog:{
+    intro:"Depende po sa paraan ng pag-book ang mga puwedeng gamitin sa pagbabayad.",
+    online:"Online booking: PayPal lang po para sa 50% na paunang bayad ng accommodation. Automatic na makukumpirma ang booking kapag matagumpay ang bayad. Sa resort babayaran ang natitirang balanse at hiwalay na entrance fees.",
+    walkin:"Walk-in: Cash, GCash, o Maya. Buong bayad po ng accommodation sa resort para sa same-day reservation, depende sa availability.",
+    facebook:"Facebook/Messenger reservation: GCash o Maya. Puwedeng magbayad ng 50% o buong halaga ng accommodation. Sa resort babayaran ang natitirang balanse, kung meron, at hiwalay na entrance fees.",
+    proof:"Kailangan po ng valid transaction reference at payment proof para sa manual GCash o Maya payments.",
+    next:"Gusto po ba ninyong malaman kung paano mag-book?"
+  },
+  bisaya:{
+    intro:"Ang payment options magdepende sa paagi sa pag-book.",
+    online:"Online booking: 50% accommodation downpayment pinaagi sa PayPal ra. Automatic ang confirmation kung successful ang payment. Sa resort bayran ang nahibiling balance ug entrance fees.",
+    walkin:"Walk-in: Cash, GCash, o Maya. Full accommodation payment sa resort para sa same-day reservation, depende sa availability.",
+    facebook:"Facebook/Messenger reservation: GCash o Maya, 50% downpayment o full accommodation payment. Ang nahibiling balance ug entrance fees bayran sa resort.",
+    proof:"Kinahanglan ang valid transaction reference ug payment proof para sa manual GCash o Maya payment.",
+    next:"Gusto ba nimo mahibalo unsaon pag-book?"
+  },
+  spanish:{
+    intro:"Los métodos de pago dependen del tipo de reserva.",
+    online:"Reserva en línea: anticipo del 50 % del alojamiento solo por PayPal. La reserva se confirma automáticamente tras el pago exitoso. El saldo y las entradas se pagan en el resort.",
+    walkin:"Sin reserva previa: efectivo, GCash o Maya. Pago completo del alojamiento en el resort para reservas del mismo día, sujeto a disponibilidad.",
+    facebook:"Reserva por Facebook/Messenger: GCash o Maya, con anticipo del 50 % o pago completo del alojamiento. El saldo pendiente y las entradas se pagan en el resort.",
+    proof:"Los pagos manuales por GCash o Maya requieren una referencia válida y comprobante de pago.",
+    next:"¿Le gustaría conocer el proceso de reserva?"
+  },
+  mandarin:{
+    intro:"付款方式取决于您的预订渠道。",
+    online:"在线预订：仅通过 PayPal 支付住宿费用的50%作为订金，付款成功后自动确认。剩余住宿费用及单独的入场费在度假村支付。",
+    walkin:"当天到店预订：视房源情况而定，可在度假村使用现金、GCash 或 Maya 支付全额住宿费。",
+    facebook:"Facebook/Messenger 预订：可通过 GCash 或 Maya 支付50%住宿订金或全额住宿费。剩余住宿费及单独的入场费在度假村支付。",
+    proof:"手动 GCash 或 Maya 付款需要有效的交易编号和付款凭证。",
+    next:"想了解预订流程吗？"
+  }
 };
 function generalPaymentOptionsReply(language="english") {
-  const answers={
-    english:"We have two payment options. Online booking: Pay a 50% accommodation downpayment through PayPal. Your booking is automatically confirmed once payment succeeds. Pay the remaining accommodation balance and separate entrance fees at the resort. Walk-in: Full accommodation payment is made in cash at the resort for same-day reservations, subject to availability.",
-    taglish:"May dalawang payment options po tayo. Online booking: 50% accommodation downpayment via PayPal. Automatic ang booking confirmation kapag successful ang payment. Sa resort na po babayaran ang remaining balance at entrance fees. Walk-in: Full cash payment po ng accommodation sa resort para sa same-day reservations, depende sa availability.",
-    tagalog:"May dalawang paraan po ng pagbabayad. Online booking: 50% ng presyo ng accommodation ang paunang bayad gamit ang PayPal. Automatic na makukumpirma ang booking kapag matagumpay ang bayad. Sa resort na po babayaran ang natitirang balanse at entrance fees. Walk-in: Buong bayad sa accommodation sa cash para sa same-day reservation, depende sa availability.",
-    bisaya:"Duha ang payment options. Online booking: 50% sa presyo sa accommodation ang downpayment pinaagi sa PayPal. Automatic ang confirmation kung successful ang payment. Sa resort bayran ang nahibiling balance ug entrance fees. Walk-in: Full cash payment sa accommodation sa resort para sa same-day reservation, depende sa availability.",
-    spanish:"Tenemos dos opciones de pago. Reserva en línea: anticipo del 50 % del alojamiento mediante PayPal, con confirmación automática tras el pago exitoso. El saldo y las entradas se pagan en el resort. Sin reserva previa: pago completo del alojamiento en efectivo en el resort para reservas del mismo día, sujeto a disponibilidad.",
-    mandarin:"我们有两种付款方式。在线预订：通过 PayPal 支付住宿费用的50%作为订金，付款成功后自动确认预订。剩余住宿费用及单独的入场费在度假村支付。当天到店预订：视房源情况而定，在度假村以现金支付全额住宿费。"
-  };
-  return (answers[language]||answers.english)+" "+(PAYMENT_OPTION_QUESTIONS[language]||PAYMENT_OPTION_QUESTIONS.english);
+  const a=PAYMENT_CHANNELS[language]||PAYMENT_CHANNELS.english;
+  return [a.intro,a.online,a.walkin,a.facebook,a.proof,PAYMENT_OPTION_QUESTIONS[language]||PAYMENT_OPTION_QUESTIONS.english].join("\n\n");
+}
+// Conservative standalone channel questions only: no room quotes or account lookups.
+function matchPaymentChannelQuestion(message) {
+  const s=String(message||"").normalize("NFKC").toLowerCase().trim().replace(/[?？.!。！]+$/u,"").trim();
+  if(!s||s.length>160) return null;
+  if(/^(?:(?:pag|kapag|kung|for|what about|how about) )?walk[ -]?in(?: po)?$/iu.test(s) ||
+     /^(?:what (?:are the )?payment (?:options|methods) (?:for|on) walk[ -]?ins?|(?:ano(?: ano)? (?:ang )?(?:mga )?payment options|paano (?:po )?magbayad) (?:pag|sa|kapag|kung) walk[ -]?in|(?:pwede|puwede|can (?:i|we) use|do you accept)(?: po)?(?: ba)? (?:ang )?(?:gcash|maya|gcash (?:at|or|and|o) maya|cash)(?: po)? (?:sa|pag|kapag|for|on) walk[ -]?ins?(?: po)?|(?:walk[ -]?in) (?:payment (?:options|methods)|payment))$/iu.test(s)) return "walkin";
+  if(/^(?:(?:pag|kapag|kung|for|what about|how about|sa|via) )?(?:facebook(?:\/messenger)?|messenger|fb)(?: (?:booking|reservation|payment|payment options|payment methods|po))?$/iu.test(s) ||
+     /^(?:how (?:can|do) (?:i|we) (?:book|pay) (?:via|through|on) (?:facebook|messenger)|paano (?:po )?(?:mag-book|magbayad|magreserve|mag-reserve) (?:sa|via|through) (?:facebook|messenger|fb))$/iu.test(s)) return "facebook";
+  if(/^(?:(?:pwede|puwede|can (?:i|we) use|do you accept)(?: po)?(?: ba)? (?:ang )?(?:gcash|maya|gcash (?:at|or|and|o) maya|cash)(?: po)? (?:sa|pag|kapag|for|on) online(?: booking)?|online (?:booking )?payment (?:methods|options))$/iu.test(s)) return "online";
+  return null;
+}
+function paymentChannelReply(channel,language="english"){
+  const a=PAYMENT_CHANNELS[language]||PAYMENT_CHANNELS.english;
+  if(channel==="online") return a.online+" "+({english:"GCash, Maya, and cash are not direct website checkout methods.",taglish:"Hindi po direct payment option sa website ang GCash, Maya, o cash.",tagalog:"Hindi po direktang tinatanggap sa website ang GCash, Maya, o cash.",bisaya:"Dili direct website payment ang GCash, Maya o cash.",spanish:"GCash, Maya y efectivo no son métodos de pago directos en la web.",mandarin:"GCash、Maya 和现金不是网站直接付款方式。"}[language]||"GCash, Maya, and cash are not direct website checkout methods.")+" "+a.next;
+  if(channel==="walkin"||channel==="facebook") return a[channel]+" "+a.proof+" "+({english:channel==="walkin"?"Are you planning a day tour or an overnight stay?":"Would you like the resort's official contact details?",taglish:channel==="walkin"?"Day tour po ba o overnight ang balak ninyo?":"Gusto niyo po bang malaman ang official contact details ng resort?",tagalog:channel==="walkin"?"Day tour po ba o overnight ang balak ninyo?":"Gusto po ba ninyong malaman ang contact number ng resort?",bisaya:channel==="walkin"?"Day tour ba o overnight ang plano ninyo?":"Gusto ba nimo ang contact details sa resort?",spanish:channel==="walkin"?"¿Planea una visita de día o pasar la noche?":"¿Le gustaría conocer los datos de contacto oficiales?",mandarin:channel==="walkin"?"您计划日间游览还是过夜？":"想了解度假村官方联系方式吗？"}[language]||a.next);
+  return null;
 }
 function resolvePaymentOptionChoice(message,turns) {
   const last=Array.isArray(turns)?turns.at(-1):null;
@@ -60,7 +122,9 @@ function resolvePaymentOptionChoice(message,turns) {
   if(!language) return null;
   const text=String(message||"").normalize("NFKC").toLowerCase().trim().replace(/[?？.!。！]+$/u,"").trim();
   const online=/^(?:online(?: booking)?|online po|online booking po|paypal(?: po)?|mag-book online|en línea|在线预订)$/iu.test(text);
-  const walkin=/^(?:walk[ -]?in(?: po)?|cash(?: po)?|same[ -]?day walk[ -]?in|sin reserva|当天到店预订)$/iu.test(text);
+  const walkin=/^(?:(?:pag |kapag |kung )?walk[ -]?in(?: po)?|cash(?: po)?|same[ -]?day walk[ -]?in|sin reserva|当天到店预订)$/iu.test(text);
+  const facebook=/^(?:(?:pag |sa |via )?(?:facebook(?:\/messenger)?|messenger|fb)(?: po)?|por facebook)$/iu.test(text);
+  if(facebook) return {message:"Facebook/Messenger reservation",language};
   if(!online&&!walkin) return null;
   const queries=online?{english:"How do I book online?",taglish:"Paano po mag-book online?",tagalog:"Paano po mag-book online?",bisaya:"Unsaon pag-book online?",spanish:"¿Cómo reservar en línea?",mandarin:"怎么预订？"}:{english:"Do you accept walk-ins?",taglish:"Pwede po ba walk-in?",tagalog:"Puwede po ba walk-in?",bisaya:"Pwede ba walk-in?",spanish:"¿Puedo llegar sin reserva?",mandarin:"可以现场预订吗？"};
   return {message:queries[language],language};
@@ -341,7 +405,7 @@ function paymentReply(message, context, room, language = "taglish") {
 }
 
 module.exports = {
-  isGeneralPaymentOptionsQuestion, generalPaymentOptionsReply, resolvePaymentOptionChoice,
+  isGeneralPaymentOptionsQuestion, generalPaymentOptionsReply, resolvePaymentOptionChoice, matchPaymentChannelQuestion, paymentChannelReply,
   isRoomPaymentInquiry, resolvePaymentRoom, getPaymentStayKind,
   paymentReply, validRate, asksFullVsPartialPayment,
   isExtendedOrMultiDayStay,

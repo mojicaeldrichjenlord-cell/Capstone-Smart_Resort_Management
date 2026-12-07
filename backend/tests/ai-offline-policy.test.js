@@ -162,3 +162,16 @@ test("Offline corkage is confirmed free for standalone and mixed guest questions
   }
  }
 });
+
+
+test("Offline payment options and channel FAQs mirror verified manual payment methods",()=>{
+ for(const q of ["ano ano mga payment options nyo","What are your payment options?"]){
+  const r=context.getOfflineFallbackReply(q,{},{});
+  for(const method of ["PayPal","GCash","Maya","Facebook/Messenger"]) assert.ok(r.reply.includes(method),q+" "+method);
+ }
+ const walk=context.getOfflineFallbackReply("pag walk in",{},{});
+ assert.match(walk.reply,/Cash, GCash, (?:or|o) Maya/);
+ const facebook=context.getOfflineFallbackReply("Facebook/Messenger reservation",{},{});
+ assert.match(facebook.reply,/GCash (?:or|o) Maya/);
+ assert.match(facebook.reply,/50%/);
+});
