@@ -25,6 +25,47 @@ function isGeneralInventoryRateQuestion(text) {
     /\b(?:rooms?|accommodations?|cottages?|pavilions?|huts?|shades?)\s+(?:rates|prices|costs)\b/i.test(text);
 }
 
+// Only standalone payment-method FAQs: named rooms, amounts, mixed questions,
+// account-specific payment status and other objects retain their original handlers.
+function isGeneralPaymentOptionsQuestion(message) {
+  const text=String(message||"").normalize("NFKC").toLowerCase().trim().replace(/[?？.!。！]+$/u,"").trim();
+  if (!text || text.length>180) return false;
+  return /^(?:(?:what (?:are|is) (?:your|the|available) |what |which )(?:payment (?:options?|methods?|modes?)|(?:modes?|methods?) of payment)(?: (?:do you (?:accept|offer|have)|can (?:i|we) use|are available|at (?:the resort|arvic seaside(?: resort)?)))?|(?:payment (?:options?|methods?|modes?)|(?:modes?|methods?) of payment)(?: (?:po|nyo|niyo|ninyo|n'yo))?|(?:what (?:forms|types) of payment do you accept)|(?:how can (?:i|we) pay(?: at the resort)?)|(?:how do (?:i|we) pay)|(?:ano|anu)(?: po)? (?:ang |yung |yong |yung mga |ang mga |mga )?(?:payment (?:options?|methods?|modes?)|(?:modes?|methods?) of payment|paraan ng pagbabayad|paraan ng pagbayad)(?: (?:po|nyo|niyo|ninyo|n'yo|sa resort)){0,3}|(?:anong|anong mga) (?:payment (?:options?|methods?|modes?)|paraan ng pagbabayad)(?: (?:po|nyo|niyo|ninyo|n'yo)){0,3}|(?:paano|pano)(?: po)? (?:ang )?(?:magbayad|magbayad sa resort|pagbabayad)(?: po)?|(?:unsa(?: ang)?(?: mga)? (?:payment (?:options?|methods?)|paagi sa pagbayad)(?: ninyo| nimo)?))$/iu.test(text) ||
+    /^(?:¿)?(?:qué métodos de pago aceptan|cuáles son (?:sus|los) métodos de pago|cómo puedo pagar)$/iu.test(text) ||
+    /^(?:你们)?(?:支持哪些付款方式|有哪些支付方式|有哪些付款方式|可以怎么付款)$/u.test(text);
+}
+const PAYMENT_OPTION_QUESTIONS={
+  english:"Are you planning to book online or walk in?",
+  taglish:"Online booking po ba ang balak ninyo o walk-in?",
+  tagalog:"Magbu-book po ba kayo online o walk-in?",
+  bisaya:"Mag-book ba mo online o walk-in?",
+  spanish:"¿Planea reservar en línea o llegar sin reserva?",
+  mandarin:"您打算在线预订还是当天到店预订？"
+};
+function generalPaymentOptionsReply(language="english") {
+  const answers={
+    english:"We have two payment options. Online booking: Pay a 50% accommodation downpayment through PayPal. Your booking is automatically confirmed once payment succeeds. Pay the remaining accommodation balance and separate entrance fees at the resort. Walk-in: Full accommodation payment is made in cash at the resort for same-day reservations, subject to availability.",
+    taglish:"May dalawang payment options po tayo. Online booking: 50% accommodation downpayment via PayPal. Automatic ang booking confirmation kapag successful ang payment. Sa resort na po babayaran ang remaining balance at entrance fees. Walk-in: Full cash payment po ng accommodation sa resort para sa same-day reservations, depende sa availability.",
+    tagalog:"May dalawang paraan po ng pagbabayad. Online booking: 50% ng presyo ng accommodation ang paunang bayad gamit ang PayPal. Automatic na makukumpirma ang booking kapag matagumpay ang bayad. Sa resort na po babayaran ang natitirang balanse at entrance fees. Walk-in: Buong bayad sa accommodation sa cash para sa same-day reservation, depende sa availability.",
+    bisaya:"Duha ang payment options. Online booking: 50% sa presyo sa accommodation ang downpayment pinaagi sa PayPal. Automatic ang confirmation kung successful ang payment. Sa resort bayran ang nahibiling balance ug entrance fees. Walk-in: Full cash payment sa accommodation sa resort para sa same-day reservation, depende sa availability.",
+    spanish:"Tenemos dos opciones de pago. Reserva en línea: anticipo del 50 % del alojamiento mediante PayPal, con confirmación automática tras el pago exitoso. El saldo y las entradas se pagan en el resort. Sin reserva previa: pago completo del alojamiento en efectivo en el resort para reservas del mismo día, sujeto a disponibilidad.",
+    mandarin:"我们有两种付款方式。在线预订：通过 PayPal 支付住宿费用的50%作为订金，付款成功后自动确认预订。剩余住宿费用及单独的入场费在度假村支付。当天到店预订：视房源情况而定，在度假村以现金支付全额住宿费。"
+  };
+  return (answers[language]||answers.english)+" "+(PAYMENT_OPTION_QUESTIONS[language]||PAYMENT_OPTION_QUESTIONS.english);
+}
+function resolvePaymentOptionChoice(message,turns) {
+  const last=Array.isArray(turns)?turns.at(-1):null;
+  if(last?.role!=="assistant") return null;
+  const language=Object.keys(PAYMENT_OPTION_QUESTIONS).find(l=>String(last.text||"").trim().endsWith(PAYMENT_OPTION_QUESTIONS[l]));
+  if(!language) return null;
+  const text=String(message||"").normalize("NFKC").toLowerCase().trim().replace(/[?？.!。！]+$/u,"").trim();
+  const online=/^(?:online(?: booking)?|online po|online booking po|paypal(?: po)?|mag-book online|en línea|在线预订)$/iu.test(text);
+  const walkin=/^(?:walk[ -]?in(?: po)?|cash(?: po)?|same[ -]?day walk[ -]?in|sin reserva|当天到店预订)$/iu.test(text);
+  if(!online&&!walkin) return null;
+  const queries=online?{english:"How do I book online?",taglish:"Paano po mag-book online?",tagalog:"Paano po mag-book online?",bisaya:"Unsaon pag-book online?",spanish:"¿Cómo reservar en línea?",mandarin:"怎么预订？"}:{english:"Do you accept walk-ins?",taglish:"Pwede po ba walk-in?",tagalog:"Puwede po ba walk-in?",bisaya:"Pwede ba walk-in?",spanish:"¿Puedo llegar sin reserva?",mandarin:"可以现场预订吗？"};
+  return {message:queries[language],language};
+}
+
 function isRoomPaymentInquiry(message) {
   const text = String(message || "");
   if (!text.trim()) return false;
@@ -300,6 +341,7 @@ function paymentReply(message, context, room, language = "taglish") {
 }
 
 module.exports = {
+  isGeneralPaymentOptionsQuestion, generalPaymentOptionsReply, resolvePaymentOptionChoice,
   isRoomPaymentInquiry, resolvePaymentRoom, getPaymentStayKind,
   paymentReply, validRate, asksFullVsPartialPayment,
   isExtendedOrMultiDayStay,

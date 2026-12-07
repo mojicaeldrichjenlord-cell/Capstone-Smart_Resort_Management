@@ -24,7 +24,7 @@ const { isFreeEntranceQuestion, explicitEntranceRoomName, verifiedFreeEntranceRe
 const { wantsFocusedRoomOverview, focusedRoomOverview } = require("./aiAccommodationDetails");
 const { isVerifiedPreviewRequest, selectVerifiedPreviews, verifiedPreviewReply,
   requestedCategory, hasCompoundParty } = require("./aiVerifiedPreview");
-const { isRoomPaymentInquiry, resolvePaymentRoom, paymentReply } =
+const { isRoomPaymentInquiry, resolvePaymentRoom, paymentReply, isGeneralPaymentOptionsQuestion, generalPaymentOptionsReply, resolvePaymentOptionChoice } =
   require("./aiFocusedPaymentReply");
 const { compoundTopics, compoundRoom, compoundGuestReply,
   asksForAccommodationRecommendation } = require("./aiCompoundGuestInquiry");
@@ -1157,7 +1157,7 @@ exports.chatWithGemini = async (req, res) => {
           booking_preview:null, recommendation_cards:[],
         });
       }
-      const offer = acceptedOffer(message, followUpTurns);
+      const offer = resolvePaymentOptionChoice(message, followUpTurns) || acceptedOffer(message, followUpTurns);
       if (offer && followUpTurns.some(t => t.role === "user" && isResortQuestion(t.text))) {
         message = offer.message;
       }
@@ -1267,6 +1267,25 @@ exports.chatWithGemini = async (req, res) => {
         matched_rooms: [], catalog_recommendations: [],
         alternative_dates: [], booking_preview: null, recommendation_cards: [],
       });
+    }
+
+    // General methods are a resort policy, not a selected-room price quote.
+    // Keep this after scope validation and before any catalog/room handler.
+    if (isGeneralPaymentOptionsQuestion(message)) {
+      const detected=detectLanguageFromMessage(message);
+      const language=detected || (/^(?:ano|anu|anong|paano|pano)\b|\b(?:nyo|niyo|ninyo|po)\b/i.test(message) ? "taglish" :
+        /^(?:unsa)\b/i.test(message) ? "bisaya" :
+        /[\u3400-\u9fff]/u.test(message) ? "mandarin" :
+        /^(?:¿|qué|cuáles|cómo)/iu.test(message) ? "spanish" : "english");
+      if (["english","tagalog","taglish","bisaya","spanish","mandarin"].includes(language)) {
+        return sendSuccess({
+          success:true, mode:"verified_payment_options", inquiry_topic:"payment",
+          reply:generalPaymentOptionsReply(language),
+          extracted_context:mergeContext(scopeContext,{language_style:language}),
+          matched_rooms:[], catalog_recommendations:[], alternative_dates:[],
+          booking_preview:null, recommendation_cards:[],
+        });
+      }
     }
 
     // QA-131: answer simple room/cottage existence directly and use fresh
@@ -2892,7 +2911,7 @@ Your name is "Arvic Seaside Resort AI Assistant". Say it ONLY if directly asked 
 Never reintroduce yourself each reply or begin routine replies with "Welcome",
 "I'm your AI assistant", or a scripted resort introduction.
 Be warm, natural and helpful like a friendly resort receptionist, not a robot.
-Respond DIRECTLY to what the guest just said, using conversational wording. Use complete, grammatically correct sentences, correct punctuation, and familiar words. In English, sound like a helpful receptionist speaking plain, fluent English; in Tagalog and Taglish, use everyday Filipino, natural word order, and familiar resort terms. Avoid stiff literal translations, unnecessary introductions, repeated resort names, jargon, and incomplete fragments. Explain the answer before asking the follow-up; a follow-up must never replace a requested detail.
+Respond DIRECTLY to what the guest just said, using conversational wording. Use complete, grammatically correct sentences, correct punctuation, and familiar words. In English, sound like a helpful receptionist speaking plain, fluent English; in Tagalog and Taglish, use everyday Filipino, natural word order, and familiar resort terms. Avoid stiff literal translations, unnecessary introductions, repeated resort names, jargon, and incomplete fragments. Explain the answer before asking the follow-up; a follow-up must never replace a requested detail. Put the informative answer first and the single follow-up question last. For general payment-method inquiries, explain the verified online and same-day walk-in payment options without asking for an accommodation first. Only ask for a room or slot when needed for a specific price or availability estimate.
 Normal replies: 1-2 short sentences for a simple question, roughly 10-35 words when sufficient. Completeness takes priority over this length guide. Answer every part of a multi-part question, with all relevant verified conditions, numbers and next steps. Use additional short sentences or a clear list when needed; never cut an answer short to fit the guide. End informative resort answers with ONE useful, topic-specific follow-up question; omit it for greetings, acknowledgments, explicit endings, refusals or errors. Do not duplicate an existing question.
 Text chat should be natural and concise too, not just voice mode.
 Do not repeat saved booking details or greet the customer every turn.

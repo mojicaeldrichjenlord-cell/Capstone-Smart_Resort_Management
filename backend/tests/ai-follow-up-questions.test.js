@@ -74,3 +74,20 @@ test("Complete answers take precedence over response length for chat and voice",
  assert.match(source,/never omit verified conditions or a requested detail/);
  assert.match(source,/a follow-up must never replace a requested detail/);
 });
+
+
+test("General payment matcher does not consume room prices, mixed topics or unrelated purchases",()=>{
+ const {isGeneralPaymentOptionsQuestion}=require("../controllers/ai/aiFocusedPaymentReply");
+ for(const q of ["ano ang mga payment options nyo","What payment methods can I use?","Payment options","Paano po magbayad?","¿Qué métodos de pago aceptan?","你们有哪些付款方式？"]) assert.equal(isGeneralPaymentOptionsQuestion(q),true,q);
+ for(const q of ["How much is Family Room A and what payment methods can I use?","What payment options are there for my loan?","What payment methods do you accept for Family Room B?","What payment options do you have and is parking free?","How much is my remaining balance?"]) assert.equal(isGeneralPaymentOptionsQuestion(q),false,q);
+});
+test("Single leading question moves after the intact informative answer",()=>{
+ const p={success:true,mode:"verified_accommodation_payment",reply:"Which accommodation are you planning to book? The deposit is 50% via PayPal.",extracted_context:{language_style:"english"}};
+ assert.equal(withFollowUp(p,{message:"How much is the deposit?"}).reply,"The deposit is 50% via PayPal. Which accommodation are you planning to book?");
+});
+test("Question ordering preserves clarification-only and URL replies",()=>{
+ for(const reply of ["Which room do you mean?","See https://example.com?q=room.","Which room? Which date? The rates differ."]){
+  const p={success:true,mode:"clarification_needed",reply};
+  assert.equal(withFollowUp(p,{message:"room"}).reply,reply);
+ }
+});

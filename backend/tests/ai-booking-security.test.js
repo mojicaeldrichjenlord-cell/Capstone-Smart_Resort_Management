@@ -2554,3 +2554,36 @@ test("Follow-up: typed and spoken verified FAQ return the same localized respons
   assert.equal(modelCalls,0);
   assert.equal(queries.length,0);
 });
+
+
+test("General payment options answer first, include both methods, and ignore stale room focus",async()=>{
+  for(const message of ["ano ang mga payment options nyo","What payment methods can I use?","What are your payment options?"]){
+    const r=await post("/api/ai/chat",{message,context:{room_id:61,room_name:"Family Room A",language_style:"english"}});
+    assert.equal(r.status,200,message);
+    assert.equal(r.body.mode,"verified_payment_options",message);
+    assert.match(r.body.reply,/50%/);
+    assert.match(r.body.reply,/PayPal/i);
+    assert.match(r.body.reply,/cash/i);
+    assert.match(r.body.reply,/entrance fees/i);
+    assert.match(r.body.reply,/same-day/i);
+    assert.match(r.body.reply,/availability/i);
+    assert.doesNotMatch(r.body.reply,/Family Room A|payment capture|Which accommodation|Anong accommodation/i);
+    assert.equal((r.body.reply.match(/\?/g)||[]).length,1);
+    assert.match(r.body.reply,/\?$/);
+    assert.deepEqual(r.body.recommendation_cards,[]);
+  }
+  assert.equal(queries.length,0);
+  assert.equal(modelCalls,0);
+});
+test("Payment option choice continues to the verified booking or walk-in handler",async()=>{
+  const message="What are your payment options?";
+  const first=await post("/api/ai/chat",{message});
+  for(const [choice,mode] of [["online","concierge_booking"],["walk-in","policy_answer"]]){
+    const r=await post("/api/ai/chat",{message:choice,context:first.body.extracted_context,
+      recent_turns:[{role:"user",text:message},{role:"assistant",text:first.body.reply}]});
+    assert.equal(r.status,200);
+    assert.equal(r.body.mode,mode);
+  }
+  assert.equal(queries.length,0);
+  assert.equal(modelCalls,0);
+});

@@ -137,7 +137,14 @@ function acceptedOffer(message,turns) {
 function withFollowUp(payload,{message,recentTurns=[],language,context={}}={}) {
   if(!payload?.success || typeof payload.reply!=="string" || !payload.reply.trim()) return payload;
   const text=payload.reply.trim(), mode=String(payload.mode||"");
-  if(payload.resort_scope_allowed===false || /^(?:resort_greeting|resort_scope_only|grounding_fallback|unverified_resort_service|unverified_resort_policy|invalid_window)$/.test(mode) || isClosing(message) || greeting.test(normalize(message)) || endQuestion.test(text) || /[?？؟]/u.test(text)) return payload;
+  if(payload.resort_scope_allowed===false || /^(?:resort_greeting|resort_scope_only|grounding_fallback|unverified_resort_service|unverified_resort_policy|invalid_window)$/.test(mode) || isClosing(message) || greeting.test(normalize(message)) ) return payload;
+  // Preserve every statement verbatim; move a single leading question to the end.
+  // Do not rewrite multi-question replies, links, or clarification-only messages.
+  const leading=text.match(/^([^\n.!。！？?؟]{1,200}[?？؟])\s+([\s\S]+)$/u);
+  if(leading && !/[?？؟]/u.test(leading[2]) && /[.!。！]$/u.test(leading[2].trim()) && !/https?:\/\//i.test(leading[2])) {
+    return {...payload,reply:leading[2].trim()+" "+leading[1].trim()};
+  }
+  if(endQuestion.test(text) || /[?？؟]/u.test(text)) return payload;
   const lang=payload.extracted_context?.language_style || language;
   // Do not append offers to non-informative model acknowledgments, placeholders or errors.
   // A model reply must contain resort-topic evidence (or a verified rate) before adding a question.
