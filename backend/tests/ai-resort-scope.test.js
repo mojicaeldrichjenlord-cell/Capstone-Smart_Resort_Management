@@ -113,7 +113,7 @@ test("AI-36 explicit off-topic guard precedes semantic classification and catalo
   // Short count replies from an already-pending resort recommendation are
   // the only additional allowance added to the scope gate in AI-37.
   const scope = src.indexOf("const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns)",start);
-  const classify = src.indexOf("if (!knownScope && !orphanNumeric && !isExplicitlyUnrelated(message))",scope);
+  const classify = src.indexOf("if (!knownScope && !orphanNumeric && !semanticIntent && !isExplicitlyUnrelated(message))",scope);
   const guard = src.indexOf('if (isExplicitlyUnrelated(message) || (!knownScope && semanticIntent?.scope !== "resort"))',classify);
   const catalog = src.indexOf("await getAccommodationCatalog()",start);
   const policy = src.indexOf("if (isGeneralOnlineDownpaymentQuestion(message))",start);

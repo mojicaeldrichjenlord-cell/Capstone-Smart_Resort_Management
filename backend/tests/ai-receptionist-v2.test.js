@@ -4,7 +4,8 @@ const {closing,resolveReceptionistMessage,receptionistIntake,enhanceReceptionist
 const turns=text=>[{role:"assistant",text}];
 test("Receptionist resolves only a specific immediate affirmative offer",()=>{
  assert.equal(resolveReceptionistMessage("Oo",{language_style:"taglish"},turns("Gusto niyo po bang malaman kung paano mag-book online?")),"Paano po mag-book online?");
- assert.equal(resolveReceptionistMessage("Paano?",{},turns("Would you like me to explain the online booking steps?")),"How do I book online?");
+ assert.equal(resolveReceptionistMessage("Paano?",{},turns("Would you like me to explain the online booking steps?")),"Paano po mag-book online?");
+ assert.equal(resolveReceptionistMessage("How?",{},turns("Would you like me to explain the online booking steps?")),"How do I book online?");
  assert.equal(resolveReceptionistMessage("Yes",{},turns("Day Tour or Overnight?")),"Yes");
  assert.equal(resolveReceptionistMessage("Explain history",{},turns("Would you like me to explain the online booking steps?")),"Explain history");
 });

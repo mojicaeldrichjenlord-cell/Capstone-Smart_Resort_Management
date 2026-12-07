@@ -534,7 +534,7 @@
       return;
     }
     const { kind, session, prefix, parts, context, count, heard } = active;
-    const clipped = kind === "live" && count/context.sampleRate >= 13.8;
+    const clipped = kind === "live" && (active.clipped === true || count/context.sampleRate >= 13.8);
     // Never spend a Gemini transcription request on a silent mic,
     // including manual dictation stopped before any actual speech.
     const wav = send && count > 4000 && heard
@@ -664,6 +664,7 @@
         // Keep WAV under the backend's 500 KB audio limit (14 s at 16 kHz).
         if (elapsed >= 14 || (kind === "live" && active.heard &&
           elapsed - active.lastSpeech >= 2.2)) {
+          active.clipped = elapsed >= 14 && elapsed-active.lastSpeech < 2.2;
           finishRecordedInput(true);
         }
       };
@@ -676,7 +677,7 @@
         stream.getTracks().forEach(track => track.stop()); return false;
       }
       active.timeout = setTimeout(() => {
-        if (recording === active) finishRecordedInput(true);
+        if (recording === active) {active.clipped = true;finishRecordedInput(true);}
       }, 14500);
       status(kind === "dictation"
         ? "Recording… Tap ■ to transcribe and review."
@@ -846,6 +847,7 @@
     const session = state.session;
     state.recognizer = recognizer;
     state.error = "";
+    let uncertainRecognition = false;
     state.finalText = "";
     state.draftPrefix = kind === "dictation" ? input.value.trim() : "";
     state.mode = kind === "dictation" ? "dictation" : "live-listening";
@@ -866,12 +868,17 @@
       if (state.recognizer !== recognizer) return;
       let pending = "";
       let final = "";
+      uncertainRecognition = false;
       // Rebuild from the complete indexed result list. Some engines re-emit
       // finalized segments; appending them again duplicates words.
       for (let i = 0; i < event.results.length; i++) {
         const result = event.results[i];
         const transcript = chooseVoiceRecognitionAlternative(result);
-        if (result.isFinal) final += transcript + " ";
+        if (result.isFinal) {
+          const score=Number(result[0]?.confidence);
+          if (!Number.isFinite(score)||score<0.70||transcript!==String(result[0]?.transcript||"")) uncertainRecognition=true;
+          final += transcript + " ";
+        }
         else pending += transcript;
       }
       state.finalText = final;
@@ -900,6 +907,7 @@
         state.finalText.trim().slice(0, state.transcriptLimit)
       );
       const error = state.error;
+      const needsReview = uncertainRecognition || utterance !== state.finalText.trim().slice(0,state.transcriptLimit);
       state.finalText = "";
       if (error === "fallback-recording") { void startRecordedInput(kind); return; }
       if (kind === "dictation") {
@@ -920,7 +928,8 @@
       }
       if (utterance) {
         state.emptyTurns = 0;
-        reviewLiveTranscript(utterance, session); // device-language fallback is not reliably multilingual
+        if (needsReview) reviewLiveTranscript(utterance, session);
+        else {input.value=utterance;state.mode="live-thinking";updateControls();status("Processing your question…");void handleVoiceTurn(session);}
       } else {
         state.emptyTurns++;
         if (state.emptyTurns >= 3) {
@@ -1015,6 +1024,7 @@
 
   function readAloud(text, onDone = null) {
     if (state.live) stopConversation("Voice conversation stopped to play this reply.");
+    if (state.mode==="dictation"||state.mode==="dictation-transcribing") {stopRecognition(true);cancelRecordedInput();state.mode="idle";updateControls();}
     state.language = inferReplyLanguage(text);
     status("Reading response in " + getLocale().label + "…");
     // Keep manual reply lifecycle separate from hands-free live speech.

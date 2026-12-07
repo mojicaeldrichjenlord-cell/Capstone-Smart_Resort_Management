@@ -15,6 +15,7 @@ const questions=[
  {key:"entrance",en:"Would you like to know how entrance fees are handled?",ph:"Gusto niyo po bang malaman kung paano ang entrance fees?",query:"How are entrance fees handled at the resort?"},
  {key:"contact",en:"Would you like the Front Desk contact details?",ph:"Gusto niyo po ba ng contact details ng Front Desk?",query:"What are the Front Desk contact details?"},
  {key:"schedule",en:"Would you like me to check your accommodation schedule?",ph:"Gusto niyo po bang i-check natin ang accommodation schedule?",query:"Can you check accommodation availability?"},
+ {key:"inclusions",en:"Would you like to know what else is included in this accommodation?",ph:"Gusto niyo po bang malaman kung ano pa ang kasama sa accommodation?",query:"What else is included in this accommodation?"},
  {key:"amenities",en:"Would you like to see the accommodation amenities?",ph:"Gusto niyo po bang malaman ang amenities ng accommodation?",query:"What are the accommodation amenities?"},
  {key:"parking",en:"Would you like to know about parking at the resort?",ph:"Gusto niyo po bang malaman ang parking arrangements sa resort?",query:"Is parking available at the resort?"},
  {key:"food",en:"Would you like to know whether you can bring your own food?",ph:"Gusto niyo po bang malaman kung puwedeng magdala ng sariling food?",query:"Can we bring our own food and drinks?"},
@@ -34,10 +35,10 @@ function resolveReceptionistMessage(message,context={},turns=[]){
  const offered=questions.find(q=>previous.endsWith(q.en)||previous.endsWith(q.ph));
  const contactOffer=/(?:front desk contact details|contact details ng Front Desk|contact details ng front desk)\?$/i.test(previous);
  const bookingOffer=/(?:explain|show|guide|malaman|ipaliwanag|tulungan)[^?]{0,80}(?:booking steps|how to book|mag-book online)\?$/i.test(previous);
- const question=offered||(contactOffer?questions[3]:bookingOffer?questions[0]:null);
+ const question=offered||(contactOffer?questions.find(q=>q.key==="contact"):bookingOffer?questions.find(q=>q.key==="booking"):null);
  if(!question)return message;
  const lang=languageFor(message,context);
- const filipino={booking:"Paano po mag-book online?",payment:"Paano po ang PayPal downpayment?",entrance:"Paano po ang entrance fees?",contact:"Ano po ang contact details ng Front Desk?",schedule:"I-check po ang accommodation availability",amenities:"Ano po ang accommodation amenities?",parking:"May parking po ba sa resort?",food:"Pwede po bang magdala ng sariling pagkain?",facilities:"Ano po ang facilities ng resort?"};
+ const filipino={booking:"Paano po mag-book online?",payment:"Paano po ang PayPal downpayment?",entrance:"Paano po ang entrance fees?",contact:"Ano po ang contact details ng Front Desk?",schedule:"I-check po ang accommodation availability",amenities:"Ano po ang accommodation amenities?",inclusions:"Ano pa po ang kasama sa accommodation?",parking:"May parking po ba sa resort?",food:"Pwede po bang magdala ng sariling pagkain?",facilities:"Ano po ang facilities ng resort?"};
  return ["tagalog","taglish"].includes(lang)?filipino[question.key]:question.query;
 }
 function receptionistIntake(message,context={},turns=[]){
@@ -48,7 +49,7 @@ function receptionistIntake(message,context={},turns=[]){
    const guests=explicitGuestCount(message);
    if(guests)return {scope:"resort",intent:"ask_availability",guests,language_style:languageFor(message,context)};
  }
- if(/(?:day tour|overnight|stay|extended stay|check-in)\?/i.test(previous)&&/^(?:overnight|night|day tour|umaga|gabi)(?:\s+po)?$/i.test(value)){
+ if(/(?:day tour|overnight|stay|extended stay|check-in)(?:\s+po)?\?/i.test(previous)&&/^(?:overnight|night|day tour|umaga|gabi)(?:\s+po)?$/i.test(value)){
    const slot=/^(?:overnight|night|gabi)/i.test(value)?"night":"day_tour";
    return {scope:"resort",intent:"ask_availability",slot_preference:slot,language_style:languageFor(message,context)};
  }
@@ -81,11 +82,13 @@ function enhanceReceptionistReply(data,message,context={},turns=[]){
  if(/payment|paypal|downpayment|deposit|balance|bayad/i.test(topic))keys.push("entrance","booking");
  if(/booking|reservation|concierge_booking|mag.book/i.test(topic))keys.push("payment","schedule");
  if(/parking|location|address|directions|contact/i.test(topic))keys.push("parking","facilities");
- if(/pool|wifi|wi-fi|amenit|facilit|restobar|store|pet|aircon|bathroom|(?:\bcr\b)/i.test(topic))keys.push("amenities","facilities","food");
+ if(/verified_accommodation_amenity|aircon|bathroom|(?:\bcr\b)/i.test(topic)&&(next.room_id||next.room_name))keys.push("inclusions");
+ if(/pet|refund|cancel/i.test(topic))keys.push("contact");
+ if(/pool|wifi|wi-fi|amenit|facilit|restobar|store|pet|aircon|bathroom|(?:\bcr\b)/i.test(topic))keys.push("facilities","food");
  if(/accommodation|room|cottage|pavilion|kwarto|rates?|price|magkano|availability|verified_live_availability/i.test(topic))keys.push("schedule","amenities","booking");
  if(/refund|cancel|special.event|unverified/i.test(topic))keys.push("contact");
  const recent=normalizeRecentTurns(turns).filter(t=>t.role==="assistant").map(t=>t.text).join("\n");
- const avoid={booking:/how (?:do|to) (?:i |we )?book|mag.book|booking steps/i,payment:/paypal|downpayment|deposit|payment/i,entrance:/entrance|admission/i,contact:/contact|hotline|phone/i,schedule:/availability|available|schedule|check.in|slot/i,amenities:/amenit|aircon|wifi|bathroom|(?:\bcr\b)/i,parking:/parking/i,food:/food|corkage|pagkain/i,facilities:/facilit/i};
+ const avoid={booking:/how (?:do|to) (?:i |we )?book|mag.book|booking steps/i,payment:/paypal|downpayment|deposit|payment/i,entrance:/entrance|admission/i,contact:/contact|hotline|phone/i,schedule:/availability|available|schedule|check.in|slot/i,amenities:/amenit|aircon|wifi|bathroom|(?:\bcr\b)/i,inclusions:/inclusions?|what else|ano pa|kasama/i,parking:/parking/i,food:/food|corkage|pagkain/i,facilities:/facilit/i};
  const candidate=[...new Set(keys)].map(k=>questions.find(q=>q.key===k)).find(q=>q&&!avoid[q.key].test(String(message))&&!recent.includes(q.en)&&!recent.includes(q.ph));
  if(!candidate)return data;
  return {...data,reply:reply+(reply.endsWith(".")||reply.endsWith("!")?" ":". ")+say(candidate.en,candidate.ph)};
