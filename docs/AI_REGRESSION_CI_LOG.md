@@ -1,1226 +1,1273 @@
 # Isolated System Regression — testing branch
 
-Source commit: 20f9cf4c49050ee11fb62b69e91841ec18599219
-Exit code: 0
+Source commit: 36803ab89afb61a590d4336ab1f5aaa3055ea349
+Exit code: 1
 
 Discovered ordinary test files: 170
 Network isolated (loopback only); real database integration and standalone smoke tools excluded.
 
 ---
 Summary:
-      duration_ms: 1.238918
+      duration_ms: 0.601978
       type: 'test'
       ...
-    1..1676
-    # tests 1676
+    1..1678
+    # tests 1678
     # suites 0
     # pass 1676
-    # fail 0
+    # fail 2
     # cancelled 0
     # skipped 0
     # todo 0
-    # duration_ms 5762.44989
+    # duration_ms 6285.374192
 
 Failed subtests (if any):
+    not ok 642 - English offline payment answers use PayPal-only online downpayment
+      ---
+      duration_ms: 11.082804
+      type: 'test'
+      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-offline-policy.test.js:28:3'
+      failureType: 'testCodeFailure'
+      error: |-
+        The input did not match the regular expression /onsite|sa resort/i. Input:
+        
+        'Our payment methods depend on how you book.\n' +
+          '\n' +
+          'Online booking: Pay a 50% accommodation downpayment through PayPal only. Your booking is automatically confirmed once payment succeeds. The remaining accommodation balance and separate entrance fees are paid at the resort.\n' +
+          '\n' +
+          'Walk-in: Cash, GCash, or Maya. Full accommodation payment is made at the resort for same-day reservations, subject to availability.\n' +
+          '\n' +
+          'Facebook/Messenger reservation: GCash or Maya, with a choice of 50% accommodation downpayment or full accommodation payment. Any remaining accommodation balance and separate entrance fees are paid at the resort.\n' +
+          '\n' +
+          'For manual GCash or Maya payments, a valid transaction reference and payment proof are required.\n' +
+          '\n' +
+          'Are you planning to book online, walk in, or reserve through Facebook/Messenger?'
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+    --
+    not ok 728 - AI-36 explicit off-topic guard precedes semantic classification and catalog reads
+      ---
+      duration_ms: 8.774014
+      type: 'test'
+      location: '/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-resort-scope.test.js:109:1'
+      failureType: 'testCodeFailure'
+      error: |-
+        The expression evaluated to a falsy value:
+        
+          assert.ok(start >= 0 && scope > start && classify > scope && guard > classify && guard < catalog && guard < policy)
+        
+      code: 'ERR_ASSERTION'
+      name: 'AssertionError'
+      expected: true
+      actual: false
+      operator: '=='
+      stack: |-
+        TestContext.<anonymous> (/home/runner/work/Capstone-Smart_Resort_Management/Capstone-Smart_Resort_Management/backend/tests/ai-resort-scope.test.js:120:10)
+        Test.runInAsyncScope (node:async_hooks:214:14)
+        Test.run (node:internal/test_runner/test:1047:25)
+        Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+        Test.postRun (node:internal/test_runner/test:1173:19)
+        Test.run (node:internal/test_runner/test:1101:12)
 
 First 1200 lines of TAP output (full output in workflow artifact):
     TAP version 13
     # Subtest: UI-134B canonical static paths resolve case and spelling on Vercel
     ok 1 - UI-134B canonical static paths resolve case and spelling on Vercel
       ---
-      duration_ms: 2.046276
+      duration_ms: 2.534959
       type: 'test'
       ...
     # Subtest: UI-134B local frontend prefix, backend media and blob previews are preserved
     ok 2 - UI-134B local frontend prefix, backend media and blob previews are preserved
       ---
-      duration_ms: 0.699185
+      duration_ms: 0.867681
       type: 'test'
       ...
     # Subtest: UI-134B spinner clears on load, error, timeout and cached image
     ok 3 - UI-134B spinner clears on load, error, timeout and cached image
       ---
-      duration_ms: 1.97565
+      duration_ms: 2.368322
       type: 'test'
       ...
     # Subtest: UI-134B every manifest path exists with exact case
     ok 4 - UI-134B every manifest path exists with exact case
       ---
-      duration_ms: 4.536952
+      duration_ms: 3.855743
       type: 'test'
       ...
     # Subtest: UI-134B Admin and Customer catalog pages load shared helper and remove broken fallback
     ok 5 - UI-134B Admin and Customer catalog pages load shared helper and remove broken fallback
       ---
-      duration_ms: 0.658233
+      duration_ms: 0.650012
       type: 'test'
       ...
     # Subtest: accepts valid JPEG, PNG, WebP signatures
     ok 6 - accepts valid JPEG, PNG, WebP signatures
       ---
-      duration_ms: 0.86267
+      duration_ms: 1.186796
       type: 'test'
       ...
     # Subtest: rejects scripts, renamed files and arbitrary bytes
     ok 7 - rejects scripts, renamed files and arbitrary bytes
       ---
-      duration_ms: 0.13974
+      duration_ms: 0.231404
       type: 'test'
       ...
     # Subtest: prevents malformed media identifiers
     ok 8 - prevents malformed media identifiers
       ---
-      duration_ms: 0.207022
+      duration_ms: 0.262506
       type: 'test'
       ...
     # Subtest: enforces bounded photo size
     ok 9 - enforces bounded photo size
       ---
-      duration_ms: 0.095885
+      duration_ms: 0.118661
       type: 'test'
       ...
     # Subtest: UI-140B Admin staff and map actions use shared confirmation before write
     ok 10 - UI-140B Admin staff and map actions use shared confirmation before write
       ---
-      duration_ms: 1.349565
+      duration_ms: 2.256297
       type: 'test'
       ...
     # Subtest: UI-140B confirmation executes callback once, locks controls, and does not replay failures
     ok 11 - UI-140B confirmation executes callback once, locks controls, and does not replay failures
       ---
-      duration_ms: 1.860216
+      duration_ms: 3.14462
       type: 'test'
       ...
     # Subtest: UI-140B2 active reservation, accommodation, payment and guest actions load shared confirmation
     ok 12 - UI-140B2 active reservation, accommodation, payment and guest actions load shared confirmation
       ---
-      duration_ms: 4.38337
+      duration_ms: 6.162993
       type: 'test'
       ...
     # Subtest: UI-140B3 active financial and housekeeping actions use the shared confirmation
     ok 13 - UI-140B3 active financial and housekeeping actions use the shared confirmation
       ---
-      duration_ms: 4.68816
+      duration_ms: 8.623655
       type: 'test'
       ...
     # Subtest: UI156C3 removed seed UI while accommodation deletion still requires confirmation
     ok 14 - UI156C3 removed seed UI while accommodation deletion still requires confirmation
       ---
-      duration_ms: 0.405642
+      duration_ms: 0.481165
       type: 'test'
       ...
     # Subtest: UI156C3 normal Admin UI exposes no seed button or browser write action
     ok 15 - UI156C3 normal Admin UI exposes no seed button or browser write action
       ---
-      duration_ms: 1.241201
+      duration_ms: 1.420259
       type: 'test'
       ...
     # Subtest: UI156C3 seeding is denied by default and blocked on production even with opt-in
     ok 16 - UI156C3 seeding is denied by default and blocked on production even with opt-in
       ---
-      duration_ms: 0.175415
+      duration_ms: 0.206103
       type: 'test'
       ...
     # Subtest: UI156C3 only explicitly enabled designated test schema can seed
     ok 17 - UI156C3 only explicitly enabled designated test schema can seed
       ---
-      duration_ms: 0.095784
+      duration_ms: 0.124855
       type: 'test'
       ...
     # Subtest: allows approved future reservation to be cancelled by Admin
     ok 18 - allows approved future reservation to be cancelled by Admin
       ---
-      duration_ms: 0.788349
+      duration_ms: 1.266295
       type: 'test'
       ...
     # Subtest: rejects cancellation after scheduled check-in time
     ok 19 - rejects cancellation after scheduled check-in time
       ---
-      duration_ms: 0.291659
+      duration_ms: 0.394824
       type: 'test'
       ...
     # Subtest: rejects cancellation exactly at check-in start
     ok 20 - rejects cancellation exactly at check-in start
       ---
-      duration_ms: 1.140951
+      duration_ms: 1.349761
       type: 'test'
       ...
     # Subtest: rejects cancellation of a previously checked-in stay
     ok 21 - rejects cancellation of a previously checked-in stay
       ---
-      duration_ms: 0.173282
+      duration_ms: 0.202141
       type: 'test'
       ...
     # Subtest: rejects cancellation when any accommodation item has invalid schedule
     ok 22 - rejects cancellation when any accommodation item has invalid schedule
       ---
-      duration_ms: 0.237939
+      duration_ms: 0.293938
       type: 'test'
       ...
     # Subtest: rejects cancellation for completed or No-Show records
     ok 23 - rejects cancellation for completed or No-Show records
       ---
-      duration_ms: 0.139701
+      duration_ms: 0.213464
       type: 'test'
       ...
     # Subtest: Admin UI hides cancellation after first check-in and retains No-Show option
     ok 24 - Admin UI hides cancellation after first check-in and retains No-Show option
       ---
-      duration_ms: 0.361555
+      duration_ms: 0.46043
       type: 'test'
       ...
     # Subtest: Booking availability gives different explanations for booked vs ended
     ok 25 - Booking availability gives different explanations for booked vs ended
       ---
-      duration_ms: 0.387064
+      duration_ms: 0.609063
       type: 'test'
       ...
     # Subtest: UI-143B compact styling is scoped to five active Admin pages and screen only
     ok 26 - UI-143B compact styling is scoped to five active Admin pages and screen only
       ---
-      duration_ms: 3.204112
+      duration_ms: 1.147444
       type: 'test'
       ...
     # Subtest: UI-143B retains form controls and existing access boundaries
     ok 27 - UI-143B retains form controls and existing access boundaries
       ---
-      duration_ms: 3.770235
+      duration_ms: 1.36245
       type: 'test'
       ...
     # Subtest: Admin dashboard navigation uses the approved Dashboard label without changing routes or access attributes
     ok 28 - Admin dashboard navigation uses the approved Dashboard label without changing routes or access attributes
       ---
-      duration_ms: 3.608902
+      duration_ms: 1.866011
       type: 'test'
       ...
     # Subtest: default Manila month-to-date counts only reservations created in selected period
     ok 29 - default Manila month-to-date counts only reservations created in selected period
       ---
-      duration_ms: 34.374395
+      duration_ms: 520.031803
       type: 'test'
       ...
     # Subtest: custom range and reset preserve live counters and all reservation records
     ok 30 - custom range and reset preserve live counters and all reservation records
       ---
-      duration_ms: 4.14478
+      duration_ms: 4.020211
       type: 'test'
       ...
     # Subtest: period controls and overview donut alignment are scoped without affecting print
     ok 31 - period controls and overview donut alignment are scoped without affecting print
       ---
-      duration_ms: 0.303147
+      duration_ms: 0.276994
       type: 'test'
       ...
     # Subtest: dashboard date range starts collapsed, opens on demand and closes after valid apply/reset
     ok 32 - dashboard date range starts collapsed, opens on demand and closes after valid apply/reset
       ---
-      duration_ms: 4.797494
+      duration_ms: 4.891405
       type: 'test'
       ...
     # Subtest: UI-145 report categorical charts use real existing counts and collection estimates, trends stay bar/line
     ok 33 - UI-145 report categorical charts use real existing counts and collection estimates, trends stay bar/line
       ---
-      duration_ms: 3.505226
+      duration_ms: 3.480802
       type: 'test'
       ...
     # Subtest: UI-145 shared donut totals, percentages, exact peso values and reduced motion
     ok 34 - UI-145 shared donut totals, percentages, exact peso values and reduced motion
       ---
-      duration_ms: 24.407415
+      duration_ms: 512.063483
       type: 'test'
       ...
     # Subtest: UI-145 accessible legends, retained print data, fixed chart scope and valid scripts
     ok 35 - UI-145 accessible legends, retained print data, fixed chart scope and valid scripts
       ---
-      duration_ms: 2.431306
+      duration_ms: 2.263756
       type: 'test'
       ...
     # Subtest: POST /api/rooms/categories: no token denied before DB access
     ok 36 - POST /api/rooms/categories: no token denied before DB access
       ---
-      duration_ms: 56.265747
+      duration_ms: 51.176815
       type: 'test'
       ...
     # Subtest: POST /api/rooms/categories: fake Admin token denied
     ok 37 - POST /api/rooms/categories: fake Admin token denied
       ---
-      duration_ms: 29.634478
+      duration_ms: 5.935848
       type: 'test'
       ...
     # Subtest: POST /api/rooms/categories: Front Desk token denied
     ok 38 - POST /api/rooms/categories: Front Desk token denied
       ---
-      duration_ms: 5.473985
+      duration_ms: 4.33364
       type: 'test'
       ...
     # Subtest: POST /api/rooms/categories: Customer token denied
     ok 39 - POST /api/rooms/categories: Customer token denied
       ---
-      duration_ms: 4.771946
+      duration_ms: 6.177844
       type: 'test'
       ...
     # Subtest: POST /api/rooms/categories: valid Admin can reach handler
     ok 40 - POST /api/rooms/categories: valid Admin can reach handler
       ---
-      duration_ms: 6.594585
+      duration_ms: 4.584608
       type: 'test'
       ...
     # Subtest: POST /api/rooms/seed-defaults: no token denied before DB access
     ok 41 - POST /api/rooms/seed-defaults: no token denied before DB access
       ---
-      duration_ms: 3.515831
+      duration_ms: 2.852619
       type: 'test'
       ...
     # Subtest: POST /api/rooms/seed-defaults: fake Admin token denied
     ok 42 - POST /api/rooms/seed-defaults: fake Admin token denied
       ---
-      duration_ms: 3.901653
+      duration_ms: 2.806709
       type: 'test'
       ...
     # Subtest: POST /api/rooms/seed-defaults: Front Desk token denied
     ok 43 - POST /api/rooms/seed-defaults: Front Desk token denied
       ---
-      duration_ms: 6.188833
+      duration_ms: 2.934369
       type: 'test'
       ...
     # Subtest: POST /api/rooms/seed-defaults: Customer token denied
     ok 44 - POST /api/rooms/seed-defaults: Customer token denied
       ---
-      duration_ms: 10.798484
+      duration_ms: 5.01285
       type: 'test'
       ...
     # Subtest: POST /api/rooms/seed-defaults: valid Admin can reach handler
     ok 45 - POST /api/rooms/seed-defaults: valid Admin can reach handler
       ---
-      duration_ms: 7.168991
+      duration_ms: 2.652721
       type: 'test'
       ...
     # Subtest: POST /api/rooms: no token denied before DB access
     ok 46 - POST /api/rooms: no token denied before DB access
       ---
-      duration_ms: 5.433674
+      duration_ms: 1.770441
       type: 'test'
       ...
     # Subtest: POST /api/rooms: fake Admin token denied
     ok 47 - POST /api/rooms: fake Admin token denied
       ---
-      duration_ms: 6.100369
+      duration_ms: 2.13463
       type: 'test'
       ...
     # Subtest: POST /api/rooms: Front Desk token denied
     ok 48 - POST /api/rooms: Front Desk token denied
       ---
-      duration_ms: 13.483773
+      duration_ms: 2.652326
       type: 'test'
       ...
     # Subtest: POST /api/rooms: Customer token denied
     ok 49 - POST /api/rooms: Customer token denied
       ---
-      duration_ms: 2.898601
+      duration_ms: 2.126067
       type: 'test'
       ...
     # Subtest: POST /api/rooms: valid Admin can reach handler
     ok 50 - POST /api/rooms: valid Admin can reach handler
       ---
-      duration_ms: 5.285591
+      duration_ms: 2.107273
       type: 'test'
       ...
     # Subtest: PUT /api/rooms/7: no token denied before DB access
     ok 51 - PUT /api/rooms/7: no token denied before DB access
       ---
-      duration_ms: 5.184338
+      duration_ms: 3.889283
       type: 'test'
       ...
     # Subtest: PUT /api/rooms/7: fake Admin token denied
     ok 52 - PUT /api/rooms/7: fake Admin token denied
       ---
-      duration_ms: 4.715431
+      duration_ms: 1.890176
       type: 'test'
       ...
     # Subtest: PUT /api/rooms/7: Front Desk token denied
     ok 53 - PUT /api/rooms/7: Front Desk token denied
       ---
-      duration_ms: 3.737546
+      duration_ms: 6.091545
       type: 'test'
       ...
     # Subtest: PUT /api/rooms/7: Customer token denied
     ok 54 - PUT /api/rooms/7: Customer token denied
       ---
-      duration_ms: 2.076882
+      duration_ms: 1.862354
       type: 'test'
       ...
     # Subtest: PUT /api/rooms/7: valid Admin can reach handler
     ok 55 - PUT /api/rooms/7: valid Admin can reach handler
       ---
-      duration_ms: 2.070893
+      duration_ms: 1.948915
       type: 'test'
       ...
     # Subtest: DELETE /api/rooms/7: no token denied before DB access
     ok 56 - DELETE /api/rooms/7: no token denied before DB access
       ---
-      duration_ms: 4.022916
+      duration_ms: 4.87366
       type: 'test'
       ...
     # Subtest: DELETE /api/rooms/7: fake Admin token denied
     ok 57 - DELETE /api/rooms/7: fake Admin token denied
       ---
-      duration_ms: 3.034316
+      duration_ms: 3.027378
       type: 'test'
       ...
     # Subtest: DELETE /api/rooms/7: Front Desk token denied
     ok 58 - DELETE /api/rooms/7: Front Desk token denied
       ---
-      duration_ms: 3.177792
+      duration_ms: 2.93457
       type: 'test'
       ...
     # Subtest: DELETE /api/rooms/7: Customer token denied
     ok 59 - DELETE /api/rooms/7: Customer token denied
       ---
-      duration_ms: 2.336222
+      duration_ms: 2.306124
       type: 'test'
       ...
     # Subtest: DELETE /api/rooms/7: valid Admin can reach handler
     ok 60 - DELETE /api/rooms/7: valid Admin can reach handler
       ---
-      duration_ms: 2.655244
+      duration_ms: 2.181913
       type: 'test'
       ...
     # Subtest: POST /api/map-markers: no token denied before DB access
     ok 61 - POST /api/map-markers: no token denied before DB access
       ---
-      duration_ms: 2.948426
+      duration_ms: 2.403347
       type: 'test'
       ...
     # Subtest: POST /api/map-markers: fake Admin token denied
     ok 62 - POST /api/map-markers: fake Admin token denied
       ---
-      duration_ms: 2.05576
+      duration_ms: 1.825329
       type: 'test'
       ...
     # Subtest: POST /api/map-markers: Front Desk token denied
     ok 63 - POST /api/map-markers: Front Desk token denied
       ---
-      duration_ms: 1.915619
+      duration_ms: 1.311782
       type: 'test'
       ...
     # Subtest: POST /api/map-markers: Customer token denied
     ok 64 - POST /api/map-markers: Customer token denied
       ---
-      duration_ms: 1.628626
+      duration_ms: 1.913582
       type: 'test'
       ...
     # Subtest: POST /api/map-markers: valid Admin can reach handler
     ok 65 - POST /api/map-markers: valid Admin can reach handler
       ---
-      duration_ms: 4.349329
+      duration_ms: 1.725723
       type: 'test'
       ...
     # Subtest: PUT /api/map-markers/7: no token denied before DB access
     ok 66 - PUT /api/map-markers/7: no token denied before DB access
       ---
-      duration_ms: 2.132586
+      duration_ms: 1.242854
       type: 'test'
       ...
     # Subtest: PUT /api/map-markers/7: fake Admin token denied
     ok 67 - PUT /api/map-markers/7: fake Admin token denied
       ---
-      duration_ms: 1.482065
+      duration_ms: 1.267883
       type: 'test'
       ...
     # Subtest: PUT /api/map-markers/7: Front Desk token denied
     ok 68 - PUT /api/map-markers/7: Front Desk token denied
       ---
-      duration_ms: 1.462716
+      duration_ms: 1.307835
       type: 'test'
       ...
     # Subtest: PUT /api/map-markers/7: Customer token denied
     ok 69 - PUT /api/map-markers/7: Customer token denied
       ---
-      duration_ms: 1.362174
+      duration_ms: 1.174038
       type: 'test'
       ...
     # Subtest: PUT /api/map-markers/7: valid Admin can reach handler
     ok 70 - PUT /api/map-markers/7: valid Admin can reach handler
       ---
-      duration_ms: 1.548415
+      duration_ms: 1.358437
       type: 'test'
       ...
     # Subtest: DELETE /api/map-markers/7: no token denied before DB access
     ok 71 - DELETE /api/map-markers/7: no token denied before DB access
       ---
-      duration_ms: 2.028619
+      duration_ms: 1.50834
       type: 'test'
       ...
     # Subtest: DELETE /api/map-markers/7: fake Admin token denied
     ok 72 - DELETE /api/map-markers/7: fake Admin token denied
       ---
-      duration_ms: 1.893235
+      duration_ms: 1.423024
       type: 'test'
       ...
     # Subtest: DELETE /api/map-markers/7: Front Desk token denied
     ok 73 - DELETE /api/map-markers/7: Front Desk token denied
       ---
-      duration_ms: 2.182832
+      duration_ms: 1.808227
       type: 'test'
       ...
     # Subtest: DELETE /api/map-markers/7: Customer token denied
     ok 74 - DELETE /api/map-markers/7: Customer token denied
       ---
-      duration_ms: 2.694262
+      duration_ms: 2.010461
       type: 'test'
       ...
     # Subtest: DELETE /api/map-markers/7: valid Admin can reach handler
     ok 75 - DELETE /api/map-markers/7: valid Admin can reach handler
       ---
-      duration_ms: 2.46693
+      duration_ms: 2.283616
       type: 'test'
       ...
     # Subtest: Public browsing stays read-only: GET /api/rooms/categories
     ok 76 - Public browsing stays read-only: GET /api/rooms/categories
       ---
-      duration_ms: 2.115951
+      duration_ms: 1.682415
       type: 'test'
       ...
     # Subtest: Public browsing stays read-only: GET /api/rooms
     ok 77 - Public browsing stays read-only: GET /api/rooms
       ---
-      duration_ms: 1.727165
+      duration_ms: 1.193147
       type: 'test'
       ...
     # Subtest: Public browsing stays read-only: GET /api/rooms/available
     ok 78 - Public browsing stays read-only: GET /api/rooms/available
       ---
-      duration_ms: 1.176114
+      duration_ms: 1.010523
       type: 'test'
       ...
     # Subtest: Public browsing stays read-only: GET /api/rooms/7
     ok 79 - Public browsing stays read-only: GET /api/rooms/7
       ---
-      duration_ms: 1.258578
+      duration_ms: 1.0021
       type: 'test'
       ...
     # Subtest: Public browsing stays read-only: GET /api/map-markers
     ok 80 - Public browsing stays read-only: GET /api/map-markers
       ---
-      duration_ms: 1.13389
+      duration_ms: 0.972038
       type: 'test'
       ...
     # Subtest: Admin token cannot bypass current Front Desk database role
     ok 81 - Admin token cannot bypass current Front Desk database role
       ---
-      duration_ms: 1.748307
+      duration_ms: 1.341965
       type: 'test'
       ...
     # Subtest: Disabled Admin token cannot modify Map Editor data
     ok 82 - Disabled Admin token cannot modify Map Editor data
       ---
-      duration_ms: 9.428818
+      duration_ms: 1.537032
       type: 'test'
       ...
     # Subtest: Unverified Admin token cannot change accommodation prices
     ok 83 - Unverified Admin token cannot change accommodation prices
       ---
-      duration_ms: 2.499479
+      duration_ms: 1.467245
       type: 'test'
       ...
     # Subtest: Admin Accommodation UI sends bearer token on mutations
     ok 84 - Admin Accommodation UI sends bearer token on mutations
       ---
-      duration_ms: 1.006468
+      duration_ms: 1.024066
       type: 'test'
       ...
     # Subtest: Admin Map Editor UI sends bearer token on mutations
     ok 85 - Admin Map Editor UI sends bearer token on mutations
       ---
-      duration_ms: 1.233811
+      duration_ms: 0.692674
       type: 'test'
       ...
     # Subtest: Seed route permits only signed Admin with explicit test opt-in, never defaultdb
     ok 86 - Seed route permits only signed Admin with explicit test opt-in, never defaultdb
       ---
-      duration_ms: 9.664864
+      duration_ms: 7.373174
       type: 'test'
       ...
     # Subtest: UI-134E scoped lock preserves prior disabled states, blocks duplicates and releases after nested refresh
     ok 87 - UI-134E scoped lock preserves prior disabled states, blocks duplicates and releases after nested refresh
       ---
-      duration_ms: 2.176121
+      duration_ms: 1.53579
       type: 'test'
       ...
     # Subtest: UI-134E actual Admin password handler locks entire form, recovers on error and collapses after success
     ok 88 - UI-134E actual Admin password handler locks entire form, recovers on error and collapses after success
       ---
-      duration_ms: 1.721957
+      duration_ms: 1.281872
       type: 'test'
       ...
     # Subtest: UI-134E report controls guard changing filter/print while requests run and retain paid-charge inputs
     ok 89 - UI-134E report controls guard changing filter/print while requests run and retain paid-charge inputs
       ---
-      duration_ms: 1.636638
+      duration_ms: 0.967794
       type: 'test'
       ...
     # Subtest: UI-134E map save and image publishing share mutual exclusion, retain marker percentages and reload partial writes
     ok 90 - UI-134E map save and image publishing share mutual exclusion, retain marker percentages and reload partial writes
       ---
-      duration_ms: 0.432402
+      duration_ms: 0.339921
       type: 'test'
       ...
     # Subtest: UI-134E all seven active Admin pages use scoped loading helper and valid scripts
     ok 91 - UI-134E all seven active Admin pages use scoped loading helper and valid scripts
       ---
-      duration_ms: 8.258784
+      duration_ms: 4.345734
       type: 'test'
       ...
     # Subtest: map and marker layer use the same scrollable mobile viewport
     ok 92 - map and marker layer use the same scrollable mobile viewport
       ---
-      duration_ms: 0.826616
+      duration_ms: 0.646895
       type: 'test'
       ...
     # Subtest: mobile screen scrolls enlarged map horizontally instead of shrinking markers
     ok 93 - mobile screen scrolls enlarged map horizontally instead of shrinking markers
       ---
-      duration_ms: 0.282887
+      duration_ms: 0.221571
       type: 'test'
       ...
     # Subtest: existing percentage calculation remains correct when canvas scrolls
     ok 94 - existing percentage calculation remains correct when canvas scrolls
       ---
-      duration_ms: 1.205618
+      duration_ms: 0.89236
       type: 'test'
       ...
     # Subtest: UI-148 Manage Map is collapsed by default, retains controls and visible status
     ok 95 - UI-148 Manage Map is collapsed by default, retains controls and visible status
       ---
-      duration_ms: 0.94785
+      duration_ms: 0.849954
       type: 'test'
       ...
     # Subtest: UI-148 desktop fits available height, map and marker layer share canvas, mobile panning remains
     ok 96 - UI-148 desktop fits available height, map and marker layer share canvas, mobile panning remains
       ---
-      duration_ms: 0.385451
+      duration_ms: 0.320581
       type: 'test'
       ...
     # Subtest: UI-148 presentation tracks new image aspect ratios and filters only list entries after rerenders
     ok 97 - UI-148 presentation tracks new image aspect ratios and filters only list entries after rerenders
       ---
-      duration_ms: 1.253711
+      duration_ms: 1.140371
       type: 'test'
       ...
     # Subtest: UI-148B styled file chooser keeps native accessible input, requirements, and validated filename
     ok 98 - UI-148B styled file chooser keeps native accessible input, requirements, and validated filename
       ---
-      duration_ms: 1.414122
+      duration_ms: 0.973757
       type: 'test'
       ...
     # Subtest: UI-148B landscape map uses wider desktop layout and intrinsic height rather than empty stretched card
     ok 99 - UI-148B landscape map uses wider desktop layout and intrinsic height rather than empty stretched card
       ---
-      duration_ms: 0.161504
+      duration_ms: 0.225482
       type: 'test'
       ...
     # Subtest: UI-148C coordinate inputs and list labels are removed; movement remains available
     ok 100 - UI-148C coordinate inputs and list labels are removed; movement remains available
       ---
-      duration_ms: 0.414645
+      duration_ms: 0.404785
       type: 'test'
       ...
     # Subtest: UI-148C marker movement clamps values, obeys locks and preserves non-position edits
     ok 101 - UI-148C marker movement clamps values, obeys locks and preserves non-position edits
       ---
-      duration_ms: 0.966147
+      duration_ms: 1.08104
       type: 'test'
       ...
     # Subtest: QA-156A replacing a map draft preserves the valid preview on cancel or validation failure
     ok 102 - QA-156A replacing a map draft preserves the valid preview on cancel or validation failure
       ---
-      duration_ms: 9.089627
+      duration_ms: 6.370864
       type: 'test'
       ...
     # Subtest: all Admin navbar pages load mobile navigation and a valid favicon path
     ok 103 - all Admin navbar pages load mobile navigation and a valid favicon path
       ---
-      duration_ms: 3.056038
+      duration_ms: 1.741472
       type: 'test'
       ...
     # Subtest: responsive CSS makes the mobile toggle and open menu visible
     ok 104 - responsive CSS makes the mobile toggle and open menu visible
       ---
-      duration_ms: 0.284969
+      duration_ms: 0.222612
       type: 'test'
       ...
     # Subtest: mobile menu supports open, Escape, link selection and desktop reset
     ok 105 - mobile menu supports open, Escape, link selection and desktop reset
       ---
-      duration_ms: 1.280912
+      duration_ms: 1.079055
       type: 'test'
       ...
     # Subtest: Seven Admin-only pages load the same theme last and opt in via body class
     ok 106 - Seven Admin-only pages load the same theme last and opt in via body class
       ---
-      duration_ms: 1.433041
+      duration_ms: 1.1858
       type: 'test'
       ...
     # Subtest: Shared Front Desk pages and Admin redirects are not visually modified
     ok 107 - Shared Front Desk pages and Admin redirects are not visually modified
       ---
-      duration_ms: 1.342514
+      duration_ms: 0.936254
       type: 'test'
       ...
     # Subtest: Muted Admin palette uses Manager navy/teal colors and neutral cards
     ok 108 - Muted Admin palette uses Manager navy/teal colors and neutral cards
       ---
-      duration_ms: 0.247233
+      duration_ms: 0.209451
       type: 'test'
       ...
     # Subtest: Screen-only, scoped stylesheet never changes printed reports or booking logic
     ok 109 - Screen-only, scoped stylesheet never changes printed reports or booking logic
       ---
-      duration_ms: 0.27844
+      duration_ms: 0.236052
       type: 'test'
       ...
     # Subtest: Theme does not remove Admin operational and financial controls
     ok 110 - Theme does not remove Admin operational and financial controls
       ---
-      duration_ms: 0.283537
+      duration_ms: 0.231093
       type: 'test'
       ...
     # Subtest: /api/bookings: missing token cannot cancel
     ok 111 - /api/bookings: missing token cannot cancel
       ---
-      duration_ms: 64.92813
+      duration_ms: 63.823453
       type: 'test'
       ...
     # Subtest: /api/bookings: fake token cannot cancel
     ok 112 - /api/bookings: fake token cannot cancel
       ---
-      duration_ms: 14.198951
+      duration_ms: 12.737834
       type: 'test'
       ...
     # Subtest: /api/bookings: Front Desk token cannot cancel
     ok 113 - /api/bookings: Front Desk token cannot cancel
       ---
-      duration_ms: 8.80657
+      duration_ms: 6.830845
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current frontdesk role
     ok 114 - /api/bookings: signed token cannot bypass current frontdesk role
       ---
-      duration_ms: 6.019818
+      duration_ms: 3.851086
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current staff role
     ok 115 - /api/bookings: signed token cannot bypass current staff role
       ---
-      duration_ms: 15.616268
+      duration_ms: 4.52982
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current manager role
     ok 116 - /api/bookings: signed token cannot bypass current manager role
       ---
-      duration_ms: 7.244294
+      duration_ms: 3.158664
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current owner role
     ok 117 - /api/bookings: signed token cannot bypass current owner role
       ---
-      duration_ms: 5.223567
+      duration_ms: 5.767593
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current housekeeping role
     ok 118 - /api/bookings: signed token cannot bypass current housekeeping role
       ---
-      duration_ms: 3.774161
+      duration_ms: 3.247775
       type: 'test'
       ...
     # Subtest: /api/bookings: signed token cannot bypass current customer role
     ok 119 - /api/bookings: signed token cannot bypass current customer role
       ---
-      duration_ms: 4.829753
+      duration_ms: 4.59508
       type: 'test'
       ...
     # Subtest: /api/bookings: disabled Admin is blocked
     ok 120 - /api/bookings: disabled Admin is blocked
       ---
-      duration_ms: 3.337362
+      duration_ms: 3.416714
       type: 'test'
       ...
     # Subtest: /api/bookings: unverified Admin is blocked
     ok 121 - /api/bookings: unverified Admin is blocked
       ---
-      duration_ms: 2.861655
+      duration_ms: 3.153944
       type: 'test'
       ...
     # Subtest: /api/bookings: direct completion is blocked before reading a reservation
     ok 122 - /api/bookings: direct completion is blocked before reading a reservation
       ---
-      duration_ms: 3.205394
+      duration_ms: 3.077377
       type: 'test'
       ...
     # Subtest: /api/bookings: checked-in guest cannot be set to pending
     ok 123 - /api/bookings: checked-in guest cannot be set to pending
       ---
-      duration_ms: 2.301771
+      duration_ms: 2.248179
       type: 'test'
       ...
     # Subtest: /api/bookings: checked-in guest cannot be set to approved
     ok 124 - /api/bookings: checked-in guest cannot be set to approved
       ---
-      duration_ms: 2.038864
+      duration_ms: 2.305347
       type: 'test'
       ...
     # Subtest: /api/bookings: checked-in guest cannot be set to rejected
     ok 125 - /api/bookings: checked-in guest cannot be set to rejected
       ---
-      duration_ms: 12.754764
+      duration_ms: 4.600632
       type: 'test'
       ...
     # Subtest: /api/bookings: checked-in guest cannot be set to cancelled
     ok 126 - /api/bookings: checked-in guest cannot be set to cancelled
       ---
-      duration_ms: 9.442919
+      duration_ms: 2.321516
       type: 'test'
       ...
     # Subtest: /api/bookings: terminal reservation 103 cannot be reopened
     ok 127 - /api/bookings: terminal reservation 103 cannot be reopened
       ---
-      duration_ms: 2.239937
+      duration_ms: 2.108749
       type: 'test'
       ...
     # Subtest: /api/bookings: terminal reservation 104 cannot be reopened
     ok 128 - /api/bookings: terminal reservation 104 cannot be reopened
       ---
-      duration_ms: 2.244274
+      duration_ms: 2.797214
       type: 'test'
       ...
     # Subtest: /api/bookings: terminal reservation 105 cannot be reopened
     ok 129 - /api/bookings: terminal reservation 105 cannot be reopened
       ---
-      duration_ms: 2.017001
+      duration_ms: 5.344669
       type: 'test'
       ...
     # Subtest: /api/bookings: valid pre-check-in cancellation preserves every financial field (101)
     ok 130 - /api/bookings: valid pre-check-in cancellation preserves every financial field (101)
       ---
-      duration_ms: 18.736795
+      duration_ms: 18.586515
       type: 'test'
       ...
     # Subtest: /api/bookings: valid pre-check-in cancellation preserves every financial field (106)
     ok 131 - /api/bookings: valid pre-check-in cancellation preserves every financial field (106)
       ---
-      duration_ms: 4.102186
+      duration_ms: 3.575189
       type: 'test'
       ...
     # Subtest: /api/bookings: expired or missing cancellation schedule cannot change reservation
     ok 132 - /api/bookings: expired or missing cancellation schedule cannot change reservation
       ---
-      duration_ms: 4.402369
+      duration_ms: 5.283618
       type: 'test'
       ...
     # Subtest: /api/bookings: retrying an unchanged pre-check-in status does not write
     ok 133 - /api/bookings: retrying an unchanged pre-check-in status does not write
       ---
-      duration_ms: 2.118024
+      duration_ms: 2.906147
       type: 'test'
       ...
     # Subtest: /api/bookings: invalid IDs and status are rejected without reservation writes
     ok 134 - /api/bookings: invalid IDs and status are rejected without reservation writes
       ---
-      duration_ms: 8.970347
+      duration_ms: 8.539008
       type: 'test'
       ...
     # Subtest: /api/bookings: missing reservation returns 404
     ok 135 - /api/bookings: missing reservation returns 404
       ---
-      duration_ms: 1.756809
+      duration_ms: 2.367998
       type: 'test'
       ...
     # Subtest: /api/bookings: concurrent check-in cannot be overwritten
     ok 136 - /api/bookings: concurrent check-in cannot be overwritten
       ---
-      duration_ms: 2.26813
+      duration_ms: 2.156273
       type: 'test'
       ...
     # Subtest: /api/bookings: concurrent completion cannot be overwritten
     ok 137 - /api/bookings: concurrent completion cannot be overwritten
       ---
-      duration_ms: 2.225155
+      duration_ms: 1.791381
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: missing token cannot cancel
     ok 138 - /api/admin/bookings: missing token cannot cancel
       ---
-      duration_ms: 1.806174
+      duration_ms: 1.515066
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: fake token cannot cancel
     ok 139 - /api/admin/bookings: fake token cannot cancel
       ---
-      duration_ms: 1.697169
+      duration_ms: 1.937562
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: Front Desk token cannot cancel
     ok 140 - /api/admin/bookings: Front Desk token cannot cancel
       ---
-      duration_ms: 1.493252
+      duration_ms: 1.749326
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: signed token cannot bypass current frontdesk role
     ok 141 - /api/admin/bookings: signed token cannot bypass current frontdesk role
       ---
-      duration_ms: 1.44566
+      duration_ms: 1.542979
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: signed token cannot bypass current staff role
     ok 142 - /api/admin/bookings: signed token cannot bypass current staff role
       ---
-      duration_ms: 1.488224
+      duration_ms: 1.623163
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: signed token cannot bypass current manager role
     ok 143 - /api/admin/bookings: signed token cannot bypass current manager role
       ---
-      duration_ms: 1.446711
+      duration_ms: 1.629224
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: signed token cannot bypass current owner role
     ok 144 - /api/admin/bookings: signed token cannot bypass current owner role
       ---
-      duration_ms: 1.450607
+      duration_ms: 3.046472
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: signed token cannot bypass current housekeeping role
     ok 145 - /api/admin/bookings: signed token cannot bypass current housekeeping role
       ---
-      duration_ms: 2.641483
+      duration_ms: 1.77179
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: signed token cannot bypass current customer role
     ok 146 - /api/admin/bookings: signed token cannot bypass current customer role
       ---
-      duration_ms: 1.420032
+      duration_ms: 2.150035
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: disabled Admin is blocked
     ok 147 - /api/admin/bookings: disabled Admin is blocked
       ---
-      duration_ms: 1.424749
+      duration_ms: 1.251588
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: unverified Admin is blocked
     ok 148 - /api/admin/bookings: unverified Admin is blocked
       ---
-      duration_ms: 1.401394
+      duration_ms: 1.306155
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: direct completion is blocked before reading a reservation
     ok 149 - /api/admin/bookings: direct completion is blocked before reading a reservation
       ---
-      duration_ms: 1.464969
+      duration_ms: 1.641947
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: checked-in guest cannot be set to pending
     ok 150 - /api/admin/bookings: checked-in guest cannot be set to pending
       ---
-      duration_ms: 1.427783
+      duration_ms: 1.665882
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: checked-in guest cannot be set to approved
     ok 151 - /api/admin/bookings: checked-in guest cannot be set to approved
       ---
-      duration_ms: 4.873629
+      duration_ms: 6.212549
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: checked-in guest cannot be set to rejected
     ok 152 - /api/admin/bookings: checked-in guest cannot be set to rejected
       ---
-      duration_ms: 2.665129
+      duration_ms: 1.781429
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: checked-in guest cannot be set to cancelled
     ok 153 - /api/admin/bookings: checked-in guest cannot be set to cancelled
       ---
-      duration_ms: 1.621896
+      duration_ms: 1.694545
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: terminal reservation 103 cannot be reopened
     ok 154 - /api/admin/bookings: terminal reservation 103 cannot be reopened
       ---
-      duration_ms: 1.533172
+      duration_ms: 1.650618
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: terminal reservation 104 cannot be reopened
     ok 155 - /api/admin/bookings: terminal reservation 104 cannot be reopened
       ---
-      duration_ms: 1.512511
+      duration_ms: 1.718958
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: terminal reservation 105 cannot be reopened
     ok 156 - /api/admin/bookings: terminal reservation 105 cannot be reopened
       ---
-      duration_ms: 1.529807
+      duration_ms: 1.799445
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: valid pre-check-in cancellation preserves every financial field (101)
     ok 157 - /api/admin/bookings: valid pre-check-in cancellation preserves every financial field (101)
       ---
-      duration_ms: 2.105686
+      duration_ms: 2.139211
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: valid pre-check-in cancellation preserves every financial field (106)
     ok 158 - /api/admin/bookings: valid pre-check-in cancellation preserves every financial field (106)
       ---
-      duration_ms: 2.277785
+      duration_ms: 1.992718
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: expired or missing cancellation schedule cannot change reservation
     ok 159 - /api/admin/bookings: expired or missing cancellation schedule cannot change reservation
       ---
-      duration_ms: 3.015998
+      duration_ms: 3.413142
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: retrying an unchanged pre-check-in status does not write
     ok 160 - /api/admin/bookings: retrying an unchanged pre-check-in status does not write
       ---
-      duration_ms: 1.546031
+      duration_ms: 1.761089
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: invalid IDs and status are rejected without reservation writes
     ok 161 - /api/admin/bookings: invalid IDs and status are rejected without reservation writes
       ---
-      duration_ms: 7.97723
+      duration_ms: 7.756889
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: missing reservation returns 404
     ok 162 - /api/admin/bookings: missing reservation returns 404
       ---
-      duration_ms: 1.396977
+      duration_ms: 2.647877
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: concurrent check-in cannot be overwritten
     ok 163 - /api/admin/bookings: concurrent check-in cannot be overwritten
       ---
-      duration_ms: 1.993246
+      duration_ms: 2.697083
       type: 'test'
       ...
     # Subtest: /api/admin/bookings: concurrent completion cannot be overwritten
     ok 164 - /api/admin/bookings: concurrent completion cannot be overwritten
       ---
-      duration_ms: 1.702477
+      duration_ms: 1.893636
       type: 'test'
       ...
     # Subtest: legacy payment 101/mark-paid: missing caller cannot write payment state
     ok 165 - legacy payment 101/mark-paid: missing caller cannot write payment state
       ---
-      duration_ms: 1.47233
+      duration_ms: 1.814457
       type: 'test'
       ...
     # Subtest: legacy payment 101/mark-paid: fake caller cannot write payment state
     ok 166 - legacy payment 101/mark-paid: fake caller cannot write payment state
       ---
-      duration_ms: 1.479862
+      duration_ms: 1.602307
       type: 'test'
       ...
     # Subtest: legacy payment 101/mark-paid: Front Desk caller cannot write payment state
     ok 167 - legacy payment 101/mark-paid: Front Desk caller cannot write payment state
       ---
-      duration_ms: 1.400592
+      duration_ms: 1.553196
       type: 'test'
       ...
     # Subtest: legacy payment 101/mark-paid: Admin caller cannot write payment state
     ok 168 - legacy payment 101/mark-paid: Admin caller cannot write payment state
       ---
-      duration_ms: 1.589777
+      duration_ms: 2.730919
       type: 'test'
       ...
     # Subtest: legacy payment 101: missing caller cannot write payment state
     ok 169 - legacy payment 101: missing caller cannot write payment state
       ---
-      duration_ms: 1.883711
+      duration_ms: 2.335864
       type: 'test'
       ...
     # Subtest: legacy payment 101: fake caller cannot write payment state
     ok 170 - legacy payment 101: fake caller cannot write payment state
       ---
-      duration_ms: 1.980666
+      duration_ms: 2.699747
       type: 'test'
       ...
     # Subtest: legacy payment 101: Front Desk caller cannot write payment state
     ok 171 - legacy payment 101: Front Desk caller cannot write payment state
       ---
-      duration_ms: 1.231657
+      duration_ms: 1.526047
       type: 'test'
       ...
     # Subtest: legacy payment 101: Admin caller cannot write payment state
     ok 172 - legacy payment 101: Admin caller cannot write payment state
       ---
-      duration_ms: 1.221652
+      duration_ms: 1.688173
       type: 'test'
       ...
     # Subtest: UI-77 six overview cards preserve every existing metric ID once
     ok 173 - UI-77 six overview cards preserve every existing metric ID once
       ---
-      duration_ms: 0.987479
+      duration_ms: 1.063165
       type: 'test'
       ...
     # Subtest: UI-77 existing counters and revenue remain intact while daily sources combine
     ok 174 - UI-77 existing counters and revenue remain intact while daily sources combine
       ---
-      duration_ms: 2.878261
+      duration_ms: 2.907161
       type: 'test'
       ...
     # Subtest: UI-77 dashboard responsive grid has three, two, and one columns
     ok 175 - UI-77 dashboard responsive grid has three, two, and one columns
       ---
-      duration_ms: 0.269737
+      duration_ms: 0.248211
       type: 'test'
       ...
     # Subtest: UI-156B2 five status options group unsuccessful reservations without changing records
     ok 176 - UI-156B2 five status options group unsuccessful reservations without changing records
       ---
-      duration_ms: 2.858
+      duration_ms: 3.092542
       type: 'test'
       ...
     # Subtest: Admin password disclosure begins hidden and preserves signed password API
     ok 177 - Admin password disclosure begins hidden and preserves signed password API
       ---
-      duration_ms: 1.120479
+      duration_ms: 1.120736
       type: 'test'
       ...
     # Subtest: Open, close, reset passwords and prevent collapse during submission
     ok 178 - Open, close, reset passwords and prevent collapse during submission
       ---
-      duration_ms: 1.349084
+      duration_ms: 1.523123
       type: 'test'
       ...
     # Subtest: Admin receipt offers distinct thermal and A4 controls
     ok 179 - Admin receipt offers distinct thermal and A4 controls
       ---
-      duration_ms: 0.974029
+      duration_ms: 0.880246
       type: 'test'
       ...
     # Subtest: A4 print stylesheet names A4 paper and retains thermal CSS
     ok 180 - A4 print stylesheet names A4 paper and retains thermal CSS
       ---
-      duration_ms: 0.350989
+      duration_ms: 0.318489
       type: 'test'
       ...
     # Subtest: printer controls choose a mode and return to normal after preview
     ok 181 - printer controls choose a mode and return to normal after preview
       ---
-      duration_ms: 1.356405
+      duration_ms: 1.326657
       type: 'test'
       ...
     # Subtest: Admin receipt HTML includes the preview container and stylesheet
     ok 182 - Admin receipt HTML includes the preview container and stylesheet
       ---
-      duration_ms: 2.545929
+      duration_ms: 0.915371
       type: 'test'
       ...
     # Subtest: Admin CSS overrides legacy hidden \#thermalReceipt rule
     ok 183 - Admin CSS overrides legacy hidden \#thermalReceipt rule
       ---
-      duration_ms: 0.21866
+      duration_ms: 0.214336
       type: 'test'
       ...
     # Subtest: Admin receipt retains 80mm preview and print layout
     ok 184 - Admin receipt retains 80mm preview and print layout
       ---
-      duration_ms: 0.223517
+      duration_ms: 0.187615
       type: 'test'
       ...
     # Subtest: Admin receipt loader renders content or a visible error
     ok 185 - Admin receipt loader renders content or a visible error
       ---
-      duration_ms: 0.180382
+      duration_ms: 0.190011
       type: 'test'
       ...
     # Subtest: Bar charts hide the misleading single-swatch legend
     ok 186 - Bar charts hide the misleading single-swatch legend
       ---
-      duration_ms: 1.629627
+      duration_ms: 2.343803
       type: 'test'
       ...
     # Subtest: Most-booked accommodation displays whole-number count ticks
     ok 187 - Most-booked accommodation displays whole-number count ticks
       ---
-      duration_ms: 0.91527
+      duration_ms: 1.059333
       type: 'test'
       ...
     # Subtest: UI-81 reports retain both paid-charge figures in one card, not the three removed cards
     ok 188 - UI-81 reports retain both paid-charge figures in one card, not the three removed cards
       ---
-      duration_ms: 1.056062
+      duration_ms: 1.060191
       type: 'test'
       ...
     # Subtest: UI-34 reports retain paid charges, accurate caveat and balanced print layout
     ok 189 - UI-34 reports retain paid charges, accurate caveat and balanced print layout
       ---
-      duration_ms: 0.349487
+      duration_ms: 0.36446
       type: 'test'
       ...
     # Subtest: UI-34 walk-in preview shows full accommodation payment and NO 50% card
     ok 190 - UI-34 walk-in preview shows full accommodation payment and NO 50% card
       ---
-      duration_ms: 13.035447
+      duration_ms: 15.79073
       type: 'test'
       ...
     # Subtest: UI-34 Facebook manual reservation still previews a 50% minimum payment
     ok 191 - UI-34 Facebook manual reservation still previews a 50% minimum payment
       ---
-      duration_ms: 0.850623
+      duration_ms: 1.18537
       type: 'test'
       ...
     # Subtest: UI-34 preview code is presentation-only; secure payment flow still enforces full walk-in
     ok 192 - UI-34 preview code is presentation-only; secure payment flow still enforces full walk-in
       ---
-      duration_ms: 0.27179
+      duration_ms: 0.42062
       type: 'test'
       ...
     # Subtest: Invalid report dates rejected without any query
     ok 193 - Invalid report dates rejected without any query
       ---
-      duration_ms: 1.03507
+      duration_ms: 1.537855
       type: 'test'
       ...
     # Subtest: Only paid charges are read, using bounded inclusive date range
     ok 194 - Only paid charges are read, using bounded inclusive date range
       ---
-      duration_ms: 0.72917
+      duration_ms: 1.13327
       type: 'test'
       ...
     # Subtest: The report endpoint is signed Admin-only
     ok 195 - The report endpoint is signed Admin-only
       ---
-      duration_ms: 0.090016
+      duration_ms: 0.13894
       type: 'test'
       ...
     # Subtest: October receipt reconciles to ₱5850 after extra-bed overlap
     ok 196 - October receipt reconciles to ₱5850 after extra-bed overlap
       ---
-      duration_ms: 0.246232
+      duration_ms: 0.420087
       type: 'test'
       ...
     # Subtest: Extra-bed not in legacy window is NOT deducted
     ok 197 - Extra-bed not in legacy window is NOT deducted
       ---
-      duration_ms: 0.091117
+      duration_ms: 0.187183
       type: 'test'
       ...
     # Subtest: Paid charges may occur even when booking is outside reservation list
     ok 198 - Paid charges may occur even when booking is outside reservation list
       ---
-      duration_ms: 0.064397
+      duration_ms: 0.115251
       type: 'test'
       ...
     # Subtest: The report makes all financial sources visible as estimates
     ok 199 - The report makes all financial sources visible as estimates
       ---
-      duration_ms: 0.183807
+      duration_ms: 0.298571
       type: 'test'
       ...
     # Subtest: Dated entrance refunds and corrections are returned without guest details
     ok 200 - Dated entrance refunds and corrections are returned without guest details
       ---
-      duration_ms: 0.252491
+      duration_ms: 0.348301
       type: 'test'
