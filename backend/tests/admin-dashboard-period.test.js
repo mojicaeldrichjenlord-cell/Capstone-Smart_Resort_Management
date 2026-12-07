@@ -4,7 +4,7 @@ const read=p=>fs.readFileSync(path.resolve(__dirname,"../..",p),"utf8");
 const js=read("frontend/adminJS/admin.js"),html=read("frontend/adminHTML/admin.html"),css=read("frontend/adminCSS/admin-reports-final.css");
 function harness(){
  const nodes=new Map();
- const get=id=>{if(!nodes.has(id))nodes.set(id,{textContent:"",style:{},setAttribute(){},addEventListener(n,f){this[n]=f;}});return nodes.get(id);};
+ const get=id=>{if(!nodes.has(id))nodes.set(id,{textContent:"",style:{},setAttribute(n,v){this[n]=v;},addEventListener(n,f){this[n]=f;}});return nodes.get(id);};
  const ctx={document:{addEventListener(){},getElementById:get},window:{ArvicAdminLoading:{isBusy:()=>false}}};
  vm.createContext(ctx);vm.runInContext(js,ctx);
  const today="2026-12-07";const actual=ctx.getPhilippineDateKey;
@@ -44,4 +44,22 @@ test("period controls and overview donut alignment are scoped without affecting 
  for(const id of ["adminOverviewPeriodForm","adminOverviewStart","adminOverviewEnd","adminOverviewApply","adminOverviewReset"])assert.equal(html.split('id="'+id+'"').length-1,1);
  assert.match(css,/:has\(:is\(#bookingStatusChart,#bookingSourceChart\)\) \{align-self:stretch/);
  assert.ok(css.indexOf("align-self:stretch")<css.indexOf("@media print"));
+});
+
+test("dashboard date range starts collapsed, opens on demand and closes after valid apply/reset",()=>{
+ const {get}=harness();
+ const toggle=get("adminOverviewToggle"),controls=get("adminOverviewControls");
+ assert.equal(controls.hidden,true);assert.equal(toggle["aria-expanded"],"false");
+ toggle.click();assert.equal(controls.hidden,false);assert.equal(toggle["aria-expanded"],"true");
+ get("adminOverviewStart").value="2026-12-31";
+ get("adminOverviewApply").click({preventDefault(){}});
+ assert.equal(controls.hidden,false);assert.match(get("adminOverviewPeriodStatus").textContent,/valid date range/);
+ get("adminOverviewStart").value="2026-12-01";
+ get("adminOverviewApply").click({preventDefault(){}});
+ assert.equal(controls.hidden,true);assert.equal(toggle["aria-expanded"],"false");
+ toggle.click();get("adminOverviewReset").click();assert.equal(controls.hidden,true);
+ assert.match(html,/id="adminOverviewToggle" aria-expanded="false" aria-controls="adminOverviewControls"/);
+ assert.match(html,/id="adminOverviewControls" hidden/);
+ assert.match(html,/<button type="button" id="adminOverviewApply"/);
+ assert.match(read("frontend/adminCSS/admin-dashboard-period.css"),/\.admin-period-controls\[hidden\] \{display:none!important;/);
 });

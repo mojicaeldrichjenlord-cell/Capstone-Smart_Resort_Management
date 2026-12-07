@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
   <link rel="stylesheet" href="../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152" />
   <link rel="stylesheet" href="../adminCSS/admin-dark-ui153.css?v=20261205-ui153" />
-  <link rel="stylesheet" href="../adminCSS/admin-dashboard-period.css?v=20261207-period" />
+  <link rel="stylesheet" href="../adminCSS/admin-dashboard-period.css?v=20261207-period-collapse" />
 </head>
 
   <body class="has-fixed-navbar admin-manager-tone admin-compact-ui143b">
@@ -71,14 +71,14 @@
 
       <section class="admin-overview-grid ui152-admin-overview" aria-label="Reservation overview">
         <form id="adminOverviewPeriodForm" class="admin-overview-period" aria-label="Dashboard reservation date range">
-          <div class="admin-period-heading"><h2>Reservation Overview</h2><p>By reservation creation date (Philippine time).</p></div>
-          <div class="admin-period-controls">
+          <div class="admin-period-heading"><h2>Reservation Overview</h2><p id="adminOverviewPeriodStatus" role="status" aria-live="polite">Current month to date</p></div>
+          <button type="button" id="adminOverviewToggle" aria-expanded="false" aria-controls="adminOverviewControls">Date Range <span aria-hidden="true" class="admin-period-chevron"></span></button>
+          <div class="admin-period-controls" id="adminOverviewControls" hidden>
             <label for="adminOverviewStart">Start Date <input type="date" id="adminOverviewStart" required /></label>
             <label for="adminOverviewEnd">End Date <input type="date" id="adminOverviewEnd" required /></label>
-            <button type="submit" id="adminOverviewApply">Apply</button>
+            <button type="button" id="adminOverviewApply">Apply</button>
             <button type="button" id="adminOverviewReset">This Month</button>
           </div>
-          <p id="adminOverviewPeriodStatus" role="status" aria-live="polite">Current month to date</p>
         </form>
         <div class="ui152-admin-metrics" aria-label="Reservation and collection totals">
         <div class="overview-card">
@@ -256,7 +256,7 @@
     <script src="../sharedJS/customer-booking-note-ui90.js?v=20261125-ui90"></script>
     <script src="../sharedJS/action-confirm.js?v=20261130-ui140b2"></script>
     <script src="../sharedJS/admin-action-loading-ui134e.js?v=20261130-ui134e"></script>
-    <script src="../adminJS/admin.js?v=20261205-ui156b2-period"></script>
+    <script src="../adminJS/admin.js?v=20261205-ui156b2-period-collapse"></script>
     <script src="../adminJS/admin-mobile-nav.js"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>

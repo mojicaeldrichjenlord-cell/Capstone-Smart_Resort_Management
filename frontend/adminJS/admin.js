@@ -344,7 +344,7 @@ function updateSummaryCards(bookings) {
   const range = adminOverviewRange || getDefaultAdminOverviewRange(today);
   const periodBookings = filterAdminOverviewBookings(bookings, range);
   if (!adminOverviewRange) syncAdminOverviewPeriodInputs(range);
-  setText("adminOverviewPeriodStatus", `Showing reservations created ${range.start} to ${range.end} (PHT). Guests Inside and today’s metrics remain current.`);
+  setText("adminOverviewPeriodStatus", `Created ${range.start} to ${range.end} (PHT). Live metrics remain current.`);
 
   const totalBookings =
     periodBookings.length;
@@ -497,9 +497,19 @@ function setupAdminOverviewPeriod() {
   const start = document.getElementById("adminOverviewStart");
   const end = document.getElementById("adminOverviewEnd");
   const reset = document.getElementById("adminOverviewReset");
-  if (!form || !start || !end || !reset) return;
+  const apply = document.getElementById("adminOverviewApply");
+  const toggle = document.getElementById("adminOverviewToggle");
+  const controls = document.getElementById("adminOverviewControls");
+  if (!form || !start || !end || !reset || !apply || !toggle || !controls) return;
+  function setExpanded(expanded, restoreFocus = false) {
+    controls.hidden = !expanded;
+    toggle.setAttribute("aria-expanded", String(expanded));
+    if (restoreFocus && !expanded) toggle.focus?.();
+  }
+  setExpanded(false);
   syncAdminOverviewPeriodInputs(getDefaultAdminOverviewRange());
-  form.addEventListener("submit", event => {
+  toggle.addEventListener("click", () => setExpanded(controls.hidden));
+  const applyRange = event => {
     event.preventDefault();
     if (window.ArvicAdminLoading.isBusy("reservations-read")) return;
     if (!start.value || !end.value || start.value > end.value) {
@@ -508,11 +518,15 @@ function setupAdminOverviewPeriod() {
     }
     adminOverviewRange = {start: start.value, end: end.value};
     updateSummaryCards(allBookings);
-  });
+    setExpanded(false, true);
+  };
+  form.addEventListener("submit", applyRange);
+  apply.addEventListener("click", applyRange);
   reset.addEventListener("click", () => {
     if (window.ArvicAdminLoading.isBusy("reservations-read")) return;
     adminOverviewRange = null;
     updateSummaryCards(allBookings);
+    setExpanded(false, true);
   });
 }
 
