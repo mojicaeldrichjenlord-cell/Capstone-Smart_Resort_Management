@@ -139,7 +139,10 @@ function withFollowUp(payload,{message,recentTurns=[],language,context={}}={}) {
   const text=payload.reply.trim(), mode=String(payload.mode||"");
   if(payload.resort_scope_allowed===false || /^(?:resort_greeting|resort_scope_only|grounding_fallback|unverified_resort_service|unverified_resort_policy|invalid_window)$/.test(mode) || isClosing(message) || greeting.test(normalize(message)) || endQuestion.test(text) || /[?？؟]/u.test(text)) return payload;
   const lang=payload.extracted_context?.language_style || language;
-  const topic=topicFor(payload,message);
+  // Do not append offers to non-informative model acknowledgments, placeholders or errors.
+  // A model reply must contain resort-topic evidence (or a verified rate) before adding a question.
+  if (!mode && !Object.values(patterns).some(pattern=>pattern.test(text)) && !/₱|\b(?:php|pax|guests?|resort|pets?|dogs?|cats?)\b/iu.test(text)) return payload;
+  const topic=topicFor(payload,message) || topicFor(payload,text);
   const candidates=choices[topic] || (mode && /^(?:verified_|policy_answer|concierge_|database_fallback|reservation_context_recall)/.test(mode) ? ["facilities","contact","schedule","walkin"] : []);
   if(!candidates.length) return payload;
   const turns=Array.isArray(recentTurns)?recentTurns:[];

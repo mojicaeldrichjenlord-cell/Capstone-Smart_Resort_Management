@@ -2515,3 +2515,42 @@ test("QA-131 no active listing does not invent a room and mixed questions are no
  assert.deepEqual(r.body.recommendation_cards,[]);
  assert.equal(modelCalls,0);
 });
+
+
+// Follow-up enhancement: exercise the actual HTTP controller, not only its pure helper.
+test("Follow-up: parking FAQ and affirmative continuation use verified zero-call handlers",async()=>{
+  const first=await post("/api/ai/chat",{message:"Is parking free?"});
+  assert.equal(first.status,200);
+  assert.equal(first.body.mode,"verified_resort_inquiry");
+  assert.match(first.body.reply,/free parking/i);
+  assert.match(first.body.reply,/Would you like the resort's address\?$/);
+  const second=await post("/api/ai/chat",{message:"Yes",context:first.body.extracted_context,
+    recent_turns:[{role:"user",text:"Is parking free?"},{role:"assistant",text:first.body.reply}]});
+  assert.equal(second.status,200);
+  assert.equal(second.body.mode,"verified_resort_inquiry");
+  assert.equal(second.body.inquiry_topic,"location");
+  assert.match(second.body.reply,/Mahogany Street/i);
+  assert.equal(modelCalls,0);
+  assert.equal(queries.length,0);
+});
+test("Follow-up: explicit conversation ending has no forced question",async()=>{
+  const result=await post("/api/ai/chat",{message:"Salamat po, okay na.",
+    context:{language_style:"taglish"},recent_turns:[{role:"user",text:"May parking ba?"},{role:"assistant",text:"Libre ang parking. Gusto niyo po bang malaman ang location ng resort?"}]});
+  assert.equal(result.status,200);
+  assert.equal(result.body.mode,"resort_greeting");
+  assert.match(result.body.reply,/Walang anuman/i);
+  assert.doesNotMatch(result.body.reply,/[?？]/u);
+  assert.equal(modelCalls,0);
+  assert.equal(queries.length,0);
+});
+test("Follow-up: typed and spoken verified FAQ return the same localized response",async()=>{
+  const message="May parking ba kayo?";
+  const typed=await post("/api/ai/chat",{message});
+  const spoken=await post("/api/ai/chat",{message,input_source:"voice"});
+  assert.equal(typed.status,200);
+  assert.equal(spoken.status,200);
+  assert.equal(typed.body.reply,spoken.body.reply);
+  assert.match(spoken.body.reply,/\?$/);
+  assert.equal(modelCalls,0);
+  assert.equal(queries.length,0);
+});

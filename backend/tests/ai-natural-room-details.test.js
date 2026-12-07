@@ -148,7 +148,13 @@ function extractFastHandler(source, startText, endText, globals) {
     assert.ok(guardStart>0 && guardEnd>guardStart);
     expression=source.slice(guardStart,guardEnd)+"\n"+expression;
   }
-  const currentGlobals={requestedAmenities, resolveAmenityTarget, multiAmenityReply, requestedCategory, wantsFocusedRoomOverview,...globals};
+  // Exercise the real response finalizer as well as the exact extracted handler.
+  const {withFollowUp}=require("../controllers/ai/aiFollowUpQuestions");
+  const sendSuccess=payload=>globals.res.status(200).json(withFollowUp(payload,{
+    message:globals.message,recentTurns:[],context:globals.req.body.context || {},
+    language:payload.extracted_context?.language_style,
+  }));
+  const currentGlobals={requestedAmenities, resolveAmenityTarget, multiAmenityReply, requestedCategory, wantsFocusedRoomOverview,sendSuccess,...globals};
   return new Function(...Object.keys(currentGlobals),
     "return (async function(){ " + expression + "\nreturn null; })()"
   )(...Object.values(currentGlobals));
@@ -195,7 +201,7 @@ test("Named CR question about B overrides older selected A with exact DB lookup"
   assert.deepEqual(queries[0].params,[]);
   assert.equal(out.mode, "verified_accommodation_amenity");
   assert.equal(out.extracted_context.room_name, "Family Room B");
-  assert.equal(out.reply, "Yes, Family Room B has a private bathroom.");
+  assert.equal(out.reply, "Yes, Family Room B has a private bathroom. Would you like to know about accommodation rates?");
 });
 
 test("Pronoun CR question honors selected room, not previous other room", async () => {
@@ -211,7 +217,7 @@ test("Pronoun CR question honors selected room, not previous other room", async 
       mergeContext:(a,b)=>({...a,...b}),
     });
   assert.equal(queries[0].params[0], 99);
-  assert.equal(out.reply, "Yes, Family Room A has a private bathroom.");
+  assert.equal(out.reply, "Yes, Family Room A has a private bathroom. Would you like to know about accommodation rates?");
 });
 
 test("Unrecognized Family Room C does not get A's amenities as an answer", async () => {
