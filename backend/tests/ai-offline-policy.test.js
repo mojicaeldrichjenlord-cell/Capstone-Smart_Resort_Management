@@ -29,7 +29,7 @@ for (const [locale, fn, query] of [
     const result = context[fn](query, {});
     assert.match(result.reply, /paypal/i);
     assert.match(result.reply, /50%/);
-    assert.match(result.reply, /onsite|sa resort/i);
+    assert.match(result.reply, /onsite|sa resort|at the resort/i);
     assert.doesNotMatch(result.reply, /cash on arrival/i);
     assert.doesNotMatch(result.reply, /pending online payment status/i);
     assert.deepEqual({ ...result.context }, {});

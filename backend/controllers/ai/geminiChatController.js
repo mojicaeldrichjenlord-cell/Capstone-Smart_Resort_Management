@@ -1246,8 +1246,9 @@ exports.chatWithGemini = async (req, res) => {
     let semanticIntent = null;
     const generalBrowse = generalAccommodationInquiry(message);
     const paymentChannel = matchPaymentChannelQuestion(message);
-    const knownScope = isGeneralPaymentOptionsQuestion(message) || Boolean(paymentChannel) || generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) ||
-      pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal;
+    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) ||
+      pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal ||
+      isGeneralPaymentOptionsQuestion(message) || Boolean(paymentChannel);
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
     const orphanNumeric = !knownScope && /^\s*\d{1,3}\s*(?:am|pm)?\s*(?:pala|po|kami|guests?|pax)?\s*[.!?]?$/i.test(message);
     if (!knownScope && !orphanNumeric && !isExplicitlyUnrelated(message)) {
