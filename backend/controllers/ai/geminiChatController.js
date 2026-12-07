@@ -168,7 +168,9 @@ function normalizeLanguageStyle(value) {
 
   if (!text) return null;
   if (text.includes("taglish") || text.includes("filipino")) return "taglish";
-  if (text.includes("tagalog")) return "tagalog";
+  // Chat defaults to conversational Taglish, including legacy Filipino context.
+  // Explicit Translate to Tagalog uses its own unchanged translation endpoint.
+  if (text.includes("tagalog")) return "taglish";
   if (text.includes("bisaya") || text.includes("cebuano") || text.includes("binisaya")) return "bisaya";
   if (text.includes("spanish") || text.includes("español")) return "spanish";
   if (text.includes("mandarin") || text.includes("chinese") ||
@@ -235,7 +237,7 @@ function detectLanguageFromMessage(message) {
   if (/^(?:may\s+i\b|do\s+you\b|does\s+the\b|is\s+there\b|are\s+there\b|how\s+(?:much|many)\b|what\s+(?:is|are)\b)/i.test(text) &&
       !/\b(?:po|kayo|ba|bang|pwede|puwede|magkano|saan|yung|meron)\b/i.test(text)) return "english";
   // A bare Filipino slot answer should use Filipino rather than default English.
-  if (/^(?:umaga|gabi|day tour po|night po)$/.test(text)) return "tagalog";
+  if (/^(?:umaga|gabi|day tour po|night po)$/.test(text)) return "taglish";
 
   // Detect other common guest languages from unique scripts first.
   if (/[\u3040-\u30ff]/u.test(text)) return "japanese";
@@ -295,7 +297,7 @@ function detectLanguageFromMessage(message) {
   });
 
   if (tagalogScore >= 2 && englishScore >= 2) return "taglish";
-  if (tagalogScore >= 2 && englishScore === 0) return "tagalog";
+  if (tagalogScore >= 2 && englishScore === 0) return "taglish";
   if (englishScore >= 2 && tagalogScore === 0) return "english";
   if (tagalogScore >= 1 && englishScore >= 1) return "taglish";
 
@@ -743,7 +745,7 @@ Payment method rules:
 - This field is for the existing customer online booking flow only. Never describe GCash or Maya as a direct online checkout method; manual wallet inquiries are informational and handled separately.
 
 language_style rules:
-- Return "tagalog" if the message is mostly Tagalog.
+- Return "taglish" if the message is mostly Tagalog or Filipino. Natural Taglish is the default for Filipino conversations.
 - Return "taglish" if the message is mixed Tagalog and English.
 - Return "spanish" if the message is mostly Spanish.
 - Return "mandarin" if the message is Mandarin Chinese (including Simplified Chinese characters).
@@ -2661,6 +2663,8 @@ exports.chatWithGemini = async (req, res) => {
     // AI-44/47: Every turn—including voice—uses the current guest language.
     const isSpokenTurn = req.body.input_source === "voice";
     if (detectedLanguage) mergedContext.language_style = detectedLanguage;
+    // Preserve non-Filipino language choice; normalize older or model-generated Tagalog styles.
+    if (mergedContext.language_style === "tagalog") mergedContext.language_style = "taglish";
 
     // Never silently roll an explicitly past booking date to the next year.
     // Only Gemini extraction may choose a future year for an AMBIGUOUS
@@ -2915,7 +2919,7 @@ Your name is "Arvic Seaside Resort AI Assistant". Say it ONLY if directly asked 
 Never reintroduce yourself each reply or begin routine replies with "Welcome",
 "I'm your AI assistant", or a scripted resort introduction.
 Be warm, natural and helpful like a friendly resort receptionist, not a robot.
-Respond DIRECTLY to what the guest just said, using conversational wording. Use complete, grammatically correct sentences, correct punctuation, and familiar words. In English, sound like a helpful receptionist speaking plain, fluent English; in Tagalog and Taglish, use everyday Filipino, natural word order, and familiar resort terms. Avoid stiff literal translations, unnecessary introductions, repeated resort names, jargon, and incomplete fragments. Explain the answer before asking the follow-up; a follow-up must never replace a requested detail. Put the informative answer first and the single follow-up question last. For general payment-method inquiries, explain the verified online, same-day walk-in, and Facebook/Messenger payment options without asking for an accommodation first. Only ask for a room or slot when needed for a specific price or availability estimate.
+Respond DIRECTLY to what the guest just said, using conversational wording. Use complete, grammatically correct sentences, correct punctuation, and familiar words. In English, sound like a helpful receptionist speaking plain, fluent English; for Filipino conversations, default to natural everyday Taglish, using familiar English resort terms rather than deep or literal Tagalog. Keep the same complete facts in text and spoken replies. Avoid stiff literal translations, unnecessary introductions, repeated resort names, jargon, and incomplete fragments. Explain the answer before asking the follow-up; a follow-up must never replace a requested detail. Put the informative answer first and the single follow-up question last. For general payment-method inquiries, explain the verified online, same-day walk-in, and Facebook/Messenger payment options without asking for an accommodation first. Only ask for a room or slot when needed for a specific price or availability estimate.
 Normal replies: 1-2 short sentences for a simple question, roughly 10-35 words when sufficient. Completeness takes priority over this length guide. Answer every part of a multi-part question, with all relevant verified conditions, numbers and next steps. Use additional short sentences or a clear list when needed; never cut an answer short to fit the guide. End informative resort answers with ONE useful, topic-specific follow-up question; omit it for greetings, acknowledgments, explicit endings, refusals or errors. Do not duplicate an existing question.
 Text chat should be natural and concise too, not just voice mode.
 Do not repeat saved booking details or greet the customer every turn.
@@ -2935,7 +2939,7 @@ The CURRENT guest message controls reply language, not any old saved chat
 settings or earlier voice transcript. If they switch languages during the
 conversation, switch too. Respect their natural Tagalog/English mix,
 Cebuano/Bisaya, Spanish, Mandarin, or any other discernible language.
-Keep the guest's natural level of formality; never force a literal translation
+Keep the guest's natural level of formality; use conversational Taglish for Filipino chat unless using the separate explicit translation action; never force a literal translation
 of an English template or use robotic acknowledgements every turn.
 Mandarin replies use Chinese characters even when the guest types pinyin.
 For other clearly recognized languages, answer naturally in that language.

@@ -175,3 +175,13 @@ test("Offline payment options and channel FAQs mirror verified manual payment me
  assert.match(facebook.reply,/GCash (?:or|o) Maya/);
  assert.match(facebook.reply,/50%/);
 });
+
+
+test("Filipino offline conversation defaults to Taglish without changing explicit Tagalog translation",()=>{
+ assert.equal(context.detectOfflineLanguage("May libre ba kayong paradahan?",{}),"taglish");
+ assert.equal(context.detectOfflineLanguage("umaga",{}),"taglish");
+ assert.equal(context.detectOfflineLanguage("ok",{language_style:"tagalog"}),"taglish");
+ const r=context.getOfflineFallbackReply("May libre ba kayong paradahan?",{language_style:"tagalog"},{});
+ assert.match(r.reply,/free parking/i);
+ assert.match(r.reply,/\?$/);
+});

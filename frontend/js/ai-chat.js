@@ -645,7 +645,7 @@ function detectOfflineLanguage(message, context = {}) {
   if (/[\u3400-\u9fff]/u.test(text) || /\b(?:ni\s*hao(?:\s*ma)?|nihao|xie\s*xie|fangjian|yuding)\b/i.test(text)) return "mandarin";
   if (/\b(?:hola|gracias|habitaciones?|cu[aá]nto|reservaci[oó]n|precio|quiero|tienen)\b/i.test(text)) return "spanish";
   // Short Filipino slot replies must not suddenly switch to English offline.
-  if (/^(?:umaga|gabi|day tour po|night po)$/.test(text.trim())) return "tagalog";
+  if (/^(?:umaga|gabi|day tour po|night po)$/.test(text.trim())) return "taglish";
 
   const tagalogHints = [
     "gusto", "kuwarto", "kwarto", "bisita", "mula", "hanggang", "petsa",
@@ -672,10 +672,10 @@ function detectOfflineLanguage(message, context = {}) {
   });
 
   if (tagalogScore >= 2 && englishScore >= 2) return "taglish";
-  if (tagalogScore >= 2) return "tagalog";
+  if (tagalogScore >= 2) return "taglish";
   if (englishScore >= 2) return "english";
 
-  return context.language_style || "english";
+  return context.language_style === "tagalog" ? "taglish" : context.language_style || "english";
 }
 
 function appendAiMessage(role, text, save = true) {
