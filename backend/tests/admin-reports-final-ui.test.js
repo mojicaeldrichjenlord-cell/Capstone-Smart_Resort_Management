@@ -40,3 +40,15 @@ test("print is always light and includes financial notes and existing print tabl
   const theme=read("frontend/sharedJS/admin-theme-ui153.js");
   assert.match(theme,/adminThemeToggle/);assert.match(theme,/aria-pressed/);
 });
+
+test("report hero matches Admin accommodation gradient in both themes and leaves print light",()=>{
+  const screen=css.slice(0,css.indexOf("@media print"));
+  const print=css.slice(css.indexOf("@media print"));
+  assert.match(screen,/\.reports-hero\s*\{\s*background:linear-gradient\(135deg,#172554 0%,#0f766e 100%\)!important/);
+  assert.match(screen,/html\[data-admin-theme="dark"\] body\.reports-minimal-page\.admin-manager-tone \.reports-hero\s*\{\s*background:linear-gradient\(135deg,#142b3e,#20534f\)!important/);
+  assert.match(screen,/\.reports-hero h1\s*\{\s*color:#ffffff!important/);
+  assert.match(screen,/\.reports-hero > p\s*\{[^}]*color:#ffffff!important/);
+  assert.match(print,/\.reports-hero[^}]*background:#ffffff!important/);
+  assert.doesNotMatch(print,/linear-gradient/);
+  assert.match(html,/admin-reports-final\.css\?v=20261207-reports-final-hero/);
+});
