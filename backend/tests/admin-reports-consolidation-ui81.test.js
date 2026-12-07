@@ -8,9 +8,9 @@ const read = file => fs.readFileSync(path.join(__dirname,"../..",file),"utf8");
 const html = read("frontend/adminHTML/admin-reports.html");
 const js = read("frontend/adminJS/admin-reports-presentation.js");
 const css = read("frontend/adminCSS/admin-reports-minimal.css");
-test("UI-81 six summary cards retain all nine existing metric nodes",()=>{
+test("DEV-FINAL-02 four summary cards retain all nine existing metric nodes",()=>{
   const grid = html.match(/<section class="stats-grid"[^>]*>[\s\S]*?<\/section>/)[0];
-  assert.equal((grid.match(/class="stat-card(?: [^"]*)?"/g)||[]).length,6);
+  assert.equal((grid.match(/class="stat-card(?: [^"]*)?"/g)||[]).length,4);
   for(const id of ["totalBookingsCount","totalGuestsCount","onlineBookingsCount","manualBookingsCount","approvedBookingsCount","completedBookingsCount","totalRevenueAmount","paidBookingChargesAmount","paidBedOverlapAmount"]) {
     assert.equal(grid.split('id="'+id+'"').length-1,1,id);
   }

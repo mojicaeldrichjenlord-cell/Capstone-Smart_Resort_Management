@@ -9,6 +9,7 @@
     manager:"Manager", housekeeping:"Housekeeping" };
   function show(text, error=false) {
     $("staffPageStatus").textContent = text;
+    $("staffPageStatus").setAttribute("data-staff-feedback", error ? "error" : "success");
     $("staffPageStatus").style.color = error ? "#b91c1c" : "#0d766e";
     if (typeof showToast === "function") showToast(text, error?"error":"success");
   }
