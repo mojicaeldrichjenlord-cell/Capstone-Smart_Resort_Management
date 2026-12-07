@@ -56,8 +56,8 @@ test("Pure English paraphrase also answers all parts in English",()=>{
 test("Pure Tagalog policy question receives Filipino-language answers",()=>{
   const q="Sampu kaming bisita, maaari po bang magdala ng sariling pagkain at videoke at may Wi-Fi ba sa kuwarto?";
   const result=compoundGuestReply(compoundTopics(q),q,{},"tagalog");
-  assert.match(result.reply,/maaari po kayong magdala ng sariling pagkain at inumin/i);
-  assert.match(result.reply,/Maaari po kayong magdala at gumamit ng sarili ninyong videoke/i);
+  assert.match(result.reply,/puwede po kayong magdala ng sariling pagkain at inumin/i);
+  assert.match(result.reply,/Puwede po kayong magdala at gumamit ng sarili ninyong videoke/i);
   assert.match(result.reply,/may libreng Wi-Fi sa mga kuwarto/i);
   assert.equal(result.previewRoom,null);
 });

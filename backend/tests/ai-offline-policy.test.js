@@ -29,7 +29,7 @@ for (const [locale, fn, query] of [
     const result = context[fn](query, {});
     assert.match(result.reply, /paypal/i);
     assert.match(result.reply, /50%/);
-    assert.match(result.reply, /onsite|sa resort/i);
+    assert.match(result.reply, /onsite|sa resort|at the resort/i);
     assert.doesNotMatch(result.reply, /cash on arrival/i);
     assert.doesNotMatch(result.reply, /pending online payment status/i);
     assert.deepEqual({ ...result.context }, {});
@@ -161,4 +161,17 @@ test("Offline corkage is confirmed free for standalone and mixed guest questions
    assert.doesNotMatch(reply,/corkage fees? (?:are|have) not|hindi pa (?:confirmed|kumpirmado).*corkage/i,q);
   }
  }
+});
+
+
+test("Offline payment options and channel FAQs mirror verified manual payment methods",()=>{
+ for(const q of ["ano ano mga payment options nyo","What are your payment options?"]){
+  const r=context.getOfflineFallbackReply(q,{},{});
+  for(const method of ["PayPal","GCash","Maya","Facebook/Messenger"]) assert.ok(r.reply.includes(method),q+" "+method);
+ }
+ const walk=context.getOfflineFallbackReply("pag walk in",{},{});
+ assert.match(walk.reply,/Cash, GCash, (?:or|o) Maya/);
+ const facebook=context.getOfflineFallbackReply("Facebook/Messenger reservation",{},{});
+ assert.match(facebook.reply,/GCash (?:or|o) Maya/);
+ assert.match(facebook.reply,/50%/);
 });

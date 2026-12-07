@@ -12,15 +12,15 @@ const OFFICIAL_RESORT_PHONE_ALTERNATIVE = "0967-817-0662";
 
 const CANCELLATION_GUIDANCE = Object.freeze({
   "english": "You can cancel an eligible pending or approved booking in My Bookings within 24 hours of making the booking and before scheduled check-in begins, provided you have not checked in. Cancellation does not automatically refund a payment.",
-  "tagalog": "Maaari po ninyong i-cancel sa My Bookings ang eligible na pending o approved reservation sa loob ng 24 oras mula nang mag-book at bago magsimula ang nakatakdang check-in, basta hindi pa naka-check-in. Hindi po automatic ang refund.",
-  "taglish": "Puwede po mag-cancel sa My Bookings ng eligible pending or approved booking within 24 hours of booking at bago magsimula ang scheduled check-in, basta hindi pa naka-check-in. Hindi automatic ang refund.",
+  "tagalog": "Puwede po ninyong i-cancel sa My Bookings ang eligible na pending o approved reservation sa loob ng 24 oras mula nang mag-book at bago magsimula ang scheduled check-in. Dapat hindi pa kayo naka-check-in. Hindi po automatic ang refund.",
+  "taglish": "Puwede po kayong mag-cancel ng eligible pending or approved booking sa My Bookings within 24 hours of booking at bago magsimula ang scheduled check-in. Dapat hindi pa kayo naka-check-in. Hindi automatic ang refund.",
   "spanish": "Puede cancelar una reserva pendiente o aprobada que cumpla los requisitos en My Bookings dentro de las 24 horas posteriores a la reserva y antes del inicio del check-in programado, si aún no ha ingresado. Cancelar no genera un reembolso automático.",
   "mandarin": "符合条件且尚未入住的待处理或已批准订单，可在预订后24小时内且在预定入住时间开始前通过 My Bookings 取消。取消预订不会自动退款。"
 });
 const CANCELLATION_REFUND_GUIDANCE = Object.freeze({
   "english": "You can cancel an eligible pending or approved booking in My Bookings within 24 hours of making the booking and before scheduled check-in begins, provided you have not checked in. Cancellation does not automatically refund a payment. Refund requests are reviewed manually by resort management; contact them about your specific case.",
-  "tagalog": "Maaari po ninyong i-cancel sa My Bookings ang eligible na pending o approved reservation sa loob ng 24 oras mula nang mag-book at bago magsimula ang nakatakdang check-in, basta hindi pa naka-check-in. Hindi po automatic ang refund. Mano-manong sinusuri ng resort management ang refund requests; makipag-ugnayan po sa kanila.",
-  "taglish": "Puwede po mag-cancel sa My Bookings ng eligible pending or approved booking within 24 hours of booking at bago magsimula ang scheduled check-in, basta hindi pa naka-check-in. Hindi automatic ang refund. Manual po itong nire-review ng resort management; contact them for your specific case.",
+  "tagalog": "Puwede po ninyong i-cancel sa My Bookings ang eligible na pending o approved reservation sa loob ng 24 oras mula nang mag-book at bago magsimula ang scheduled check-in. Dapat hindi pa kayo naka-check-in. Hindi po automatic ang refund. Sinusuri nang manual ng resort management ang refund requests. Puwede po kayong makipag-usap sa kanila.",
+  "taglish": "Puwede po kayong mag-cancel ng eligible pending or approved booking sa My Bookings within 24 hours of booking at bago magsimula ang scheduled check-in. Dapat hindi pa kayo naka-check-in. Hindi automatic ang refund. Manual po itong nire-review ng resort management; contact them for your specific case.",
   "spanish": "Puede cancelar una reserva pendiente o aprobada que cumpla los requisitos en My Bookings dentro de las 24 horas posteriores a la reserva y antes del inicio del check-in programado, si aún no ha ingresado. Cancelar no genera un reembolso automático. La administración revisa manualmente las solicitudes de reembolso; consulte su caso con el resort.",
   "mandarin": "符合条件且尚未入住的待处理或已批准订单，可在预订后24小时内且在预定入住时间开始前通过 My Bookings 取消。取消预订不会自动退款。 退款申请由度假村管理人员人工审核，请联系度假村了解具体情况。"
 });
@@ -29,7 +29,7 @@ const POLICY_FACTS = Object.freeze({
   cancellation: "Customers may cancel their own pending/approved reservations in My Bookings within 24 hours of making the booking and before scheduled check-in begins, provided they have not checked in. Front Desk handles checked-in reservations. Cancelling does not automatically reverse any payment.",
   refund: `Automated refunds and dispute decisions are outside the current system scope. Management handles refund requests manually and determines eligibility according to resort policy and verified payment records. Do not promise a refund or quote an amount. After explaining the manual process, suggest contacting the resort using its official Facebook page (${OFFICIAL_RESORT_FACEBOOK_URL}), Front Desk (${OFFICIAL_RESORT_PHONE_PRIMARY}), or alternative number (${OFFICIAL_RESORT_PHONE_ALTERNATIVE}).`,
   entrance: "Entrance fees are separate from the 50% online accommodation downpayment. The booking page may show an estimate; actual entrance fees, guest adjustments and applicable verified discounts are finalized and collected onsite by Front Desk. Do not quote a fixed entrance price.",
-  walkin: "Front Desk can create same-day manual walk-in reservations. Full accommodation payment is handled onsite for walk-ins. Actual slots and charges must be checked before confirming.",
+  walkin: "Front Desk can create same-day manual walk-in reservations. Full accommodation payment is handled onsite for walk-ins using Cash, GCash or Maya. Actual slots and charges must be checked before confirming. Facebook/Messenger manual reservations accept GCash or Maya with 50% accommodation downpayment or full payment. Manual wallet payments require valid transaction reference and proof. Entrance fees are separate.",
   booking: "Customer online reservations require at least two calendar days ahead in Asia/Manila, fixed slot validation, and a 50% accommodation downpayment through PayPal only. Successful capture confirms the booking. The remaining balance and separate entrance fees are paid onsite. The AI provides information and preliminary suggestions only; it cannot confirm or pay for bookings.",
   schedule: "Customer booking uses preset Day Tour and Night slots rather than custom check-in or checkout times. Rooms: Day 7 AM-5 PM, Night 7 PM-5 AM; cottages/huts/shades: Day 6 AM-5 PM, Night 6 PM-5 AM; pavilions/function areas: Day 8 AM-6 PM, Night 8 PM-6 AM. Day/Night 22- or 23-hour extended slots are separate fixed options by category. The secure booking page shows final times and availability.",
 });
@@ -38,25 +38,25 @@ const ANSWERS = Object.freeze({
   cancellation: CANCELLATION_GUIDANCE,
   refund: {
     english: "Refunds are not processed automatically by this booking system. Resort management reviews refund requests and disputes manually, based on the resort's policies and verified payments. Cancellation alone does not guarantee a refund. Please contact resort management for your specific case.",
-    tagalog: "Hindi po automatic ang refund sa booking system. Mano-manong sinusuri ng resort management ang refund requests at disputes batay sa policies at verified payments. Hindi po garantisadong may refund kapag nag-cancel. Makipag-ugnayan po sa management para sa inyong request.",
-    taglish: "Hindi po automatic ang refund sa system. Manual na nirereview ng resort management ang requests base sa policies at verified payment. Hindi guaranteed ang refund dahil lang sa cancellation. Please contact management po para sa specific case ninyo.",
+    tagalog: "Hindi po automatic ang refund sa booking system. Sinusuri nang manual ng resort management ang refund requests at disputes batay sa policies at verified payments. Hindi po garantisadong may refund kapag nag-cancel. Puwede po kayong makipag-usap sa management tungkol sa request ninyo.",
+    taglish: "Hindi po automatic ang refund sa system. Manual na nire-review ng resort management ang requests base sa policies at verified payment. Hindi guaranteed ang refund dahil lang sa cancellation. Puwede po kayong makipag-usap sa management tungkol sa refund request ninyo.",
     spanish: "El sistema no procesa reembolsos automáticamente. La administración del resort revisa cada solicitud según sus políticas y los pagos verificados. Cancelar no garantiza un reembolso. Consulte con la administración.",
     mandarin: "本系统不会自动退款。度假村管理人员会根据政策和已核实的付款记录人工审核退款或争议。取消预订不保证退款，请联系管理人员。",
   },
   cancellationRefund: CANCELLATION_REFUND_GUIDANCE,
   entrance: {
     english: "The entrance fee is separate from the accommodation downpayment. The booking page shows an estimate, while Front Desk finalizes entrance fees, guest adjustments and applicable discounts onsite. Please check your booking details for the estimate; I cannot quote one fixed entrance price.",
-    tagalog: "Hiwalay po ang entrance fee sa accommodation downpayment. Estimate lang po ang nasa booking page; fina-finalize ng Front Desk ang entrance fees, actual guests at applicable discounts onsite. Pakitingnan po ang estimate sa booking details.",
+    tagalog: "Hiwalay po ang entrance fee sa accommodation downpayment. Estimate lang po ang nasa booking page. Sa Front Desk po malalaman ang final entrance fee batay sa actual guests at applicable discounts. Pakitingnan po ang estimate sa booking details.",
     taglish: "Separate po ang entrance fee sa accommodation downpayment. Estimate lang po ang nasa booking page; Front Desk ang magfi-finalize ng entrance fee, actual guests at applicable discounts onsite. Please check your booking details po.",
     spanish: "La entrada se cobra por separado del anticipo del alojamiento. El importe mostrado al reservar es una estimación; recepción confirma cargos y descuentos aplicables al llegar.",
     mandarin: "入场费不包含在住宿订金中。预订页面显示的为预估金额，前台会在现场根据实际人数和适用优惠确定费用。",
   },
   walkin: {
-    english: "Yes, Front Desk can assist with same-day walk-in reservations. The accommodation is subject to availability, and the walk-in accommodation payment is handled onsite. Please contact Front Desk to confirm the slot and charges.",
-    tagalog: "Opo, tumatanggap po ang Front Desk ng same-day walk-in reservations, depende sa availability. Onsite po ang accommodation payment. I-confirm po muna sa Front Desk ang schedule at total charges.",
-    taglish: "Yes po, puwedeng same-day walk-in sa Front Desk, subject to availability. Onsite po ang accommodation payment. Please confirm the available slot and charges with Front Desk.",
-    spanish: "Sí, recepción puede asistir con reservas presenciales para el mismo día, sujetas a disponibilidad. El pago del alojamiento se gestiona en el resort.",
-    mandarin: "可以，前台可协助办理当天现场预订，但须确认房源和时段。现场办理住宿付款，请先向前台确认。",
+    english: "Yes, Front Desk can assist with same-day walk-in reservations. The accommodation is subject to availability, and full accommodation payment is handled onsite by Cash, GCash or Maya. Please contact Front Desk to confirm the slot and charges.",
+    tagalog: "Opo, tumatanggap po ang Front Desk ng same-day walk-in reservations, depende sa availability. Onsite po ang full accommodation payment gamit ang Cash, GCash o Maya. I-confirm po muna sa Front Desk ang schedule at total charges.",
+    taglish: "Yes po, puwedeng same-day walk-in sa Front Desk, subject to availability. Onsite po ang full accommodation payment via Cash, GCash or Maya. Please confirm the available slot and charges with Front Desk.",
+    spanish: "Sí, recepción puede asistir con reservas presenciales para el mismo día, sujetas a disponibilidad. El pago completo del alojamiento se realiza en el resort en efectivo, por GCash o Maya.",
+    mandarin: "可以，前台可协助办理当天现场预订，但须确认房源和时段。可在现场使用现金、GCash 或 Maya 支付全额住宿费，请先向前台确认。",
   },
   booking: {
     english: "I can help you explore accommodations and check preliminary availability, but I cannot confirm or pay for a reservation in chat. To book, choose your accommodation and dates on the Customer booking page, then complete the secure payment steps.",
@@ -96,9 +96,9 @@ const NATURAL_POLICY_REPLIES = Object.freeze({
     taglish: "Separate po ang entrance fee sa 50% accommodation downpayment. Estimate muna sa booking page; Front Desk po ang magko-confirm onsite.",
   },
   walkin: {
-    english: "Yes, Front Desk handles same-day walk-ins, subject to availability. Accommodation payment is settled onsite; please confirm the slot with Front Desk.",
-    tagalog: "Opo, puwedeng same-day walk-in basta may available na slot. Sa Front Desk po ang accommodation payment.",
-    taglish: "Yes po, puwedeng same-day walk-in, subject to availability. Onsite po ang accommodation payment sa Front Desk; pa-confirm po muna ang slot.",
+    english: "Yes, Front Desk handles same-day walk-ins, subject to availability. Full accommodation payment is settled onsite by Cash, GCash or Maya; please confirm the slot with Front Desk.",
+    tagalog: "Opo, puwedeng same-day walk-in basta may available na slot. Sa Front Desk po ang accommodation payment: buong bayad gamit ang Cash, GCash o Maya.",
+    taglish: "Yes po, puwedeng same-day walk-in, subject to availability. Onsite po ang accommodation payment sa Front Desk: full payment via Cash, GCash or Maya; pa-confirm po muna ang slot.",
   },
   cancellation: CANCELLATION_GUIDANCE,
 });
@@ -129,8 +129,8 @@ const REFUND_PHONE_GUIDANCE = Object.freeze({
 
 const REFUND_FACEBOOK_GUIDANCE = Object.freeze({
   english: "For help with your refund request, please message the resort's official Facebook page:",
-  tagalog: "Para po sa tulong sa refund request, maaari po kayong mag-message sa official Facebook page ng resort:",
-  taglish: "Para po sa refund assistance, message ninyo ang official Facebook page ng resort:",
+  tagalog: "Para sa tulong sa refund request, puwede po kayong mag-message sa official Facebook page ng resort:",
+  taglish: "Para po sa refund assistance, mag-message lang sa official Facebook page ng resort:",
   spanish: "Para recibir ayuda con su solicitud de reembolso, escriba a la página oficial de Facebook del resort:",
   mandarin: "如需退款申请方面的协助，请向度假村官方 Facebook 页面发送消息：",
 });

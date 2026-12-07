@@ -35,23 +35,23 @@ const RESORT_INQUIRY_FACTS = Object.freeze({
 
 const SHORT_ANSWERS = Object.freeze({
   parking: {
-    english: "Yes! Arvic Seaside Resort has free parking for any type of vehicle, including motorcycles, cars, vans and buses.",
-    taglish: "Yes po! May free parking tayo sa resort para sa kahit anong type ng vehicle—motor, kotse, van, o bus. Walang parking fee.",
-    tagalog: "Opo! May libreng paradahan sa resort para sa anumang uri ng sasakyan, kasama ang motorsiklo, kotse, van at bus.",
+    english: "Yes! We offer free parking for all types of vehicles, including motorcycles, cars, vans, and buses.",
+    taglish: "Yes po! May free parking tayo para sa lahat ng sasakyan—motor, kotse, van, o bus. Walang parking fee.",
+    tagalog: "Opo! Libre ang paradahan para sa lahat ng uri ng sasakyan, tulad ng motorsiklo, kotse, van, at bus.",
     spanish: "Sí, el resort ofrece estacionamiento gratis para todo tipo de vehículos, como motos, coches, furgonetas y autobuses.",
     mandarin: "有的！度假村为各种车辆提供免费停车，包括摩托车、汽车、面包车和巴士。",
   },
   parkingEntrance: {
-    english: "Parking is free for any vehicle. Entrance fees are separate from accommodation payments, and Front Desk confirms the applicable entrance charges onsite.",
-    taglish: "Free po ang parking para sa kahit anong vehicle. Separate naman po ang entrance fee; sa Front Desk kino-confirm ang applicable entrance charges onsite.",
-    tagalog: "Libre po ang paradahan para sa anumang sasakyan. Hiwalay po ang entrance fee, at sa Front Desk kinukumpirma ang kaukulang bayad.",
+    english: "Parking is free for any vehicle. Entrance fees are separate from accommodation payments. Our Front Desk will confirm the applicable charges onsite.",
+    taglish: "Free po ang parking para sa lahat ng sasakyan. Separate naman po ang entrance fee, at sa Front Desk malalaman ang final entrance charges pagdating ninyo.",
+    tagalog: "Libre po ang paradahan para sa lahat ng sasakyan. Hiwalay po ang entrance fee, at sa Front Desk malalaman ang tamang bayad pagdating ninyo.",
     spanish: "El estacionamiento es gratis para cualquier vehículo. La entrada se cobra aparte y recepción confirma la tarifa aplicable.",
     mandarin: "各种车辆均可免费停车。入场费另计，具体金额请向前台确认。",
   },
   location: {
     english: "We're at 17 Mahogany Street, Brgy. Bagong Karsada, Naic, Cavite.",
     taglish: "Nasa 17 Mahogany Street, Brgy. Bagong Karsada, Naic, Cavite po ang resort.",
-    tagalog: "Matatagpuan po ang resort sa 17 Mahogany Street, Brgy. Bagong Karsada, Naic, Cavite.",
+    tagalog: "Nasa 17 Mahogany Street, Brgy. Bagong Karsada, Naic, Cavite po kami.",
     spanish: "Estamos en 17 Mahogany Street, Brgy. Bagong Karsada, Naic, Cavite.",
     mandarin: "度假村地址是菲律宾甲米地省 Naic 的 Bagong Karsada 村 Mahogany 街 17 号。",
   },
@@ -65,14 +65,14 @@ const SHORT_ANSWERS = Object.freeze({
   contact: {
     english: "You can reach the resort at 0956-912-5625 or 0967-817-0662.",
     taglish: "Pwede niyo pong tawagan ang resort sa 0956-912-5625 o 0967-817-0662.",
-    tagalog: "Maaari po kayong tumawag sa resort sa 0956-912-5625 o 0967-817-0662.",
+    tagalog: "Puwede po kayong tumawag sa amin sa 0956-912-5625 o 0967-817-0662.",
     spanish: "Puede llamar al resort al 0956-912-5625 o al 0967-817-0662.",
     mandarin: "您可以拨打度假村电话 0956-912-5625 或 0967-817-0662。",
   },
   pool: {
     english: "Yes, the swimming pool is always open. There are no specific swimwear restrictions. Pool admission fees or other safety rules should be confirmed with Front Desk.",
     taglish: "Yes po, always open ang pool! Wala rin pong specific swimwear restrictions. Yung pool fees at ibang safety rules, sa Front Desk pa po iko-confirm.",
-    tagalog: "Opo, laging bukas ang palanguyan at walang partikular na pagbabawal sa kasuotang panlangoy. Para sa bayad at iba pang patakaran sa kaligtasan, pakikumpirma po sa Front Desk.",
+    tagalog: "Opo, laging bukas ang swimming pool. Wala pong partikular na pagbabawal sa damit pang-swimming. Para sa bayad at iba pang safety rules, pakitanong po sa Front Desk.",
     spanish: "Sí, la piscina está abierta siempre y no hay restricciones específicas de vestimenta para nadar. Las tarifas y otras normas deben confirmarse con recepción.",
     mandarin: "有的，泳池始终开放，没有特别的泳装限制。入场收费和其他安全规则请向前台确认。",
   },
@@ -260,25 +260,25 @@ function verifiedGuestAmenitiesReply(m,language="taglish") {
       parking:"Parking for vehicles is free.",pets:"Pets and other animals aren't allowed."
     },
     tagalog:{
-      wifi:"Sa mga kuwarto lamang po may libreng Wi-Fi; wala nito sa cottages at mga common area.",
+      wifi:"Sa mga kuwarto lamang po may libreng Wi-Fi. Wala nito sa cottages at common areas.",
       wifiRoom:"Opo, may libreng Wi-Fi sa mga kuwarto ng resort.",
       wifiOutside:"Sa mga kuwarto lamang po may libreng Wi-Fi, hindi sa cottages, function areas o common areas.",
       wifiDetails:"Hindi pa po kumpirmado ang Wi-Fi password, bilis at lakas ng signal; pakitanong sa Front Desk.",
-      food:"Opo, maaari po kayong magdala ng sariling pagkain at inumin sa resort.",
+      food:"Opo, puwede po kayong magdala ng sariling pagkain at inumin sa resort.",
       corkage:"Walang corkage fee po sa sariling pagkain at inumin.",
-      pool:"Laging bukas po ang palanguyan, kahit sa gabi, at walang partikular na pagbabawal sa kasuotang panlangoy.",
+      pool:"Laging bukas po ang swimming pool, kahit sa gabi. Wala pong partikular na pagbabawal sa damit pang-swimming.",
       poolFee:"Hindi pa po kumpirmado ang bayad sa pool; pakitanong sa Front Desk.",
       poolRule:"Hindi pa po kumpirmado ang ibang patakaran sa kaligtasan, edad o pagbabantay sa pool; pakitanong sa Front Desk.",
       parking:"Libre po ang paradahan ng mga sasakyan.",pets:"Bawal po ang mga alagang hayop at iba pang hayop."
     },
     taglish:{
-      wifi:"Free Wi-Fi po ay available sa rooms lang, hindi sa cottages o common areas.",
+      wifi:"Available po ang free Wi-Fi sa rooms lang, hindi sa cottages o common areas.",
       wifiRoom:"Yes po, may free Wi-Fi sa rooms.",
       wifiOutside:"Sa rooms lang po may free Wi-Fi, hindi sa cottages, function areas o common areas.",
       wifiDetails:"Hindi pa po confirmed ang Wi-Fi password, speed at signal; pa-check sa Front Desk.",
       food:"Yes po, puwede kayong magdala ng sariling food at drinks sa resort.",
       corkage:"Walang corkage fee po sa sariling food at drinks.",
-      pool:"Always open po ang swimming pool, kahit gabi, at walang specific swimwear restrictions.",
+      pool:"Open po ang swimming pool anytime, kahit gabi, at walang specific swimwear restrictions.",
       poolFee:"Hindi pa po confirmed ang pool entrance fee; pa-check sa Front Desk.",
       poolRule:"Hindi pa po confirmed ang ibang pool safety, age at supervision rules; pa-check sa Front Desk.",
       parking:"Free po ang parking ng vehicles.",pets:"Bawal po ang pets at iba pang hayop sa resort."
@@ -382,10 +382,10 @@ function verifiedLeisurePoliciesReply(match,language="taglish") {
       location:"Whether smoking/vaping is permitted inside a specific room or area hasn't been confirmed; please check with Front Desk."
     },
     tagalog:{
-      alcohol:"Opo, maaari pong magdala ng mga inuming may alkohol.",
+      alcohol:"Opo, puwede po kayong magdala ng alcoholic drinks.",
       smoking:"Pinapayagan po ang paninigarilyo at paggamit ng vape.",
-      audio:"Maaari po kayong magdala at gumamit ng sarili ninyong videoke o speakers.",
-      hours:"Wala pong itinakdang oras ng pagbabawal ang resort para sa mga gawaing ito.",
+      audio:"Puwede po kayong magdala at gumamit ng sarili ninyong videoke o speakers.",
+      hours:"Wala pong partikular na oras na ipinagbabawal ang mga ito.",
       location:"Hindi pa po kumpirmado kung puwedeng manigarilyo o mag-vape sa mismong kuwarto o partikular na lugar; pakitanong po sa Front Desk."
     },
     taglish:{
@@ -451,8 +451,8 @@ function matchVerifiedPetPolicy(message) {
 function verifiedPetPolicyReply(match, language = "taglish") {
   if (!match) return null;
   const answers = {
-    english: "Sorry, animals and pets are not allowed at Arvic Seaside Resort, including dogs and cats.",
-    tagalog: "Pasensya na po, bawal magdala ng mga hayop sa Arvic Seaside Resort, kasama ang aso at pusa.",
+    english: "Sorry, pets and other animals are not allowed at the resort, including dogs and cats.",
+    tagalog: "Pasensya na po, bawal magdala ng mga hayop sa resort, kasama ang aso at pusa.",
     taglish: "Sorry po, hindi pet-friendly ang Arvic Seaside Resort. Bawal po magdala ng pets o kahit anong hayop, including dogs and cats.",
     bisaya: "Pasayloa, bawal magdala og mga hayop sa Arvic Seaside Resort, apil ang iro ug iring.",
     spanish: "Lo sentimos, no se permiten mascotas ni otros animales en Arvic Seaside Resort, incluidos perros y gatos.",
@@ -609,7 +609,7 @@ function verifiedResortFacilitiesReply(mentions, language = "taglish") {
     },
     taglish: {
       store: "Open 24/7 po ang convenience store sa loob ng resort.",
-      restobar: "Everyday po open ang restobar from 6:00 PM to 6:00 AM the next day. 6:00 AM po ang closing.",
+      restobar: "Open po ang restobar every day from 6:00 PM to 6:00 AM the next day. 6:00 AM po ang closing.",
     },
     tagalog: {
       store: "Bukas po nang 24 oras araw-araw ang convenience store sa loob ng resort.",
@@ -657,7 +657,7 @@ function verifiedResortFacilitiesReply(mentions, language = "taglish") {
       restobar: "May restobar din po sa loob ng resort.",
     },
     tagalog: {
-      store: "Opo, may tindahang convenience store sa loob ng resort.",
+      store: "Opo, may convenience store sa loob ng resort.",
       restobar: "May restobar din po sa loob ng resort.",
     },
     bisaya: {

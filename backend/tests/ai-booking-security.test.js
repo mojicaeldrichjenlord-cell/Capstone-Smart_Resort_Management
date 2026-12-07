@@ -2008,7 +2008,7 @@ test("Parking fee question bypasses room-payment resolver and makes zero paid or
   assert.equal(r.status, 200);
   assert.equal(r.body.mode, "verified_resort_inquiry");
   assert.equal(r.body.inquiry_topic, "parking");
-  assert.match(r.body.reply, /free parking|Walang parking fee|libreng paradahan/i);
+  assert.match(r.body.reply, /free parking|Walang parking fee|libreng paradahan|libre ang paradahan/i);
   assert.deepEqual(r.body.recommendation_cards, []);
   assert.equal(r.body.extracted_context.room_id, 61, "should preserve focus without using it for parking");
   assert.equal(modelCalls, 0);
@@ -2027,10 +2027,10 @@ test("Actual customer van/bus parking question uses verified zero-credit FAQ", a
   assert.equal(r.body.mode, "verified_resort_inquiry");
   assert.equal(r.body.inquiry_topic, "parking");
   assert.equal(r.body.extracted_context.room_id, 61);
-  assert.match(r.body.reply, /free parking|libreng paradahan/i);
+  assert.match(r.body.reply, /free parking|libreng paradahan|libre ang paradahan/i);
   assert.match(r.body.reply, /van/i);
   assert.match(r.body.reply, /bus/i);
-  assert.match(r.body.reply, /Walang parking fee|libreng paradahan/i);
+  assert.match(r.body.reply, /Walang parking fee|libreng paradahan|libre ang paradahan/i);
   assert.doesNotMatch(r.body.reply, /check|confirm|kasya|capacity|available slot/i);
   assert.deepEqual(r.body.recommendation_cards, []);
   assert.equal(modelCalls, 0);
@@ -2514,4 +2514,79 @@ test("QA-131 no active listing does not invent a room and mixed questions are no
  assert.match(r.body.reply,/Wala po akong makitang active/);
  assert.deepEqual(r.body.recommendation_cards,[]);
  assert.equal(modelCalls,0);
+});
+
+
+// Follow-up enhancement: exercise the actual HTTP controller, not only its pure helper.
+test("Follow-up: parking FAQ and affirmative continuation use verified zero-call handlers",async()=>{
+  const first=await post("/api/ai/chat",{message:"Is parking free?"});
+  assert.equal(first.status,200);
+  assert.equal(first.body.mode,"verified_resort_inquiry");
+  assert.match(first.body.reply,/free parking/i);
+  assert.match(first.body.reply,/Would you like to know where we're located\?$/);
+  const second=await post("/api/ai/chat",{message:"Yes",context:first.body.extracted_context,
+    recent_turns:[{role:"user",text:"Is parking free?"},{role:"assistant",text:first.body.reply}]});
+  assert.equal(second.status,200);
+  assert.equal(second.body.mode,"verified_resort_inquiry");
+  assert.equal(second.body.inquiry_topic,"location");
+  assert.match(second.body.reply,/Mahogany Street/i);
+  assert.equal(modelCalls,0);
+  assert.equal(queries.length,0);
+});
+test("Follow-up: explicit conversation ending has no forced question",async()=>{
+  const result=await post("/api/ai/chat",{message:"Salamat po, okay na.",
+    context:{language_style:"taglish"},recent_turns:[{role:"user",text:"May parking ba?"},{role:"assistant",text:"Libre ang parking. Gusto niyo po bang malaman kung saan kami located?"}]});
+  assert.equal(result.status,200);
+  assert.equal(result.body.mode,"resort_greeting");
+  assert.match(result.body.reply,/Walang anuman/i);
+  assert.doesNotMatch(result.body.reply,/[?？]/u);
+  assert.equal(modelCalls,0);
+  assert.equal(queries.length,0);
+});
+test("Follow-up: typed and spoken verified FAQ return the same localized response",async()=>{
+  const message="May parking ba kayo?";
+  const typed=await post("/api/ai/chat",{message});
+  const spoken=await post("/api/ai/chat",{message,input_source:"voice"});
+  assert.equal(typed.status,200);
+  assert.equal(spoken.status,200);
+  assert.equal(typed.body.reply,spoken.body.reply);
+  assert.match(spoken.body.reply,/\?$/);
+  assert.equal(modelCalls,0);
+  assert.equal(queries.length,0);
+});
+
+
+test("General payment options answer first, include both methods, and ignore stale room focus",async()=>{
+  for(const message of ["ano ang mga payment options nyo","ano ano mga payment options nyo","ano-ano ang mga payment options nyo","What payment methods can I use?","What are your payment options?"]){
+    const r=await post("/api/ai/chat",{message,context:{room_id:61,room_name:"Family Room A",language_style:"english"}});
+    assert.equal(r.status,200,message);
+    assert.equal(r.body.mode,"verified_payment_options",message);
+    assert.match(r.body.reply,/50%/);
+    assert.match(r.body.reply,/PayPal/i);
+    assert.match(r.body.reply,/cash/i);
+    assert.match(r.body.reply,/GCash/);
+    assert.match(r.body.reply,/Maya/);
+    assert.match(r.body.reply,/Facebook\/Messenger/);
+    assert.match(r.body.reply,/entrance fees/i);
+    assert.match(r.body.reply,/same-day/i);
+    assert.match(r.body.reply,/availability/i);
+    assert.doesNotMatch(r.body.reply,/Family Room A|payment capture|Which accommodation|Anong accommodation/i);
+    assert.equal((r.body.reply.match(/\?/g)||[]).length,1);
+    assert.match(r.body.reply,/\?$/);
+    assert.deepEqual(r.body.recommendation_cards,[]);
+  }
+  assert.equal(queries.length,0);
+  assert.equal(modelCalls,0);
+});
+test("Payment option choice continues to the verified booking or walk-in handler",async()=>{
+  const message="What are your payment options?";
+  const first=await post("/api/ai/chat",{message});
+  for(const [choice,mode] of [["online","concierge_booking"],["walk-in","policy_answer"],["pag walk in","policy_answer"],["Facebook","verified_payment_options"]]){
+    const r=await post("/api/ai/chat",{message:choice,context:first.body.extracted_context,
+      recent_turns:[{role:"user",text:message},{role:"assistant",text:first.body.reply}]});
+    assert.equal(r.status,200);
+    assert.equal(r.body.mode,mode);
+  }
+  assert.equal(queries.length,0);
+  assert.equal(modelCalls,0);
 });

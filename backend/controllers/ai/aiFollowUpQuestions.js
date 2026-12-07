@@ -1,0 +1,171 @@
+"use strict";
+// Pure response-only helpers. Never generate facts, query a database, or call Gemini.
+const TOPICS = {
+  location: ["resort location","lokasyon ng resort","lokasyon ng resort","ubicación del resort","度假村地址","lokasyon sa resort"],
+  parking: ["parking policy","parking","paradahan","estacionamiento","停车规定","parking"],
+  pool: ["swimming pool rules","swimming pool rules","mga patakaran sa palanguyan","normas de la piscina","泳池规定","mga lagda sa swimming pool"],
+  food: ["outside food and corkage policy","food at corkage policy","patakaran sa pagdadala ng pagkain","normas sobre comida de fuera","自带食物的规定","patakaran sa pagdala og pagkaon"],
+  wifi: ["room Wi-Fi","Wi-Fi sa rooms","Wi-Fi sa mga kuwarto","Wi-Fi en las habitaciones","客房无线网络","Wi-Fi sa mga kuwarto"],
+  entrance: ["entrance fees","entrance fees","bayad sa pagpasok","tarifas de entrada","入场费","entrance fee"],
+  schedule: ["day tour and night schedules","Day Tour at Night schedules","mga oras ng day tour at overnight","horarios de día y noche","日间和夜间时段","oras sa day tour ug overnight"],
+  refund: ["refund process","refund process","proseso ng refund","proceso de reembolso","退款流程","proseso sa refund"],
+  contact: ["resort contact details","contact details ng resort","contact number ng resort","datos de contacto del resort","度假村联系方式","contact number sa resort"],
+  payment: ["online booking payment and downpayment","online booking payment","paunang bayad sa online booking","pago y depósito de la reserva en línea","网上预订付款和订金","online booking payment"],
+  booking: ["how to book online","paano mag-book online","paano magpareserba online","cómo reservar en línea","如何在线预订","unsaon pag-book online"],
+  rooms: ["accommodation options","accommodation options","mga pagpipiliang accommodation","opciones de alojamiento","住宿选择","mga accommodation"],
+  amenities: ["accommodation amenities","accommodation amenities","mga kasama sa accommodation","servicios del alojamiento","住宿设施","amenities sa accommodation"],
+  rates: ["accommodation rates","accommodation rates","presyo ng accommodation","precios de alojamiento","住宿价格","presyo sa accommodation"],
+  facilities: ["resort facilities","resort facilities","mga pasilidad ng resort","instalaciones del resort","度假村设施","pasilidad sa resort"],
+  walkin: ["walk-in reservation policy","walk-in reservation policy","patakaran sa walk-in","normas de reserva sin cita","现场预订规定","walk-in policy"],
+  cancellation: ["cancellation policy","cancellation policy","patakaran sa pagkansela","política de cancelación","取消预订规定","cancellation policy"]
+};
+const LANGS = ["english","taglish","tagalog","spanish","mandarin","bisaya"];
+const normalize = v => String(v || "").normalize("NFKC").toLowerCase().replace(/\s+/g," ").trim();
+const endQuestion = /[?？؟]\s*["'”’）)]*\s*$/u;
+const terminal = /^(?:(?:no(?:,?\s+thanks)?|no\s+thank\s+you|not\s+now|that's\s+all|that is all|(?:thank you|thanks)(?:\s*,?\s*(?:that's all|that is all|i'm good|i am good))?|bye|goodbye|stop(?:\s+asking(?:\s+questions)?)?|okay\s+na|ok\s+na|tama\s+na|huwag\s+na|wag\s+na|ayoko\s+na|hindi\s+na|salamat|gracias|no\s+gracias|adiós|谢谢|不用了|再见|salamat\s+kaayo)(?:\s+po)?(?:[,\s]+(?:salamat(?:\s+po)?|okay\s+na(?:\s+po)?|ok\s+na(?:\s+po)?|muna(?:\s+po)?|thank you|thanks))*)[.!?,。！？，\s]*$/iu;
+const greeting = /^(?:hi|hello|hey|good\s+(?:morning|afternoon|evening)|magandang\s+(?:umaga|hapon|gabi)|kumusta|kamusta|hola|你好|ni\s*hao|nihao|bonjour|guten\s+tag|こんにちは|안녕하세요|مرحبا|okay|ok|sige|yes|oo|opo|yes\s+po|no\s+po|hindi\s+po|xie\s*xie|merci|danke)(?:\s+po)?[.!?,。！？，\s]*$/iu;
+const affirmative = /^(?:yes(?:\s+please)?|yes\s+po|oo|opo|sige(?:\s+po)?|sure|please|go ahead|paano(?:\s+po)?|how(?:\s+so)?|okay|ok|sí|si|claro|是的|可以|好|好的|oo\s+po|unsaon)[.!?,。！？，\s]*$/iu;
+function question(key, language) {
+  const i=LANGS.indexOf(language), label=TOPICS[key]?.[i];
+  if (!label) return "";
+  if (key==="booking") return [
+    "Would you like me to explain how to book online?",
+    "Gusto niyo po bang malaman kung paano mag-book online?",
+    "Gusto po ba ninyong malaman kung paano magpareserba online?",
+    "¿Le gustaría saber cómo reservar en línea?",
+    "需要我介绍如何在线预订吗？",
+    "Gusto ba nimo mahibalo unsaon pag-book online?"
+  ][i];
+  if (key==="location") return [
+    "Would you like to know where we're located?",
+    "Gusto niyo po bang malaman kung saan kami located?",
+    "Gusto po ba ninyong malaman kung saan kami matatagpuan?",
+    "¿Le gustaría conocer la ubicación del resort?",
+    "想了解度假村的地址吗？",
+    "Gusto ba nimo mahibalo sa lokasyon sa resort?"
+  ][i];
+  return [
+    "Would you like to know about "+label+"?",
+    "Gusto niyo po bang malaman ang "+label+"?",
+    "Gusto po ba ninyong malaman ang "+label+"?",
+    "¿Le gustaría conocer "+label+"?",
+    "想了解"+label+"吗？",
+    "Gusto ba nimo mahibalo bahin sa "+label+"?"
+  ][i];
+}
+const patterns = {
+  location:/\b(?:address|location|located|lokasyon|nasaan|ubicaci[oó]n)\b|地址|位置/iu,
+  parking:/\b(?:parking|park|paradahan|estacionamiento|aparcamiento)\b|停车/iu,
+  pool:/\b(?:pool(?![ -]?(?:shade|side|pavilion))|swimming|palanguyan|piscina)\b|泳池/iu,
+  food:/\b(?:food|corkage|pagkain|pagkaon|comida)\b|食物/iu,
+  wifi:/\bwi[ -]?fi\b|无线网络/iu,
+  entrance:/\b(?:entrance|admission|entrada|bayad sa pagpasok)\b|入场费|门票/iu,
+  schedule:/\b(?:day tour|overnight|night|schedule|check[ -]?(?:in|out)|oras|horarios)\b|时段|入住/iu,
+  refund:/\b(?:refund|reembolso)\b|退款/iu,
+  contact:/\b(?:contact|hotline|phone number|contacto|numero ng resort)\b|联系方式/iu,
+  payment:/\b(?:paypal|payment|downpayment|deposit|paunang bayad|pago|depósito)\b|付款|订金/iu,
+  booking:/\b(?:book(?:ing)? online|online (?:booking|reservation)|mag-?book|magpareserba|reservar en línea)\b|在线预订/iu,
+  rooms:/\b(?:accommodations?|rooms?|cottages?|pavilions?|kuwarto|kwarto|alojamiento|habitaciones?)\b|住宿|客房/iu,
+  amenities:/\b(?:amenities|aircon|bathroom|refrigerator|inclusions?|servicios del alojamiento)\b|住宿设施/iu,
+  rates:/\b(?:rates?|prices?|presyo|magkano|precios?)\b|价格/iu,
+  facilities:/\b(?:facilities|pasilidad|pasilidad|instalaciones|restobar|convenience store)\b|度假村设施/iu,
+  walkin:/\b(?:walk[ -]?in|sin reserva)\b|现场预订/iu,
+  cancellation:/\b(?:cancel(?:lation)?|kansela|pagkansela|cancelación)\b|取消/iu
+};
+const choices = {
+  parking:["location","entrance","facilities"], location:["parking","contact","schedule"],
+  pool:["entrance","facilities","schedule"], food:["facilities","schedule","pool"],
+  wifi:["amenities","rooms","rates"], entrance:["schedule","rates","payment"],
+  schedule:["rates","walkin","payment"], refund:["contact","cancellation"],
+  cancellation:["refund","contact"], contact:["location","schedule","walkin"],
+  payment:["booking","refund","walkin"], booking:["payment","schedule","walkin"],
+  rooms:["amenities","rates","schedule"], amenities:["rates","rooms","facilities"],
+  rates:["amenities","schedule","payment"], facilities:["pool","food","location"],
+  walkin:["schedule","entrance","payment"], pets:["facilities","contact","food"],
+  availability:["schedule","booking","amenities"], leisure:["facilities","food","pool"]
+};
+function topicFor(payload,message) {
+  const topic=String(payload.inquiry_topic || payload.policy_topic || "");
+  const mode=String(payload.mode || "");
+  if (/cancellationRefund|refund/i.test(topic)) return "refund";
+  if (/cancellation/i.test(topic)) return "cancellation";
+  if (/parkingEntrance|entrance/i.test(topic)) return "entrance";
+  if (/parking/i.test(topic)) return "parking";
+  if (/wifi/i.test(topic)) return "wifi";
+  if (/outside_food|corkage/i.test(topic)) return "food";
+  if (/pool/i.test(topic)) return "pool";
+  if (/pets/i.test(topic)) return "pets";
+  if (/location/i.test(topic)) return "location";
+  if (/openingHours|schedule/i.test(topic)) return "schedule";
+  if (/contact/i.test(topic)) return "contact";
+  if (/walkin/i.test(topic)) return "walkin";
+  if (/booking/i.test(topic)) return "booking";
+  if (/convenience_store|restobar|facilities/i.test(topic+" "+mode)) return "facilities";
+  if (/leisure/i.test(mode)) return "leisure";
+  if (/availability|invalid_window/i.test(mode)) return "availability";
+  if (/payment|downpayment/i.test(mode)) return "payment";
+  if (/amenit|details|overview/i.test(mode)) return "amenities";
+  if (/rates|price|cheapest/i.test(mode)) return "rates";
+  if (/recommendation|preview|comparison|count/i.test(mode)) return "rooms";
+  // On model responses, prefer the actual customer topic over stale booking state.
+  const t=normalize(message);
+  for(const key of ["refund","cancellation","parking","wifi","food","pool","entrance","payment","booking","location","contact","walkin","schedule","amenities","rates","facilities","rooms"]) if(patterns[key].test(t)) return key;
+  if(/\b(?:pets?|dogs?|cats?|aso|pusa)\b/iu.test(t)) return "pets";
+  return "";
+}
+function closingReply(language) {
+  return ({english:"You're welcome! We hope to see you at Arvic Seaside Resort.",taglish:"Walang anuman po! See you at Arvic Seaside Resort.",tagalog:"Walang anuman po! Sana ay makita namin kayo sa Arvic Seaside Resort.",spanish:"¡De nada! Esperamos verle en Arvic Seaside Resort.",mandarin:"不客气！期待您光临 Arvic Seaside Resort。",bisaya:"Walay sapayan! Hinaot magkita ta sa Arvic Seaside Resort.",japanese:"どういたしまして。ご来訪をお待ちしております。",korean:"천만에요! 방문을 기다리겠습니다.",french:"Avec plaisir ! Au plaisir de vous accueillir.",german:"Gern geschehen! Wir freuen uns auf Ihren Besuch.",arabic:"على الرحب والسعة! نتطلع إلى زيارتكم."})[language] || "You're welcome!";
+}
+function isClosing(message) { return terminal.test(normalize(message)); }
+function acceptedOffer(message,turns) {
+  if(!affirmative.test(normalize(message))) return null;
+  const last=Array.isArray(turns)?turns.at(-1):null;
+  if(last?.role!=="assistant") return null;
+  const text=normalize(last.text);
+  for(const key of Object.keys(TOPICS)) for(const language of LANGS) {
+    const q=question(key,language);
+    if(q && text.endsWith(normalize(q))) {
+      const label=TOPICS[key][LANGS.indexOf(language)];
+      const inquiry=key==="booking"
+        ? ["How do I book online?","Paano po mag-book online?","Paano po magpareserba online?","¿Cómo reservar en línea?","怎么在线预订？","Unsaon pag-book online?"][LANGS.indexOf(language)]
+        : ["What should I know about "+label+"?","Ano po ang "+label+"?","Ano po ang "+label+"?","¿Qué debo saber sobre "+label+"?","请介绍"+label+"？","Unsa ang "+label+"?"][LANGS.indexOf(language)];
+      return {key,language,message:inquiry};
+    }
+  }
+  return null;
+}
+function withFollowUp(payload,{message,recentTurns=[],language,context={}}={}) {
+  if(!payload?.success || typeof payload.reply!=="string" || !payload.reply.trim()) return payload;
+  const text=payload.reply.trim(), mode=String(payload.mode||"");
+  if(payload.resort_scope_allowed===false || /^(?:resort_greeting|resort_scope_only|grounding_fallback|unverified_resort_service|unverified_resort_policy|invalid_window)$/.test(mode) || isClosing(message) || greeting.test(normalize(message)) ) return payload;
+  // Preserve every statement verbatim; move a single leading question to the end.
+  // Do not rewrite multi-question replies, links, or clarification-only messages.
+  const leading=text.match(/^([^\n.!。！？?؟]{1,200}[?？؟])\s+([\s\S]+)$/u);
+  if(leading && !/[?？؟]/u.test(leading[2]) && /[.!。！]$/u.test(leading[2].trim()) && !/https?:\/\//i.test(leading[2])) {
+    return {...payload,reply:leading[2].trim()+" "+leading[1].trim()};
+  }
+  if(endQuestion.test(text) || /[?？؟]/u.test(text)) return payload;
+  const lang=payload.extracted_context?.language_style || language;
+  // Do not append offers to non-informative model acknowledgments, placeholders or errors.
+  // A model reply must contain resort-topic evidence (or a verified rate) before adding a question.
+  if (!mode && !Object.values(patterns).some(pattern=>pattern.test(text)) && !/₱|\b(?:php|pax|guests?|resort|pets?|dogs?|cats?)\b/iu.test(text)) return payload;
+  const topic=topicFor(payload,message) || topicFor(payload,text);
+  const candidates=choices[topic] || (mode && /^(?:verified_|policy_answer|concierge_|database_fallback|reservation_context_recall)/.test(mode) ? ["facilities","contact","schedule","walkin"] : []);
+  if(!candidates.length) return payload;
+  const turns=Array.isArray(recentTurns)?recentTurns:[];
+  const priorUsers=turns.filter(t=>t.role==="user").map(t=>t.text).join(" ");
+  const priorAssistant=turns.filter(t=>t.role==="assistant").map(t=>normalize(t.text));
+  const current=normalize(message);
+  const saved={...context,...payload.extracted_context};
+  for(const key of candidates) {
+    const q=question(key,lang);
+    if(!q || patterns[key]?.test(current) || patterns[key]?.test(priorUsers) || patterns[key]?.test(text) ||
+       priorAssistant.some(t=>t.includes(normalize(q))) ||
+       (key==="schedule" && (saved.slot_preference || (saved.check_in && saved.check_out))) ||
+       (key==="rooms" && (saved.room_id || saved.room_name))) continue;
+    return {...payload,reply:text+" "+q};
+  }
+  // Never invent or recycle a question when all relevant offers have already been addressed.
+  return payload;
+}
+module.exports={withFollowUp,acceptedOffer,isClosing,closingReply,question};
