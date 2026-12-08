@@ -149,7 +149,7 @@ async function sendAiMessage(options = {}) {
   const payload = {
     message,
     recent_turns: recentTurns,
-    catalog_preview_version: 2,
+    catalog_preview_version: 3,
     ...pageContext,
     context: freshSearch ? getStoredAiContext() : storedContext,
     // AI-44: Voice transcripts use the very same per-message language
@@ -1252,11 +1252,7 @@ window.askAiAboutAccommodation = function(room) {
 // Fixed existing booking-page asset, never a model-provided image URL.
 function shouldAttachAiPricingGuide(message,data) {
   if(!data || data.resort_scope_allowed===false || data.success===false || /scope_only|grounding_fallback|invalid_window|unverified/i.test(String(data.mode||"")))return false;
-  const q=String(message||"");
-  if(/\b(?:deposit|downpayment|payment|balance|refund|cancel|tomorrow|bukas|today|date|availability)\b/i.test(q))return false;
-  return data.mode==="verified_catalog_rates" ||
-    /\b(?:pricing guide|price guide|rate guide)\b/i.test(q) ||
-    (/\b(?:how much|magkano|presyo|rates?|prices?)\b/i.test(q)&&/\b(?:rooms?|cottages?|accommodations?|kwarto|kuwarto|kubo)\b/i.test(q));
+  return data.mode==="catalog_pricing_guide" || data.mode==="verified_catalog_rates";
 }
 function appendAiPricingGuide(save=true){
   const messages=document.getElementById("aiChatMessages");
@@ -1266,7 +1262,7 @@ function appendAiPricingGuide(save=true){
   const icon=document.createElement("span");icon.className="ai-pricing-guide-icon";icon.textContent="▤";icon.setAttribute("aria-hidden","true");
   const labels=document.createElement("span");labels.className="ai-pricing-guide-labels";
   const title=document.createElement("strong");title.textContent="Resort Pricing Guide";
-  const sub=document.createElement("small");sub.textContent="Rooms & cottages · Tap to view";
+  const sub=document.createElement("small");sub.textContent="Tap to view accommodation rates";
   labels.append(title,sub);button.append(icon,labels);
   const chevron=document.createElement("span");chevron.textContent="›";chevron.setAttribute("aria-hidden","true");button.appendChild(chevron);
   button.addEventListener("click",()=>openAiPricingGuide(button));
@@ -1344,35 +1340,63 @@ function openAiAccommodationGallery(room,trigger) {
 function appendAiRecommendationCards(items, save = true) {
   const messages = document.getElementById("aiChatMessages");
   if (!messages || !Array.isArray(items)) return;
-  const valid = items.filter((room) => Number.isSafeInteger(Number(room?.id)) && Number(room.id) > 0);
+  const valid = items.filter((room) => Number.isSafeInteger(Number(room?.id)) && Number(room.id) > 0 && !/^(?:testing|test(?:\s+(?:room|cottage|accommodation|listing))?(?:\s+\d+)?)$/i.test(String(room.name||"").trim()));
   const typeBrowse=valid.length>0&&valid.every(room=>typeof room.catalog_type==="string"&&room.catalog_type.trim());
-  const cards = valid.slice(0, typeBrowse ? 150 : 3);
+  const seenTypes=new Set();
+  const cards = valid.slice(0, typeBrowse ? 150 : 3).filter(room=>{
+    if(!typeBrowse)return true;
+    const key=String(room.catalog_group||"")+"|"+String(room.catalog_type).trim().toLowerCase();
+    if(seenTypes.has(key))return false;seenTypes.add(key);return true;
+  });
   if (!cards.length) return;
 
   const wrapper = document.createElement("div");
-  wrapper.className = "ai-recommendations"+(typeBrowse?" ai-type-browser":"");
+  const compact=cards.every(room=>!room.booking_selection&&!room.availability_verified&&!room.availability_status);
+  wrapper.className = "ai-recommendations"+(typeBrowse?" ai-type-browser":"")+(compact||typeBrowse?" ai-compact-previews":"");
   const caption = document.createElement("p");
   caption.className = "ai-recommendations-caption";
   caption.textContent = "Accommodation previews · Rates are listed prices; final slot availability is checked when booking.";
   wrapper.appendChild(caption);
   const grid = document.createElement("div");
   grid.className = "ai-recommendations-grid";
+  let updateCatalogPage=null,pagination=null;
   if(typeBrowse){
-    caption.textContent="Explore "+cards.length+" accommodation previews · Listed rates, not live slot availability.";
+    caption.textContent=cards.length+" accommodation types · Sample unit rates; check availability when booking.";
     const controls=document.createElement("div");controls.className="ai-type-controls";
     const filters=document.createElement("div");filters.className="ai-type-filters";
     const groups=["All",...new Set(cards.map(r=>r.catalog_group||"Other"))];
-    for(const group of groups){
-      const b=document.createElement("button");b.type="button";b.textContent=group;b.setAttribute("aria-pressed",String(group==="All"));
-      b.addEventListener("click",()=>{
-        for(const item of filters.children)item.setAttribute("aria-pressed",String(item===b));
-        for(const item of grid.children)item.hidden=group!=="All"&&item.dataset.catalogGroup!==group;
-        grid.scrollLeft=0;
-      });filters.appendChild(b);
+    let group="All",page=0;
+    pagination=document.createElement("div");pagination.className="ai-type-pages";
+    pagination.setAttribute("aria-label","Accommodation pages");
+    const phoneQuery="(max-width:767px), (max-width:950px) and (pointer:coarse) and (max-height:600px)";
+    const phone=()=>window.matchMedia(phoneQuery).matches;
+    const pageSize=()=>wrapper.closest(".ai-chat-window")?.classList.contains("maximized")?4:2;
+    updateCatalogPage=()=>{
+      const matches=Array.from(grid.children).filter(item=>group==="All"||item.dataset.catalogGroup===group);
+      const mobile=phone(),size=pageSize(),total=Math.max(1,Math.ceil(matches.length/size));
+      page=Math.min(page,total-1);
+      const shown=new Set(mobile?matches:matches.slice(page*size,page*size+size));
+      for(const item of grid.children)item.hidden=!shown.has(item);
+      pagination.hidden=mobile||total<=1;
+      pagination.replaceChildren();
+      if(!mobile&&total>1){
+        const add=(label,target,disabled,active=false)=>{
+          const btn=document.createElement("button");btn.type="button";btn.textContent=label;btn.disabled=disabled;
+          if(active)btn.setAttribute("aria-current","page");
+          if(label==="‹"||label==="›")btn.setAttribute("aria-label",label==="‹"?"Previous page":"Next page");
+          btn.addEventListener("click",()=>{page=target;updateCatalogPage();});pagination.appendChild(btn);
+        };
+        add("‹",page-1,page===0);
+        for(let i=0;i<total;i++)add(String(i+1),i,false,i===page);
+        add("›",page+1,page===total-1);
+      }
+      grid.scrollLeft=0;
+    };
+    for(const item of groups){
+      const btn=document.createElement("button");btn.type="button";btn.textContent=item;btn.setAttribute("aria-pressed",String(item==="All"));
+      btn.addEventListener("click",()=>{group=item;page=0;for(const other of filters.children)other.setAttribute("aria-pressed",String(other===btn));updateCatalogPage();});filters.appendChild(btn);
     }
-    const nav=document.createElement("div");nav.className="ai-type-nav";
-    for(const direction of [-1,1]){const b=document.createElement("button");b.type="button";b.textContent=direction===-1?"‹":"›";b.setAttribute("aria-label",direction===-1?"Previous accommodations":"Next accommodations");b.addEventListener("click",()=>grid.scrollBy({left:direction*grid.clientWidth,behavior:"smooth"}));nav.appendChild(b);}
-    controls.append(filters,nav);wrapper.appendChild(controls);
+    controls.append(filters);wrapper.appendChild(controls);
   }
 
   cards.forEach((room) => {
@@ -1399,10 +1423,12 @@ function appendAiRecommendationCards(items, save = true) {
       String(room.category || "Accommodation"),
       Number(room.capacity) > 0 ? "Up to " + Number(room.capacity) + " guests" : "Capacity not listed",
     ].join(" · ");
+    if(compact||typeBrowse)info.textContent=Number(room.capacity)>0?Number(room.capacity)+" pax":"Capacity not listed";
     const prices = document.createElement("p");
     prices.className = "ai-recommendation-price";
     prices.textContent = "Day " + aiRoomMoney(room.day_price) +
       " · Night " + aiRoomMoney(room.overnight_price);
+    if((compact||typeBrowse)&&Number(room.day_price)>0&&Number(room.day_price)===Number(room.overnight_price))prices.textContent=aiRoomMoney(room.day_price)+" · Day / Night";
     const note = document.createElement("p");
     note.className = "ai-recommendation-note";
     const selection=room.booking_selection;
@@ -1414,10 +1440,8 @@ function appendAiRecommendationCards(items, save = true) {
     }else note.textContent = room.availability_verified
       ? "Preliminary date match · Recheck exact time slot before payment"
       : "Listing available · Date and time slot not checked yet";
-    body.append(name, info, prices, note);
-    if(typeBrowse&&Number(room.catalog_unit_count)>1){
-      const unit=document.createElement("p");unit.className="ai-type-unit";unit.textContent="Preview: "+room.name+" · "+Number(room.catalog_unit_count)+" similar listed units";body.appendChild(unit);
-    }else if(typeBrowse&&room.catalog_type!==room.name){const unit=document.createElement("p");unit.className="ai-type-unit";unit.textContent="Preview: "+room.name;body.appendChild(unit);}
+    body.append(name, info, prices);
+    if(!compact&&!typeBrowse)body.appendChild(note);
 
     const actions = document.createElement("div");
     actions.className = "ai-recommendation-actions";
@@ -1434,7 +1458,7 @@ function appendAiRecommendationCards(items, save = true) {
     ask.textContent = "Ask About This";
     ask.className = "ai-recommendation-link";
     ask.addEventListener("click", () => window.askAiAboutAccommodation(room));
-    actions.append(detail);
+    if(compact||typeBrowse){ask.textContent="Ask";book.textContent=AI_IS_PUBLIC_LANDING?"Log in":"Book";}else actions.append(detail);
     if(room.availability_status!=="unavailable"&&room.availability_status!=="unknown")actions.append(book);
     actions.append(ask);
     body.appendChild(actions);
@@ -1442,7 +1466,19 @@ function appendAiRecommendationCards(items, save = true) {
     grid.appendChild(card);
   });
   wrapper.appendChild(grid);
+  if(pagination)wrapper.appendChild(pagination);
   messages.appendChild(wrapper);
+  if(updateCatalogPage){
+    updateCatalogPage();
+    if(typeof ResizeObserver==="function"){
+      let lastWidth=wrapper.clientWidth,lastPhone=window.matchMedia("(max-width:767px), (max-width:950px) and (pointer:coarse) and (max-height:600px)").matches;
+      const observer=new ResizeObserver(()=>{
+        if(!wrapper.isConnected){observer.disconnect();return;}
+        const width=wrapper.clientWidth,mobile=window.matchMedia("(max-width:767px), (max-width:950px) and (pointer:coarse) and (max-height:600px)").matches;
+        if(width!==lastWidth||mobile!==lastPhone){lastWidth=width;lastPhone=mobile;updateCatalogPage();}
+      });observer.observe(wrapper);
+    }
+  }
   messages.scrollTop = messages.scrollHeight;
   if (save) {
     addToChatHistory({ type: "recommendations", cards });

@@ -1,6 +1,6 @@
 ﻿const { GoogleGenAI } = require("@google/genai");
 const { withFollowUp, acceptedOffer, isClosing, closingReply } = require("./aiFollowUpQuestions");
-const { broadCatalogInquiry, buildCatalogTypeCards } = require("./aiCatalogTypeBrowse");
+const { broadCatalogInquiry, buildCatalogTypeCards, isTestListing, isGeneralPricingGuideQuestion, pricingGuideReply, normalizeCatalogQuestion } = require("./aiCatalogTypeBrowse");
 const db = require("../../config/db");
 const { generateGemini, geminiPublicError, geminiErrorStatus } = require("./geminiResilience");
 // Verified policy knowledge uses no paid Gemini calls or customer booking writes.
@@ -437,7 +437,7 @@ async function getAccommodationCatalog() {
     LIMIT 150
     `,
   );
-  return rows;
+  return rows.filter(row => !isTestListing(row.room_name));
 }
 
 function isAccommodationInquiry(message, context) {
@@ -1253,10 +1253,12 @@ exports.chatWithGemini = async (req, res) => {
     const simpleInventoryInquiry = Boolean(inventoryCountIntent || (cheapestListingIntent && !datedPriceInquiry && !scopeContext.availability_pending));
     const simplePersonal = isPersonalizedRecommendation(message) && !hasCompoundParty(message) && !/\b(?:budget|under|below|less than|price|rates?|aircon|wifi|amenit(?:y|ies)|bed|parking|entrance|pool|cheaper|compare|overnight|day tour|night|tomorrow|bukas|today|date|slot|available|availability)\b|₱|\d{4}-\d{2}-\d{2}/i.test(message);
     let semanticIntent = null;
-    const generalBrowse = generalAccommodationInquiry(message);
-    const typeBrowse = broadCatalogInquiry(message) || (req.body.catalog_preview_version === 2 ? generalBrowse : null);
+    const catalogQuestion = normalizeCatalogQuestion(message);
+    const generalBrowse = generalAccommodationInquiry(catalogQuestion);
+    const typeBrowse = broadCatalogInquiry(catalogQuestion) || (Number(req.body.catalog_preview_version) >= 2 ? generalBrowse : null);
+    const guideQuestion = Number(req.body.catalog_preview_version) >= 3 && isGeneralPricingGuideQuestion(catalogQuestion);
     const paymentChannel = matchPaymentChannelQuestion(message);
-    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse ||
+    const knownScope = guideQuestion || generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse ||
       pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal ||
       isGeneralPaymentOptionsQuestion(message) || Boolean(paymentChannel);
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
@@ -1302,12 +1304,22 @@ exports.chatWithGemini = async (req, res) => {
       }
     }
 
+    // Guide-only generic rates; leave specific prices and dated flows intact.
+    if(guideQuestion && !req.body.check_in && !req.body.check_out &&
+       !scopeContext.availability_pending && !scopeContext.wants_booking &&
+       !req.body.guests && !hasBudgetConstraint){
+      const language=detectReplyLanguage(message)||clarificationLanguage;
+      return sendSuccess({success:true,mode:"catalog_pricing_guide",reply:pricingGuideReply(language),
+        extracted_context:mergeContext(scopeContext,{language_style:language}),matched_rooms:[],
+        catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
+    }
+
     // Full type browser only for undated general catalog inquiries. Existing
     // personalized and live availability paths retain their original limits.
     if(typeBrowse && !scopeContext.check_in && !scopeContext.check_out &&
        !scopeContext.availability_pending && !scopeContext.wants_booking &&
        !req.body.check_in && !req.body.check_out && !req.body.guests &&
-       !scopeContext.guests && !hasBudgetConstraint) {
+       (!scopeContext.guests || broadCatalogInquiry(catalogQuestion)) && !hasBudgetConstraint) {
       const catalog=await getAccommodationCatalog();
       const cards=buildCatalogTypeCards(catalog,typeBrowse.category);
       const tl=typeBrowse.language==="taglish";
