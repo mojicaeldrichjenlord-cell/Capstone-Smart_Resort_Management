@@ -11,7 +11,7 @@ const {
   matchVerifiedGuestAmenities, verifiedGuestAmenitiesReply,
   matchVerifiedLeisurePolicies, verifiedLeisurePoliciesReply,
   matchUnverifiedResortPolicy, getUnverifiedResortPolicyReply,
-  matchVerifiedResortFacilities, verifiedResortFacilitiesReply, matchPublicWashrooms, publicWashroomsReply,
+  matchVerifiedResortFacilities, verifiedResortFacilitiesReply, matchPublicWashrooms, publicWashroomsReply, matchComplimentaryMeals, complimentaryMealsReply,
 } = require("./resortInquiryKnowledge");
 const { validateAiStayWindow, calendarDayDifference, addCalendarDays } = require("./resortStayWindow");
 const { normalizeRecentTurns, wantsAccommodationCards, verifiedAccommodationCards, tidyAssistantReply } =
@@ -1258,8 +1258,9 @@ exports.chatWithGemini = async (req, res) => {
     const typeBrowse = broadCatalogInquiry(catalogQuestion) || (Number(req.body.catalog_preview_version) >= 2 ? generalBrowse : null);
     const guideQuestion = Number(req.body.catalog_preview_version) >= 3 && isGeneralPricingGuideQuestion(catalogQuestion);
     const publicWashrooms = matchPublicWashrooms(message);
+    const complimentaryMeals = matchComplimentaryMeals(message);
     const paymentChannel = matchPaymentChannelQuestion(message);
-    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || publicWashrooms ||
+    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || publicWashrooms || complimentaryMeals ||
       pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal ||
       isGeneralPaymentOptionsQuestion(message) || Boolean(paymentChannel);
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
@@ -1283,6 +1284,14 @@ exports.chatWithGemini = async (req, res) => {
         matched_rooms: [], catalog_recommendations: [],
         alternative_dates: [], booking_preview: null, recommendation_cards: [],
       });
+    }
+
+    // Answer room meal inclusion before any catalog/recommendation routing.
+    if(complimentaryMeals){
+      const language=detectReplyLanguage(message)||guessInquiryLanguage(message)||clarificationLanguage;
+      return sendSuccess({success:true,mode:"verified_complimentary_meals",inquiry_topic:"complimentary_meals",
+        reply:complimentaryMealsReply(language),extracted_context:mergeContext(scopeContext,{language_style:language}),
+        matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
     }
 
     // Public washrooms are verified property-wide, independent of old room context.

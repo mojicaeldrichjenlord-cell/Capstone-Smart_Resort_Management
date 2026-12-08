@@ -26,6 +26,7 @@ const RESORT_INQUIRY_FACTS = Object.freeze({
   leisurePolicies: "CLIENT-VERIFIED 2026-11-22: Guests MAY bring alcoholic drinks; smoking and vaping are permitted; bringing and using their OWN videoke/karaoke equipment and speakers is permitted. The resort sets NO TIME RESTRICTIONS for these activities. This permission is separate from whether a room provides built-in karaoke/speakers. Do NOT invent extra equipment, unverified fees, smoking areas, noise limits, age restrictions or local-law exemptions.",
   convenienceStore: "CLIENT-VERIFIED 2026-11-23: A convenience store exists INSIDE Arvic Seaside Resort and is OPEN 24 HOURS A DAY, 7 DAYS A WEEK (24/7). Do not invent merchandise, inventory, prices or other services.",
   restobar: "CLIENT-VERIFIED 2026-11-23: A restobar exists INSIDE Arvic Seaside Resort, SERVES FOOD AND DRINKS (general categories only), and is OPEN DAILY 6:00 PM to 6:00 AM THE NEXT DAY, closing at 6:00 AM. The restobar is NOT 24/7. Food and drinks are confirmed but no specific dishes, menu items, brands, prices, or alcoholic-drink sales are verified; never invent these or other special service features.",
+  complimentaryMeals: "PROJECT-OWNER CONFIRMED 2026-12-08: Room accommodation rates do NOT include any complimentary meals, including breakfast, lunch or dinner. Do not invent food packages, menu items, or meal prices. Guests may bring their own food and drinks without corkage, and the restobar serves food and drinks separately.",
   publicWashrooms: "PROJECT-OWNER CONFIRMED 2026-12-08: The resort has exactly 2 public showers and 2 public comfort rooms (CRs/restrooms). Do not infer their location, hours, fees, hot water, accessibility, or gender assignment. Public facilities are separate from private room amenities.",
   roomWifi: "CLIENT-VERIFIED 2026-11-22: FREE Wi-Fi is available ONLY in room accommodations. It is not included in cottages, function areas or common areas. Never invent a network password, speed, or guaranteed coverage beyond the rooms.",
   location: "The resort is at 17 Mahogany Street, Brgy. Bagong Karsada, Naic, Cavite, Philippines. Do not invent directions or transport routes.",
@@ -699,6 +700,32 @@ function publicWashroomsReply(language="taglish"){
   })[language]||"Yes! The resort has 2 public showers and 2 public comfort rooms. Would you like to know about our other facilities?";
 }
 
+// Direct inclusion questions are not a request to recommend a room.
+function matchComplimentaryMeals(message) {
+  const q=normalizeQuestion(message).replace(/[?!.,]+$/,"").trim();
+  if(!q||q.length>250)return false;
+  const meal=/\b(?:meals?|breakfast|lunch|dinner|food|pagkain|almusal|agahan|tanghalian|hapunan)\b/i;
+  const inclusion=/\b(?:free|complimentary|libre|libreng|included|includes?|inclusion|kasama|kasamang|with)\b/i;
+  if(!meal.test(q)||!inclusion.test(q))return false;
+  // Mixed requests and offers outside accommodation remain on grounded routes.
+  if(/\b(?:bring|magdala|dalhin|corkage|resto\s?bar|restaurant|store|menu|order|delivery|sell|price of|how much|magkano|recommend|suggest|available on|compare|versus|wifi|wi-fi|pool|parking|pets?|entrance|shower|refund|deposit|payment|speaker|videoke|aircon|beds?|cottage|pavilion|function area|packages?)\b/i.test(q))return false;
+  // Permit a simple named-room or generic room inclusion question, not
+  // unrelated free-food offers. Explicit complimentary meal phrasing can
+  // stand alone in a resort conversation.
+  return /\b(?:rooms?|accommodations?|kwarto|kuwarto|booking|reservation|stay|overnight|rate|rates|resort)\b/i.test(q) ||
+    /^(?:(?:may|meron|mayroon|is there|are there|do you (?:have|offer|provide)|is|are|does|free|complimentary|libre|libreng|included|kasama|kasamang)\b)/i.test(q);
+}
+function complimentaryMealsReply(language="taglish"){
+  return ({
+    english:"No, complimentary meals are not included in our room rates, including breakfast, lunch and dinner. You may bring your own food without a corkage fee. Would you like to know about our restobar?",
+    taglish:"Wala po. Hindi included sa room rates ang free meals, gaya ng breakfast, lunch at dinner. Pwede naman po kayong magdala ng sariling pagkain nang walang corkage fee. Gusto niyo po bang malaman ang tungkol sa restobar namin?",
+    tagalog:"Wala po. Hindi kasama sa presyo ng kuwarto ang libreng almusal, tanghalian o hapunan. Maaari po kayong magdala ng sariling pagkain nang walang corkage fee. Gusto po ba ninyong malaman ang tungkol sa aming restobar?",
+    bisaya:"Wala. Dili apil sa room rates ang libreng pamahaw, paniudto o panihapon. Pwede mo magdala og kaugalingong pagkaon nga walay corkage fee. Gusto mo mahibalo sa among restobar?",
+    spanish:"No. Las tarifas de las habitaciones no incluyen comidas gratuitas, ni desayuno, almuerzo ni cena. Pueden traer su propia comida sin recargo. ¿Desea información sobre nuestro restobar?",
+    mandarin:"没有。房费不包含免费早餐、午餐或晚餐。您可以自带食物，无需支付额外的自带餐饮费用。您想了解我们的餐吧吗？"
+  })[language]||"No, complimentary meals are not included in our room rates. Would you like to know about our restobar?";
+}
+
 function resortInquiryPromptLines() {
   return [
     "CLIENT-VERIFIED / OFFICIALLY PUBLISHED RESORT-WIDE FACTS:",
@@ -726,5 +753,5 @@ module.exports = {
   matchUnverifiedResortPolicy, getUnverifiedResortPolicyReply,
   verifiedResortFacilityMentions, matchVerifiedResortFacilities,
   verifiedResortFacilitiesReply, facilityHoursRequested,
-  facilityFoodAndDrinksRequested, matchPublicWashrooms, publicWashroomsReply,
+  facilityFoodAndDrinksRequested, matchPublicWashrooms, publicWashroomsReply, matchComplimentaryMeals, complimentaryMealsReply,
 };
