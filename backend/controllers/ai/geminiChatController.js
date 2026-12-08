@@ -1,5 +1,6 @@
 ﻿const { GoogleGenAI } = require("@google/genai");
 const { withFollowUp, acceptedOffer, isClosing, closingReply } = require("./aiFollowUpQuestions");
+const {normalizeGuestInput}=require("./aiGuestInputNormalization");
 const {onlineBalanceMethodQuestion,onlineBalanceMethodReply,unconfirmedPropertyDetail}=require("./aiGuestFaqRouting");
 const {matchConfirmedGuestFacts,confirmedGuestFactsReply}=require("./aiConfirmedGuestFacts");
 const { broadCatalogInquiry, buildCatalogTypeCards, largestAccommodationInquiry, largestCatalogRows, largestCatalogReply, isTestListing, isGeneralPricingGuideQuestion, pricingGuideReply, normalizeCatalogQuestion } = require("./aiCatalogTypeBrowse");
@@ -1150,6 +1151,10 @@ exports.chatWithGemini = async (req, res) => {
       });
     }
 
+    // Only normalize known guest-language variants. The original request stays
+    // intact for voice/input provenance, and raw off-topic exclusions win.
+    const originalGuestMessage=message;
+    if(!isExplicitlyUnrelated(originalGuestMessage))message=normalizeGuestInput(originalGuestMessage);
     const followUpTurns = normalizeRecentTurns(req.body.recent_turns);
     const followUpLanguage = () => detectReplyLanguage(message) ||
       normalizeLanguageStyle(req.body.context?.language_style) ||
