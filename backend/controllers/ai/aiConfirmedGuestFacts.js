@@ -2,6 +2,7 @@
 // Resort information confirmed by project owner 2026-12-08.
 // Informational only: no pricing mutations, reservation writes or eligibility decisions.
 const FACTS=Object.freeze({
+ accommodationRequired:"Entrance-only visits are not allowed, including day tours and walk-ins. Guests must book an accommodation (such as a room, cottage or function area) before using the resort. Applicable entrance fees are separate from accommodation charges. Free or discounted entrance does not waive the mandatory accommodation booking.",
  poolDepth:"The kiddie pool is 3 ft deep. The main pool is one pool with a sloping depth of 5–8 ft, not separate 5-ft and 8-ft pools.",
  beach:"Sea swimming is restricted to the designated 6 AM–7 PM window; follow staff instructions and current safety conditions. This is separate from swimming pool hours.",
  grilling:"Each cottage has a grilling area that guests may use for free. Charcoal, equipment and other rules are not confirmed.",
@@ -20,6 +21,7 @@ const FACTS=Object.freeze({
 });
 const clean=v=>String(v||"").normalize("NFKC").toLowerCase().replace(/[’‘]/g,"'").trim();
 const rules={
+ accommodationRequired:/\b(?:entrance(?: fee)? only|only (?:the )?entrance(?: fee)?|entrance(?: fee)? (?:lang|lamang|na lang|na lamang)|(?:entrance|admission)[ -]only|(?:without|no|not book(?:ing)?|not rent(?:ing)?)\s+(?:(?:booking|renting|reserving)\s+)?(?:an?\s+|any\s+|the\s+)?(?:accommodations?|rooms?|cottages?|kubo|kwarto|kuwarto)|(?:walang|hindi mag[ -]?(?:book|rent|reserve)|di mag[ -]?(?:book|rent|reserve)|kahit walang)\s+(?:ng\s+)?(?:accommodations?|rooms?|cottages?|kubo|kwarto|kuwarto)|(?:required|mandatory|necessary|kailangan|need to|have to|must)\b.{0,45}\b(?:accommodations?|rooms?|cottages?|kubo|kwarto|kuwarto)|(?:accommodations?|rooms?|cottages?|kubo|kwarto|kuwarto)\b.{0,30}\b(?:required|mandatory|necessary|kailangan|optional)|(?:swim(?:ming)?|pool|ligo|maligo)\s+(?:lang|lamang|only))\b/i,
  poolDepth:/\b(?:kidd?ie pool|kids?'? pool|children'?s pool|pool depth|pool.*(?:deep|depth|lalim)|(?:how deep|gaano kalalim|ilang feet|ilang ft|lalim|depth).*pool|(?:how many|ilan|ilang).*pools?)\b/i,
  beach:/\b(?:beach|sea|ocean|dagat)\b.*\b(?:swim|swimming|maligo|ligo|hours?|oras|open|allowed|pwede|puwede|bawal|until|hanggang)\b|\b(?:swim|swimming|maligo|ligo|hours?|oras|open|allowed|pwede|puwede|bawal|until|hanggang)\b.*\b(?:beach|sea|ocean|dagat)\b/i,
  grilling:/\b(?:grilling|grill(?:s|ing)? area|grill rental|ihawan|mag-?ihaw|barbecue area|bbq area)\b/i,
@@ -37,6 +39,7 @@ const rules={
  birthday:/\b(?:birthday|bday|b-day|kaarawan|celebrant|may birthday)\b.*\b(?:free|libre|promo|discount|entrance|admission|fee|bayad|celebrant)\b|\b(?:free|libre|promo|discount|entrance|admission|fee|bayad)\b.*\b(?:birthday|bday|b-day|kaarawan|celebrant)\b|\b(?:birthday|bday|b-day|kaarawan|celebrant)\b.*\b(?:id|proof|requirements?|mismo|actual|valid)\b|\b(?:id|proof|requirements?|mismo|actual|valid)\b.*\b(?:birthday|bday|b-day|kaarawan|celebrant)\b/i
 };
 const TAGLISH={
+ accommodationRequired:"Hindi po puwedeng entrance fee lang ang bayaran. Required po na mag-book muna ng accommodation, gaya ng room o cottage, kahit day tour o walk-in. Separate po ang applicable entrance fee.",
  poolDepth:"Ang kiddie pool po ay 3 ft deep. Ang main pool ay isang pool na pababa ang lalim, mula 5 ft hanggang 8 ft.",
  beach:"Pwede po maligo sa dagat sa designated 6 AM hanggang 7 PM na schedule. Sundin din po ang instructions ng resort staff at current safety conditions.",
  grilling:"Yes po, may grilling area sa bawat cottage at libre itong gamitin. Sa Front Desk po i-confirm kung may provided na charcoal o grilling equipment.",
@@ -59,7 +62,7 @@ function matchConfirmedGuestFacts(message){
  const topics=Object.keys(rules).filter(key=>rules[key].test(q));
  if(!topics.length)return [];
  // Only resort questions; avoid turning unrelated consumer queries into FAQs.
- if(!/\b(?:resort|hotel|rooms?|cottages?|pool|beach|sea|dagat|public|front desk|nyo|niyo|ninyo|kayo|do you|your|may|meron|kasama|included|provided|is there|are there|how|what|which|where|gaano|saan|pwede|puwede|paano|bawal|libre|free|discount|can i|can we|is it|are|does|ilang|ilan|ano|anong|magkano|early|late|birthday|pwd|senior|bata|extra)\b/i.test(q))return [];
+ if(!/\b(?:resort|hotel|rooms?|cottages?|pool|beach|sea|dagat|public|front desk|nyo|niyo|ninyo|kayo|do you|your|may|meron|kasama|included|provided|is there|are there|how|what|which|where|gaano|saan|pwede|puwede|paano|bawal|libre|free|discount|can i|can we|is it|are|does|ilang|ilan|ano|anong|magkano|early|late|birthday|pwd|senior|bata|extra|entrance|admission|day tour|swimming|ligo|maligo|accommodation|accommodations|mandatory|required|kailangan)\b/i.test(q))return [];
  // Mixed verified policy or inventory questions not covered here retain
  // their normal complete-answer route with these facts in the model prompt.
  if(/\b(?:and|at|also|pati|tsaka|plus)\b/i.test(q)&&/\b(?:parking|wifi|wi-fi|corkage|pets?|free meals?|restobar|karaoke|speakers?|room rates?|room prices?)\b/i.test(q))return [];
@@ -73,6 +76,7 @@ function confirmedGuestFactsReply(topics,language="english"){
  const local=language==="taglish"||language==="tagalog";
  const body=topics.map(key=>local?TAGLISH[key]:FACTS[key]).filter(Boolean).join("\n\n");
  if(!body)return "";
+ if(topics.includes("accommodationRequired"))return body+(local?" Gusto niyo po bang makita ang mga accommodation options namin?":" Would you like to see our accommodation options?");
  return body+(local?" Gusto niyo po ba ng Front Desk contact details?":" Would you like the Front Desk contact details?");
 }
 function confirmedGuestFactsPrompt(){return Object.entries(FACTS).map(([key,value])=>"- "+key+": "+value).join("\n");}

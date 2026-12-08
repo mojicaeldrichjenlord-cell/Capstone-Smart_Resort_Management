@@ -124,6 +124,8 @@ function acceptedOffer(message,turns) {
   const text=normalize(last.text);
   // Fixed natural variants used in verified facility and meal answers.
   const aliases=[
+    ["rooms","taglish","Gusto niyo po bang makita ang mga accommodation options namin?","Anong mga accommodation meron kayo?"],
+    ["rooms","english","Would you like to see our accommodation options?","What accommodations do you have?"],
     ["facilities","taglish","Gusto niyo po bang malaman ang iba pa naming facilities?","Ano po ang resort facilities?"],
     ["facilities","english","Would you like to know about our other facilities?","What should I know about resort facilities?"],
     ["facilities","tagalog","Gusto po ba ninyong malaman ang iba pa naming pasilidad?","Ano po ang mga pasilidad ng resort?"],

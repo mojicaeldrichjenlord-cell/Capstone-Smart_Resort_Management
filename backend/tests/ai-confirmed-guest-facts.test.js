@@ -43,3 +43,14 @@ test("Chatbot mattress rate stays aligned with actual Front Desk rate",()=>{
  assert.equal(rate,200);
  assert.ok(confirmedGuestFactsReply(["bedding"],"english").includes("₱"+rate+" per bed"));
 });
+
+test("Mandatory accommodation policy answers entrance-only and walk-in inquiries",()=>{
+ const questions=["Pwede ba entrance fee lang?","Entrance only","Can we swim without booking a room?","Pwede ba kahit walang accommodation?","Required ba mag-book ng cottage?","Can we visit without a cottage?","Is accommodation mandatory?","Pwede ba maligo lang?"];
+ for(const q of questions)assert.ok(matchConfirmedGuestFacts(q).includes("accommodationRequired"),q);
+ assert.match(confirmedGuestFactsReply(["accommodationRequired"],"taglish"),/Hindi po puwedeng entrance fee lang.*Required po.*kahit day tour o walk-in/);
+ assert.match(confirmedGuestFactsReply(["accommodationRequired"],"english"),/Entrance-only visits are not allowed/);
+ assert.match(confirmedGuestFactsPrompt(),/Free or discounted entrance does not waive the mandatory accommodation booking/);
+ for(const q of ["Magkano entrance fee?","May discount ba sa senior citizen?","Anong room ang meron kayo?","How much is Family Room A?","May free meal ba sa rooms?","Day tour lang pwede ba?"])assert.ok(!matchConfirmedGuestFacts(q).includes("accommodationRequired"),q);
+ const {acceptedOffer}=require("../controllers/ai/aiFollowUpQuestions");
+ assert.equal(acceptedOffer("oo",[{role:"assistant",text:confirmedGuestFactsReply(["accommodationRequired"],"taglish")}])?.message,"Anong mga accommodation meron kayo?");
+});
