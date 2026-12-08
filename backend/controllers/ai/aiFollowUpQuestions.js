@@ -113,6 +113,68 @@ function topicFor(payload,message) {
   if(/\b(?:pets?|dogs?|cats?|aso|pusa)\b/iu.test(t)) return "pets";
   return "";
 }
+// Verified follow-up offers share one exact affirmative-to-inquiry mapping.
+const SMART_OFFERS={
+ beach:[/\b(?:beach|dagat|sea swimming|swim in the sea)\b/i,"Gusto niyo po bang malaman ang swimming hours sa dagat?","Hanggang anong oras puwede maligo sa dagat?","Would you like to know the beach swimming hours?","What time can we swim at the beach?"],
+ poolDepth:[/\b(?:pool depth|kiddie pool|lalim|how deep|feet deep|ft deep|5–8 ft|5 ft)\b/i,"Gusto niyo po bang malaman kung gaano kalalim ang pools?","Gaano kalalim ang pool?","Would you like to know the pool depths?","How deep is the pool?"],
+ safety:[/\b(?:lifeguards?|security guards?|bantay sa pool)\b/i,"Gusto niyo po bang malaman kung may lifeguard at security guard?","May lifeguard at security guard ba sa resort?","Would you like to know about our lifeguards and security guards?","Do you have lifeguards and security guards?"],
+ grilling:[/\b(?:grilling|ihawan|mag-?ihaw|grill area)\b/i,"Gusto niyo po bang malaman kung libre ang grilling area?","May bayad ba sa grilling area ng cottage?","Would you like to know about the cottage grilling areas?","Is the cottage grilling area free?"],
+ towels:[/\b(?:towels?|tuwalya)\b/i,"Gusto niyo po bang malaman kung may provided towels sa rooms?","May towels ba sa rooms?","Would you like to know if towels are provided?","Are towels provided in rooms?"],
+ showers:[/\b(?:hot (?:and cold )?showers?|hot water|mainit na shower)\b/i,"Gusto niyo po bang malaman kung may hot and cold shower sa rooms?","May hot and cold shower ba sa rooms?","Would you like to know about hot and cold showers in the rooms?","Do the rooms have hot and cold showers?"],
+ discounts:[/\b(?:pwd|senior citizen|3–10 years|below 3 ft|20% discount)\b/i,"Gusto niyo po bang malaman ang entrance discounts para sa bata, senior at PWD?","May entrance discount ba sa bata, senior at PWD?","Would you like to know about entrance discounts for children, seniors and PWD guests?","What entrance discounts are available for children, seniors and PWD guests?"],
+ birthday:[/\b(?:birthday|celebrant|kaarawan)\b/i,"Gusto niyo po bang malaman ang birthday promo?","May birthday promo ba kayo?","Would you like to know about our birthday promotion?","Is there a birthday promo?"],
+ meals:[/\b(?:free meals?|complimentary meals?|breakfast|almusal|lunch|dinner)\b/i,"Gusto niyo po bang malaman kung may free meals sa room?","May free meals ba sa rooms?","Would you like to know whether meals are included?","Are complimentary meals included in the room?"],
+ bedding:[/\b(?:extra (?:bed|mattress)|additional mattress|kutson|extra bedding)\b/i,"Gusto niyo po bang malaman ang extra mattress fee?","Magkano ang extra mattress?","Would you like to know the extra mattress rate?","How much is an extra mattress?"],
+ accommodationRequired:[/\b(?:entrance(?: fee)? (?:lang|only)|entrance-only|mandatory accommodation|required.*(?:room|accommodation)|accommodation.*required)\b/i,"Gusto niyo po bang malaman kung required ang accommodation booking?","Pwede ba entrance fee lang?","Would you like to know whether an accommodation booking is required?","Is accommodation booking required?"],
+ rooms:[patterns.rooms,"Gusto niyo po bang makita ang mga accommodation options namin?","Anong mga accommodation meron kayo?","Would you like to see our accommodation options?","What accommodations do you have?"],
+ restobar:[/\b(?:restobar|resto bar)\b/i,"Gusto niyo po bang malaman ang operating hours ng restobar?","Anong oras bukas ang restobar?","Would you like to know the restobar opening hours?","What are the restobar opening hours?"]
+};
+const SMART_CHOICES={
+ poolDepth:["beach","safety","facilities","rooms"],beach:["poolDepth","safety","facilities","rooms"],
+ grilling:["food","meals","rooms","facilities"],toiletries:["towels","showers","meals","amenities"],
+ towels:["showers","bedding","meals","amenities"],showers:["towels","amenities","facilities"],
+ water:["meals","towels","amenities"],generator:["facilities","contact","rooms"],
+ safety:["poolDepth","beach","facilities"],accessibility:["contact","facilities"],
+ bedding:["amenities","rates","schedule"],checkin:["schedule","booking","contact"],
+ reschedule:["cancellation","refund","contact"],discounts:["birthday","accommodationRequired","booking"],
+ birthday:["discounts","accommodationRequired","booking"],accommodationRequired:["rooms","rates","booking"],
+ meals:["restobar","food","facilities"],washrooms:["showers","facilities","poolDepth"],
+ balanceMethod:["booking","walkin","contact"],parking:["location","facilities","rooms"],
+ food:["grilling","restobar","facilities"],pool:["poolDepth","beach","safety"],
+ wifi:["towels","amenities","rooms"],pets:["facilities","food","contact"],
+ store:["restobar","food","facilities"],restobar:["food","meals","facilities"]
+};
+function smartFollowUp(payload,{message,recentTurns=[],language,context={}}={}){
+ const mode=String(payload.mode||"");
+ if(!["verified_guest_facts","verified_multi_question_faq"].includes(mode))return null;
+ const lang=language==="english"?"english":["taglish","tagalog"].includes(language)?"taglish":null;
+ if(!lang)return null;
+ const text=payload.reply.trim();
+ // Only replace a known canned offer, never facts or a clarification question.
+ const canned=[
+  ["contact","Gusto niyo po ba ng Front Desk contact details?"],["contact","Would you like the Front Desk contact details?"],
+  ["rooms","Gusto niyo po bang makita ang mga accommodation options namin?"],["rooms","Would you like to see our accommodation options?"]
+ ].find(([,q])=>text.endsWith(q));
+ if(!canned)return null;
+ const body=text.slice(0,-canned[1].length).trimEnd();
+ const topics=String(payload.inquiry_topic||"").split(",").filter(Boolean);
+ const turns=Array.isArray(recentTurns)?recentTurns:[];
+ const offered=new Set(turns.filter(t=>t.role==="assistant").map(t=>acceptedOffer("yes",[t])?.key).filter(Boolean));
+ const asked=turns.filter(t=>t.role==="user").map(t=>t.text).join(" ");
+ const saved={...context,...payload.extracted_context};
+ const unknown=topics.some(t=>t.startsWith("unknown:"));
+ if((unknown||topics.includes("accessibility")||topics.includes("accommodationRequired"))&&!offered.has(canned[0])&&!(canned[0]==="rooms"&&(saved.room_id||saved.room_name)))return null;
+ const candidates=unknown?["contact"]:[...new Set([...topics].reverse().flatMap(t=>SMART_CHOICES[t]||[]).concat(["facilities","contact","rooms","booking"]))];
+ for(const key of candidates){
+  const q=SMART_OFFERS[key]?.[lang==="english"?3:1]||question(key,lang);
+  const pattern=SMART_OFFERS[key]?.[0]||patterns[key];
+  if(!q||offered.has(key)||topics.includes(key)||pattern?.test(body)||pattern?.test(message)||pattern?.test(asked)||
+    (key==="rooms"&&(saved.room_id||saved.room_name))||
+    (key==="schedule"&&(saved.slot_preference||(saved.check_in&&saved.check_out))))continue;
+  return {...payload,reply:body+(mode==="verified_multi_question_faq"?"\n\n":" ")+q};
+ }
+ return {...payload,reply:body};
+}
 function closingReply(language) {
   return ({english:"You're welcome! We hope to see you at Arvic Seaside Resort.",taglish:"Walang anuman po! See you at Arvic Seaside Resort.",tagalog:"Walang anuman po! Sana ay makita namin kayo sa Arvic Seaside Resort.",spanish:"¡De nada! Esperamos verle en Arvic Seaside Resort.",mandarin:"不客气！期待您光临 Arvic Seaside Resort。",bisaya:"Walay sapayan! Hinaot magkita ta sa Arvic Seaside Resort.",japanese:"どういたしまして。ご来訪をお待ちしております。",korean:"천만에요! 방문을 기다리겠습니다.",french:"Avec plaisir ! Au plaisir de vous accueillir.",german:"Gern geschehen! Wir freuen uns auf Ihren Besuch.",arabic:"على الرحب والسعة! نتطلع إلى زيارتكم."})[language] || "You're welcome!";
 }
@@ -122,6 +184,9 @@ function acceptedOffer(message,turns) {
   const last=Array.isArray(turns)?turns.at(-1):null;
   if(last?.role!=="assistant") return null;
   const text=normalize(last.text);
+  for(const [key,entry] of Object.entries(SMART_OFFERS))for(const [language,i] of [["taglish",1],["english",3]]){
+    if(text.endsWith(normalize(entry[i])))return {key,language,message:entry[i+1]};
+  }
   // Fixed natural variants used in verified facility and meal answers.
   const aliases=[
     ["rooms","taglish","Gusto niyo po bang makita ang mga accommodation options namin?","Anong mga accommodation meron kayo?"],
@@ -162,6 +227,8 @@ function withFollowUp(payload,{message,recentTurns=[],language,context={}}={}) {
   if(!payload?.success || typeof payload.reply!=="string" || !payload.reply.trim()) return payload;
   const text=payload.reply.trim(), mode=String(payload.mode||"");
   if(payload.resort_scope_allowed===false || /^(?:resort_greeting|resort_scope_only|grounding_fallback|unverified_resort_service|unverified_resort_policy|invalid_window)$/.test(mode) || isClosing(message) || greeting.test(normalize(message)) ) return payload;
+  const smart=smartFollowUp(payload,{message,recentTurns,language:payload.extracted_context?.language_style||language,context});
+  if(smart)return smart;
   // Preserve every statement verbatim; move a single leading question to the end.
   // Do not rewrite multi-question replies, links, or clarification-only messages.
   const leading=text.match(/^([^\n.!。！？?؟]{1,200}[?？؟])\s+([\s\S]+)$/u);
