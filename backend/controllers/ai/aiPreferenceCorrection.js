@@ -23,7 +23,14 @@ function parsePreferenceCorrection(message,turns=[],context={}){
    return {kind:"budget",amount,needsBudgetScope:!clear};
  }
  const guests=correctedGuestCount(q.replace(/^(ay|sorry|actually|oops),\s*/i,"$1 "));
- if(guests&&/\b(?:kami|tayo|pax|guests?|people|tao|pala|instead|actually)\b/i.test(q))return {kind:"guests",guests};
+ if(guests&&/\b(?:kami|tayo|pax|guests?|people|tao|pala|instead|actually)\b/i.test(q)){
+   // Bare numbers may only follow the original verified preview route.
+   // For explicit group corrections require a recent accommodation answer,
+   // not an unrelated parking/policy reply from a stale search.
+   if(!/\b(?:kami|tayo|pax|guests?|people|tao)\b/i.test(q))return null;
+   if(!/\b(?:rooms?|cottages?|accommodations?|kwarto|kuwarto|kubo|options?|guests?|pax|availability|schedule|preview)\b/i.test(turns.at(-1).text))return null;
+   return {kind:"guests",guests};
+ }
  const date=stripped.match(/^(?:date\s*(?:is|to|na)?\s*)?(\d{4}-\d{2}-\d{2})$/i);
  if(date)return {kind:"date",date:date[1],invalid:!validDate(date[1])};
  if(/^(?:day tour|daytime|umaga|overnight|night|gabi|day extended|night extended)$/i.test(stripped)){

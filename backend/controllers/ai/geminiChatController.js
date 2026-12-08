@@ -50,7 +50,7 @@ const { generalAccommodationInquiry, isPersonalizedRecommendation, explicitGuest
 } = require("./aiRecommendationIntake");
 const {
   unknownRecordReply, clarifyAmbiguousResortQuestion,
-  matchUnverifiedServiceQuestion, guardUnsupportedPesoClaims,
+  matchUnverifiedServiceQuestion, guardGroundedModelReply,
 } = require("./aiGroundedResponseRules");
 const {
   matchConciergeGuide, isMixedEntranceAndCorkage, conciergeGuideReply,
@@ -1280,7 +1280,12 @@ exports.chatWithGemini = async (req, res) => {
     const paymentChannel = matchPaymentChannelQuestion(message);
     const onlineBalanceMethod=onlineBalanceMethodQuestion(message,recentScopeTurns);
     const combinedFaq=multiQuestionFaq(message,clarificationLanguage,recentScopeTurns);
-    const preferenceCorrection=parsePreferenceCorrection(message,recentScopeTurns,scopeContext);
+    const explicitPreferenceCorrection=parsePreferenceCorrection(message,recentScopeTurns,scopeContext);
+    // Preserve the tested original guest-count preview contract when the
+    // older resolver fully handles this undated, unconstrained correction.
+    const preferenceCorrection=explicitPreferenceCorrection?.kind==="guests" && guestCorrection &&
+      !scopeContext.max_price && !scopeContext.slot_preference && !scopeContext.check_in
+      ? null : explicitPreferenceCorrection;
     const confirmedGuestFacts=matchConfirmedGuestFacts(message);
     const unknownPropertyDetail=unconfirmedPropertyDetail(message);
     const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry || onlineBalanceMethod || unknownPropertyDetail || confirmedGuestFacts.length || combinedFaq || preferenceCorrection ||
@@ -3203,7 +3208,8 @@ ${message}
     // the model or an older chat. A rejected reply never surfaces its cards
     // as if a payment or room rate had been verified.
     const modelReply = tidyAssistantReply(response.text || "", message);
-    const groundedReply = guardUnsupportedPesoClaims(modelReply, {
+    const groundedReply = guardGroundedModelReply(modelReply, {
+      verifiedAvailability: Boolean(hasAvailabilityDetails && matchedRooms.length),
       language: mergedContext.language_style,
       records: [
         ...(requestCatalog || []), ...availableRooms, ...matchedRooms,
