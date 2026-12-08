@@ -840,11 +840,34 @@
     return text;
   }
 
+  // Only favor a near-confidence browser alternative when its difference
+  // is an allowlisted resort term, not a change to the rest of the sentence.
+  // Keep actual room suffixes, numbers, negation, and dates untouched.
+  function voiceTermSignature(value, accommodationContext) {
+    let text=String(value||"").normalize("NFKC").toLowerCase().replace(/\s+/g," ").trim();
+    if(!accommodationContext)return text;
+    const prize=/\b(?:raffle|contest|giveaway|winner|winning|panalo|paligsahan|claim|prize|promo(?:tion)?|discount)\b/i.test(text);
+    const search=/\b(?:anong|ano|which|what|show|pakita|patingin|preview|picture|photo|list|options?|hanap)\b/i.test(text)||/\bfull[ -]shades?\b.*\b(?:meron|available)\b/i.test(text);
+    if(search)text=text.replace(/\b(?:full|pool)[ -]shade(s?)\b/gi,"pool shade$1");
+    if(!prize&&/\b(?:may|meron|pwede|puwede|patingin|pakita|show|tingnan|picture|photos?|preview|send)\b/i.test(text))text=text.replace(/\bpre[ -]?myo\b/gi,"preview");
+    return text.replace(/\b(?:accomodation|accommodation)(s?)\b/g,"accommodation$1")
+      .replace(/\b(?:pavillion|pavilion)(s?)\b/g,"pavilion$1")
+      .replace(/\b(?:nipa|nepa)[ -]hut(s?)\b/g,"nipa hut$1")
+      .replace(/\bpool[ -]?side\b/g,"poolside")
+      .replace(/\b(?:down[ -]?payment)\b/g,"downpayment")
+      .replace(/\b(?:resto[ -]?bar)\b/g,"restobar")
+      .replace(/\b(?:pay[ -]?pal)\b/g,"paypal")
+      .replace(/\b(?:day[ -]?tour)\b/g,"day tour");
+  }
+  function voicePreferredTermScore(value) {
+    const text=String(value||"").toLowerCase();
+    return (text.match(/\b(?:pool shade|preview|accommodations?|pavilions?|nipa huts?|poolside|downpayment|restobar|paypal|day tour)\b/g)||[]).length;
+  }
   function chooseVoiceRecognitionAlternative(result) {
     const primary = String(result?.[0]?.transcript || "");
     if (!["taglish", "english"].includes(state.language) || !result || result.length < 2) return primary;
     const accommodationContext = recentAccommodationVoiceContext() ||
-      /\b(?:room|cottage|shade|nipa|pavilion|resort|pool)\b/i.test(primary);
+      /\b(?:rooms?|cottages?|shades?|nipa|nepa|huts?|pavill?ions?|resort|pool|accom+odations?|accommodations?|down[ -]?payment|pay[ -]?pal|resto[ -]?bar|day[ -]?tour)\b/i.test(primary);
     const primaryConfidence = Number(result[0]?.confidence);
     for (let i = 1; i < Math.min(result.length, 3); i++) {
       const alternative = String(result[i]?.transcript || "");
@@ -852,11 +875,12 @@
       if (Number.isFinite(primaryConfidence) && primaryConfidence > 0 &&
           Number.isFinite(confidence) && confidence > 0 &&
           confidence < primaryConfidence - 0.15) continue;
-      if (/\bpool[ -]shade\b/i.test(alternative) && /\bfull[ -]shade\b/i.test(primary)) {
-        return alternative;
-      }
-      if (accommodationContext && /\bpreview\b/i.test(alternative) &&
-          /\bpremyo\b/i.test(primary)) return alternative;
+      if (!accommodationContext || !alternative.trim()) continue;
+      // Require comparable reported confidence. Without confidence evidence,
+      // retain the primary instead of treating the alternative as certain.
+      if (!(primaryConfidence>0&&confidence>0)) continue;
+      if(voiceTermSignature(primary,true)===voiceTermSignature(alternative,true)&&
+         voicePreferredTermScore(alternative)>voicePreferredTermScore(primary)) return alternative;
     }
     return primary;
   }
@@ -900,9 +924,9 @@
         else pending += transcript;
       }
       if (final) state.finalText += final;
-      const text = [state.draftPrefix, state.finalText.trim(), pending.trim()]
-        .filter(Boolean).join(" ").slice(0, state.transcriptLimit);
-      input.value = normalizeArvicVoiceTranscript(text);
+      // Normalize only captured speech. Never rewrite an existing typed draft.
+      const spoken = [state.finalText.trim(),pending.trim()].filter(Boolean).join(" ").slice(0,state.transcriptLimit);
+      input.value = [state.draftPrefix,normalizeArvicVoiceTranscript(spoken)].filter(Boolean).join(" ").slice(0,state.transcriptLimit);
       if (kind === "live") status("Heard: " + input.value.slice(0, 90));
     };
     recognizer.onerror = event => {

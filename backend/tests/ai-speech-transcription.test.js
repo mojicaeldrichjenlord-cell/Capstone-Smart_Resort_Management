@@ -110,3 +110,27 @@ test("Untrusted voice language header cannot inject transcription prompts", asyn
     else process.env.GEMINI_API_KEY = key;
   }
 });
+
+test("Transcription prompt preserves booking identifiers and refuses to invent missing speech",async()=>{
+ const key=process.env.GEMINI_API_KEY;process.env.GEMINI_API_KEY="test-only";
+ try{
+   let calls=0,prompt;
+   const text="Hindi Family Room B, Family Room A po, 7 kami sa December 20, budget 5k.";
+   const handler=createTranscribeVoice({client:()=>({}),generate:async(_ai,parts)=>{calls++;prompt=parts[0].parts[0].text;return {text};}});
+   const res=response();await handler(request(wav()),res);
+   assert.equal(res.data.transcript,text);assert.equal(calls,1);
+   assert.match(prompt,/Preserve guest counts, dates, times, amounts, negation/);
+   assert.match(prompt,/room letters or numbers exactly as heard/);
+   assert.match(prompt,/Do not paraphrase, fix grammar/);
+   assert.match(prompt,/Do not infer a missing number/);
+ }finally{if(key===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=key;}
+});
+test("Standalone inaudible and background noise markers do not become chat queries",async()=>{
+ const key=process.env.GEMINI_API_KEY;process.env.GEMINI_API_KEY="test-only";
+ try{
+   for(const text of ["[inaudible]","[no speech]","[background noise]"]){
+     const handler=createTranscribeVoice({client:()=>({}),generate:async()=>({text})});
+     const res=response();await handler(request(wav()),res);assert.equal(res.data.transcript,"");
+   }
+ }finally{if(key===undefined)delete process.env.GEMINI_API_KEY;else process.env.GEMINI_API_KEY=key;}
+});

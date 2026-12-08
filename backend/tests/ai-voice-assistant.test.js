@@ -873,3 +873,31 @@ test("Signed Firefox-like device without installed voices can play the same clou
  assert.match(h.nodes.aiVoiceInfo.textContent,/Microsoft Blessica Neural/);
  h.cloudAudio[0].onended();
 });
+
+test("Browser alternative recognizes an allowlisted resort name without changing booking details",async()=>{
+  const h=mount({savedLanguage:"taglish"});
+  h.fire("aiVoiceLive");
+  h.recognitionInstances[0].say("May nepa hut 2 ba for 7 guests?",true,["May nipa hut 2 ba for 7 guests?"]);
+  h.recognitionInstances[0].stop();await h.settle();
+  assert.equal(h.requests[0].message,"May nipa hut 2 ba for 7 guests?");
+});
+test("Browser alternatives cannot substitute guest count or room suffix",async()=>{
+  const h=mount({savedLanguage:"taglish"});
+  h.fire("aiVoiceLive");
+  h.recognitionInstances[0].say("May nepa hut 2 ba for 7 guests?",true,["May nipa hut 3 ba for 10 guests?"]);
+  h.recognitionInstances[0].stop();await h.settle();
+  assert.equal(h.requests[0].message,"May nepa hut 2 ba for 7 guests?");
+});
+test("Browser alternatives cannot silently remove a negation or change a date",async()=>{
+  const h=mount({savedLanguage:"taglish"});
+  h.fire("aiVoiceLive");
+  h.recognitionInstances[0].say("Hindi full shade ang gusto ko sa December 20",true,["Pool shade ang gusto ko sa December 21"]);
+  h.recognitionInstances[0].stop();await h.settle();
+  assert.equal(h.requests[0].message,"Hindi full shade ang gusto ko sa December 20");
+});
+test("Interim dictation does not normalize the customer's existing typed draft",()=>{
+  const h=mount({savedLanguage:"taglish",recentTurns:[{role:"user",text:"Tell me about the cottage."}]});
+  h.nodes.aiChatInput.value="May premyo ba?";
+  h.fire("aiMicBtn");h.recognitionInstances[0].say("Magkano ang room?",false);
+  assert.equal(h.nodes.aiChatInput.value,"May premyo ba? Magkano ang room?");
+});
