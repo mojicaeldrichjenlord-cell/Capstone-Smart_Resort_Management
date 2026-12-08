@@ -726,6 +726,22 @@ function complimentaryMealsReply(language="taglish"){
   })[language]||"No, complimentary meals are not included in our room rates. Would you like to know about our restobar?";
 }
 
+// A general facility overview is a verified FAQ, including accepted offers.
+function matchFacilityOverview(message){
+ const q=normalizeQuestion(message).replace(/[?!.,。？]+$/,"").trim();
+ return /^(?:what (?:should i know about|are|facilities do you have)(?: the| your)? (?:resort facilities|facilities|at the resort)|what facilities (?:do you have|are there)(?: at the resort)?|(?:ano(?:ng)?|anu(?:ng)?)(?: ano)?(?: po)?(?: ang| mga| ang mga)? (?:resort facilities|facilities|pasilidad)(?: ng resort| ninyo| niyo| nyo| kayo| meron kayo)?|(?:resort facilities|facilities)|unsa ang pasilidad sa resort|qué debo saber sobre instalaciones del resort|¿qué debo saber sobre instalaciones del resort|请介绍度假村设施)$/iu.test(q);
+}
+function facilityOverviewReply(language="taglish"){
+ return ({
+  english:"We have a swimming pool, free parking, a 24/7 convenience store, a restobar (6 PM–6 AM), 2 public showers and 2 public comfort rooms. Would you like to know about our swimming pool rules?",
+  taglish:"Meron po kaming swimming pool, free parking, 24/7 convenience store, restobar (6 PM–6 AM), 2 public showers at 2 public CR. Gusto niyo po bang malaman ang swimming pool rules?",
+  tagalog:"May swimming pool, libreng paradahan, 24/7 convenience store, restobar (6 PM–6 AM), 2 pampublikong paliguan at 2 palikuran. Gusto po ba ninyong malaman ang mga patakaran sa palanguyan?",
+  bisaya:"Naay swimming pool, libreng parking, 24/7 convenience store, restobar (6 PM–6 AM), 2 public showers ug 2 public CR. Gusto ba nimo mahibalo bahin sa mga lagda sa swimming pool?",
+  spanish:"Hay piscina, estacionamiento gratis, tienda 24/7, restobar (18:00–06:00), 2 duchas públicas y 2 baños públicos. ¿Le gustaría conocer normas de la piscina?",
+  mandarin:"度假村设有泳池、免费停车场、24小时便利店、餐吧（下午6点至次日早上6点）、2个公共淋浴间及2个公共卫生间。想了解泳池规定吗？"
+ })[language]||"We have a swimming pool, free parking, a 24/7 convenience store, a restobar (6 PM–6 AM), 2 public showers and 2 public comfort rooms. Would you like to know about swimming pool rules?";
+}
+
 function resortInquiryPromptLines() {
   return [
     "CLIENT-VERIFIED / OFFICIALLY PUBLISHED RESORT-WIDE FACTS:",
@@ -753,5 +769,5 @@ module.exports = {
   matchUnverifiedResortPolicy, getUnverifiedResortPolicyReply,
   verifiedResortFacilityMentions, matchVerifiedResortFacilities,
   verifiedResortFacilitiesReply, facilityHoursRequested,
-  facilityFoodAndDrinksRequested, matchPublicWashrooms, publicWashroomsReply, matchComplimentaryMeals, complimentaryMealsReply,
+  facilityFoodAndDrinksRequested, matchPublicWashrooms, publicWashroomsReply, matchComplimentaryMeals, complimentaryMealsReply, matchFacilityOverview, facilityOverviewReply,
 };

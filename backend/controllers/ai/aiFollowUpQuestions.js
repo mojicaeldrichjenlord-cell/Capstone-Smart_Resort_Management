@@ -122,6 +122,19 @@ function acceptedOffer(message,turns) {
   const last=Array.isArray(turns)?turns.at(-1):null;
   if(last?.role!=="assistant") return null;
   const text=normalize(last.text);
+  // Fixed natural variants used in verified facility and meal answers.
+  const aliases=[
+    ["facilities","taglish","Gusto niyo po bang malaman ang iba pa naming facilities?","Ano po ang resort facilities?"],
+    ["facilities","english","Would you like to know about our other facilities?","What should I know about resort facilities?"],
+    ["facilities","tagalog","Gusto po ba ninyong malaman ang iba pa naming pasilidad?","Ano po ang mga pasilidad ng resort?"],
+    ["facilities","bisaya","Gusto pa mo mahibalo sa ubang facilities?","Unsa ang pasilidad sa resort?"],
+    ["facilities","spanish","¿Desea conocer otras instalaciones?","¿Qué debo saber sobre instalaciones del resort?"],
+    ["facilities","mandarin","您想了解其他设施吗？","请介绍度假村设施？"],
+    ["facilities","taglish","Gusto niyo po bang malaman ang resort facilities?","Ano po ang resort facilities?"],
+    ["restobar","taglish","Gusto niyo po bang malaman ang tungkol sa restobar namin?","May restobar ba sa resort?"],
+    ["restobar","english","Would you like to know about our restobar?","Do you have a restobar?"]
+  ];
+  for(const [key,language,q,inquiry] of aliases)if(text.endsWith(normalize(q)))return {key,language,message:inquiry};
   for(const key of Object.keys(TOPICS)) for(const language of LANGS) {
     const q=question(key,language);
     if(q && text.endsWith(normalize(q))) {

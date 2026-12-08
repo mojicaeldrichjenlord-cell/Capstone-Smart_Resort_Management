@@ -121,3 +121,20 @@ test("All six payment FAQ languages preserve three distinct reservation channels
  assert.match(paymentChannelReply("facebook","english"),/GCash or Maya.*50%.*full accommodation payment/);
  assert.match(paymentChannelReply("online","english"),/PayPal only.*not direct website checkout methods/);
 });
+
+test("Natural facility offer resolves yes and returns a verified overview",()=>{
+ const {matchFacilityOverview,facilityOverviewReply}=require("../controllers/ai/resortInquiryKnowledge");
+ const offer=acceptedOffer("oo",[{role:"assistant",text:"Yes po! Meron po kaming 2 public showers at 2 public comfort rooms (CR). Gusto niyo po bang malaman ang iba pa naming facilities?"}]);
+ assert.equal(offer.key,"facilities");assert.ok(matchFacilityOverview(offer.message));
+ assert.ok(matchFacilityOverview("What should I know about resort facilities?"));
+ assert.match(facilityOverviewReply("taglish"),/2 public showers at 2 public CR/);
+ assert.equal(matchFacilityOverview("Do you have a private bathroom in Family Room A?"),false);
+});
+test("Largest room inventory answer uses actual capacity instead of guest-count intake",()=>{
+ const {largestAccommodationInquiry,largestCatalogRows,largestCatalogReply}=require("../controllers/ai/aiCatalogTypeBrowse");
+ for(const q of ["ano ang pinaka malaki nyong room","Ano ang pinakamalaking kwarto?","What is your biggest room?","Which room has the highest capacity?"])assert.equal(largestAccommodationInquiry(q)?.category,"room",q);
+ for(const q of ["Recommend the biggest room for 12 guests","What is the biggest room available tomorrow?","Which room has the biggest bed?"])assert.equal(largestAccommodationInquiry(q),null,q);
+ const row=(id,room_name,capacity,category_name="Room",status="available")=>({id,room_name,capacity,category_name,status});
+ const rows=largestCatalogRows([row(1,"Family Room A",7),row(2,"Family Room B",20),row(3,"Pavilion",100,"Function Area"),row(4,"TEST ROOM",999),row(5,"Unavailable Room",30,"Room","maintenance")],"room");
+ assert.deepEqual(rows.map(r=>r.id),[2]);assert.match(largestCatalogReply(rows,"taglish"),/Family Room B, up to 20 pax/);
+});

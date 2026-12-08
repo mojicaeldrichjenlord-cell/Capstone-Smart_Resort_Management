@@ -1,6 +1,6 @@
 ﻿const { GoogleGenAI } = require("@google/genai");
 const { withFollowUp, acceptedOffer, isClosing, closingReply } = require("./aiFollowUpQuestions");
-const { broadCatalogInquiry, buildCatalogTypeCards, isTestListing, isGeneralPricingGuideQuestion, pricingGuideReply, normalizeCatalogQuestion } = require("./aiCatalogTypeBrowse");
+const { broadCatalogInquiry, buildCatalogTypeCards, largestAccommodationInquiry, largestCatalogRows, largestCatalogReply, isTestListing, isGeneralPricingGuideQuestion, pricingGuideReply, normalizeCatalogQuestion } = require("./aiCatalogTypeBrowse");
 const db = require("../../config/db");
 const { generateGemini, geminiPublicError, geminiErrorStatus } = require("./geminiResilience");
 // Verified policy knowledge uses no paid Gemini calls or customer booking writes.
@@ -11,7 +11,7 @@ const {
   matchVerifiedGuestAmenities, verifiedGuestAmenitiesReply,
   matchVerifiedLeisurePolicies, verifiedLeisurePoliciesReply,
   matchUnverifiedResortPolicy, getUnverifiedResortPolicyReply,
-  matchVerifiedResortFacilities, verifiedResortFacilitiesReply, matchPublicWashrooms, publicWashroomsReply, matchComplimentaryMeals, complimentaryMealsReply,
+  matchVerifiedResortFacilities, verifiedResortFacilitiesReply, matchPublicWashrooms, publicWashroomsReply, matchComplimentaryMeals, complimentaryMealsReply, matchFacilityOverview, facilityOverviewReply,
 } = require("./resortInquiryKnowledge");
 const { validateAiStayWindow, calendarDayDifference, addCalendarDays } = require("./resortStayWindow");
 const { normalizeRecentTurns, wantsAccommodationCards, verifiedAccommodationCards, tidyAssistantReply } =
@@ -1259,8 +1259,10 @@ exports.chatWithGemini = async (req, res) => {
     const guideQuestion = Number(req.body.catalog_preview_version) >= 3 && isGeneralPricingGuideQuestion(catalogQuestion);
     const publicWashrooms = matchPublicWashrooms(message);
     const complimentaryMeals = matchComplimentaryMeals(message);
+    const facilitiesOverview = matchFacilityOverview(message);
+    const largestInquiry = largestAccommodationInquiry(message);
     const paymentChannel = matchPaymentChannelQuestion(message);
-    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || publicWashrooms || complimentaryMeals ||
+    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry ||
       pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal ||
       isGeneralPaymentOptionsQuestion(message) || Boolean(paymentChannel);
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
@@ -1284,6 +1286,25 @@ exports.chatWithGemini = async (req, res) => {
         matched_rooms: [], catalog_recommendations: [],
         alternative_dates: [], booking_preview: null, recommendation_cards: [],
       });
+    }
+
+    // Follow-through on a verified facilities offer; never ask what to explain again.
+    if(facilitiesOverview){
+      const language=detectReplyLanguage(message)||guessInquiryLanguage(message)||clarificationLanguage;
+      return sendSuccess({success:true,mode:"verified_resort_facilities",inquiry_topic:"facilities",
+        reply:facilityOverviewReply(language),extracted_context:mergeContext(scopeContext,{language_style:language}),
+        matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
+    }
+    // Answer a capacity superlative from fresh inventory without requiring guest count.
+    if(largestInquiry){
+      const language=detectReplyLanguage(message)||guessInquiryLanguage(message)||clarificationLanguage;
+      const rows=largestCatalogRows(await getAccommodationCatalog(),largestInquiry.category);
+      const next={...scopeContext,language_style:language,intent:"ask_recommendation",recommendation_category:largestInquiry.category==="all"?null:largestInquiry.category};
+      delete next.room_id;delete next.room_name;
+      if(rows.length===1){next.room_id=rows[0].id;next.room_name=rows[0].room_name;}
+      return sendSuccess({success:true,mode:"verified_accommodation_preview",reply:largestCatalogReply(rows,language),
+        extracted_context:next,matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,
+        recommendation_cards:verifiedAccommodationCards(rows,false)});
     }
 
     // Answer room meal inclusion before any catalog/recommendation routing.

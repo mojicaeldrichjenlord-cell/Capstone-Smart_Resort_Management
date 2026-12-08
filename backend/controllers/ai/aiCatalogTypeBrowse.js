@@ -66,4 +66,29 @@ function buildCatalogTypeCards(rows,category="all"){
    return card&&{...card,catalog_type:g.type,catalog_group:g.group,catalog_unit_count:g.count};
  }).filter(Boolean);
 }
-module.exports={broadCatalogInquiry,buildCatalogTypeCards,browseType,normalizeCatalogQuestion,isTestListing,isGeneralPricingGuideQuestion,pricingGuideReply};
+// Capacity superlatives ask about inventory, not personal suitability.
+function largestAccommodationInquiry(message){
+ const q=normalizeCatalogQuestion(message).replace(/[?!.,]+$/,"").trim();
+ if(!q||q.length>200)return null;
+ const big=/\b(?:pinaka\s*malaki(?:ng)?|largest|biggest|highest capacity|maximum capacity|most guests|most people|most spacious)\b/;
+ const category=q.match(/\b(?:rooms?|kwarto|kuwarto|cottages?|kubo|function areas?|pavilions?|accommodations?)\b/);
+ if(!big.test(q)||!category)return null;
+ const rest=q.replace(/\b(?:pinaka\s*malaki(?:ng)?|largest|biggest|highest capacity|maximum capacity|most guests|most people|most spacious|function areas?|rooms?|kwarto|kuwarto|cottages?|kubo|pavilions?|accommodations?|what|which|is|are|the|your|you|have|do|has|with|can|fit|hold|accommodate|at|resort|of|in|among|ano|anong|alin|aling|ang|ng|na|mga|po|ba|nyo|niyo|ninyo|nyong|niyong|ninyong|kayo|kayong|meron|mayroon|sa|yung)\b/g,"").replace(/\s+/g,"");
+ if(rest)return null;
+ const noun=category[0];
+ return {category:/^rooms?$|^kwarto$|^kuwarto$/.test(noun)?"room":/^cottages?$|^kubo$/.test(noun)?"cottage":/^function|^pavilion/.test(noun)?"function":"all"};
+}
+function largestCatalogRows(rows,category){
+ const eligible=(Array.isArray(rows)?rows:[]).filter(r=>Number.isSafeInteger(Number(r.id))&&Number(r.id)>0&&clean(r.status)==="available"&&!isTestListing(r.room_name||r.name)&&Number(r.capacity)>0&&(category==="all"||browseGroup(r)==={room:"Rooms",cottage:"Cottages",function:"Function Areas"}[category]));
+ eligible.sort((a,b)=>Number(b.capacity)-Number(a.capacity)||Number(a.id)-Number(b.id));
+ if(!eligible.length)return [];
+ const seen=new Set();
+ return eligible.filter(r=>Number(r.capacity)===Number(eligible[0].capacity)).filter(r=>{const key=clean(browseType(r.room_name||r.name));if(seen.has(key))return false;seen.add(key);return true;}).slice(0,3);
+}
+function largestCatalogReply(rows,language){
+ const tl=language==="taglish"||language==="tagalog";
+ if(!rows.length)return tl?"Wala po akong makitang matching listed capacity. Gusto niyo po bang tingnan ang ibang accommodation type?":"I couldn't find a matching listed capacity. Would you like to explore another accommodation type?";
+ const names=rows.map(r=>browseType(r.room_name||r.name)).join(", "),capacity=Number(rows[0].capacity);
+ return tl?(rows.length>1?"Ang may pinakamataas na capacity po ay ":"Ang may pinakamataas na capacity po ay ")+names+", up to "+capacity+" pax bawat accommodation. Anong date po ang balak ninyong mag-stay?":(rows.length>1?"The highest-capacity options are ":"Our highest-capacity option is ")+names+", with up to "+capacity+" guests per accommodation. When are you planning to visit?";
+}
+module.exports={largestAccommodationInquiry,largestCatalogRows,largestCatalogReply,broadCatalogInquiry,buildCatalogTypeCards,browseType,normalizeCatalogQuestion,isTestListing,isGeneralPricingGuideQuestion,pricingGuideReply};
