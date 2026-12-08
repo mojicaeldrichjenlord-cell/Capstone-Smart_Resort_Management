@@ -1,5 +1,6 @@
 "use strict";
 const { unknownRecordReply } = require("./aiGroundedResponseRules");
+const {confirmedGuestFactsPrompt}=require("./aiConfirmedGuestFacts");
 /*
  * Verified resort-wide inquiry knowledge. NOT accommodation inventory:
  * per-room amenities, prices, slots and capacity still come from fresh MySQL.
@@ -746,6 +747,7 @@ function resortInquiryPromptLines() {
   return [
     "CLIENT-VERIFIED / OFFICIALLY PUBLISHED RESORT-WIDE FACTS:",
     ...Object.entries(RESORT_INQUIRY_FACTS).map(([kind, fact]) => "- " + kind + ": " + fact),
+    confirmedGuestFactsPrompt(),
     "Use these facts naturally for paraphrased questions; do NOT require a customer to use any specific keywords.",
     "Resort-wide parking being free does NOT mean entrance, room, or pool admission is free.",
     "The confirmed resort-wide NO-ANIMALS/NO-PETS policy applies to all accommodations. Do not invent exceptions.",
@@ -754,7 +756,7 @@ function resortInquiryPromptLines() {
     "The RESTOBAR serves FOOD AND DRINKS, confirmed by the resort; specific menu items, brands, prices and alcohol sales are NOT confirmed. Answer general food/drinks availability yes without guessing particulars.",
     "Alcoholic drinks, smoking/vaping and guests' OWN videoke/speakers ARE ALLOWED with NO resort time restrictions. This does not guarantee that a booked room includes equipment.",
     "NO corkage fees for guests bringing their own food and drinks; Wi-Fi passwords/speeds and parking security/space guarantees remain unverified.",
-    "Pool entrance fees or other safety rules, early check-in, provided audio equipment, designated smoking areas and other missing policies: never invent a yes/no,",
+    "Pool entrance fees, unconfirmed safety details, provided audio equipment, designated smoking areas and other missing policies: never invent a yes/no,",
     "rate or promise. State that it is not yet confirmed and refer to Front Desk.",
     "If a guest asks multiple unrelated questions, answer verified parts briefly and qualify unknown parts.",
   ].join("\n");

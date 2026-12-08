@@ -1,6 +1,7 @@
 ﻿const { GoogleGenAI } = require("@google/genai");
 const { withFollowUp, acceptedOffer, isClosing, closingReply } = require("./aiFollowUpQuestions");
 const {onlineBalanceMethodQuestion,onlineBalanceMethodReply,unconfirmedPropertyDetail}=require("./aiGuestFaqRouting");
+const {matchConfirmedGuestFacts,confirmedGuestFactsReply}=require("./aiConfirmedGuestFacts");
 const { broadCatalogInquiry, buildCatalogTypeCards, largestAccommodationInquiry, largestCatalogRows, largestCatalogReply, isTestListing, isGeneralPricingGuideQuestion, pricingGuideReply, normalizeCatalogQuestion } = require("./aiCatalogTypeBrowse");
 const db = require("../../config/db");
 const { generateGemini, geminiPublicError, geminiErrorStatus } = require("./geminiResilience");
@@ -1169,7 +1170,7 @@ exports.chatWithGemini = async (req, res) => {
         });
       }
       const offer = resolvePaymentOptionChoice(message, followUpTurns) || acceptedOffer(message, followUpTurns);
-      if (offer && followUpTurns.some(t => t.role === "user" && isResortQuestion(t.text))) {
+      if (offer && followUpTurns.some(t => t.role === "user" && (isResortQuestion(t.text)||matchConfirmedGuestFacts(t.text).length))) {
         message = offer.message;
       }
     }
@@ -1264,8 +1265,9 @@ exports.chatWithGemini = async (req, res) => {
     const largestInquiry = largestAccommodationInquiry(message);
     const paymentChannel = matchPaymentChannelQuestion(message);
     const onlineBalanceMethod=onlineBalanceMethodQuestion(message,recentScopeTurns);
+    const confirmedGuestFacts=matchConfirmedGuestFacts(message);
     const unknownPropertyDetail=unconfirmedPropertyDetail(message);
-    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry || onlineBalanceMethod || unknownPropertyDetail ||
+    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry || onlineBalanceMethod || unknownPropertyDetail || confirmedGuestFacts.length ||
       pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal ||
       isGeneralPaymentOptionsQuestion(message) || Boolean(paymentChannel);
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
@@ -1289,6 +1291,16 @@ exports.chatWithGemini = async (req, res) => {
         matched_rooms: [], catalog_recommendations: [],
         alternative_dates: [], booking_preview: null, recommendation_cards: [],
       });
+    }
+
+    // Confirmed resort-wide details outrank generic accommodation suggestions
+    // and former unverified-service responses. No database or payment writes.
+    if(confirmedGuestFacts.length){
+      const language=detectReplyLanguage(message)||guessInquiryLanguage(message)||clarificationLanguage;
+      return sendSuccess({success:true,mode:"verified_guest_facts",inquiry_topic:confirmedGuestFacts.join(","),
+        reply:confirmedGuestFactsReply(confirmedGuestFacts,language),
+        extracted_context:mergeContext(scopeContext,{language_style:language}),matched_rooms:[],catalog_recommendations:[],
+        alternative_dates:[],booking_preview:null,recommendation_cards:[]});
     }
 
     // A method-only FAQ is not a room quote or account-specific payment lookup.
@@ -2975,7 +2987,7 @@ automatically confirms the online reservation; NO uploaded receipt or
 payment screenshot is required. Remaining accommodation balance and
 separate entrance fees / applicable charges are collected at the resort.
 For large events, weddings, birthdays, team building and custom packages:
-do not invent event packages, special discounts or package quotations.
+do not invent event packages, special discounts or package quotations. The confirmed birthday celebrant free entrance and 20% entrance discounts for children, seniors and PWD are exceptions; do not invent eligibility documentation or stacking rules.
 Refer guests to Front Desk using verified contact numbers, or the verified
 email ${CONTACT_EMAIL}. The resort can discuss requirements with staff.
 
