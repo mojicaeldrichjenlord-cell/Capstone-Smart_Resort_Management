@@ -61,7 +61,7 @@ const {
   isCatalogRateOverviewQuestion, catalogRateOverview, personalizedRateOverview,
 } = require("./aiCatalogRateGuide");
 const {
-  isComparisonQuestion, selectComparisonRooms, comparisonReply,
+  isComparisonQuestion, selectComparisonRooms, comparisonReply, comparisonVisualCards,
   isPairRecommendationQuestion, pairForRecommendation, pairRecommendation,
 } = require("./aiAccommodationComparison");
 
@@ -2048,7 +2048,7 @@ exports.chatWithGemini = async (req, res) => {
           extracted_context: context,
           matched_rooms: [], catalog_recommendations: [],
           alternative_dates: [], booking_preview: null,
-          recommendation_cards: verifiedAccommodationCards(cardRows, false),
+          recommendation_cards: comparisonVisualCards(verifiedAccommodationCards(cardRows, false),cardRows),
         });
       }
     }

@@ -1337,6 +1337,40 @@ function openAiAccommodationGallery(room,trigger) {
     }catch(_){/* Keep the verified cover if the gallery is unavailable. */}
   })();
 }
+// All comparison facts are rendered as text, never Admin-supplied HTML.
+// These rows are a current listing snapshot, not an availability result.
+function aiComparisonFacts(room){
+ const box=document.createElement("div");box.className="ai-comparison-facts";
+ const fields=[
+   ["Capacity",Number(room.capacity)>0?Number(room.capacity)+" pax":"Not listed"],
+   ["Day Tour",aiRoomMoney(room.day_price)],
+   ["Overnight",aiRoomMoney(room.overnight_price)],
+   ["Extended",aiRoomMoney(room.extended_price)],
+   ["Free entrance",room.comparison_details.free_entrance_pax!=null&&Number.isFinite(Number(room.comparison_details.free_entrance_pax))&&Number(room.comparison_details.free_entrance_pax)>=0?Number(room.comparison_details.free_entrance_pax)+" pax":"Not listed"]
+ ];
+ for(const [label,value] of fields){
+   const row=document.createElement("div");row.className="ai-comparison-field";
+   const key=document.createElement("span");key.textContent=label;
+   const val=document.createElement("b");val.textContent=value;
+   row.append(key,val);box.appendChild(row);
+ }
+ return box;
+}
+function aiComparisonDetails(room){
+ const section=document.createElement("div");section.className="ai-comparison-details";section.hidden=true;
+ const entries=Array.isArray(room.comparison_details.amenities)?room.comparison_details.amenities.filter(x=>typeof x==="string"&&x.trim()).slice(0,20):[];
+ const label=document.createElement("b");label.textContent="Listed amenities";section.appendChild(label);
+ if(entries.length){
+   const list=document.createElement("ul");
+   for(const value of entries){const li=document.createElement("li");li.textContent=value;list.appendChild(li);}
+   section.appendChild(list);
+ }else{
+   const note=document.createElement("p");note.textContent="Not listed";section.appendChild(note);
+ }
+ const desc=String(room.comparison_details.description||"").trim();
+ if(desc){const h=document.createElement("b");h.textContent="Description";const text=document.createElement("p");text.textContent=desc;section.append(h,text);}
+ return section;
+}
 function appendAiRecommendationCards(items, save = true) {
   const messages = document.getElementById("aiChatMessages");
   if (!messages || !Array.isArray(items)) return;
@@ -1352,13 +1386,16 @@ function appendAiRecommendationCards(items, save = true) {
 
   const wrapper = document.createElement("div");
   const compact=cards.every(room=>!room.booking_selection?.check_in&&!room.availability_verified&&!room.availability_status);
-  wrapper.className = "ai-recommendations"+(typeBrowse?" ai-type-browser":"")+(compact||typeBrowse?" ai-compact-previews":"");
+  const comparing=cards.length===2&&new Set(cards.map(r=>Number(r.id))).size===2&&cards.every(room=>room.comparison_details&&typeof room.comparison_details==="object");
+  wrapper.className = "ai-recommendations"+(typeBrowse?" ai-type-browser":"")+(compact||typeBrowse?" ai-compact-previews":"")+(comparing?" ai-comparison-preview":"");
   const caption = document.createElement("p");
   caption.className = "ai-recommendations-caption";
   caption.textContent = "Accommodation previews · Rates are listed prices; final slot availability is checked when booking.";
+  if(comparing)caption.textContent="Compare accommodations · Listed rates only; dates and slots not checked.";
   wrapper.appendChild(caption);
   const grid = document.createElement("div");
   grid.className = "ai-recommendations-grid";
+  const comparisonPanels=[];
   let updateCatalogPage=null,pagination=null;
   if(typeBrowse){
     caption.textContent=cards.length+" accommodation types · Sample unit rates; check availability when booking.";
@@ -1440,8 +1477,13 @@ function appendAiRecommendationCards(items, save = true) {
     }else note.textContent = room.availability_verified
       ? "Preliminary date match · Recheck exact time slot before payment"
       : "Listing available · Date and time slot not checked yet";
-    body.append(name, info, prices);
-    if(!compact&&!typeBrowse)body.appendChild(note);
+    if(comparing){
+      const details=aiComparisonDetails(room);comparisonPanels.push(details);
+      body.append(name,aiComparisonFacts(room),details);
+    }else{
+      body.append(name, info, prices);
+      if(!compact&&!typeBrowse)body.appendChild(note);
+    }
 
     const actions = document.createElement("div");
     actions.className = "ai-recommendation-actions";
@@ -1466,6 +1508,16 @@ function appendAiRecommendationCards(items, save = true) {
     grid.appendChild(card);
   });
   wrapper.appendChild(grid);
+  if(comparing){
+    const toggle=document.createElement("button");toggle.type="button";toggle.className="ai-comparison-toggle";
+    toggle.textContent="Compare amenities & details";toggle.setAttribute("aria-expanded","false");
+    toggle.addEventListener("click",()=>{
+      const open=toggle.getAttribute("aria-expanded")!=="true";
+      toggle.setAttribute("aria-expanded",String(open));toggle.textContent=open?"Hide amenities & details":"Compare amenities & details";
+      for(const panel of comparisonPanels)panel.hidden=!open;
+    });
+    wrapper.appendChild(toggle);
+  }
   if(pagination)wrapper.appendChild(pagination);
   messages.appendChild(wrapper);
   if(updateCatalogPage){

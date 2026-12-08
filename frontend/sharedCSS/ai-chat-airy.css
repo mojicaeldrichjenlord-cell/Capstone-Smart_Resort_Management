@@ -738,3 +738,20 @@ html[data-customer-theme="dark"] .ai-chat-window .ai-type-pages button:not([aria
  .ai-chat-window .ai-compact-previews .ai-recommendation-photo{height:68px;}
  .ai-chat-window .ai-type-pages{display:none!important;}
 }
+
+/* AI-08: Exactly two columns for explicit comparisons, including mobile. */
+.ai-chat-window .ai-comparison-preview .ai-recommendations-grid,.ai-chat-window.maximized .ai-comparison-preview .ai-recommendations-grid{display:grid;grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;overflow:visible;scroll-snap-type:none;padding:0;align-items:stretch;}
+.ai-chat-window .ai-comparison-preview .ai-recommendation-card{min-width:0;display:flex;flex-direction:column;}
+.ai-chat-window .ai-comparison-preview .ai-recommendation-body{flex:1;min-width:0;overflow-wrap:anywhere;}
+.ai-chat-window .ai-comparison-preview .ai-recommendation-body strong{min-height:2.5em;}
+.ai-chat-window .ai-comparison-preview .ai-recommendation-actions{margin-top:auto;padding-top:5px;}
+.ai-comparison-facts{display:grid;gap:0;}
+.ai-comparison-field{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px;padding:5px 0;border-top:1px solid currentColor;font-size:.72rem;line-height:1.25;}
+.ai-comparison-field span{opacity:.75;}
+.ai-comparison-field b{font-size:.75rem;}
+.ai-comparison-details{font-size:.73rem;line-height:1.4;padding:6px 0;overflow-wrap:anywhere;}
+.ai-comparison-details[hidden]{display:none!important;}
+.ai-comparison-details ul{margin:4px 0 7px;padding-inline-start:15px;}
+.ai-comparison-details li{margin:2px 0;}
+.ai-chat-window .ai-comparison-toggle{width:100%;margin:7px 0 0;padding:8px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:.78rem;cursor:pointer;}
+@media(max-width:560px){.ai-chat-window .ai-comparison-preview .ai-comparison-field{display:grid;gap:2px;min-height:39px;}.ai-chat-window .ai-comparison-preview .ai-recommendation-actions{grid-template-columns:minmax(0,1fr);}.ai-chat-window .ai-comparison-preview .ai-recommendation-body strong{min-height:3em;}}

@@ -276,7 +276,24 @@ function pairRecommendation(selection,guests,language="taglish") {
   return {reply:lead+"\n"+t.foot,chosen};
 }
 
+// Attach facts to each exact unit's existing preview card; no new prices
+// or guessed amenities. Keep the text reply for older clients and speech.
+function comparisonVisualCards(cards,rows){
+ if(!Array.isArray(cards)||cards.length!==2||!Array.isArray(rows)||rows.length!==2)return [];
+ const ids=new Set(cards.map(c=>Number(c.id)));
+ if(ids.size!==2)return [];
+ const mapped=cards.map(card=>{
+   const row=rows.find(r=>Number(r.id)===Number(card.id));
+   if(!row||String(row.status||"").trim().toLowerCase()!=="available")return null;
+   return {...card,comparison_details:{
+     free_entrance_pax:number(row.free_entrance_pax,true),
+     amenities:listedAmenityParts(row).map(x=>fact(x,90)).filter(Boolean).slice(0,20),
+     description:fact(row.description,160)
+   }};
+ });
+ return mapped.every(Boolean)?mapped:[];
+}
 module.exports={
-  isComparisonQuestion,selectComparisonRooms,comparisonReply,
+  isComparisonQuestion,selectComparisonRooms,comparisonReply,comparisonVisualCards,
   isPairRecommendationQuestion,pairForRecommendation,pairRecommendation,
 };
