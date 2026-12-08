@@ -138,3 +138,17 @@ test("Largest room inventory answer uses actual capacity instead of guest-count 
  const rows=largestCatalogRows([row(1,"Family Room A",7),row(2,"Family Room B",20),row(3,"Pavilion",100,"Function Area"),row(4,"TEST ROOM",999),row(5,"Unavailable Room",30,"Room","maintenance")],"room");
  assert.deepEqual(rows.map(r=>r.id),[2]);assert.match(largestCatalogReply(rows,"taglish"),/Family Room B, up to 20 pax/);
 });
+
+test("Known online balance method and unknown property details do not become room searches",()=>{
+ const {onlineBalanceMethodQuestion,onlineBalanceMethodReply,unconfirmedPropertyDetail}=require("../controllers/ai/aiGuestFaqRouting");
+ for(const x of ["Can I pay the remaining 50% of my online booking via GCash?","Paano babayaran ang remaining balance ng online booking?","Cash ba yung remaining 50% ng online booking?"])assert.ok(onlineBalanceMethodQuestion(x),x);
+ assert.ok(onlineBalanceMethodQuestion("Pwede GCash sa remaining balance?",[{role:"user",text:"Paano mag-book online?"}]));
+ assert.equal(onlineBalanceMethodQuestion("Pwede GCash sa remaining balance?"),false);
+ for(const x of ["How much is my online booking remaining balance?","Can I pay my Facebook remaining balance with GCash?","What is my online payment status?"])assert.equal(onlineBalanceMethodQuestion(x),false,x);
+ assert.match(onlineBalanceMethodReply("taglish"),/Cash po.*remaining 50%.*Hindi puwede ang GCash o Maya/);
+ for(const x of ["May towels ba sa rooms?","Gaano kalalim ang pool?","May hot shower ba sa resort?","May ihawan ba kayo?","Where are the public showers?"])assert.ok(unconfirmedPropertyDetail(x),x);
+ for(const x of ["Does Family Room A have towels?","May parking at towels ba?","May shower ba sa resort?","May free meal ba sa rooms?"])assert.equal(unconfirmedPropertyDetail(x),null,x);
+});
+test("Actual contact and pool offers resolve affirmative answers",()=>{
+ for(const [offer,key] of [["Gusto niyo po ba ng Front Desk contact details?","contact"],["Would you like the Front Desk contact details?","contact"],["Gusto niyo po bang malaman ang swimming pool rules?","pool"],["Gusto niyo po bang malaman ang booking process?","booking"]])assert.equal(acceptedOffer("oo",[{role:"assistant",text:"Info. "+offer}])?.key,key);
+});

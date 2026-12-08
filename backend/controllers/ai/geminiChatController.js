@@ -1,5 +1,6 @@
 ﻿const { GoogleGenAI } = require("@google/genai");
 const { withFollowUp, acceptedOffer, isClosing, closingReply } = require("./aiFollowUpQuestions");
+const {onlineBalanceMethodQuestion,onlineBalanceMethodReply,unconfirmedPropertyDetail}=require("./aiGuestFaqRouting");
 const { broadCatalogInquiry, buildCatalogTypeCards, largestAccommodationInquiry, largestCatalogRows, largestCatalogReply, isTestListing, isGeneralPricingGuideQuestion, pricingGuideReply, normalizeCatalogQuestion } = require("./aiCatalogTypeBrowse");
 const db = require("../../config/db");
 const { generateGemini, geminiPublicError, geminiErrorStatus } = require("./geminiResilience");
@@ -837,9 +838,9 @@ function findCatalogNameMention(catalog, message) {
 // booking/payment is always completed on the secure Customer booking page.
 function getQuotaBookingGuidance(language) {
   return {
-    english: "For online reservations, choose an accommodation and a fixed Day Tour (morning) or Night (evening) slot on the booking page; check-in/check-out times are not customizable. The required PayPal downpayment is 50% of the final accommodation price. Pay the remaining 50%, entrance fee, and applicable onsite charges at the resort. The secure payment page shows the exact amount before payment; a booking is not confirmed by this chat.",
+    english: "For online reservations, choose an accommodation and a fixed Day Tour (morning) or Night (evening) slot on the booking page; check-in/check-out times are not customizable. The required PayPal downpayment is 50% of the final accommodation price. Pay the remaining 50% in cash at the Front Desk; entrance fees and applicable charges are separate. The secure payment page shows the exact amount before payment; a booking is not confirmed by this chat.",
     tagalog: "Para po sa online reservation, pumili kayo ng accommodation at fixed Day Tour (umaga) o Night (gabi) slot sa booking page; hindi custom ang check-in at check-out times. Ang kinakailangang downpayment sa PayPal ay 50% ng final accommodation price. Ang natitirang 50%, entrance fee, at iba pang applicable charges ay babayaran sa resort. Makikita ninyo ang eksaktong halaga sa secure payment page bago magbayad. Hindi po nakukumpirma ang booking sa chat.",
-    taglish: "For online booking po, choose a room at fixed Day Tour or Night slot sa booking page. Hindi custom yung check-in time. 50% ng final room price ang downpayment via PayPal; yung remaining 50%, entrance fees, at other charges ay sa resort babayaran. Check niyo po yung final amount sa payment page. Hindi pa confirmed ang booking dito sa chat.",
+    taglish: "For online booking po, choose a room at fixed Day Tour or Night slot sa booking page. Hindi custom yung check-in time. 50% ng final room price ang downpayment via PayPal; yung remaining 50% ay cash sa Front Desk; separate ang entrance fees at other charges. Check niyo po yung final amount sa payment page. Hindi pa confirmed ang booking dito sa chat.",
     bisaya: "Para sa online booking, pilia ang accommodation ug fixed Day Tour o Night slot sa booking page. 50% sa final presyo ang downpayment sa PayPal. Ang nahibiling bayad ug entrance fees bayran sa resort. Sa booking page makita ang final amount; dili makumpirma ang reservation dinhi sa chat.",
     spanish: "Para reservar en línea, elija alojamiento y horario en la página de reservas. El anticipo obligatorio por PayPal es el 50 % del precio final del alojamiento. El 50 % restante, la entrada y otros cargos se pagan en el resort. Confirme el importe exacto en la página de pago; el chat no confirma reservas.",
     mandarin: "在线预订时，请在预订页面选择住宿和时段。须通过 PayPal 支付最终住宿价格的 50% 作为订金。剩余 50%、入场费及其他现场费用在度假村支付。准确金额以安全付款页面为准；聊天不会确认预订。",
@@ -849,10 +850,10 @@ function getQuotaBookingGuidance(language) {
 // Direct short answer for one stable numeric policy; no Gemini credits.
 function getNaturalDownpaymentReply(language) {
   return {
-    english: "The online downpayment is 50% of the final accommodation price via PayPal. The remaining 50% and separate entrance fees are paid onsite; check the final amount on the booking page.",
+    english: "The online downpayment is 50% of the final accommodation price via PayPal. The remaining 50% is paid in cash at the Front Desk; separate entrance fees are paid onsite; check the final amount on the booking page.",
     bisaya: "50% sa final presyo sa accommodation ang online downpayment pinaagi sa PayPal. Ang nahibiling 50% ug entrance fees bayran sa resort; tan-awa ang final amount sa booking page.",
     tagalog: "50% po ng final accommodation price ang online downpayment sa PayPal. Sa resort babayaran ang natitirang 50% at hiwalay na entrance fee; nasa booking page ang final amount.",
-    taglish: "50% po ng final accommodation price ang online downpayment via PayPal. Yung remaining 50% at separate entrance fees ay onsite babayaran; final amount nasa booking page.",
+    taglish: "50% po ng final accommodation price ang online downpayment via PayPal. Yung remaining 50% ay cash sa Front Desk; separate entrance fees ay onsite babayaran; final amount nasa booking page.",
     spanish: "El anticipo en línea es el 50 % del alojamiento por PayPal. La entrada se paga aparte; verá el total antes de pagar.",
     mandarin: "在线订金为住宿费用的 50%，通过 PayPal 支付。门票另计，最终金额在付款页确认。",
   }[language] || "The online downpayment is 50% of the accommodation price via PayPal; entrance fees are separate.";
@@ -1262,7 +1263,9 @@ exports.chatWithGemini = async (req, res) => {
     const facilitiesOverview = matchFacilityOverview(message);
     const largestInquiry = largestAccommodationInquiry(message);
     const paymentChannel = matchPaymentChannelQuestion(message);
-    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry ||
+    const onlineBalanceMethod=onlineBalanceMethodQuestion(message,recentScopeTurns);
+    const unknownPropertyDetail=unconfirmedPropertyDetail(message);
+    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry || onlineBalanceMethod || unknownPropertyDetail ||
       pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal ||
       isGeneralPaymentOptionsQuestion(message) || Boolean(paymentChannel);
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
@@ -1286,6 +1289,16 @@ exports.chatWithGemini = async (req, res) => {
         matched_rooms: [], catalog_recommendations: [],
         alternative_dates: [], booking_preview: null, recommendation_cards: [],
       });
+    }
+
+    // A method-only FAQ is not a room quote or account-specific payment lookup.
+    if(onlineBalanceMethod || unknownPropertyDetail){
+      const language=detectReplyLanguage(message)||guessInquiryLanguage(message)||clarificationLanguage;
+      return sendSuccess({success:true,mode:onlineBalanceMethod?"verified_online_balance_method":"unverified_resort_service",
+        inquiry_topic:onlineBalanceMethod?"payment":unknownPropertyDetail,
+        reply:onlineBalanceMethod?onlineBalanceMethodReply(language):unknownRecordReply(language),
+        extracted_context:mergeContext(scopeContext,{language_style:language}),matched_rooms:[],catalog_recommendations:[],
+        alternative_dates:[],booking_preview:null,recommendation_cards:[]});
     }
 
     // Follow-through on a verified facilities offer; never ask what to explain again.
@@ -3047,7 +3060,7 @@ Important rules:
 Verified resort operations and policies (NEVER contradict these facts):
 ${policyPromptLines()}
 ${resortInquiryPromptLines()}
-- Fixed resort payment policy: online reservations require a PayPal downpayment equal to 50% of the FINAL accommodation price; entrance fees are EXCLUDED from that downpayment. The remaining 50% of accommodation price plus entrance fees and applicable charges are paid onsite.
+- Fixed resort payment policy: online reservations require a PayPal downpayment equal to 50% of the FINAL accommodation price; entrance fees are EXCLUDED from that downpayment. The remaining 50% of a website booking accommodation price must be paid in cash personally at the Front Desk (not GCash or Maya); entrance fees and applicable charges are separate and paid onsite.
 - When asked for the general online downpayment percentage, say 50% directly; NEVER say the percentage is unknown or only confirmed on the booking page. The booking page confirms the final peso amount for the selected accommodation and schedule.
 - Only use the room/system data provided below.
 - Confirmed category distinction: normal Cottage-category accommodations have NO included amenities. "Single Room Cottage" belongs to Room category, and DOES have separately listed room amenities. Never confuse them.
