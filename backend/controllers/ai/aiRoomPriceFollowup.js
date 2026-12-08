@@ -30,6 +30,7 @@ function stayPreference(message, recentTurns=[], context={}) {
   if (/\b(?:overnight|night(?:time)?|gabi|pang\s+gabi)\b/.test(q)) return "night";
   if (/\b(?:day\s*tour|daytime|umaga|pang\s+umaga)\b/.test(q)) return "day";
   const slot=trim(context?.slot_preference).toLowerCase();
+  if (/^(?:day_extended|night_extended)$/.test(slot)) return "extended";
   if (/^(?:night|overnight|evening)$/.test(slot)) return "night";
   if (/^(?:day|day_tour|morning)$/.test(slot)) return "day";
   // Most recent USER stay preference wins; never infer one from an AI price.
@@ -60,6 +61,9 @@ function matchRoomPriceFollowup(message,recentTurns=[],context={}) {
   // "May mas mura ba diyan?" only inherits the room conversation when a
   // verified category / room focus exists; unrelated price questions don't.
   if (cheaper && (type || (hasPriorRoom && scope))) {
+    // Extended pricing is not covered by this day/night comparison; defer
+    // to the existing grounded extended-stay/availability flow.
+    if(stayPreference(q,recentTurns,context)==="extended")return null;
     if (/\b(?:price\s+of|prices?\s+for|how\s+much|magkano\s+ang)\b/i.test(q) &&
         !/\b(?:room|kwarto|kuwarto|cottage)\b/i.test(q)) return null;
     return {kind:"cheaper",scope:scope || "room",category,guests,stay:stayPreference(q,recentTurns,context)};
@@ -72,12 +76,14 @@ function matchRoomPriceFollowup(message,recentTurns=[],context={}) {
     /\b(?:para\s+sa|for)\s+\d{1,3}\s+(?:(?:po|na)\s+)?(?:meron|may|available|do\s+you\s+have)\b/i.test(q)
   ) && !/\b(?:may\s+cr|amenities|aircon|kitchen|how\s+much|magkano|presyo)\b/i.test(q);
   if (shortGroup && (type || (hasPriorRoom && scope))) {
+    if(stayPreference(q,recentTurns,context)==="extended")return null;
     return {kind:"group",scope:scope || "room",category,guests,stay:stayPreference(q,recentTurns,context)};
   }
   // A one-word "room" or "cottage" after an accommodation discussion is
   // a category selection, not permission to forget the saved guest count.
   const categoryChoice=/^(?:rooms?|kwarto|kuwarto|cottages?|kubo)(?:\s+po)?[.!?]?$/.test(q);
   if(categoryChoice && type && guests>0 && hasPriorRoom) {
+    if(stayPreference(q,recentTurns,context)==="extended")return null;
     return {kind:"group",scope:supportedGroup(type),category:type,guests,
       stay:stayPreference(q,recentTurns,context)};
   }

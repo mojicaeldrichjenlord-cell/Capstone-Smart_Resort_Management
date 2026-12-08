@@ -223,6 +223,7 @@ function normalizeSlotPreference(value) {
   const text = String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
   if (["day", "day_tour", "morning", "umaga"].includes(text)) return "day_tour";
   if (["night", "overnight", "evening", "gabi"].includes(text)) return "night";
+  if (["day_extended","night_extended"].includes(text)) return text;
   return null;
 }
 
@@ -322,6 +323,9 @@ function mergeContext(existing = {}, extracted = {}) {
   return {
     // Add the field only when it is known: keep older context shapes compatible.
     ...(slotPreference ? { slot_preference: slotPreference } : {}),
+    // Persist the search category across neutral FAQs; do not derive it from
+    // a single last displayed accommodation. Null extraction means no update.
+    ...((extracted.recommendation_category || existing.recommendation_category) && {recommendation_category: extracted.recommendation_category || existing.recommendation_category}),
     check_in: cleanContextValue(extracted.check_in) ?? cleanContextValue(existing.check_in),
     check_out: cleanContextValue(extracted.check_out) ?? cleanContextValue(existing.check_out),
     check_in_time:
@@ -1108,7 +1112,8 @@ function reservationRecallReply(message, context, language) {
     /\b(?:rooms?|kwarto|kuwarto|cottage|accommodations?|reservation details|booking details)\b/i,
     /\b(?:date|check[\s-]?in|petsa|araw)\b/i,
     /\b(?:schedule|slot|overnight|day tour|iskedyul)\b/i,
-    /\b(?:guests?|pax|tao|people|bilang|party size)\b/i,
+    /\b(?:guests?|pax|tao|people|bilang|party size|kami|kame)\b/i,
+    /\b(?:budget|max(?:imum)? price|spending limit)\b/i,
   ];
   // Restrict the deterministic path to questions about previously supplied
   // details, rather than a new room/price/availability question.
@@ -1121,7 +1126,9 @@ function reservationRecallReply(message, context, language) {
   const slot = {day_tour:"Day Tour",night:"Overnight",day_extended:"Day Extended",night_extended:"Night Extended"}[context.slot_preference];
   const guests = Number(context.guests);
   const guestCount = Number.isSafeInteger(guests) && guests > 0 && guests <= 200 ? guests : null;
-  const details = [room && (tl?"Accommodation: ":"Accommodation: ")+room,date && "Date: "+date,slot && "Schedule: "+slot,guestCount && "Guests: "+guestCount].filter(Boolean);
+  const budget=Number(context.max_price);
+  const knownBudget=Number.isFinite(budget)&&budget>0&&budget<=1000000?budget:null;
+  const details = [room && (tl?"Accommodation: ":"Accommodation: ")+room,date && "Date: "+date,slot && "Schedule: "+slot,guestCount && "Guests: "+guestCount,knownBudget && "Budget: ₱"+knownBudget.toLocaleString("en-PH")].filter(Boolean);
   if (!details.length) return tl
     ? "Wala pa po kayong nabibigay na reservation details sa conversation natin. Anong accommodation, date, schedule at ilang guests po?"
     : "I don't have any reservation details in this conversation yet. Which accommodation, date, schedule and guest count would you like?";
@@ -1492,7 +1499,8 @@ exports.chatWithGemini = async (req, res) => {
         ...scopeContext,
         guests: roomPriceFollowup.guests || scopeContext.guests || null,
         intent: "ask_recommendation",
-        recommendation_category: roomPriceFollowup.scope,
+        recommendation_category: roomPriceFollowup.category || roomPriceFollowup.scope,
+        ...(roomPriceFollowup.stay==="day" ? {slot_preference:"day_tour"} : roomPriceFollowup.stay==="night" ? {slot_preference:"night"} : {}),
         language_style: language,
       };
       // Clear stale focus; on one new candidate, establish that precise room.
