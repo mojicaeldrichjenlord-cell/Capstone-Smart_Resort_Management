@@ -185,7 +185,7 @@ async function sendAiMessage(options = {}) {
 
     if (data.extracted_context) {
       const merged = mergeContext(getStoredAiContext(), data.extracted_context);
-      if (data.mode === "verified_live_availability" || data.mode === "verified_preference_correction") {
+      if (data.mode === "verified_live_availability" || data.mode === "verified_preference_correction" || data.mode === "verified_budget_recommendation") {
         Object.assign(merged,data.extracted_context);
       }
       // Keep ONE-card recommendations focused for follow-up amenity questions.
@@ -1351,7 +1351,7 @@ function appendAiRecommendationCards(items, save = true) {
   if (!cards.length) return;
 
   const wrapper = document.createElement("div");
-  const compact=cards.every(room=>!room.booking_selection&&!room.availability_verified&&!room.availability_status);
+  const compact=cards.every(room=>!room.booking_selection?.check_in&&!room.availability_verified&&!room.availability_status);
   wrapper.className = "ai-recommendations"+(typeBrowse?" ai-type-browser":"")+(compact||typeBrowse?" ai-compact-previews":"");
   const caption = document.createElement("p");
   caption.className = "ai-recommendations-caption";
