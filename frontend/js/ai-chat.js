@@ -185,7 +185,7 @@ async function sendAiMessage(options = {}) {
 
     if (data.extracted_context) {
       const merged = mergeContext(getStoredAiContext(), data.extracted_context);
-      if (data.mode === "verified_live_availability") {
+      if (data.mode === "verified_live_availability" || data.mode === "verified_preference_correction") {
         Object.assign(merged,data.extracted_context);
       }
       // Keep ONE-card recommendations focused for follow-up amenity questions.

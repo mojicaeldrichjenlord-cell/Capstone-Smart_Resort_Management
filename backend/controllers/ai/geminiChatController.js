@@ -4,6 +4,7 @@ const {normalizeGuestInput}=require("./aiGuestInputNormalization");
 const {onlineBalanceMethodQuestion,onlineBalanceMethodReply,unconfirmedPropertyDetail}=require("./aiGuestFaqRouting");
 const {matchConfirmedGuestFacts,confirmedGuestFactsReply}=require("./aiConfirmedGuestFacts");
 const {multiQuestionFaq}=require("./aiMultiQuestionFaq");
+const {parsePreferenceCorrection,correctionReply}=require("./aiPreferenceCorrection");
 const { broadCatalogInquiry, buildCatalogTypeCards, largestAccommodationInquiry, largestCatalogRows, largestCatalogReply, isTestListing, isGeneralPricingGuideQuestion, pricingGuideReply, normalizeCatalogQuestion } = require("./aiCatalogTypeBrowse");
 const db = require("../../config/db");
 const { generateGemini, geminiPublicError, geminiErrorStatus } = require("./geminiResilience");
@@ -1279,9 +1280,10 @@ exports.chatWithGemini = async (req, res) => {
     const paymentChannel = matchPaymentChannelQuestion(message);
     const onlineBalanceMethod=onlineBalanceMethodQuestion(message,recentScopeTurns);
     const combinedFaq=multiQuestionFaq(message,clarificationLanguage,recentScopeTurns);
+    const preferenceCorrection=parsePreferenceCorrection(message,recentScopeTurns,scopeContext);
     const confirmedGuestFacts=matchConfirmedGuestFacts(message);
     const unknownPropertyDetail=unconfirmedPropertyDetail(message);
-    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry || onlineBalanceMethod || unknownPropertyDetail || confirmedGuestFacts.length || combinedFaq ||
+    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry || onlineBalanceMethod || unknownPropertyDetail || confirmedGuestFacts.length || combinedFaq || preferenceCorrection ||
       pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal ||
       isGeneralPaymentOptionsQuestion(message) || Boolean(paymentChannel);
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
@@ -1305,6 +1307,18 @@ exports.chatWithGemini = async (req, res) => {
         matched_rooms: [], catalog_recommendations: [],
         alternative_dates: [], booking_preview: null, recommendation_cards: [],
       });
+    }
+
+    // Explicit search corrections are read-only. Revalidate dated results
+    // through the same fixed-slot availability handler, never a booking write.
+    if(preferenceCorrection){
+      const correction=correctionReply({message,context:scopeContext,change:preferenceCorrection,catalog:await getAccommodationCatalog(),language:clarificationLanguage});
+      if(correction.live){
+        const result=await liveAvailability({message:"",context:correction.next,extracted:{},catalog:correction.rows,today:getResortTodayText(),language:clarificationLanguage,handler:require("../shared/bookingController").checkItemAvailability});
+        result.reply=correction.heading+" "+result.reply;
+        return sendSuccess(result);
+      }
+      return sendSuccess(correction);
     }
 
     // Answer independently recognized FAQs before single-topic shortcuts.
