@@ -705,3 +705,13 @@ html[data-customer-theme="dark"] .ai-pricing-guide-icon{background:#304956;}
  .ai-chat-window .ai-type-controls button{min-height:34px;}
 }
 @media(prefers-reduced-motion:reduce){.ai-chat-window .ai-recommendations-grid{scroll-behavior:auto;}}
+
+.ai-chat-window .ai-recommendation-photo-button{display:block;position:relative;width:100%;border:0;padding:0;background:transparent;cursor:zoom-in;line-height:0;}
+.ai-chat-window .ai-recommendation-photo-button::after{content:"View photos";position:absolute;bottom:5px;right:5px;background:#132c3bd9;color:white;font:600 .64rem/1.25 system-ui,sans-serif;border-radius:5px;padding:3px 5px;pointer-events:none;}
+.ai-chat-window .ai-recommendation-photo-button:focus-visible{outline:3px solid #0d9488;outline-offset:-3px;}
+.ai-gallery-dialog{max-width:min(720px,calc(100vw - 24px));}
+.ai-gallery-viewer{display:grid;place-items:center;background:#e5efed;border-radius:8px;min-height:100px;overflow:hidden;}
+.ai-gallery-viewer img{display:block;width:100%;height:auto;max-height:64dvh;object-fit:contain;}
+.ai-gallery-controls{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:10px;}
+.ai-gallery-controls button:disabled{opacity:.55;cursor:default;}
+html[data-customer-theme="dark"] .ai-gallery-viewer{background:#152431;}

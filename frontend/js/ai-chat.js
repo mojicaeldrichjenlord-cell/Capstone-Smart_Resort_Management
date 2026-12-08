@@ -1296,6 +1296,51 @@ function openAiPricingGuide(trigger){
   if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
   close.focus();
 }
+// Expand only a selected listing's verified photo/gallery on demand. Reuse
+// the public catalog's GET endpoint, matching both ID and exact name.
+function openAiAccommodationGallery(room,trigger) {
+  if(document.getElementById("aiAccommodationGallery"))return;
+  const dialog=document.createElement("dialog");dialog.id="aiAccommodationGallery";dialog.className="ai-pricing-guide-dialog ai-gallery-dialog";dialog.setAttribute("aria-label",String(room.name||"Accommodation")+" photos");
+  const header=document.createElement("div");header.className="ai-pricing-guide-header";
+  const title=document.createElement("strong");title.textContent=String(room.name||"Accommodation");
+  const close=document.createElement("button");close.type="button";close.textContent="Close";
+  header.append(title,close);
+  const viewer=document.createElement("div");viewer.className="ai-gallery-viewer";
+  const image=document.createElement("img");image.alt=title.textContent+" photo";
+  setAiRecommendationPhoto(image,room);viewer.appendChild(image);
+  const controls=document.createElement("div");controls.className="ai-gallery-controls";
+  const prev=document.createElement("button");prev.type="button";prev.textContent="‹ Previous";
+  const count=document.createElement("span");count.textContent="Cover photo";
+  const next=document.createElement("button");next.type="button";next.textContent="Next ›";
+  prev.disabled=true;next.disabled=true;controls.append(prev,count,next);
+  let photos=[],index=0,closed=false;
+  function show(){
+    if(closed||!photos.length)return;
+    image.onerror=()=>{image.onerror=null;setAiRecommendationPhoto(image,room);};
+    image.src=photos[index];count.textContent=(index+1)+" / "+photos.length;
+    prev.disabled=next.disabled=photos.length<2;
+  }
+  prev.addEventListener("click",()=>{index=(index+photos.length-1)%photos.length;show();});
+  next.addEventListener("click",()=>{index=(index+1)%photos.length;show();});
+  const cleanup=()=>{closed=true;dialog.remove();trigger?.focus?.();};
+  close.addEventListener("click",()=>typeof dialog.close==="function"?dialog.close():cleanup());
+  dialog.addEventListener("close",cleanup);dialog.addEventListener("click",e=>{if(e.target===dialog)close.click();});
+  dialog.append(header,viewer,controls);document.body.appendChild(dialog);
+  if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
+  close.focus();
+  const id=Number(room.id),name=String(room.name||"").trim();
+  if(!Number.isSafeInteger(id)||id<1)return;
+  void (async()=>{
+    try{
+      const response=await fetch(AI_API_BASE+"/rooms/"+encodeURIComponent(String(id)));
+      if(!response.ok||closed)return;
+      const latest=(await response.json())?.room;
+      if(closed||Number(latest?.id)!==id||String(latest?.name||"").trim()!==name)return;
+      photos=[...new Set([latest.image,...(Array.isArray(latest.gallery_images)?latest.gallery_images:[])].map(resolveAiRoomImage).filter(src=>src!==AI_ROOM_IMAGE_FALLBACK))];
+      if(photos.length)show();
+    }catch(_){/* Keep the verified cover if the gallery is unavailable. */}
+  })();
+}
 function appendAiRecommendationCards(items, save = true) {
   const messages = document.getElementById("aiChatMessages");
   if (!messages || !Array.isArray(items)) return;
@@ -1339,7 +1384,11 @@ function appendAiRecommendationCards(items, save = true) {
     img.alt = String(room.name || "Accommodation") + " preview";
     img.loading = "lazy";
     setAiRecommendationPhoto(img, room);
-    card.appendChild(img);
+    const photoButton=document.createElement("button");
+    photoButton.type="button";photoButton.className="ai-recommendation-photo-button";
+    photoButton.setAttribute("aria-label","View photos of "+String(room.name||"Accommodation"));
+    photoButton.addEventListener("click",()=>openAiAccommodationGallery(room,photoButton));
+    photoButton.appendChild(img);card.appendChild(photoButton);
 
     const body = document.createElement("div");
     body.className = "ai-recommendation-body";

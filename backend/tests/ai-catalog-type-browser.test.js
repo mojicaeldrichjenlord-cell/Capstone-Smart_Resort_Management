@@ -26,3 +26,12 @@ test("Pricing guide uses fixed local asset, type browser keeps all cards and exa
  assert.match(js,/valid\.slice\(0, typeBrowse \? 150 : 3\)/);assert.match(js,/aiBookingUrl\(room\.id,room\.booking_selection\)/);
  assert.match(css,/grid-auto-flow:column/);assert.match(css,/@media\(max-width:767px\)/);assert.match(css,/ai-type-browser .ai-recommendation-card\[hidden\]/);
 });
+
+test("On-demand gallery verifies exact listing identity and keeps booking/login actions",()=>{
+ const js=fs.readFileSync(path.join(__dirname,"../../frontend/js/ai-chat.js"),"utf8");
+ assert.match(js,/openAiAccommodationGallery\(room,photoButton\)/);
+ assert.match(js,/Number\(latest\?\.id\)!==id\|\|String\(latest\?\.name\|\|""\)\.trim\(\)!==name/);
+ assert.match(js,/latest\.gallery_images/);
+ assert.match(js,/AI_IS_PUBLIC_LANDING \? "Login for Details" : "View Details"/);
+ assert.match(js,/aiBookingUrl\(room\.id,room\.booking_selection\)/);
+});
