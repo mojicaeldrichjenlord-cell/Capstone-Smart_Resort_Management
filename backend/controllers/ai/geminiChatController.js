@@ -1258,7 +1258,7 @@ exports.chatWithGemini = async (req, res) => {
     const typeBrowse = broadCatalogInquiry(catalogQuestion) || (Number(req.body.catalog_preview_version) >= 2 ? generalBrowse : null);
     const guideQuestion = Number(req.body.catalog_preview_version) >= 3 && isGeneralPricingGuideQuestion(catalogQuestion);
     const paymentChannel = matchPaymentChannelQuestion(message);
-    const knownScope = guideQuestion || generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse ||
+    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion ||
       pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal ||
       isGeneralPaymentOptionsQuestion(message) || Boolean(paymentChannel);
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
