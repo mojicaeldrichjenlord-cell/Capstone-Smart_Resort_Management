@@ -1371,6 +1371,63 @@ function aiComparisonDetails(room){
  if(desc){const h=document.createElement("b");h.textContent="Description";const text=document.createElement("p");text.textContent=desc;section.append(h,text);}
  return section;
 }
+// AI-09: A read-only estimate from the exact card, never from saved global
+// conversation context. A dated alternative can have a different date.
+function aiBookingSummaryData(room){
+ const s=room?.booking_selection;
+ if(!s||!Number.isSafeInteger(Number(room.id))||Number(room.id)<=0||
+    ["unavailable","unknown"].includes(room.availability_status))return null;
+ const slots={day_tour:["Day Tour","day_price"],night:["Overnight","overnight_price"],day_extended:["Day Extended","extended_price"],night_extended:["Night Extended","extended_price"]};
+ const chosen=slots[s.slot_type];
+ const duration=Number(s.stay_duration);
+ if(!chosen||!Number.isInteger(duration)||duration<1||duration>5||
+    (!s.slot_type.endsWith("extended")&&duration!==1))return null;
+ const rate=Number(room[chosen[1]]);
+ if(!Number.isFinite(rate)||rate<=0)return null;
+ // A verified card's checked rate must agree with the listed slot rate.
+ if(room.selected_rate!=null&&Number(room.selected_rate)!==rate)return null;
+ const total=rate*duration;
+ if(!Number.isFinite(total)||total<=0)return null;
+ const validDate=v=>{
+   if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;
+   const d=new Date(v+"T00:00:00Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v;
+ };
+ const date=validDate(s.check_in)?s.check_in:null;
+ const end=validDate(s.check_out)?s.check_out:null;
+ const guests=Number(s.guests);
+ return {name:String(room.name||"Accommodation"),date,end,
+  startTime:date&&s.check_in_time?String(s.check_in_time):null,
+  endTime:end&&s.check_out_time?String(s.check_out_time):null,
+  guests:Number.isSafeInteger(guests)&&guests>=1&&guests<=200?guests:null,
+  slot:chosen[0],duration,rate,total,deposit:total*0.5,balance:total*0.5,
+  checked:Boolean(date&&room.availability_verified===true&&room.availability_status==="available")};
+}
+function aiBookingSummaryCard(room){
+ const data=aiBookingSummaryData(room);
+ if(!data)return null;
+ const details=document.createElement("details");details.className="ai-booking-summary";
+ const heading=document.createElement("summary");heading.textContent="Booking summary";
+ const content=document.createElement("div");content.className="ai-booking-summary-content";
+ const row=(label,value,highlight=false)=>{
+   const node=document.createElement("div");node.className="ai-booking-summary-row"+(highlight?" ai-booking-summary-total":"");
+   const left=document.createElement("span");left.textContent=label;
+   const right=document.createElement("b");right.textContent=value;node.append(left,right);content.appendChild(node);
+ };
+ const amount=n=>"₱"+formatMoney(n);
+ row("Accommodation",data.name);
+ row("Check-in",data.date?data.date+(data.startTime?" · "+formatTime(data.startTime):""):"Choose on booking page");
+ if(data.end)row("Check-out",data.end+(data.endTime?" · "+formatTime(data.endTime):""));
+ row("Schedule",data.slot);
+ row("Duration",data.duration+(data.duration===1?" slot/day":" days"));
+ row("Guests",data.guests?String(data.guests):"Choose on booking page");
+ if(data.duration>1)row("Listed rate",amount(data.rate)+" × "+data.duration);
+ row("Estimated accommodation total",amount(data.total),true);
+ row("Estimated PayPal downpayment (50%)",amount(data.deposit));
+ row("Estimated cash balance at Front Desk",amount(data.balance));
+ const note=document.createElement("p");note.className="ai-booking-summary-note";
+ note.textContent=(data.checked?"Slot was available when checked. ":"Date/slot availability is not verified. ")+"Entrance fees and other charges are separate. Not reserved yet; final availability and official amounts are verified on the booking page.";
+ content.appendChild(note);details.append(heading,content);return details;
+}
 function appendAiRecommendationCards(items, save = true) {
   const messages = document.getElementById("aiChatMessages");
   if (!messages || !Array.isArray(items)) return;
@@ -1503,6 +1560,7 @@ function appendAiRecommendationCards(items, save = true) {
     if(compact||typeBrowse){ask.textContent="Ask";book.textContent=AI_IS_PUBLIC_LANDING?"Log in":"Book";}else actions.append(detail);
     if(room.availability_status!=="unavailable"&&room.availability_status!=="unknown")actions.append(book);
     actions.append(ask);
+    if(!comparing&&!typeBrowse){const summary=aiBookingSummaryCard(room);if(summary)body.appendChild(summary);}
     body.appendChild(actions);
     card.appendChild(body);
     grid.appendChild(card);

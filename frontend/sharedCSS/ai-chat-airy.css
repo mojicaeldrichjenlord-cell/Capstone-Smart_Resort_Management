@@ -755,3 +755,12 @@ html[data-customer-theme="dark"] .ai-chat-window .ai-type-pages button:not([aria
 .ai-comparison-details li{margin:2px 0;}
 .ai-chat-window .ai-comparison-toggle{width:100%;margin:7px 0 0;padding:8px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:.78rem;cursor:pointer;}
 @media(max-width:560px){.ai-chat-window .ai-comparison-preview .ai-comparison-field{display:grid;gap:2px;min-height:39px;}.ai-chat-window .ai-comparison-preview .ai-recommendation-actions{grid-template-columns:minmax(0,1fr);}.ai-chat-window .ai-comparison-preview .ai-recommendation-body strong{min-height:3em;}}
+
+/* AI-09: Optional booking summary, scoped to eligible per-unit cards. */
+.ai-chat-window .ai-booking-summary{border:1px solid currentColor;border-radius:8px;margin:4px 0;padding:0;min-width:0;font-size:.75rem;line-height:1.35;}
+.ai-chat-window .ai-booking-summary>summary{padding:7px;cursor:pointer;font-weight:650;}
+.ai-chat-window .ai-booking-summary-content{padding:0 7px 7px;}
+.ai-chat-window .ai-booking-summary-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px;padding:4px 0;overflow-wrap:anywhere;}
+.ai-chat-window .ai-booking-summary-row b{font-size:inherit;text-align:end;}
+.ai-chat-window .ai-booking-summary-total{border-top:1px solid currentColor;margin-top:3px;padding-top:6px;}
+.ai-chat-window .ai-booking-summary-note{font-size:.7rem;opacity:.85;line-height:1.4;margin:5px 0 0;}
