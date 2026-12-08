@@ -149,6 +149,7 @@ async function sendAiMessage(options = {}) {
   const payload = {
     message,
     recent_turns: recentTurns,
+    catalog_preview_version: 2,
     ...pageContext,
     context: freshSearch ? getStoredAiContext() : storedContext,
     // AI-44: Voice transcripts use the very same per-message language
@@ -219,6 +220,8 @@ async function sendAiMessage(options = {}) {
     if (data.handoff === "booking" || data.handoff === "human") {
       appendAiConciergeActions(data.handoff);
     }
+
+    if (shouldAttachAiPricingGuide(message,data)) appendAiPricingGuide();
 
     if (Array.isArray(data.recommendation_cards) && data.recommendation_cards.length) {
       appendAiRecommendationCards(data.recommendation_cards);
@@ -470,6 +473,8 @@ function restoreChatHistory() {
       appendAiSystemNote(item.text, false);
     } else if (item.type === "preview") {
       appendBookingPreviewCard(item.preview, false);
+    } else if (item.type === "pricing-guide") {
+      appendAiPricingGuide(false);
     } else if (item.type === "recommendations") {
       appendAiRecommendationCards(item.cards, false);
     }
@@ -1244,25 +1249,91 @@ window.askAiAboutAccommodation = function(room) {
   return sendAiMessage({ source: "accommodation", message: "Tell me more about " + String(room.name || "this accommodation") + "." });
 };
 
+// Fixed existing booking-page asset, never a model-provided image URL.
+function shouldAttachAiPricingGuide(message,data) {
+  if(!data || data.resort_scope_allowed===false || data.success===false || /scope_only|grounding_fallback|invalid_window|unverified/i.test(String(data.mode||"")))return false;
+  const q=String(message||"");
+  if(/\b(?:deposit|downpayment|payment|balance|refund|cancel|tomorrow|bukas|today|date|availability)\b/i.test(q))return false;
+  return data.mode==="verified_catalog_rates" ||
+    /\b(?:pricing guide|price guide|rate guide)\b/i.test(q) ||
+    (/\b(?:how much|magkano|presyo|rates?|prices?)\b/i.test(q)&&/\b(?:rooms?|cottages?|accommodations?|kwarto|kuwarto|kubo)\b/i.test(q));
+}
+function appendAiPricingGuide(save=true){
+  const messages=document.getElementById("aiChatMessages");
+  if(!messages)return;
+  const button=document.createElement("button");
+  button.type="button";button.className="ai-pricing-guide-card";
+  const icon=document.createElement("span");icon.className="ai-pricing-guide-icon";icon.textContent="▤";icon.setAttribute("aria-hidden","true");
+  const labels=document.createElement("span");labels.className="ai-pricing-guide-labels";
+  const title=document.createElement("strong");title.textContent="Resort Pricing Guide";
+  const sub=document.createElement("small");sub.textContent="Rooms & cottages · Tap to view";
+  labels.append(title,sub);button.append(icon,labels);
+  const chevron=document.createElement("span");chevron.textContent="›";chevron.setAttribute("aria-hidden","true");button.appendChild(chevron);
+  button.addEventListener("click",()=>openAiPricingGuide(button));
+  messages.appendChild(button);messages.scrollTop=messages.scrollHeight;
+  if(save)addToChatHistory({type:"pricing-guide"});
+}
+function openAiPricingGuide(trigger){
+  if(document.getElementById("aiPricingGuideDialog"))return;
+  const dialog=document.createElement("dialog");dialog.id="aiPricingGuideDialog";dialog.className="ai-pricing-guide-dialog";dialog.setAttribute("aria-label","Resort Pricing Guide");
+  const header=document.createElement("div");header.className="ai-pricing-guide-header";
+  const title=document.createElement("strong");title.textContent="Resort Pricing Guide";
+  const zoom=document.createElement("button");zoom.type="button";zoom.textContent="Zoom in";zoom.setAttribute("aria-pressed","false");
+  const close=document.createElement("button");close.type="button";close.textContent="Close";
+  header.append(title,zoom,close);
+  const viewer=document.createElement("div");viewer.className="ai-pricing-guide-viewer";
+  const img=document.createElement("img");img.alt="Arvic Seaside official accommodation pricing guide";
+  const prefix=/^\/frontend\//i.test(window.location.pathname)?"/frontend/":"/";
+  img.src=prefix+"images/arvic-price-guide.png";
+  const note=document.createElement("p");note.textContent="Reference guide only. Current listed rates and exact availability are confirmed in the booking form.";
+  img.onerror=()=>{note.textContent="The pricing guide image could not load. Please retry or check the current catalog.";};
+  viewer.appendChild(img);dialog.append(header,viewer,note);
+  const cleanup=()=>{dialog.remove();trigger?.focus?.();};
+  close.addEventListener("click",()=>typeof dialog.close==="function"?dialog.close():cleanup());
+  dialog.addEventListener("close",cleanup);dialog.addEventListener("click",e=>{if(e.target===dialog)close.click();});
+  zoom.addEventListener("click",()=>{const enlarged=viewer.classList.toggle("zoomed");zoom.textContent=enlarged?"Zoom out":"Zoom in";zoom.setAttribute("aria-pressed",String(enlarged));});
+  document.body.appendChild(dialog);
+  if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open","");
+  close.focus();
+}
 function appendAiRecommendationCards(items, save = true) {
   const messages = document.getElementById("aiChatMessages");
   if (!messages || !Array.isArray(items)) return;
-  const cards = items.filter((room) => Number.isSafeInteger(Number(room?.id)) &&
-    Number(room.id) > 0).slice(0, 3);
+  const valid = items.filter((room) => Number.isSafeInteger(Number(room?.id)) && Number(room.id) > 0);
+  const typeBrowse=valid.length>0&&valid.every(room=>typeof room.catalog_type==="string"&&room.catalog_type.trim());
+  const cards = valid.slice(0, typeBrowse ? 150 : 3);
   if (!cards.length) return;
 
   const wrapper = document.createElement("div");
-  wrapper.className = "ai-recommendations";
+  wrapper.className = "ai-recommendations"+(typeBrowse?" ai-type-browser":"");
   const caption = document.createElement("p");
   caption.className = "ai-recommendations-caption";
   caption.textContent = "Accommodation previews · Rates are listed prices; final slot availability is checked when booking.";
   wrapper.appendChild(caption);
   const grid = document.createElement("div");
   grid.className = "ai-recommendations-grid";
+  if(typeBrowse){
+    caption.textContent="Explore "+cards.length+" accommodation previews · Listed rates, not live slot availability.";
+    const controls=document.createElement("div");controls.className="ai-type-controls";
+    const filters=document.createElement("div");filters.className="ai-type-filters";
+    const groups=["All",...new Set(cards.map(r=>r.catalog_group||"Other"))];
+    for(const group of groups){
+      const b=document.createElement("button");b.type="button";b.textContent=group;b.setAttribute("aria-pressed",String(group==="All"));
+      b.addEventListener("click",()=>{
+        for(const item of filters.children)item.setAttribute("aria-pressed",String(item===b));
+        for(const item of grid.children)item.hidden=group!=="All"&&item.dataset.catalogGroup!==group;
+        grid.scrollLeft=0;
+      });filters.appendChild(b);
+    }
+    const nav=document.createElement("div");nav.className="ai-type-nav";
+    for(const direction of [-1,1]){const b=document.createElement("button");b.type="button";b.textContent=direction===-1?"‹":"›";b.setAttribute("aria-label",direction===-1?"Previous accommodations":"Next accommodations");b.addEventListener("click",()=>grid.scrollBy({left:direction*grid.clientWidth,behavior:"smooth"}));nav.appendChild(b);}
+    controls.append(filters,nav);wrapper.appendChild(controls);
+  }
 
   cards.forEach((room) => {
     const card = document.createElement("article");
     card.className = "ai-recommendation-card";
+    if(typeBrowse)card.dataset.catalogGroup=room.catalog_group||"Other";
     const img = document.createElement("img");
     img.className = "ai-recommendation-photo";
     img.alt = String(room.name || "Accommodation") + " preview";
@@ -1273,7 +1344,7 @@ function appendAiRecommendationCards(items, save = true) {
     const body = document.createElement("div");
     body.className = "ai-recommendation-body";
     const name = document.createElement("strong");
-    name.textContent = String(room.name || "Accommodation");
+    name.textContent = String(typeBrowse?room.catalog_type:room.name || "Accommodation");
     const info = document.createElement("p");
     info.textContent = [
       String(room.category || "Accommodation"),
@@ -1295,6 +1366,9 @@ function appendAiRecommendationCards(items, save = true) {
       ? "Preliminary date match · Recheck exact time slot before payment"
       : "Listing available · Date and time slot not checked yet";
     body.append(name, info, prices, note);
+    if(typeBrowse&&Number(room.catalog_unit_count)>1){
+      const unit=document.createElement("p");unit.className="ai-type-unit";unit.textContent="Preview: "+room.name+" · "+Number(room.catalog_unit_count)+" similar listed units";body.appendChild(unit);
+    }else if(typeBrowse&&room.catalog_type!==room.name){const unit=document.createElement("p");unit.className="ai-type-unit";unit.textContent="Preview: "+room.name;body.appendChild(unit);}
 
     const actions = document.createElement("div");
     actions.className = "ai-recommendation-actions";

@@ -1,5 +1,6 @@
 ﻿const { GoogleGenAI } = require("@google/genai");
 const { withFollowUp, acceptedOffer, isClosing, closingReply } = require("./aiFollowUpQuestions");
+const { broadCatalogInquiry, buildCatalogTypeCards } = require("./aiCatalogTypeBrowse");
 const db = require("../../config/db");
 const { generateGemini, geminiPublicError, geminiErrorStatus } = require("./geminiResilience");
 // Verified policy knowledge uses no paid Gemini calls or customer booking writes.
@@ -1253,8 +1254,9 @@ exports.chatWithGemini = async (req, res) => {
     const simplePersonal = isPersonalizedRecommendation(message) && !hasCompoundParty(message) && !/\b(?:budget|under|below|less than|price|rates?|aircon|wifi|amenit(?:y|ies)|bed|parking|entrance|pool|cheaper|compare|overnight|day tour|night|tomorrow|bukas|today|date|slot|available|availability)\b|₱|\d{4}-\d{2}-\d{2}/i.test(message);
     let semanticIntent = null;
     const generalBrowse = generalAccommodationInquiry(message);
+    const typeBrowse = broadCatalogInquiry(message) || (req.body.catalog_preview_version === 2 ? generalBrowse : null);
     const paymentChannel = matchPaymentChannelQuestion(message);
-    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) ||
+    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse ||
       pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal ||
       isGeneralPaymentOptionsQuestion(message) || Boolean(paymentChannel);
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
@@ -1298,6 +1300,24 @@ exports.chatWithGemini = async (req, res) => {
           booking_preview:null, recommendation_cards:[],
         });
       }
+    }
+
+    // Full type browser only for undated general catalog inquiries. Existing
+    // personalized and live availability paths retain their original limits.
+    if(typeBrowse && !scopeContext.check_in && !scopeContext.check_out &&
+       !scopeContext.availability_pending && !scopeContext.wants_booking &&
+       !req.body.check_in && !req.body.check_out && !req.body.guests &&
+       !scopeContext.guests && !hasBudgetConstraint) {
+      const catalog=await getAccommodationCatalog();
+      const cards=buildCatalogTypeCards(catalog,typeBrowse.category);
+      const tl=typeBrowse.language==="taglish";
+      const reply=cards.length
+        ? (tl?"Narito po ang iba't ibang accommodation types na nasa current resort listing. Pili lang po kayo sa previews. Ilan po kayong guests para matulungan ko kayong pumili?":"Here are the accommodation types in our current resort catalog. You can browse the previews below. How many guests are coming so I can help you choose?")
+        : (tl?"Wala po akong makitang matching active accommodation sa current listing. Gusto niyo po bang mag-check ng ibang accommodation type?":"I couldn't find a matching active listing. Would you like to check another accommodation type?");
+      const next={...scopeContext,language_style:typeBrowse.language,intent:cards.length?"ask_recommendation":"ask_availability",recommendation_category:typeBrowse.category==="all"?null:typeBrowse.category};
+      delete next.room_id;delete next.room_name;
+      return sendSuccess({success:true,mode:"verified_accommodation_preview",reply,extracted_context:next,
+        matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:cards});
     }
 
     // QA-131: answer simple room/cottage existence directly and use fresh
