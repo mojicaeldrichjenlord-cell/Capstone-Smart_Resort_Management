@@ -18,15 +18,28 @@ test("Multi-fact questions preserve both confirmed topics",()=>assert.deepEqual(
 test("Do not hijack independent room searches or unrelated topics",()=>{
  for(const q of ["Recommend a room for 7 guests","May parking at towels ba?","How much is my remaining balance?","May free meal ba sa rooms?","Where are the public showers?","What is the biggest room?","How to build a generator?","May shower ba sa resort?"])assert.deepEqual(matchConfirmedGuestFacts(q),[],q);
 });
-test("No unverified mattress price, refund guarantee, child age or stacking promise",()=>{
- assert.match(confirmedGuestFactsReply(["bedding"],"taglish"),/additional charge.*exact charge/);
+test("Verified mattress price and child criteria; no refund guarantee or stacking promise",()=>{
+ assert.match(confirmedGuestFactsReply(["bedding"],"taglish"),/₱200 bawat isa/);
  assert.match(confirmedGuestFactsReply(["reschedule"],"taglish"),/within 24 hours.*bago ang scheduled check-in.*hindi automatic/);
  assert.match(confirmedGuestFactsReply(["discounts"],"taglish"),/20%.*entrance fee/);
- assert.match(confirmedGuestFactsPrompt(),/Exact child age criteria/);
+ assert.match(confirmedGuestFactsPrompt(),/Children aged 3–10 years with height 3–4 ft/);
 });
 test("New confirmed FAQ route precedes generic fallback and returns no accommodation cards",()=>{
  const src=fs.readFileSync(path.join(__dirname,"../controllers/ai/geminiChatController.js"),"utf8");
  const i=src.indexOf("if(confirmedGuestFacts.length){");
  assert.ok(i>src.indexOf("const knownScope =")&&i<src.indexOf("if(onlineBalanceMethod || unknownPropertyDetail)"));
  assert.match(src.slice(i,i+850),/recommendation_cards:\[\]/);
+});
+
+test("Additional confirmed facts match the latest resort policy",()=>{
+ const checks=[["beach",/6 AM hanggang 7 PM/],["grilling",/libre itong gamitin/],["towels",/Libre rin po ang additional towels/],["showers",/Sa rooms lang.*Walang hot water sa public showers/],["discounts",/3–10 years old.*3–4 ft.*below 3 ft/],["birthday",/mismong birthday.*valid ID/],["bedding",/₱200 bawat isa/]];
+ for(const [key,pattern] of checks)assert.match(confirmedGuestFactsReply([key],"taglish"),pattern,key);
+ assert.doesNotMatch(confirmedGuestFactsPrompt(),/3 PM–7 PM|Additional towel charges are not confirmed|Exact mattress charge/);
+ for(const [q,key] of [["Magkano mattress?","bedding"],["How much is a mattress?","bedding"],["May hot shower sa public CR?","showers"],["Libre ba ang below 3 ft?","discounts"],["Need valid ID ba sa birthday?","birthday"]])assert.ok(matchConfirmedGuestFacts(q).includes(key),q);
+});
+test("Chatbot mattress rate stays aligned with actual Front Desk rate",()=>{
+ const src=fs.readFileSync(path.join(__dirname,"../controllers/frontdesk/frontdeskExtraBedController.js"),"utf8");
+ const rate=Number(src.match(/const EXTRA_BED_RATE\s*=\s*(\d+)\s*;/)?.[1]);
+ assert.equal(rate,200);
+ assert.ok(confirmedGuestFactsReply(["bedding"],"english").includes("₱"+rate+" per bed"));
 });
