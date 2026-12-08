@@ -230,3 +230,25 @@ test("Confirmed facilities route before general concierge and policy routes",()=
   assert.match(source,/mode: "verified_resort_facilities"/);
   assert.match(source,/recommendation_cards: combined\.previewRoom/);
 });
+
+test("Public showers and comfort rooms are confirmed independently of private room amenities",()=>{
+  const {matchPublicWashrooms,publicWashroomsReply,resortInquiryPromptLines}=require("../controllers/ai/resortInquiryKnowledge");
+  for(const q of ["may mga shower ba sa resort?","May public CR ba kayo?","Ilan ang public showers at comfort rooms?","Do you have public showers?","How many public restrooms are there?","May banyo ba sa resort?"])assert.equal(matchPublicWashrooms(q),true,q);
+  for(const q of ["Does Double Room 1 have a shower?","Do public showers have hot water?","Where are the public CRs?","Are public showers free?","May shower ba sa Family Room A?","May parking at shower ba?"])assert.equal(matchPublicWashrooms(q),false,q);
+  assert.match(publicWashroomsReply("taglish"),/2 public showers at 2 public comfort rooms/);
+  assert.match(publicWashroomsReply("english"),/2 public showers and 2 public restrooms/);
+  assert.match(resortInquiryPromptLines(),/exactly 2 public showers and 2 public comfort rooms/);
+});
+
+test("Room complimentary meal FAQ is a negative policy answer, not a catalog recommendation",()=>{
+ const {matchComplimentaryMeals,complimentaryMealsReply,resortInquiryPromptLines}=require("../controllers/ai/resortInquiryKnowledge");
+ for(const q of ["may free meal ba sa mga room?","Is breakfast included in the room rate?","Do you offer complimentary meals?","May libreng pagkain ba sa kwarto?","Kasama ba ang breakfast sa Family Room A?","Does Double Room 1 include breakfast?","May free breakfast ba?"])assert.equal(matchComplimentaryMeals(q),true,q);
+ for(const q of ["Can I bring food without a corkage fee?","Does the restobar serve breakfast?","How much is breakfast?","Is breakfast included and is there free Wi-Fi?","Recommend a room with free breakfast","Is food free at the restaurant?","Are there any free entrance fees?"])assert.equal(matchComplimentaryMeals(q),false,q);
+ assert.match(complimentaryMealsReply("taglish"),/^Wala po/);
+ assert.match(complimentaryMealsReply("english"),/not included/);
+ assert.match(resortInquiryPromptLines(),/do NOT include any complimentary meals/);
+ const src=fs.readFileSync(path.join(__dirname,"../controllers/ai/geminiChatController.js"),"utf8");
+ const start=src.indexOf("if(complimentaryMeals){");
+ assert.ok(start>src.indexOf("const knownScope =")&&start<src.indexOf("await getAccommodationCatalog()",start));
+ assert.match(src.slice(start,start+650),/recommendation_cards:\[\]/);
+});

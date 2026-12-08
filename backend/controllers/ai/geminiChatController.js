@@ -1,5 +1,8 @@
 ﻿const { GoogleGenAI } = require("@google/genai");
 const { withFollowUp, acceptedOffer, isClosing, closingReply } = require("./aiFollowUpQuestions");
+const {onlineBalanceMethodQuestion,onlineBalanceMethodReply,unconfirmedPropertyDetail}=require("./aiGuestFaqRouting");
+const {matchConfirmedGuestFacts,confirmedGuestFactsReply}=require("./aiConfirmedGuestFacts");
+const { broadCatalogInquiry, buildCatalogTypeCards, largestAccommodationInquiry, largestCatalogRows, largestCatalogReply, isTestListing, isGeneralPricingGuideQuestion, pricingGuideReply, normalizeCatalogQuestion } = require("./aiCatalogTypeBrowse");
 const db = require("../../config/db");
 const { generateGemini, geminiPublicError, geminiErrorStatus } = require("./geminiResilience");
 // Verified policy knowledge uses no paid Gemini calls or customer booking writes.
@@ -10,7 +13,7 @@ const {
   matchVerifiedGuestAmenities, verifiedGuestAmenitiesReply,
   matchVerifiedLeisurePolicies, verifiedLeisurePoliciesReply,
   matchUnverifiedResortPolicy, getUnverifiedResortPolicyReply,
-  matchVerifiedResortFacilities, verifiedResortFacilitiesReply,
+  matchVerifiedResortFacilities, verifiedResortFacilitiesReply, matchPublicWashrooms, publicWashroomsReply, matchComplimentaryMeals, complimentaryMealsReply, matchFacilityOverview, facilityOverviewReply,
 } = require("./resortInquiryKnowledge");
 const { validateAiStayWindow, calendarDayDifference, addCalendarDays } = require("./resortStayWindow");
 const { normalizeRecentTurns, wantsAccommodationCards, verifiedAccommodationCards, tidyAssistantReply } =
@@ -436,7 +439,7 @@ async function getAccommodationCatalog() {
     LIMIT 150
     `,
   );
-  return rows;
+  return rows.filter(row => !isTestListing(row.room_name));
 }
 
 function isAccommodationInquiry(message, context) {
@@ -836,9 +839,9 @@ function findCatalogNameMention(catalog, message) {
 // booking/payment is always completed on the secure Customer booking page.
 function getQuotaBookingGuidance(language) {
   return {
-    english: "For online reservations, choose an accommodation and a fixed Day Tour (morning) or Night (evening) slot on the booking page; check-in/check-out times are not customizable. The required PayPal downpayment is 50% of the final accommodation price. Pay the remaining 50%, entrance fee, and applicable onsite charges at the resort. The secure payment page shows the exact amount before payment; a booking is not confirmed by this chat.",
+    english: "For online reservations, choose an accommodation and a fixed Day Tour (morning) or Night (evening) slot on the booking page; check-in/check-out times are not customizable. The required PayPal downpayment is 50% of the final accommodation price. Pay the remaining 50% in cash at the Front Desk; entrance fees and applicable charges are separate. The secure payment page shows the exact amount before payment; a booking is not confirmed by this chat.",
     tagalog: "Para po sa online reservation, pumili kayo ng accommodation at fixed Day Tour (umaga) o Night (gabi) slot sa booking page; hindi custom ang check-in at check-out times. Ang kinakailangang downpayment sa PayPal ay 50% ng final accommodation price. Ang natitirang 50%, entrance fee, at iba pang applicable charges ay babayaran sa resort. Makikita ninyo ang eksaktong halaga sa secure payment page bago magbayad. Hindi po nakukumpirma ang booking sa chat.",
-    taglish: "For online booking po, choose a room at fixed Day Tour or Night slot sa booking page. Hindi custom yung check-in time. 50% ng final room price ang downpayment via PayPal; yung remaining 50%, entrance fees, at other charges ay sa resort babayaran. Check niyo po yung final amount sa payment page. Hindi pa confirmed ang booking dito sa chat.",
+    taglish: "For online booking po, choose a room at fixed Day Tour or Night slot sa booking page. Hindi custom yung check-in time. 50% ng final room price ang downpayment via PayPal; yung remaining 50% ay cash sa Front Desk; separate ang entrance fees at other charges. Check niyo po yung final amount sa payment page. Hindi pa confirmed ang booking dito sa chat.",
     bisaya: "Para sa online booking, pilia ang accommodation ug fixed Day Tour o Night slot sa booking page. 50% sa final presyo ang downpayment sa PayPal. Ang nahibiling bayad ug entrance fees bayran sa resort. Sa booking page makita ang final amount; dili makumpirma ang reservation dinhi sa chat.",
     spanish: "Para reservar en línea, elija alojamiento y horario en la página de reservas. El anticipo obligatorio por PayPal es el 50 % del precio final del alojamiento. El 50 % restante, la entrada y otros cargos se pagan en el resort. Confirme el importe exacto en la página de pago; el chat no confirma reservas.",
     mandarin: "在线预订时，请在预订页面选择住宿和时段。须通过 PayPal 支付最终住宿价格的 50% 作为订金。剩余 50%、入场费及其他现场费用在度假村支付。准确金额以安全付款页面为准；聊天不会确认预订。",
@@ -848,10 +851,10 @@ function getQuotaBookingGuidance(language) {
 // Direct short answer for one stable numeric policy; no Gemini credits.
 function getNaturalDownpaymentReply(language) {
   return {
-    english: "The online downpayment is 50% of the final accommodation price via PayPal. The remaining 50% and separate entrance fees are paid onsite; check the final amount on the booking page.",
+    english: "The online downpayment is 50% of the final accommodation price via PayPal. The remaining 50% is paid in cash at the Front Desk; separate entrance fees are paid onsite; check the final amount on the booking page.",
     bisaya: "50% sa final presyo sa accommodation ang online downpayment pinaagi sa PayPal. Ang nahibiling 50% ug entrance fees bayran sa resort; tan-awa ang final amount sa booking page.",
     tagalog: "50% po ng final accommodation price ang online downpayment sa PayPal. Sa resort babayaran ang natitirang 50% at hiwalay na entrance fee; nasa booking page ang final amount.",
-    taglish: "50% po ng final accommodation price ang online downpayment via PayPal. Yung remaining 50% at separate entrance fees ay onsite babayaran; final amount nasa booking page.",
+    taglish: "50% po ng final accommodation price ang online downpayment via PayPal. Yung remaining 50% ay cash sa Front Desk; separate entrance fees ay onsite babayaran; final amount nasa booking page.",
     spanish: "El anticipo en línea es el 50 % del alojamiento por PayPal. La entrada se paga aparte; verá el total antes de pagar.",
     mandarin: "在线订金为住宿费用的 50%，通过 PayPal 支付。门票另计，最终金额在付款页确认。",
   }[language] || "The online downpayment is 50% of the accommodation price via PayPal; entrance fees are separate.";
@@ -1167,7 +1170,7 @@ exports.chatWithGemini = async (req, res) => {
         });
       }
       const offer = resolvePaymentOptionChoice(message, followUpTurns) || acceptedOffer(message, followUpTurns);
-      if (offer && followUpTurns.some(t => t.role === "user" && isResortQuestion(t.text))) {
+      if (offer && followUpTurns.some(t => t.role === "user" && (isResortQuestion(t.text)||matchConfirmedGuestFacts(t.text).length))) {
         message = offer.message;
       }
     }
@@ -1252,9 +1255,19 @@ exports.chatWithGemini = async (req, res) => {
     const simpleInventoryInquiry = Boolean(inventoryCountIntent || (cheapestListingIntent && !datedPriceInquiry && !scopeContext.availability_pending));
     const simplePersonal = isPersonalizedRecommendation(message) && !hasCompoundParty(message) && !/\b(?:budget|under|below|less than|price|rates?|aircon|wifi|amenit(?:y|ies)|bed|parking|entrance|pool|cheaper|compare|overnight|day tour|night|tomorrow|bukas|today|date|slot|available|availability)\b|₱|\d{4}-\d{2}-\d{2}/i.test(message);
     let semanticIntent = null;
-    const generalBrowse = generalAccommodationInquiry(message);
+    const catalogQuestion = normalizeCatalogQuestion(message);
+    const generalBrowse = generalAccommodationInquiry(catalogQuestion);
+    const typeBrowse = broadCatalogInquiry(catalogQuestion) || (Number(req.body.catalog_preview_version) >= 2 ? generalBrowse : null);
+    const guideQuestion = Number(req.body.catalog_preview_version) >= 3 && isGeneralPricingGuideQuestion(catalogQuestion);
+    const publicWashrooms = matchPublicWashrooms(message);
+    const complimentaryMeals = matchComplimentaryMeals(message);
+    const facilitiesOverview = matchFacilityOverview(message);
+    const largestInquiry = largestAccommodationInquiry(message);
     const paymentChannel = matchPaymentChannelQuestion(message);
-    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) ||
+    const onlineBalanceMethod=onlineBalanceMethodQuestion(message,recentScopeTurns);
+    const confirmedGuestFacts=matchConfirmedGuestFacts(message);
+    const unknownPropertyDetail=unconfirmedPropertyDetail(message);
+    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry || onlineBalanceMethod || unknownPropertyDetail || confirmedGuestFacts.length ||
       pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal ||
       isGeneralPaymentOptionsQuestion(message) || Boolean(paymentChannel);
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
@@ -1280,6 +1293,61 @@ exports.chatWithGemini = async (req, res) => {
       });
     }
 
+    // Confirmed resort-wide details outrank generic accommodation suggestions
+    // and former unverified-service responses. No database or payment writes.
+    if(confirmedGuestFacts.length){
+      const language=detectReplyLanguage(message)||guessInquiryLanguage(message)||clarificationLanguage;
+      return sendSuccess({success:true,mode:"verified_guest_facts",inquiry_topic:confirmedGuestFacts.join(","),
+        reply:confirmedGuestFactsReply(confirmedGuestFacts,language),
+        extracted_context:mergeContext(scopeContext,{language_style:language}),matched_rooms:[],catalog_recommendations:[],
+        alternative_dates:[],booking_preview:null,recommendation_cards:[]});
+    }
+
+    // A method-only FAQ is not a room quote or account-specific payment lookup.
+    if(onlineBalanceMethod || unknownPropertyDetail){
+      const language=detectReplyLanguage(message)||guessInquiryLanguage(message)||clarificationLanguage;
+      return sendSuccess({success:true,mode:onlineBalanceMethod?"verified_online_balance_method":"unverified_resort_service",
+        inquiry_topic:onlineBalanceMethod?"payment":unknownPropertyDetail,
+        reply:onlineBalanceMethod?onlineBalanceMethodReply(language):unknownRecordReply(language),
+        extracted_context:mergeContext(scopeContext,{language_style:language}),matched_rooms:[],catalog_recommendations:[],
+        alternative_dates:[],booking_preview:null,recommendation_cards:[]});
+    }
+
+    // Follow-through on a verified facilities offer; never ask what to explain again.
+    if(facilitiesOverview){
+      const language=detectReplyLanguage(message)||guessInquiryLanguage(message)||clarificationLanguage;
+      return sendSuccess({success:true,mode:"verified_resort_facilities",inquiry_topic:"facilities",
+        reply:facilityOverviewReply(language),extracted_context:mergeContext(scopeContext,{language_style:language}),
+        matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
+    }
+    // Answer a capacity superlative from fresh inventory without requiring guest count.
+    if(largestInquiry){
+      const language=detectReplyLanguage(message)||guessInquiryLanguage(message)||clarificationLanguage;
+      const rows=largestCatalogRows(await getAccommodationCatalog(),largestInquiry.category);
+      const next={...scopeContext,language_style:language,intent:"ask_recommendation",recommendation_category:largestInquiry.category==="all"?null:largestInquiry.category};
+      delete next.room_id;delete next.room_name;
+      if(rows.length===1){next.room_id=rows[0].id;next.room_name=rows[0].room_name;}
+      return sendSuccess({success:true,mode:"verified_accommodation_preview",reply:largestCatalogReply(rows,language),
+        extracted_context:next,matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,
+        recommendation_cards:verifiedAccommodationCards(rows,false)});
+    }
+
+    // Answer room meal inclusion before any catalog/recommendation routing.
+    if(complimentaryMeals){
+      const language=detectReplyLanguage(message)||guessInquiryLanguage(message)||clarificationLanguage;
+      return sendSuccess({success:true,mode:"verified_complimentary_meals",inquiry_topic:"complimentary_meals",
+        reply:complimentaryMealsReply(language),extracted_context:mergeContext(scopeContext,{language_style:language}),
+        matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
+    }
+
+    // Public washrooms are verified property-wide, independent of old room context.
+    if(publicWashrooms){
+      const language=detectReplyLanguage(message)||guessInquiryLanguage(message)||clarificationLanguage;
+      return sendSuccess({success:true,mode:"verified_public_washrooms",inquiry_topic:"public_washrooms",
+        reply:publicWashroomsReply(language),extracted_context:mergeContext(scopeContext,{language_style:language}),
+        matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
+    }
+
     // General methods are a resort policy, not a selected-room price quote.
     // Keep this after scope validation and before any catalog/room handler.
     if (isGeneralPaymentOptionsQuestion(message) || paymentChannel) {
@@ -1298,6 +1366,34 @@ exports.chatWithGemini = async (req, res) => {
           booking_preview:null, recommendation_cards:[],
         });
       }
+    }
+
+    // Guide-only generic rates; leave specific prices and dated flows intact.
+    if(guideQuestion && !req.body.check_in && !req.body.check_out &&
+       !scopeContext.availability_pending && !scopeContext.wants_booking &&
+       !req.body.guests && !hasBudgetConstraint){
+      const language=detectReplyLanguage(message)||clarificationLanguage;
+      return sendSuccess({success:true,mode:"catalog_pricing_guide",reply:pricingGuideReply(language),
+        extracted_context:mergeContext(scopeContext,{language_style:language}),matched_rooms:[],
+        catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
+    }
+
+    // Full type browser only for undated general catalog inquiries. Existing
+    // personalized and live availability paths retain their original limits.
+    if(typeBrowse && !scopeContext.check_in && !scopeContext.check_out &&
+       !scopeContext.availability_pending && !scopeContext.wants_booking &&
+       !req.body.check_in && !req.body.check_out && !req.body.guests &&
+       (!scopeContext.guests || broadCatalogInquiry(catalogQuestion)) && !hasBudgetConstraint) {
+      const catalog=await getAccommodationCatalog();
+      const cards=buildCatalogTypeCards(catalog,typeBrowse.category);
+      const tl=typeBrowse.language==="taglish";
+      const reply=cards.length
+        ? (tl?"Narito po ang iba't ibang accommodation types na nasa current resort listing. Pili lang po kayo sa previews. Ilan po kayong guests para matulungan ko kayong pumili?":"Here are the accommodation types in our current resort catalog. You can browse the previews below. How many guests are coming so I can help you choose?")
+        : (tl?"Wala po akong makitang matching active accommodation sa current listing. Gusto niyo po bang mag-check ng ibang accommodation type?":"I couldn't find a matching active listing. Would you like to check another accommodation type?");
+      const next={...scopeContext,language_style:typeBrowse.language,intent:cards.length?"ask_recommendation":"ask_availability",recommendation_category:typeBrowse.category==="all"?null:typeBrowse.category};
+      delete next.room_id;delete next.room_name;
+      return sendSuccess({success:true,mode:"verified_accommodation_preview",reply,extracted_context:next,
+        matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:cards});
     }
 
     // QA-131: answer simple room/cottage existence directly and use fresh
@@ -2891,7 +2987,7 @@ automatically confirms the online reservation; NO uploaded receipt or
 payment screenshot is required. Remaining accommodation balance and
 separate entrance fees / applicable charges are collected at the resort.
 For large events, weddings, birthdays, team building and custom packages:
-do not invent event packages, special discounts or package quotations.
+do not invent event packages, special discounts or package quotations. The confirmed birthday celebrant free entrance and 20% entrance discounts for children, seniors and PWD are exceptions; do not invent eligibility documentation or stacking rules.
 Refer guests to Front Desk using verified contact numbers, or the verified
 email ${CONTACT_EMAIL}. The resort can discuss requirements with staff.
 
@@ -2976,7 +3072,7 @@ Important rules:
 Verified resort operations and policies (NEVER contradict these facts):
 ${policyPromptLines()}
 ${resortInquiryPromptLines()}
-- Fixed resort payment policy: online reservations require a PayPal downpayment equal to 50% of the FINAL accommodation price; entrance fees are EXCLUDED from that downpayment. The remaining 50% of accommodation price plus entrance fees and applicable charges are paid onsite.
+- Fixed resort payment policy: online reservations require a PayPal downpayment equal to 50% of the FINAL accommodation price; entrance fees are EXCLUDED from that downpayment. The remaining 50% of a website booking accommodation price must be paid in cash personally at the Front Desk (not GCash or Maya); entrance fees and applicable charges are separate and paid onsite.
 - When asked for the general online downpayment percentage, say 50% directly; NEVER say the percentage is unknown or only confirmed on the booking page. The booking page confirms the final peso amount for the selected accommodation and schedule.
 - Only use the room/system data provided below.
 - Confirmed category distinction: normal Cottage-category accommodations have NO included amenities. "Single Room Cottage" belongs to Room category, and DOES have separately listed room amenities. Never confuse them.

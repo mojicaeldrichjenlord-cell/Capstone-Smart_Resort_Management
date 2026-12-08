@@ -1,5 +1,6 @@
 "use strict";
 const { unknownRecordReply } = require("./aiGroundedResponseRules");
+const {confirmedGuestFactsPrompt}=require("./aiConfirmedGuestFacts");
 /*
  * Verified resort-wide inquiry knowledge. NOT accommodation inventory:
  * per-room amenities, prices, slots and capacity still come from fresh MySQL.
@@ -26,6 +27,8 @@ const RESORT_INQUIRY_FACTS = Object.freeze({
   leisurePolicies: "CLIENT-VERIFIED 2026-11-22: Guests MAY bring alcoholic drinks; smoking and vaping are permitted; bringing and using their OWN videoke/karaoke equipment and speakers is permitted. The resort sets NO TIME RESTRICTIONS for these activities. This permission is separate from whether a room provides built-in karaoke/speakers. Do NOT invent extra equipment, unverified fees, smoking areas, noise limits, age restrictions or local-law exemptions.",
   convenienceStore: "CLIENT-VERIFIED 2026-11-23: A convenience store exists INSIDE Arvic Seaside Resort and is OPEN 24 HOURS A DAY, 7 DAYS A WEEK (24/7). Do not invent merchandise, inventory, prices or other services.",
   restobar: "CLIENT-VERIFIED 2026-11-23: A restobar exists INSIDE Arvic Seaside Resort, SERVES FOOD AND DRINKS (general categories only), and is OPEN DAILY 6:00 PM to 6:00 AM THE NEXT DAY, closing at 6:00 AM. The restobar is NOT 24/7. Food and drinks are confirmed but no specific dishes, menu items, brands, prices, or alcoholic-drink sales are verified; never invent these or other special service features.",
+  complimentaryMeals: "PROJECT-OWNER CONFIRMED 2026-12-08: Room accommodation rates do NOT include any complimentary meals, including breakfast, lunch or dinner. Do not invent food packages, menu items, or meal prices. Guests may bring their own food and drinks without corkage, and the restobar serves food and drinks separately.",
+  publicWashrooms: "PROJECT-OWNER CONFIRMED 2026-12-08: The resort has exactly 2 public showers and 2 public comfort rooms (CRs/restrooms). Do not infer their location, hours, fees, hot water, accessibility, or gender assignment. Public facilities are separate from private room amenities.",
   roomWifi: "CLIENT-VERIFIED 2026-11-22: FREE Wi-Fi is available ONLY in room accommodations. It is not included in cottages, function areas or common areas. Never invent a network password, speed, or guaranteed coverage beyond the rooms.",
   location: "The resort is at 17 Mahogany Street, Brgy. Bagong Karsada, Naic, Cavite, Philippines. Do not invent directions or transport routes.",
   openingHours: "The resort is open 24 hours a day, Monday to Sunday. This does NOT mean guests may choose custom check-in/out hours; accommodation booking follows fixed Day/Night slots.",
@@ -677,10 +680,74 @@ function verifiedResortFacilitiesReply(mentions, language = "taglish") {
   return [mentions.store && p.store, mentions.restobar && p.restobar].filter(Boolean).join(" ");
 }
 
+// Direct resort-wide existence/count questions only; named rooms and other
+// amenities continue through their existing grounded paths.
+function matchPublicWashrooms(message) {
+  const q=normalizeQuestion(message).replace(/[?!.,]+$/,"").trim();
+  if(!q||q.length>250)return false;
+  const facility=/\b(?:showers?|shwers?|comfort rooms?|restrooms?|bathrooms?|toilets?|crs?|c\.r\.s?|paliguan|liguan|banyo|kubeta)\b/i;
+  if(!facility.test(q))return false;
+  const rest=q.replace(/\b(?:comfort rooms?|shwers?|showers?|restrooms?|bathrooms?|toilets?|crs?|c\.r\.s?|paliguan|liguan|banyo|kubeta|public|common|shared|communal|separate|guest|guests|facilities|mayroon|meron|may|ba|po|mga|ilan|ilang|ang|ng|sa|loob|labas|resort|kayo|kayong|niyo|nyo|ninyo|at|o|and|or|do|does|you|have|are|is|there|any|a|an|the|your|in|on|how many|count|number|of|for|available|accessible to guests)\b/gi,"").replace(/[\s,?!.]+/g,"");
+  return !rest;
+}
+function publicWashroomsReply(language="taglish"){
+  return ({
+    english:"Yes! The resort has 2 public showers and 2 public restrooms (comfort rooms). Would you like to know about our other facilities?",
+    taglish:"Yes po! Meron po kaming 2 public showers at 2 public comfort rooms (CR). Gusto niyo po bang malaman ang iba pa naming facilities?",
+    tagalog:"Opo! May 2 pampublikong paliguan at 2 pampublikong palikuran sa resort. Gusto po ba ninyong malaman ang iba pa naming pasilidad?",
+    bisaya:"Oo! Naay 2 ka public showers ug 2 ka public comfort rooms sa resort. Gusto pa mo mahibalo sa ubang facilities?",
+    spanish:"Sí. El resort cuenta con 2 duchas públicas y 2 baños públicos. ¿Desea conocer otras instalaciones?",
+    mandarin:"有的！度假村设有2个公共淋浴间和2个公共卫生间。您想了解其他设施吗？"
+  })[language]||"Yes! The resort has 2 public showers and 2 public comfort rooms. Would you like to know about our other facilities?";
+}
+
+// Direct inclusion questions are not a request to recommend a room.
+function matchComplimentaryMeals(message) {
+  const q=normalizeQuestion(message).replace(/[?!.,]+$/,"").trim();
+  if(!q||q.length>250)return false;
+  const meal=/\b(?:meals?|breakfast|lunch|dinner|food|pagkain|almusal|agahan|tanghalian|hapunan)\b/i;
+  const inclusion=/\b(?:free|complimentary|libre|libreng|included|includes?|inclusion|kasama|kasamang|with)\b/i;
+  if(!meal.test(q)||!inclusion.test(q))return false;
+  // Mixed requests and offers outside accommodation remain on grounded routes.
+  if(/\b(?:bring|magdala|dalhin|corkage|resto\s?bar|restaurant|store|menu|order|delivery|sell|price of|how much|magkano|recommend|suggest|available on|compare|versus|wifi|wi-fi|pool|parking|pets?|entrance|shower|refund|deposit|payment|speaker|videoke|aircon|beds?|cottage|pavilion|function area|packages?)\b/i.test(q))return false;
+  // Permit a simple named-room or generic room inclusion question, not
+  // unrelated free-food offers. Explicit complimentary meal phrasing can
+  // stand alone in a resort conversation.
+  return /\b(?:rooms?|accommodations?|kwarto|kuwarto|booking|reservation|stay|overnight|rate|rates|resort)\b/i.test(q) ||
+    /^(?:(?:may|meron|mayroon|is there|are there|do you (?:have|offer|provide)|is|are|does|free|complimentary|libre|libreng|included|kasama|kasamang)\b)/i.test(q);
+}
+function complimentaryMealsReply(language="taglish"){
+  return ({
+    english:"No, complimentary meals are not included in our room rates, including breakfast, lunch and dinner. You may bring your own food without a corkage fee. Would you like to know about our restobar?",
+    taglish:"Wala po. Hindi included sa room rates ang free meals, gaya ng breakfast, lunch at dinner. Pwede naman po kayong magdala ng sariling pagkain nang walang corkage fee. Gusto niyo po bang malaman ang tungkol sa restobar namin?",
+    tagalog:"Wala po. Hindi kasama sa presyo ng kuwarto ang libreng almusal, tanghalian o hapunan. Maaari po kayong magdala ng sariling pagkain nang walang corkage fee. Gusto po ba ninyong malaman ang tungkol sa aming restobar?",
+    bisaya:"Wala. Dili apil sa room rates ang libreng pamahaw, paniudto o panihapon. Pwede mo magdala og kaugalingong pagkaon nga walay corkage fee. Gusto mo mahibalo sa among restobar?",
+    spanish:"No. Las tarifas de las habitaciones no incluyen comidas gratuitas, ni desayuno, almuerzo ni cena. Pueden traer su propia comida sin recargo. ¿Desea información sobre nuestro restobar?",
+    mandarin:"没有。房费不包含免费早餐、午餐或晚餐。您可以自带食物，无需支付额外的自带餐饮费用。您想了解我们的餐吧吗？"
+  })[language]||"No, complimentary meals are not included in our room rates. Would you like to know about our restobar?";
+}
+
+// A general facility overview is a verified FAQ, including accepted offers.
+function matchFacilityOverview(message){
+ const q=normalizeQuestion(message).replace(/[?!.,。？]+$/,"").trim();
+ return /^(?:what (?:should i know about|are|facilities do you have)(?: the| your)? (?:resort facilities|facilities|at the resort)|what facilities (?:do you have|are there)(?: at the resort)?|(?:ano(?:ng)?|anu(?:ng)?)(?: ano)?(?: po)?(?: ang| mga| ang mga)? (?:resort facilities|facilities|pasilidad)(?: ng resort| ninyo| niyo| nyo| kayo| meron kayo)?|(?:resort facilities|facilities)|unsa ang pasilidad sa resort|qué debo saber sobre instalaciones del resort|¿qué debo saber sobre instalaciones del resort|请介绍度假村设施)$/iu.test(q);
+}
+function facilityOverviewReply(language="taglish"){
+ return ({
+  english:"We have a swimming pool, free parking, a 24/7 convenience store, a restobar (6 PM–6 AM), 2 public showers and 2 public comfort rooms. Would you like to know about our swimming pool rules?",
+  taglish:"Meron po kaming swimming pool, free parking, 24/7 convenience store, restobar (6 PM–6 AM), 2 public showers at 2 public CR. Gusto niyo po bang malaman ang swimming pool rules?",
+  tagalog:"May swimming pool, libreng paradahan, 24/7 convenience store, restobar (6 PM–6 AM), 2 pampublikong paliguan at 2 palikuran. Gusto po ba ninyong malaman ang mga patakaran sa palanguyan?",
+  bisaya:"Naay swimming pool, libreng parking, 24/7 convenience store, restobar (6 PM–6 AM), 2 public showers ug 2 public CR. Gusto ba nimo mahibalo bahin sa mga lagda sa swimming pool?",
+  spanish:"Hay piscina, estacionamiento gratis, tienda 24/7, restobar (18:00–06:00), 2 duchas públicas y 2 baños públicos. ¿Le gustaría conocer normas de la piscina?",
+  mandarin:"度假村设有泳池、免费停车场、24小时便利店、餐吧（下午6点至次日早上6点）、2个公共淋浴间及2个公共卫生间。想了解泳池规定吗？"
+ })[language]||"We have a swimming pool, free parking, a 24/7 convenience store, a restobar (6 PM–6 AM), 2 public showers and 2 public comfort rooms. Would you like to know about swimming pool rules?";
+}
+
 function resortInquiryPromptLines() {
   return [
     "CLIENT-VERIFIED / OFFICIALLY PUBLISHED RESORT-WIDE FACTS:",
     ...Object.entries(RESORT_INQUIRY_FACTS).map(([kind, fact]) => "- " + kind + ": " + fact),
+    confirmedGuestFactsPrompt(),
     "Use these facts naturally for paraphrased questions; do NOT require a customer to use any specific keywords.",
     "Resort-wide parking being free does NOT mean entrance, room, or pool admission is free.",
     "The confirmed resort-wide NO-ANIMALS/NO-PETS policy applies to all accommodations. Do not invent exceptions.",
@@ -689,7 +756,7 @@ function resortInquiryPromptLines() {
     "The RESTOBAR serves FOOD AND DRINKS, confirmed by the resort; specific menu items, brands, prices and alcohol sales are NOT confirmed. Answer general food/drinks availability yes without guessing particulars.",
     "Alcoholic drinks, smoking/vaping and guests' OWN videoke/speakers ARE ALLOWED with NO resort time restrictions. This does not guarantee that a booked room includes equipment.",
     "NO corkage fees for guests bringing their own food and drinks; Wi-Fi passwords/speeds and parking security/space guarantees remain unverified.",
-    "Pool entrance fees or other safety rules, early check-in, provided audio equipment, designated smoking areas and other missing policies: never invent a yes/no,",
+    "Pool entrance fees, unconfirmed safety details, provided audio equipment, designated smoking areas and other missing policies: never invent a yes/no,",
     "rate or promise. State that it is not yet confirmed and refer to Front Desk.",
     "If a guest asks multiple unrelated questions, answer verified parts briefly and qualify unknown parts.",
   ].join("\n");
@@ -704,5 +771,5 @@ module.exports = {
   matchUnverifiedResortPolicy, getUnverifiedResortPolicyReply,
   verifiedResortFacilityMentions, matchVerifiedResortFacilities,
   verifiedResortFacilitiesReply, facilityHoursRequested,
-  facilityFoodAndDrinksRequested,
+  facilityFoodAndDrinksRequested, matchPublicWashrooms, publicWashroomsReply, matchComplimentaryMeals, complimentaryMealsReply, matchFacilityOverview, facilityOverviewReply,
 };

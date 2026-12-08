@@ -122,6 +122,30 @@ function acceptedOffer(message,turns) {
   const last=Array.isArray(turns)?turns.at(-1):null;
   if(last?.role!=="assistant") return null;
   const text=normalize(last.text);
+  // Fixed natural variants used in verified facility and meal answers.
+  const aliases=[
+    ["rooms","taglish","Gusto niyo po bang makita ang mga accommodation options namin?","Anong mga accommodation meron kayo?"],
+    ["rooms","english","Would you like to see our accommodation options?","What accommodations do you have?"],
+    ["facilities","taglish","Gusto niyo po bang malaman ang iba pa naming facilities?","Ano po ang resort facilities?"],
+    ["facilities","english","Would you like to know about our other facilities?","What should I know about resort facilities?"],
+    ["facilities","tagalog","Gusto po ba ninyong malaman ang iba pa naming pasilidad?","Ano po ang mga pasilidad ng resort?"],
+    ["facilities","bisaya","Gusto pa mo mahibalo sa ubang facilities?","Unsa ang pasilidad sa resort?"],
+    ["facilities","spanish","¿Desea conocer otras instalaciones?","¿Qué debo saber sobre instalaciones del resort?"],
+    ["facilities","mandarin","您想了解其他设施吗？","请介绍度假村设施？"],
+    ["facilities","taglish","Gusto niyo po bang malaman ang resort facilities?","Ano po ang resort facilities?"],
+    ["restobar","taglish","Gusto niyo po bang malaman ang tungkol sa restobar namin?","May restobar ba sa resort?"],
+    ["restobar","english","Would you like to know about our restobar?","Do you have a restobar?"],
+    ["contact","english","Would you like the Front Desk contact details?","What are the resort contact numbers?"],
+    ["contact","taglish","Gusto niyo po ba ng Front Desk contact details?","Ano po ang contact number ng resort?"],
+    ["contact","tagalog","Gusto po ba ninyo ang contact details ng Front Desk?","Ano po ang contact number ng resort?"],
+    ["contact","english","Would you like the resort's official contact details?","What are the resort contact numbers?"],
+    ["contact","taglish","Gusto niyo po bang malaman ang official contact details ng resort?","Ano po ang contact number ng resort?"],
+    ["pool","english","Would you like to know about our swimming pool rules?","Is the swimming pool open at night?"],
+    ["pool","taglish","Gusto niyo po bang malaman ang swimming pool rules?","Ano po ang swimming pool rules?"],
+    ["booking","taglish","Gusto niyo po bang malaman ang booking process?","Paano po mag-book online?"],
+    ["booking","english","Would you like to know the booking process?","How do I book online?"]
+  ];
+  for(const [key,language,q,inquiry] of aliases)if(text.endsWith(normalize(q)))return {key,language,message:inquiry};
   for(const key of Object.keys(TOPICS)) for(const language of LANGS) {
     const q=question(key,language);
     if(q && text.endsWith(normalize(q))) {

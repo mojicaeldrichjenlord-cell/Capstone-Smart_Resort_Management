@@ -642,3 +642,99 @@ body.customer-manager-tone .ai-chat-window .ai-chat-header,
     border-radius: 15px;
   }
 }
+
+/* UI: compact type browsing. Desktop and mobile retain existing exact-unit
+   action links; type browsing alone is an unbounded horizontal catalog row. */
+.ai-chat-window .ai-type-browser .ai-recommendations-grid {
+  display:grid;grid-auto-flow:column;grid-template-columns:none;
+  grid-auto-columns:minmax(205px,calc((100% - 20px)/3));
+  overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;
+  padding:2px 1px 9px;overscroll-behavior-inline:contain;
+}
+.ai-chat-window .ai-type-browser .ai-recommendation-card {scroll-snap-align:start;}
+.ai-chat-window .ai-type-browser .ai-recommendation-card[hidden]{display:none!important;}
+.ai-chat-window .ai-type-browser .ai-recommendation-photo {height:92px;}
+.ai-chat-window .ai-type-browser .ai-recommendation-body{padding:8px;}
+.ai-chat-window .ai-type-controls {display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0 0 8px;}
+.ai-chat-window .ai-type-filters {display:flex;flex:1;min-width:0;gap:5px;overflow-x:auto;padding:2px;}
+.ai-chat-window .ai-type-nav {display:flex;gap:4px;flex-shrink:0;}
+.ai-chat-window .ai-type-controls button,.ai-pricing-guide-dialog button{
+  font:inherit;font-size:.76rem;font-weight:700;cursor:pointer;border:1px solid #a9c8c5;
+  border-radius:8px;background:#fff;color:#115e59;white-space:nowrap;padding:6px 9px;min-height:34px;
+}
+.ai-chat-window .ai-type-controls button[aria-pressed="true"]{background:#0f766e;color:white;border-color:#0f766e;}
+.ai-chat-window .ai-type-unit{font-size:.71rem!important;line-height:1.3!important;}
+.ai-chat-window .ai-pricing-guide-card {
+  display:flex;align-items:center;text-align:left;gap:10px;max-width:100%;
+  width:min(100%,350px);margin:5px 0 10px;padding:9px 12px;
+  border:1px solid #bedbd5;background:#eef8f5;color:#115e59;border-radius:12px;cursor:pointer;font:inherit;
+}
+.ai-pricing-guide-icon{display:grid;place-items:center;background:#dbeee8;border-radius:8px;width:36px;height:36px;flex:none;font-size:1.25rem;}
+.ai-pricing-guide-labels{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px;}
+.ai-pricing-guide-labels strong{font-size:.84rem;}
+.ai-pricing-guide-labels small{font-size:.72rem;}
+.ai-pricing-guide-dialog {
+  border:1px solid #bcd5d3;border-radius:16px;background:#fff;color:#182d43;
+  width:min(900px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:90dvh;padding:12px;
+  box-shadow:0 12px 50px #0004;z-index:2147483647;overflow:auto;
+}
+.ai-pricing-guide-dialog::backdrop{background:rgba(15,23,42,.65);}
+.ai-pricing-guide-header{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap;}
+.ai-pricing-guide-header strong{flex:1;}
+.ai-pricing-guide-viewer{overflow:auto;max-height:68dvh;background:#e5efed;border-radius:8px;overscroll-behavior:contain;}
+.ai-pricing-guide-viewer img{display:block;width:100%;height:auto;max-width:none;}
+.ai-pricing-guide-viewer.zoomed img{width:200%;}
+.ai-pricing-guide-dialog p{font-size:.78rem;line-height:1.4;margin:8px 0 0;}
+html[data-customer-theme="dark"] .ai-chat-window .ai-type-controls button:not([aria-pressed="true"]),
+html[data-customer-theme="dark"] .ai-chat-window .ai-pricing-guide-card,
+html[data-customer-theme="dark"] .ai-pricing-guide-dialog,
+html[data-customer-theme="dark"] .ai-pricing-guide-dialog button{background:#1b2c3b;color:#d7f4ed;border-color:#45646a;}
+html[data-customer-theme="dark"] .ai-pricing-guide-icon{background:#304956;}
+@media(max-width:767px){
+ .ai-chat-window .ai-recommendations .ai-recommendations-grid{
+   display:grid;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(152px,calc((100% - 12px)/2));
+   gap:8px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:2px 1px 8px;overscroll-behavior-inline:contain;
+ }
+ .ai-chat-window .ai-recommendations .ai-recommendation-card{scroll-snap-align:start;border-radius:11px;}
+ .ai-chat-window .ai-recommendations .ai-recommendation-photo{height:76px;}
+ .ai-chat-window .ai-recommendations .ai-recommendation-body{padding:7px;}
+ .ai-chat-window .ai-recommendations .ai-recommendation-body strong{font-size:.83rem;}
+ .ai-chat-window .ai-recommendations .ai-recommendation-body p{font-size:.72rem;margin:3px 0;}
+ .ai-chat-window .ai-recommendations .ai-recommendation-actions{gap:4px;margin-top:6px;}
+ .ai-chat-window .ai-recommendations .ai-recommendation-link{flex-basis:100%;min-height:32px;padding:4px;font-size:.70rem;}
+ .ai-chat-window .ai-type-controls button{min-height:34px;}
+}
+@media(prefers-reduced-motion:reduce){.ai-chat-window .ai-recommendations-grid{scroll-behavior:auto;}}
+
+.ai-chat-window .ai-recommendation-photo-button{display:block;position:relative;width:100%;border:0;padding:0;background:transparent;cursor:zoom-in;line-height:0;}
+.ai-chat-window .ai-recommendation-photo-button::after{content:"View photos";position:absolute;bottom:5px;right:5px;background:#132c3bd9;color:white;font:600 .64rem/1.25 system-ui,sans-serif;border-radius:5px;padding:3px 5px;pointer-events:none;}
+.ai-chat-window .ai-recommendation-photo-button:focus-visible{outline:3px solid #0d9488;outline-offset:-3px;}
+.ai-gallery-dialog{max-width:min(720px,calc(100vw - 24px));}
+.ai-gallery-viewer{display:grid;place-items:center;background:#e5efed;border-radius:8px;min-height:100px;overflow:hidden;}
+.ai-gallery-viewer img{display:block;width:100%;height:auto;max-height:64dvh;object-fit:contain;}
+.ai-gallery-controls{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:10px;}
+.ai-gallery-controls button:disabled{opacity:.55;cursor:default;}
+html[data-customer-theme="dark"] .ai-gallery-viewer{background:#152431;}
+
+/* Compact catalog V3: desktop pages, mobile swipe; dated results unchanged. */
+.ai-chat-window .ai-compact-previews .ai-recommendation-body{padding:7px;display:flex;flex-direction:column;gap:3px;}
+.ai-chat-window .ai-compact-previews .ai-recommendation-body strong{font-size:.82rem;line-height:1.25;min-height:2em;}
+.ai-chat-window .ai-compact-previews .ai-recommendation-body p{font-size:.75rem;line-height:1.3;margin:0;}
+.ai-chat-window .ai-compact-previews .ai-recommendation-photo{height:80px;object-fit:cover;}
+.ai-chat-window .ai-compact-previews .ai-recommendation-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin-top:4px;}
+.ai-chat-window .ai-compact-previews .ai-recommendation-link,.ai-chat-window .ai-compact-previews .ai-recommendation-link:last-child{width:100%;min-width:0;min-height:32px;padding:4px;font-size:.72rem;grid-column:auto;flex-basis:auto;}
+.ai-chat-window .ai-type-pages{display:flex;justify-content:center;flex-wrap:wrap;gap:4px;margin:8px 0 3px;}
+.ai-chat-window .ai-type-pages[hidden]{display:none!important;}
+.ai-chat-window .ai-type-pages button{font:inherit;font-size:.75rem;min-width:30px;min-height:30px;border:1px solid #a9c8c5;background:#fff;color:#115e59;border-radius:7px;cursor:pointer;}
+.ai-chat-window .ai-type-pages button[aria-current="page"]{background:#0f766e;color:white;border-color:#0f766e;}
+.ai-chat-window .ai-type-pages button:disabled{opacity:.45;cursor:default;}
+html[data-customer-theme="dark"] .ai-chat-window .ai-type-pages button:not([aria-current="page"]){background:#1b2c3b;color:#d7f4ed;border-color:#45646a;}
+@media(min-width:768px){
+ .ai-chat-window .ai-type-browser .ai-recommendations-grid{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;scroll-snap-type:none;gap:8px;padding:0;}
+ .ai-chat-window.maximized .ai-type-browser .ai-recommendations-grid{grid-template-columns:repeat(4,minmax(0,1fr));}
+}
+@media(max-width:767px),(max-width:950px) and (pointer:coarse) and (max-height:600px){
+ .ai-chat-window .ai-type-browser .ai-recommendations-grid,.ai-chat-window.maximized .ai-type-browser .ai-recommendations-grid{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(135px,calc((100% - 12px)/2));overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;padding:1px 1px 6px;}
+ .ai-chat-window .ai-compact-previews .ai-recommendation-photo{height:68px;}
+ .ai-chat-window .ai-type-pages{display:none!important;}
+}
