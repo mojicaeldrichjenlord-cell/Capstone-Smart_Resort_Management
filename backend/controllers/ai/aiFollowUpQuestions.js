@@ -259,4 +259,38 @@ function withFollowUp(payload,{message,recentTurns=[],language,context={}}={}) {
   // Never invent or recycle a question when all relevant offers have already been addressed.
   return payload;
 }
-module.exports={withFollowUp,acceptedOffer,isClosing,closingReply,question};
+// UI-only suggestions derived from exact known questions, never model
+// supplied actions or arbitrary links. Clicking submits ordinary chat text.
+function withQuickReplies(payload,{message}={}){
+ if(!payload?.success||typeof payload.reply!=="string"||payload.resort_scope_allowed===false||
+   /^(?:resort_greeting|resort_scope_only|grounding_fallback|invalid_window)$/.test(String(payload.mode||""))||isClosing(message))return payload;
+ const text=normalize(payload.reply),mode=String(payload.mode||"");
+ const lang=payload.extracted_context?.language_style;
+ const local=lang==="taglish"||lang==="tagalog";
+ if(!local&&lang!=="english")return payload;
+ const choice=(label,message)=>({label,message});
+ let quick=[];
+ if(mode==="verified_budget_recommendation"&&
+   /(?:day tour or overnight for your accommodation budget|day tour o overnight po ba para sa accommodation budget ninyo)\?$/.test(text)){
+   quick=[choice("Day Tour","Day Tour"),choice("Overnight","Overnight")];
+ }else if(mode==="verified_budget_recommendation"&&
+   /(?:which accommodation type fits your budget search|room, cottage, o function area po ba para sa budget ninyo)\?$/.test(text)){
+   quick=[choice("Room","Room"),choice("Cottage","Cottage"),choice("Function area","Function area")];
+ }else if(mode==="verified_live_availability"&&
+   /(?:would you prefer day tour, overnight, or a day\/night extended stay|day tour, overnight, o day\/night extended stay po ang gusto ninyo)\?$/.test(text)){
+   quick=[choice("Day Tour","Day Tour"),choice("Overnight","Overnight"),choice("Day Extended","Day Extended"),choice("Night Extended","Night Extended")];
+ }else if(mode==="verified_live_availability"&&
+   /(?:for the extended stay, would you prefer a morning or evening check-in|para sa extended stay, morning o evening check-in po ang gusto ninyo)\?$/.test(text)){
+   quick=[choice("Morning","Morning"),choice("Evening","Evening")];
+ }else{
+   const offer=acceptedOffer("yes",[{role:"assistant",text:payload.reply}]);
+   // Use a full, recognized resort inquiry rather than a bare "yes", so
+   // a stale or modified conversation cannot redirect the user's request.
+   if(offer){
+     const labels={location:"Location",parking:"Parking",pool:"Pool rules",food:"Food & corkage",wifi:"Room Wi-Fi",entrance:"Entrance fees",schedule:"Stay schedules",refund:"Refund process",contact:"Contact details",payment:"Payment options",booking:"Booking process",rooms:"Accommodation options",amenities:"Amenities",rates:"Accommodation rates",facilities:"Resort facilities",walkin:"Walk-in policy",cancellation:"Cancellation policy",beach:"Beach hours",poolDepth:"Pool depths",safety:"Safety",grilling:"Grilling area",towels:"Towels",showers:"Showers",discounts:"Entrance discounts",birthday:"Birthday promo",meals:"Meals",bedding:"Extra mattress",accommodationRequired:"Booking requirement",restobar:"Restobar hours"};
+     quick=[choice(labels[offer.key]||(local?"Oo, pakisabi":"Yes, please"),offer.message),choice(local?"Hindi muna":"Not now",local?"Hindi na po":"Not now")];
+   }
+ }
+ return quick.length?{...payload,quick_replies:quick}:payload;
+}
+module.exports={withFollowUp,acceptedOffer,isClosing,closingReply,question,withQuickReplies};

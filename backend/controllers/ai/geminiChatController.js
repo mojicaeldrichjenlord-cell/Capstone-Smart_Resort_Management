@@ -1,5 +1,5 @@
 ﻿const { GoogleGenAI } = require("@google/genai");
-const { withFollowUp, acceptedOffer, isClosing, closingReply } = require("./aiFollowUpQuestions");
+const { withFollowUp, acceptedOffer, isClosing, closingReply, withQuickReplies } = require("./aiFollowUpQuestions");
 const {normalizeGuestInput}=require("./aiGuestInputNormalization");
 const {onlineBalanceMethodQuestion,onlineBalanceMethodReply,unconfirmedPropertyDetail}=require("./aiGuestFaqRouting");
 const {matchConfirmedGuestFacts,confirmedGuestFactsReply}=require("./aiConfirmedGuestFacts");
@@ -1169,10 +1169,10 @@ exports.chatWithGemini = async (req, res) => {
     const followUpLanguage = () => detectReplyLanguage(message) ||
       normalizeLanguageStyle(req.body.context?.language_style) ||
       normalizeLanguageStyle(req.body.language_style) || "taglish";
-    const sendSuccess = payload => res.status(200).json(withFollowUp(payload, {
+    const sendSuccess = payload => res.status(200).json(withQuickReplies(withFollowUp(payload, {
       message, recentTurns: followUpTurns, language: followUpLanguage(),
       context: req.body.context || {},
-    }));
+    }),{message}));
     // Only an explicit, fixed resort offer can resolve a short affirmative.
     // Never interpret arbitrary assistant text as a command or booking action.
     if (!isExplicitlyUnrelated(message) && followUpTurns.at(-1)?.role === "assistant") {

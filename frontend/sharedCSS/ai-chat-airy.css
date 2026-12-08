@@ -764,3 +764,9 @@ html[data-customer-theme="dark"] .ai-chat-window .ai-type-pages button:not([aria
 .ai-chat-window .ai-booking-summary-row b{font-size:inherit;text-align:end;}
 .ai-chat-window .ai-booking-summary-total{border-top:1px solid currentColor;margin-top:3px;padding-top:6px;}
 .ai-chat-window .ai-booking-summary-note{font-size:.7rem;opacity:.85;line-height:1.4;margin:5px 0 0;}
+
+/* AI-10: contextual replies stay in the scrollable transcript, not over input. */
+.ai-chat-window .ai-dynamic-quick-replies{display:flex;flex-wrap:wrap;gap:6px;max-width:100%;padding:2px 0 7px;align-items:flex-start;}
+.ai-chat-window .ai-dynamic-quick-replies .ai-quick-question{width:auto;max-width:100%;min-height:34px;padding:6px 10px;font-size:.76rem;line-height:1.3;white-space:normal;overflow-wrap:anywhere;}
+.ai-chat-window .ai-dynamic-quick-replies .ai-quick-question:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
+@media(max-width:560px){.ai-chat-window .ai-dynamic-quick-replies .ai-quick-question{min-height:38px;}}

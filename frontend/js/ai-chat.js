@@ -119,7 +119,8 @@ async function sendAiMessage(options = {}) {
 
   if (!input || !sendBtn || aiMessageInFlight) return null;
   const isAccommodationAction = options.source === "accommodation";
-  const message = isAccommodationAction ? String(options.message || "").trim() : input.value.trim();
+  const isQuickReply = options.source === "quick_reply";
+  const message = isAccommodationAction || isQuickReply ? String(options.message || "").trim() : input.value.trim();
   if (!message) return null;
 
   // Manual messages must not race with an active voice conversation.
@@ -140,8 +141,9 @@ async function sendAiMessage(options = {}) {
   const recentTurns = getAiRecentConversationTurns(message);
   // Starter prompts are visual shortcuts only, never conversation memory.
   document.getElementById("aiQuickQuestions")?.remove();
+  document.getElementById("aiDynamicQuickReplies")?.remove();
   appendAiMessage("user", message);
-  if (!isAccommodationAction) input.value = "";
+  if (!isAccommodationAction && !isQuickReply) input.value = "";
 
   const storedContext = getStoredAiContext();
   const pageContext = getAiPageContext();
@@ -237,6 +239,7 @@ async function sendAiMessage(options = {}) {
     if (data.booking_preview) {
       appendBookingPreviewCard(data.booking_preview);
     }
+    appendAiDynamicQuickReplies(data.quick_replies);
     return aiReply;
   } catch (error) {
     // A response from a prior public New Chat must never reappear later.
@@ -525,6 +528,38 @@ function appendAiStarterSuggestions(messages) {
   }
   wrapper.appendChild(row);
   messages.appendChild(wrapper);
+}
+
+// Only the latest server response has active chips. They are ephemeral
+// UI controls, not saved messages; the normal chat request owns all routing.
+function normalizeAiQuickReplies(items){
+ if(!Array.isArray(items))return [];
+ const seen=new Set(),out=[];
+ for(const item of items.slice(0,4)){
+   if(typeof item?.label!=="string"||typeof item.message!=="string")continue;
+   const label=item.label.trim(),message=item.message.trim();
+   if(!label||label.length>55||!message||message.length>180||/https?:\/\/|<[^>]*>|[\r\n]/i.test(label+" "+message)||seen.has(message.toLowerCase()))continue;
+   seen.add(message.toLowerCase());out.push({label,message});
+ }
+ return out;
+}
+function appendAiDynamicQuickReplies(items){
+ document.getElementById("aiDynamicQuickReplies")?.remove();
+ const messages=document.getElementById("aiChatMessages"),choices=normalizeAiQuickReplies(items);
+ if(!messages||!choices.length)return;
+ const wrapper=document.createElement("div");wrapper.id="aiDynamicQuickReplies";wrapper.className="ai-dynamic-quick-replies";
+ wrapper.setAttribute("role","group");wrapper.setAttribute("aria-label","Suggested replies");
+ for(const item of choices){
+   const button=document.createElement("button");button.type="button";button.className="ai-quick-question";
+   button.textContent=item.label;button.title=item.message;
+   button.addEventListener("click",()=>{
+     if(aiMessageInFlight||!wrapper.isConnected)return;
+     // No overwrite of an unsent draft; no direct booking or payment action.
+     sendAiMessage({source:"quick_reply",message:item.message});
+   });
+   wrapper.appendChild(button);
+ }
+ messages.appendChild(wrapper);messages.scrollTop=messages.scrollHeight;
 }
 
 // AI-48: Fixed first-party UI actions. Backend has already verified the
