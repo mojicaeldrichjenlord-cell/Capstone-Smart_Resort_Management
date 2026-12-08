@@ -72,12 +72,16 @@ function matchConfirmedGuestFacts(message){
  // A question about the beach's location, not swimming hours, stays outside this route.
  return topics;
 }
+function confirmedGuestFactsBody(topics,language="english"){
+ const local=language==="taglish"||language==="tagalog";
+ return topics.map(key=>local?TAGLISH[key]:FACTS[key]).filter(Boolean).join("\n\n");
+}
 function confirmedGuestFactsReply(topics,language="english"){
  const local=language==="taglish"||language==="tagalog";
- const body=topics.map(key=>local?TAGLISH[key]:FACTS[key]).filter(Boolean).join("\n\n");
+ const body=confirmedGuestFactsBody(topics,language);
  if(!body)return "";
  if(topics.includes("accommodationRequired"))return body+(local?" Gusto niyo po bang makita ang mga accommodation options namin?":" Would you like to see our accommodation options?");
  return body+(local?" Gusto niyo po ba ng Front Desk contact details?":" Would you like the Front Desk contact details?");
 }
 function confirmedGuestFactsPrompt(){return Object.entries(FACTS).map(([key,value])=>"- "+key+": "+value).join("\n");}
-module.exports={FACTS,matchConfirmedGuestFacts,confirmedGuestFactsReply,confirmedGuestFactsPrompt};
+module.exports={FACTS,matchConfirmedGuestFacts,confirmedGuestFactsBody,confirmedGuestFactsReply,confirmedGuestFactsPrompt};

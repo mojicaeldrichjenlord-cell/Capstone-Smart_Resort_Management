@@ -3,6 +3,7 @@ const { withFollowUp, acceptedOffer, isClosing, closingReply } = require("./aiFo
 const {normalizeGuestInput}=require("./aiGuestInputNormalization");
 const {onlineBalanceMethodQuestion,onlineBalanceMethodReply,unconfirmedPropertyDetail}=require("./aiGuestFaqRouting");
 const {matchConfirmedGuestFacts,confirmedGuestFactsReply}=require("./aiConfirmedGuestFacts");
+const {multiQuestionFaq}=require("./aiMultiQuestionFaq");
 const { broadCatalogInquiry, buildCatalogTypeCards, largestAccommodationInquiry, largestCatalogRows, largestCatalogReply, isTestListing, isGeneralPricingGuideQuestion, pricingGuideReply, normalizeCatalogQuestion } = require("./aiCatalogTypeBrowse");
 const db = require("../../config/db");
 const { generateGemini, geminiPublicError, geminiErrorStatus } = require("./geminiResilience");
@@ -1277,9 +1278,10 @@ exports.chatWithGemini = async (req, res) => {
     const largestInquiry = largestAccommodationInquiry(message);
     const paymentChannel = matchPaymentChannelQuestion(message);
     const onlineBalanceMethod=onlineBalanceMethodQuestion(message,recentScopeTurns);
+    const combinedFaq=multiQuestionFaq(message,clarificationLanguage,recentScopeTurns);
     const confirmedGuestFacts=matchConfirmedGuestFacts(message);
     const unknownPropertyDetail=unconfirmedPropertyDetail(message);
-    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry || onlineBalanceMethod || unknownPropertyDetail || confirmedGuestFacts.length ||
+    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry || onlineBalanceMethod || unknownPropertyDetail || confirmedGuestFacts.length || combinedFaq ||
       pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal ||
       isGeneralPaymentOptionsQuestion(message) || Boolean(paymentChannel);
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
@@ -1303,6 +1305,13 @@ exports.chatWithGemini = async (req, res) => {
         matched_rooms: [], catalog_recommendations: [],
         alternative_dates: [], booking_preview: null, recommendation_cards: [],
       });
+    }
+
+    // Answer independently recognized FAQs before single-topic shortcuts.
+    if(combinedFaq){
+      return sendSuccess({success:true,mode:"verified_multi_question_faq",inquiry_topic:combinedFaq.topics.join(","),
+        reply:combinedFaq.reply,extracted_context:mergeContext(scopeContext,{language_style:clarificationLanguage}),
+        matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
     }
 
     // Confirmed resort-wide details outrank generic accommodation suggestions
