@@ -76,6 +76,8 @@
   let manualReadDone = null;
   let playingUrl = null;
   let cloudUnavailable = false;
+  let cloudUnavailableToken = null;
+  let cloudFailure = "";
   let gestureAudio = null;
   let pendingCloudReplay = null;
 
@@ -106,8 +108,18 @@
   // reusable element directly inside a user gesture, before any network await.
   // The two silent PCM samples are local; no network request or Azure credit.
   const SILENT_AUDIO = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQIAAACAgA==";
+  function currentVoiceToken() {
+    const token=sessionStorage.getItem("customerToken");
+    // Authentication/configuration failure is scoped to the current session.
+    // A new sign-in must not inherit the old failure.
+    if(cloudUnavailable && cloudUnavailableToken!==token){
+      cloudUnavailable=false;cloudUnavailableToken=null;cloudFailure="";
+    }
+    return token;
+  }
   function prepareCloudPlayback() {
-    if (cloudUnavailable || !sessionStorage.getItem("customerToken") || typeof Audio !== "function") return;
+    const token=currentVoiceToken();
+    if (cloudUnavailable || !token || typeof Audio !== "function") return;
     if (playingAudio || gestureAudio) return;
     try {
       const audio = new Audio();
@@ -131,6 +143,7 @@
     if (/[\u0600-\u06ff]/u.test(text)) return "arabic";
     if (/[\u3400-\u9fff]/u.test(text) ||
         /\b(?:ni\s*hao|nihao|xie\s*xie|fangjian|yuding)\b/i.test(text)) return "mandarin";
+    if (/\b(?:po|opo|kayo|kami|ninyo|niyo|hindi|puwede|pwede|walang|wala|salamat|magkano|paano|kuwarto|kwarto|mga|yung|natin|kailangan|bawal|magandang|ba|namin|nyo)\b/iu.test(text)) return "taglish";
     if (/\b(?:hola|gracias|habitaciones?|reservar|reservaci[oó]n|precios?|cu[aá]nto|buenos|tienen|quiero|puedo|por\s+favor|estamos|ofrecemos|está|están|sí)\b/iu.test(text))
       return "spanish";
     if (/\b(?:bonjour|merci|chambre|chambres|réservation|réserver|hôtel|piscine|combien|nous\s+avons)\b/iu.test(text))
@@ -284,7 +297,7 @@
     const voices = window.speechSynthesis.getVoices?.() || [];
     return voices.filter(voice => {
       const lang = String(voice.lang || "").toLowerCase();
-      if (state.language === "taglish") return /^(fil|tl|en)(-|$)/.test(lang);
+      if (state.language === "taglish") return /^(fil|tl)(-|$)/.test(lang);
       const base = getLocale().tts.split("-")[0].toLowerCase();
       return lang === base || lang.startsWith(base + "-");
     });
@@ -330,8 +343,9 @@
     } else if (state.language === "taglish") {
       // User-approved Filipino/Taglish voice, available in Edge on some devices.
       chosen = voices.find(v =>
-        /microsoft\s+blessica/i.test(String(v.name || "")) &&
-        /natural|online/i.test(String(v.name || "")));
+        /blessica/i.test(String(v.name || "")+" "+String(v.voiceURI || "")) &&
+        /natural|online|neural/i.test(String(v.name || "")+" "+String(v.voiceURI || ""))) ||
+        voices.find(v=>/blessica/i.test(String(v.name || "")+" "+String(v.voiceURI || "")));
     }
 
     // Spanish and Mandarin retain the previous default auto-selection.
@@ -346,8 +360,11 @@
   async function playBlessicaCloud(content, serial, onFinish, useBrowser, watchdog) {
     // This endpoint verifies the signed customer token and keeps the Azure key
     // exclusively on the backend. Do not send password/payment details.
-    const token = sessionStorage.getItem("customerToken");
-    if (!token || cloudUnavailable || content.length > 2000) return false;
+    const token = currentVoiceToken();
+    if(!token){cloudFailure="Sign in to use the Azure voice.";return false;}
+    if(cloudUnavailable)return false;
+    if(content.length>2000){cloudFailure="This reply exceeds the cloud voice length limit.";return false;}
+    cloudFailure="";
     const controller = new AbortController();
     voiceRequest = controller;
     const deadline=setTimeout(()=>controller.abort(),18000);
@@ -364,11 +381,16 @@
       if (!response.ok) {
         // If Azure has not been configured, avoid repeating paid-voice
         // requests until the page is refreshed after backend setup.
-        if ([401, 403, 503].includes(response.status)) cloudUnavailable = true;
+        if ([401, 403, 503].includes(response.status)) {
+          cloudUnavailable = true;cloudUnavailableToken=token;
+        }
+        cloudFailure=response.status===401||response.status===403?"Voice session expired; sign in again.":response.status===503?"Azure Speech is not configured on this server.":response.status===429?"Cloud voice limit reached.":"Cloud audio could not be generated.";
         throw new Error("Blessica voice returned HTTP " + response.status);
       }
       const blob = await response.blob();
       if (serial !== state.speechSequence) return true;
+      if(blob.type && !/^audio\/(?:mpeg|mp3)(?:;|$)/i.test(blob.type)) {cloudFailure="The server did not return MP3 audio.";throw new Error("Unexpected voice response type");}
+      if(typeof blob.size==="number" && blob.size<100){cloudFailure="Cloud audio was empty.";throw new Error("Invalid voice audio");}
       playingUrl = URL.createObjectURL(blob);
       const audio = gestureAudio || new Audio();
       playingAudio = audio;
@@ -427,6 +449,7 @@
     } catch (error) {
       if (serial !== state.speechSequence) return true;
       releaseCloudPlayback();
+      if(!cloudFailure)cloudFailure="Azure Speech could not be reached.";
       console.warn("Blessica cloud voice unavailable:", error.message);
       status("Blessica cloud voice unavailable; using browser voice.");
       return false;
@@ -480,7 +503,8 @@
       const chosenVoice = selectSpeechVoice(utterance);
       reportBrowserVoice(chosenVoice);
       if (state.language === "taglish" && controls?.info && !/blessica/i.test(String(chosenVoice?.name || ""))) {
-        controls.info.textContent += " (Browser fallback — Blessica unavailable.)";
+        controls.info.textContent += " (Browser fallback — Blessica unavailable.)" + (cloudFailure?" "+cloudFailure:"");
+        status("Using a browser fallback voice, not Microsoft Blessica.");
       }
       utterance.rate = isIOS ? 1 : 0.98;
       utterance.pitch = 1;
