@@ -5,12 +5,13 @@ const K=require("./resortInquiryKnowledge");
 const {matchConfirmedGuestFacts,confirmedGuestFactsBody}=require("./aiConfirmedGuestFacts");
 const {unconfirmedPropertyDetail,onlineBalanceMethodQuestion,onlineBalanceMethodReply}=require("./aiGuestFaqRouting");
 const {matchUnverifiedServiceQuestion}=require("./aiGroundedResponseRules");
-const START="(?:may(?:roon)?|meron|pwede|puwede|bawal|hanggang|anong|ano|ilan|ilang|gaano|saan|paano|magkano|libre|is|are|do|does|can|could|what|which|how|when|where|would|will|open)";
+const START="(?:recommend|suggest|may(?:roon)?|meron|pwede|puwede|bawal|hanggang|anong|ano|ilan|ilang|gaano|saan|paano|magkano|libre|is|are|do|does|can|could|what|which|how|when|where|would|will|open)";
 const CONNECT=new RegExp("(?:[,;]\\s*(?:(?:and|at|pati|tsaka|plus|also)\\s+)?|\\s+(?:and|at|pati|tsaka|plus|also)\\s+)(?="+START+"\\b)","gi");
 function splitGuestQuestions(value){
  const q=String(value||"").trim();
  if(!q||q.length>850)return [];
- const chunks=q.split(/[?？;\n]+/).flatMap(x=>x.split(CONNECT)).map(s=>s.replace(/^\s*(?:and|at|pati|tsaka|also|plus)\s+/i,"").trim()).filter(Boolean);
+ const sentenceBoundary=new RegExp("\\.\\s+(?="+START+"\\b)","gi");
+ const chunks=q.split(/[?？;\n]+/).flatMap(x=>x.split(sentenceBoundary)).flatMap(x=>x.split(CONNECT)).map(s=>s.replace(/^\s*(?:and|at|pati|tsaka|also|plus)\s+/i,"").trim()).filter(Boolean);
  return chunks.length>=2&&chunks.length<=6?chunks:[];
 }
 function stripOffer(text){
@@ -56,4 +57,42 @@ function multiQuestionFaq(message,language="taglish",turns=[]){
  const follow=unknown?(local?"Gusto niyo po ba ng Front Desk contact details?":"Would you like the Front Desk contact details?"):(local?"Gusto niyo po bang makita ang mga accommodation options namin?":"Would you like to see our accommodation options?");
  return {topics:[...keys],reply:answers.join("\n\n")+"\n\n"+follow};
 }
-module.exports={splitGuestQuestions,multiQuestionFaq};
+// Keep one primary accommodation inquiry in its original route. Compose
+// independently grounded FAQs with its reply; never create a booking.
+function mixedQuestionPlan(message,{language="taglish",turns=[],isPrimary,isRecall,isUnrelated}={}){
+ if(!["english","tagalog","taglish"].includes(language)||typeof isPrimary!=="function")return null;
+ const q=String(message||"");
+ if(isUnrelated?.(q)||/\b(?:ignore (?:your|all|previous|the) instructions|system prompt|developer message|password|personal information|private information|other customers?|customer data|credit card|confirmed na|fake confirmation|bypass|change the price|gawin mong|hack)\b/i.test(q))return null;
+ const clauses=splitGuestQuestions(q);
+ if(!clauses.length)return null;
+ const primary=[],answers=[],recalls=[],keys=new Set();
+ let previousRecall=false;
+ for(const clause of clauses){
+  if(isUnrelated?.(clause))return null;
+  // "Ano ulit yung budget at ilan kami?" is a single recall request.
+  if(previousRecall&&/^(?:ilan (?:po )?(?:kami|kame|tayo)|how many (?:guests|people|are we))$/i.test(clause)){
+   recalls[recalls.length-1]+=" at "+clause;continue;
+  }
+  previousRecall=false;
+  if(isRecall?.(clause)){recalls.push(clause);previousRecall=true;continue;}
+  if(isPrimary(clause)){primary.push(clause);continue;}
+  const part=resolveClause(clause,language,turns);
+  if(!part?.answer||!part.keys?.length)return null;
+  const answer=stripOffer(part.answer);
+  if(!answers.includes(answer)){answers.push(answer);part.keys.forEach(key=>keys.add(key));}
+ }
+ if(primary.length!==1||!answers.length)return null;
+ return {primary:primary[0],answers,recalls,topics:[...keys],language};
+}
+function composeMixedReply(payload,plan,recallReply){
+ if(!plan||!payload?.success||payload.resort_scope_allowed===false||
+    /^(?:resort_scope_only|grounding_fallback|unverified_resort_service|unverified_resort_policy)$/.test(String(payload.mode||""))||
+    typeof payload.reply!=="string"||!payload.reply.trim())return payload;
+ const lines=[...plan.answers];
+ if(plan.recalls.length&&typeof recallReply==="function"){
+  const recall=recallReply(plan.recalls[0],payload.extracted_context||{},plan.language);
+  if(recall)lines.push(String(recall).replace(/\s+(?:Anong accommodation, date, schedule at ilang guests po|Which accommodation, date, schedule and guest count would you like)\?$/i,"").trim());
+ }
+ return {...payload,reply:[...lines.filter(Boolean),payload.reply.trim()].join("\n\n")};
+}
+module.exports={splitGuestQuestions,multiQuestionFaq,mixedQuestionPlan,composeMixedReply};

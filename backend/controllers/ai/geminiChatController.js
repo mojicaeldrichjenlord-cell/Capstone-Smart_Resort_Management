@@ -3,7 +3,7 @@ const { withFollowUp, acceptedOffer, isClosing, closingReply, withQuickReplies }
 const {normalizeGuestInput}=require("./aiGuestInputNormalization");
 const {onlineBalanceMethodQuestion,onlineBalanceMethodReply,unconfirmedPropertyDetail}=require("./aiGuestFaqRouting");
 const {matchConfirmedGuestFacts,confirmedGuestFactsReply}=require("./aiConfirmedGuestFacts");
-const {multiQuestionFaq}=require("./aiMultiQuestionFaq");
+const {multiQuestionFaq,mixedQuestionPlan,composeMixedReply}=require("./aiMultiQuestionFaq");
 const {parsePreferenceCorrection,correctionReply}=require("./aiPreferenceCorrection");
 const {budgetIntent,budgetReply}=require("./aiBudgetRecommendations");
 const {explicitRateInquiry,explicitRateReply}=require("./aiExplicitRateInquiry");
@@ -1170,7 +1170,8 @@ exports.chatWithGemini = async (req, res) => {
     const followUpLanguage = () => detectReplyLanguage(message) ||
       normalizeLanguageStyle(req.body.context?.language_style) ||
       normalizeLanguageStyle(req.body.language_style) || "taglish";
-    const sendSuccess = payload => res.status(200).json(withQuickReplies(withFollowUp(payload, {
+    let mixedPlan=null;
+    const sendSuccess = payload => res.status(200).json(withQuickReplies(withFollowUp(composeMixedReply(payload,mixedPlan,reservationRecallReply), {
       message, recentTurns: followUpTurns, language: followUpLanguage(),
       context: req.body.context || {},
     }),{message}));
@@ -1217,6 +1218,16 @@ exports.chatWithGemini = async (req, res) => {
     // chatbot but lacks the single essential detail. Ask one question first.
     const clarificationLanguage = detectReplyLanguage(message) ||
       normalizeLanguageStyle(scopeContext.language_style) || "taglish";
+    // Preserve the primary route and exact cards, after checking full input scope.
+    if(Number(req.body.catalog_preview_version)>=3 && !isExplicitlyUnrelated(originalGuestMessage)){
+      mixedPlan=mixedQuestionPlan(message,{
+        language:clarificationLanguage,turns:recentScopeTurns,isUnrelated:isExplicitlyUnrelated,
+        isRecall:q=>Boolean(reservationRecallReply(q,{},clarificationLanguage)),
+        isPrimary:q=>Boolean(budgetIntent(q,scopeContext,recentScopeTurns)||explicitRateInquiry(q)||
+          (isPersonalizedRecommendation(q)&&!hasCompoundParty(q)&&!/\b(?:payment|deposit|refund|cancel|compare|booking status)\b/i.test(q))),
+      });
+      if(mixedPlan)message=mixedPlan.primary;
+    }
     // Preserve explicit off-topic restrictions even for a recall-shaped message.
     const recallReply = !isExplicitlyUnrelated(message) &&
       reservationRecallReply(message, scopeContext, clarificationLanguage);
