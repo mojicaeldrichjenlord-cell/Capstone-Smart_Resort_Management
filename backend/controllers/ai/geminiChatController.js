@@ -7,7 +7,7 @@ const {multiQuestionFaq}=require("./aiMultiQuestionFaq");
 const {parsePreferenceCorrection,correctionReply}=require("./aiPreferenceCorrection");
 const {budgetIntent,budgetReply}=require("./aiBudgetRecommendations");
 const {explicitRateInquiry,explicitRateReply}=require("./aiExplicitRateInquiry");
-const { broadCatalogInquiry, buildCatalogTypeCards, largestAccommodationInquiry, largestCatalogRows, largestCatalogReply, isTestListing, isGeneralPricingGuideQuestion, pricingGuideReply, normalizeCatalogQuestion } = require("./aiCatalogTypeBrowse");
+const { directPhotoBrowse, directPhotoCards, broadCatalogInquiry, buildCatalogTypeCards, largestAccommodationInquiry, largestCatalogRows, largestCatalogReply, isTestListing, isGeneralPricingGuideQuestion, pricingGuideReply, normalizeCatalogQuestion } = require("./aiCatalogTypeBrowse");
 const db = require("../../config/db");
 const { generateGemini, geminiPublicError, geminiErrorStatus } = require("./geminiResilience");
 // Verified policy knowledge uses no paid Gemini calls or customer booking writes.
@@ -1273,7 +1273,9 @@ exports.chatWithGemini = async (req, res) => {
     let semanticIntent = null;
     const catalogQuestion = normalizeCatalogQuestion(message);
     const generalBrowse = generalAccommodationInquiry(catalogQuestion);
-    const typeBrowse = broadCatalogInquiry(catalogQuestion) || (Number(req.body.catalog_preview_version) >= 2 ? generalBrowse : null);
+    const explicitTypeBrowse = broadCatalogInquiry(catalogQuestion);
+    const directPhoto = Number(req.body.catalog_preview_version)>=3 ? directPhotoBrowse(message) : null;
+    const typeBrowse = explicitTypeBrowse || (Number(req.body.catalog_preview_version) >= 2 ? generalBrowse : null);
     const guideQuestion = Number(req.body.catalog_preview_version) >= 3 && isGeneralPricingGuideQuestion(catalogQuestion);
     const directRate = ["english","tagalog","taglish"].includes(clarificationLanguage) ? explicitRateInquiry(message) : null;
     const publicWashrooms = matchPublicWashrooms(message);
@@ -1292,7 +1294,7 @@ exports.chatWithGemini = async (req, res) => {
     const budgetSearch=budgetIntent(message,scopeContext,recentScopeTurns);
     const confirmedGuestFacts=matchConfirmedGuestFacts(message);
     const unknownPropertyDetail=unconfirmedPropertyDetail(message);
-    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || directRate || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry || onlineBalanceMethod || unknownPropertyDetail || confirmedGuestFacts.length || combinedFaq || preferenceCorrection || budgetSearch ||
+    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || directPhoto || guideQuestion || directRate || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry || onlineBalanceMethod || unknownPropertyDetail || confirmedGuestFacts.length || combinedFaq || preferenceCorrection || budgetSearch ||
       pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal ||
       isGeneralPaymentOptionsQuestion(message) || Boolean(paymentChannel);
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
@@ -1437,19 +1439,33 @@ exports.chatWithGemini = async (req, res) => {
         catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
     }
 
+    // Explicit photo-only reads are independent of old booking focus.
+    if(directPhoto && !req.body.check_in && !req.body.check_out && !req.body.guests &&
+       ["english","tagalog","taglish"].includes(clarificationLanguage)){
+      const cards=directPhotoCards(await getAccommodationCatalog(),directPhoto);
+      const tl=clarificationLanguage!=="english",names=cards.map(card=>card.catalog_type||card.name).join(", ");
+      const reply=cards.length
+        ? (tl?"Ito po ang listed previews ng "+names+". Hindi pa checked ang date availability. Gusto niyo po bang malaman ang rates o amenities?":"Here are the listed previews for "+names+". Date availability has not been checked. Would you like to know the rates or amenities?")
+        : (tl?"Wala po akong makitang matching active listing para sa "+directPhoto.target+". Gusto niyo po bang makita ang ibang accommodation types?":"I couldn't find a matching active listing for "+directPhoto.target+". Would you like to see other accommodation types?");
+      const next={...scopeContext,language_style:clarificationLanguage,intent:"ask_recommendation",recommendation_category:directPhoto.category,availability_pending:false};
+      delete next.room_id;delete next.room_name;
+      if(cards.length===1&&!cards[0].catalog_type){next.room_id=cards[0].id;next.room_name=cards[0].name;}
+      return sendSuccess({success:true,mode:"verified_accommodation_preview",reply,extracted_context:next,matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:cards});
+    }
+
     // Full type browser only for undated general catalog inquiries. Existing
     // personalized and live availability paths retain their original limits.
-    if(typeBrowse && !scopeContext.check_in && !scopeContext.check_out &&
-       !scopeContext.availability_pending && !scopeContext.wants_booking &&
-       !req.body.check_in && !req.body.check_out && !req.body.guests &&
-       (!scopeContext.guests || broadCatalogInquiry(catalogQuestion)) && !hasBudgetConstraint) {
+    if(typeBrowse && !req.body.check_in && !req.body.check_out && !req.body.guests &&
+       ((Number(req.body.catalog_preview_version)>=3 && explicitTypeBrowse) ||
+        (!scopeContext.check_in && !scopeContext.check_out && !scopeContext.availability_pending && !scopeContext.wants_booking &&
+         (!scopeContext.guests || explicitTypeBrowse) && !hasBudgetConstraint))) {
       const catalog=await getAccommodationCatalog();
       const cards=buildCatalogTypeCards(catalog,typeBrowse.category);
       const tl=typeBrowse.language==="taglish";
       const reply=cards.length
         ? (tl?"Narito po ang iba't ibang accommodation types na nasa current resort listing. Pili lang po kayo sa previews. Ilan po kayong guests para matulungan ko kayong pumili?":"Here are the accommodation types in our current resort catalog. You can browse the previews below. How many guests are coming so I can help you choose?")
         : (tl?"Wala po akong makitang matching active accommodation sa current listing. Gusto niyo po bang mag-check ng ibang accommodation type?":"I couldn't find a matching active listing. Would you like to check another accommodation type?");
-      const next={...scopeContext,language_style:typeBrowse.language,intent:cards.length?"ask_recommendation":"ask_availability",recommendation_category:typeBrowse.category==="all"?null:typeBrowse.category};
+      const next={...scopeContext,language_style:typeBrowse.language,intent:cards.length?"ask_recommendation":"ask_availability",recommendation_category:typeBrowse.category==="all"?null:typeBrowse.category,availability_pending:false};
       delete next.room_id;delete next.room_name;
       return sendSuccess({success:true,mode:"verified_accommodation_preview",reply,extracted_context:next,
         matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:cards});

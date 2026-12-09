@@ -39,7 +39,7 @@ function budgetRows(catalog,intent){
    (intent.category!=="cottage"||!/^\s*rooms?\s*$/i.test(r.category_name||r.category||""))&&
    Number(r.capacity)>=intent.guests&&Number.isFinite(cost)&&cost>0&&cost<=intent.amount;
  });
- return rows.sort((a,b)=>Number(a[key])-Number(b[key])||Number(a.capacity)-Number(b.capacity)||Number(a.id)-Number(b.id)).slice(0,3);
+ return require("./aiCatalogTypeBrowse").diversePreviewRows(rows.sort((a,b)=>Number(a[key])-Number(b[key])||Number(a.capacity)-Number(b.capacity)||Number(a.id)-Number(b.id)),3);
 }
 function budgetReply(intent,catalog,context={},language="taglish"){
  const en=language==="english",say=(a,b)=>en?a:b;

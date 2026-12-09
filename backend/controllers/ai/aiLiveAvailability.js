@@ -127,6 +127,7 @@ async function liveAvailability({message,context={},extracted={},catalog=[],toda
  const baseline=cheaper&&priorRates.length?Math.min(...priorRates):null;
  if(cheaper)candidates=candidates.filter(r=>String(r.status).trim().toLowerCase()==="available"&&rateFor(r)>0&&(baseline===null||rateFor(r)<baseline));
  candidates=candidates.sort((a,b)=>cheaper?rateFor(a)-rateFor(b)||Number(a.capacity)-Number(b.capacity)||Number(a.id)-Number(b.id):Number(a.capacity)-Number(b.capacity)||(rateFor(a)||Infinity)-(rateFor(b)||Infinity)||Number(a.id)-Number(b.id));
+ if(!exact)candidates=require("./aiCatalogTypeBrowse").diversePreviewRows(candidates,candidates.length,true);
  const limit=12,checked=[];
  for(const room of candidates.slice(0,limit)){
    const rate=Number(slot==="day_tour"?room.day_price:slot==="night"?room.overnight_price:room.extended_price);

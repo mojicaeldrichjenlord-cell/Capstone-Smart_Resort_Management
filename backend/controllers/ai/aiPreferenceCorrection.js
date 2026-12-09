@@ -78,7 +78,7 @@ function correctionReply({message,context,change,catalog,language}){
  if(next.max_price&&!slots[next.slot_preference])return result(heading+" "+say("Is this for Day Tour or Overnight? Entrance fees are separate.","Day Tour o Overnight po ba? Separate pa po ang entrance fees."),next);
  if(next.check_in&&slots[next.slot_preference]&&selected.rows.length)return {live:true,next,rows:selected.rows,heading};
  if(!selected.rows.length){next.room_id=null;next.room_name=null;return result(heading+" "+say("I couldn't find a currently listed match for your updated requirements. Would you like to try a different accommodation type?","Wala po akong makitang listed match sa updated requirements ninyo. Gusto niyo po bang tumingin ng ibang accommodation type?"),next);}
- const rows=selected.rows.slice(0,3);
+ const rows=require("./aiCatalogTypeBrowse").diversePreviewRows(selected.rows,3);
  if(rows.length===1){next.room_id=Number(rows[0].id);next.room_name=rows[0].room_name;}
  return result(heading+" "+say("Here are matching listed options. Entrance fees are separate; date and slot availability are not yet verified. "+(next.check_in?"Which stay schedule would you prefer?":"What date would you like to visit?"),"Ito po ang matching listed options. Separate ang entrance fees; hindi pa verified ang date at slot availability. "+(next.check_in?"Anong stay schedule po ang gusto ninyo?":"Anong date po ang plan ninyong pumunta?")),next,verifiedAccommodationCards(rows,false));
 }
