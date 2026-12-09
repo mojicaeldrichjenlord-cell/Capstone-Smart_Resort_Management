@@ -148,7 +148,15 @@ async function liveAvailability({message,context={},extracted={},catalog=[],toda
  };
  if(yes.length){
    const cards=yes.map(r=>card(r)).filter(Boolean);
-   if(yes.length===1){next.room_id=Number(yes[0].room.id);next.room_name=yes[0].room.room_name;}
+   if(yes.length===1){
+     const chosen=yes[0];
+     next.room_id=Number(chosen.room.id);next.room_name=chosen.room.room_name;
+     // Save only the booking API's verified schedule, not a guessed checkout.
+     const schedule=chosen.schedule||{};
+     next.check_out=validDate(schedule.check_out_date)?schedule.check_out_date:null;
+     next.check_in_time=typeof schedule.check_in_time==="string"?schedule.check_in_time:null;
+     next.check_out_time=typeof schedule.check_out_time==="string"?schedule.check_out_time:null;
+   }
    const name=exact?exact.room_name:yes.length===1?yes[0].room.room_name:null;
    if(cheaper){
      const group=guests?guests+" guests":"your group";
