@@ -283,7 +283,7 @@ const baseline={
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/consent.js?v=20261130-ui138",
       "../sharedJS/action-loading.js?v=20261130-ui134c",
-      "../customerJS/booking-payment.js?v=20261130-ui134d",
+      "../customerJS/booking-payment.js?v=20261209-checkout-fix1",
       "../sharedJS/customer-scroll-nav.js?v=20261120-ui30",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ],

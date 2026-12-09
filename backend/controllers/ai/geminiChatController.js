@@ -6,6 +6,7 @@ const {matchConfirmedGuestFacts,confirmedGuestFactsReply}=require("./aiConfirmed
 const {multiQuestionFaq}=require("./aiMultiQuestionFaq");
 const {parsePreferenceCorrection,correctionReply}=require("./aiPreferenceCorrection");
 const {budgetIntent,budgetReply}=require("./aiBudgetRecommendations");
+const {explicitRateInquiry,explicitRateReply}=require("./aiExplicitRateInquiry");
 const { broadCatalogInquiry, buildCatalogTypeCards, largestAccommodationInquiry, largestCatalogRows, largestCatalogReply, isTestListing, isGeneralPricingGuideQuestion, pricingGuideReply, normalizeCatalogQuestion } = require("./aiCatalogTypeBrowse");
 const db = require("../../config/db");
 const { generateGemini, geminiPublicError, geminiErrorStatus } = require("./geminiResilience");
@@ -1274,6 +1275,7 @@ exports.chatWithGemini = async (req, res) => {
     const generalBrowse = generalAccommodationInquiry(catalogQuestion);
     const typeBrowse = broadCatalogInquiry(catalogQuestion) || (Number(req.body.catalog_preview_version) >= 2 ? generalBrowse : null);
     const guideQuestion = Number(req.body.catalog_preview_version) >= 3 && isGeneralPricingGuideQuestion(catalogQuestion);
+    const directRate = ["english","tagalog","taglish"].includes(clarificationLanguage) ? explicitRateInquiry(message) : null;
     const publicWashrooms = matchPublicWashrooms(message);
     const complimentaryMeals = matchComplimentaryMeals(message);
     const facilitiesOverview = matchFacilityOverview(message);
@@ -1290,7 +1292,7 @@ exports.chatWithGemini = async (req, res) => {
     const budgetSearch=budgetIntent(message,scopeContext,recentScopeTurns);
     const confirmedGuestFacts=matchConfirmedGuestFacts(message);
     const unknownPropertyDetail=unconfirmedPropertyDetail(message);
-    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry || onlineBalanceMethod || unknownPropertyDetail || confirmedGuestFacts.length || combinedFaq || preferenceCorrection || budgetSearch ||
+    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || directRate || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry || onlineBalanceMethod || unknownPropertyDetail || confirmedGuestFacts.length || combinedFaq || preferenceCorrection || budgetSearch ||
       pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal ||
       isGeneralPaymentOptionsQuestion(message) || Boolean(paymentChannel);
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
@@ -1396,6 +1398,17 @@ exports.chatWithGemini = async (req, res) => {
         matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
     }
 
+    // The newest explicit listed-rate question outranks stale room/date focus
+    // and payment routing. Leave booking preferences unchanged on a read-only
+    // rate inquiry; subsequent date selection is handled by the ordinary flow.
+    if(directRate && !req.body.check_in && !req.body.check_out && !req.body.guests){
+      const quote=explicitRateReply(directRate,await getAccommodationCatalog(),clarificationLanguage);
+      return sendSuccess({success:true,mode:"verified_explicit_rate",reply:quote.reply,
+        extracted_context:{...scopeContext,language_style:clarificationLanguage},
+        matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,
+        recommendation_cards:verifiedAccommodationCards(quote.rows,false)});
+    }
+
     // General methods are a resort policy, not a selected-room price quote.
     // Keep this after scope validation and before any catalog/room handler.
     if (isGeneralPaymentOptionsQuestion(message) || paymentChannel) {
@@ -1417,9 +1430,7 @@ exports.chatWithGemini = async (req, res) => {
     }
 
     // Guide-only generic rates; leave specific prices and dated flows intact.
-    if(guideQuestion && !req.body.check_in && !req.body.check_out &&
-       !scopeContext.availability_pending && !scopeContext.wants_booking &&
-       !req.body.guests && !hasBudgetConstraint){
+    if(guideQuestion && !req.body.check_in && !req.body.check_out && !req.body.guests){
       const language=detectReplyLanguage(message)||clarificationLanguage;
       return sendSuccess({success:true,mode:"catalog_pricing_guide",reply:pricingGuideReply(language),
         extracted_context:mergeContext(scopeContext,{language_style:language}),matched_rooms:[],
