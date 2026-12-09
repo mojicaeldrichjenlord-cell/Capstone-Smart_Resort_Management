@@ -2534,6 +2534,8 @@ function selectPublicReadAloudVoice(text) {
   const content = String(text || "");
   let locale = "en-US";
   if (/[\u3400-\u9fff]/u.test(content)) locale = "zh-CN";
+  // Strong Filipino markers must outrank ambiguous mixed-language words.
+  else if (/\b(?:po|opo|kayo|kami|ninyo|niyo|hindi|puwede|pwede|walang|wala|salamat|magkano|paano|kuwarto|kwarto|mga|yung|natin|kailangan|bawal|magandang|ba|namin|nyo)\b/iu.test(content)) locale = "fil-PH";
   else if (/\b(?:hola|gracias|habitaciones?|reservar|reservaci[oó]n|precios?|cu[aá]nto|buenos|tienen|quiero|puedo|por\s+favor|estamos|ofrecemos|está|están)\b/iu.test(content)) locale = "es-ES";
   else if (/\b(?:po|opo|kayo|kami|ninyo|niyo|inyong|meron|mayroong|walang|wala|kwarto|kuwarto|magkano|paano|saan|ilan|puwede|pwede|yung|salamat|magandang|araw|bawal|libre|kasama|ang|mga|ng|naman|natin|ito|iyon|kailangan|bayad)\b/iu.test(content)) locale = "fil-PH";
 
@@ -2548,8 +2550,9 @@ function selectPublicReadAloudVoice(text) {
   let candidates = [];
   if (locale === "fil-PH") {
     candidates = voices.filter(filipino);
-    const blessica = candidates.find(v => /blessica/i.test(name(v)) && /natural|neural|online/i.test(name(v))) ||
-      candidates.find(v => /blessica/i.test(name(v)));
+    const identity = v => name(v)+" "+String(v.voiceURI||"");
+    const blessica = candidates.find(v => /blessica/i.test(identity(v)) && /natural|neural|online/i.test(identity(v))) ||
+      candidates.find(v => /blessica/i.test(identity(v)));
     if (blessica) return {voice: blessica, locale};
     // Do not explicitly select an English or male-only foreign voice over
     // Filipino. If none are reported, request Filipino from the browser.
@@ -2576,6 +2579,13 @@ function speakText(text, done) {
 
   const utterance = new window.SpeechSynthesisUtterance(String(text || ""));
   const selected = selectPublicReadAloudVoice(text);
+  // Public chat deliberately does not send text to the paid signed Azure
+  // endpoint. Make an unavailable local voice explicit instead of implying
+  // a browser default is Microsoft Blessica.
+  if(typeof AI_IS_PUBLIC_LANDING!=="undefined"&&AI_IS_PUBLIC_LANDING&&selected.locale==="fil-PH"&&
+    !/blessica/i.test(String(selected.voice?.name||"")+" "+String(selected.voice?.voiceURI||""))) {
+    appendAiSystemNote("Microsoft Blessica is not available in this browser. Using the device voice. Sign in for the Azure voice.");
+  }
   if (selected.voice) utterance.voice = selected.voice;
   utterance.lang = selected.voice?.lang || selected.locale;
   utterance.rate = 1;
