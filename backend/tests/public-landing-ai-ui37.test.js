@@ -75,7 +75,7 @@ test("UI-37 public accommodations can be discussed but booking links require log
 });
 
 test("UI-37 existing public chat keeps server-side scope, payload and credit guards", () => {
-  assert.match(aiRoutes, /router\.post\("\/chat", limitAiPayload\("chat"\), aiRateGuard\.middleware, chatWithGemini\)/);
+  assert.match(aiRoutes, /router\.post\("\/chat", limitAiPayload\("chat"\), aiRateGuard\.middleware, attachPublicVoiceGrant, chatWithGemini\)/);
   assert.doesNotMatch(aiRoutes, /router\.post\("\/chat", requireCustomerAuth/);
   assert.match(aiRoutes, /router\.post\("\/create-booking"[\s\S]*?res\.status\(410\)/);
   assert.match(aiRoutes, /router\.post\("\/voice", requireCustomerAuth/);
