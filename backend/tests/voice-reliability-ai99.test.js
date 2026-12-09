@@ -25,5 +25,5 @@ test("missing customer session does not request microphone",async()=>{const a=ma
 test("401 does not bypass signed transcription",async()=>{const a=make({code:401});await a.t.transcribeRecording({},"dictation",0,"");assert.equal(a.counts().recognitions,0);assert.equal(a.t.state.mode,"idle");});
 test("rate limit permits one device fallback",async()=>{const a=make({code:429});await a.t.transcribeRecording({},"dictation",0,"");assert.equal(a.counts().recognitions,1);});
 test("dictation preserves draft",async()=>{const a=make();await a.t.transcribeRecording({},"dictation",0,"Draft");assert.equal(a.input.value,"Draft How much?");});
-test("playback failure exposes retry and does not report success",()=>{const a=make({ttsError:true});let ok;a.t.speakReply("Hello",v=>ok=v);assert.equal(ok,false);assert.equal(a.t.getReplay(),"Hello");});
-test("successful playback ends normally",()=>{const a=make();let ok;a.t.speakReply("Hello",v=>ok=v);assert.equal(ok,true);assert.equal(a.counts().speaks,1);});
+test("playback failure exposes retry and does not report success",()=>{const a=make({ttsError:true,token:false});let ok;a.t.speakReply("Hello",v=>ok=v);assert.equal(ok,false);assert.equal(a.t.getReplay(),"Hello");});
+test("successful playback ends normally",()=>{const a=make({token:false});let ok;a.t.speakReply("Hello",v=>ok=v);assert.equal(ok,true);assert.equal(a.counts().speaks,1);});
