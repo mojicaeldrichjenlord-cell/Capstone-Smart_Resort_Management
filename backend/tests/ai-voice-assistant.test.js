@@ -355,7 +355,7 @@ test("Customer pages load AI chat before interactive voice and include voice sty
     const html = fs.readFileSync(path.resolve(
       __dirname, "../../frontend/customerHTML", page), "utf8");
     const chatIndex = html.indexOf('src="../js/ai-chat.js');
-    const voiceIndex = html.indexOf('src="../js/ai-voice.js?v=20261209-ai-qa08"');
+    const voiceIndex = html.indexOf('src="../js/ai-voice.js?v=20261209-ai-qa28"');
     assert.ok(chatIndex > 0 && voiceIndex > chatIndex);
     assert.match(html, /sharedCSS\/ai-voice\.css/);
   }
@@ -440,7 +440,7 @@ test("Without Azure credentials, Taglish falls back to an available Filipino bro
   assert.equal(h.requests.length, 0);
 });
 
-test("Unavailable Azure returns 503 and falls back to browser without retrying", async () => {
+test("Unavailable signed Azure returns 503 without substituting a browser voice", async () => {
   const h = mount({ savedLanguage: "taglish", customerToken: "synthetic-test-token",
     cloudStatus: 503, voices: [{ name: "Built-in Filipino", lang: "fil-PH" }] });
   h.voice.readAloud("Kumusta po");
@@ -449,11 +449,12 @@ test("Unavailable Azure returns 503 and falls back to browser without retrying",
   assert.match(h.cloudRequests[0].url, /\/ai\/voice$/);
   assert.equal(h.cloudRequests[0].opts.method, "POST");
   assert.equal(h.cloudRequests[0].opts.headers.Authorization, "Bearer synthetic-test-token");
-  assert.equal(h.speechUtterances[0].voice.name, "Built-in Filipino");
+  assert.equal(h.speechUtterances.length,0);
+  assert.match(h.nodes.aiVoiceInfo.textContent,/Microsoft Blessica unavailable/);
   h.voice.readAloud("Magandang araw");
   await h.settle();
   assert.equal(h.cloudRequests.length, 1, "Unavailable Azure should not be queried repeatedly");
-  assert.equal(h.speechUtterances.length, 2);
+  assert.equal(h.speechUtterances.length, 0);
 });
 
 test("Available Azure Blessica plays MP3 instead of browser TTS", async () => {
@@ -916,9 +917,8 @@ test("No Filipino browser voice does not claim that an English default is Blessi
  const h=mount({customerToken:"signed-test-token",cloudStatus:503,voices:[{name:"Google US English",lang:"en-US"}]});
  h.voice.readAloud("Hindi po puwede.");await h.settle();
  assert.equal(h.cloudRequests.length,1);
- assert.equal(h.speechUtterances[0].voice,undefined);
- assert.equal(h.speechUtterances[0].lang,"fil-PH");
- assert.match(h.nodes.aiVoiceInfo.textContent,/Browser fallback.*Blessica unavailable/);
+ assert.equal(h.speechUtterances.length,0);
+ assert.match(h.nodes.aiVoiceInfo.textContent,/Microsoft Blessica unavailable/);
  assert.match(h.nodes.aiVoiceInfo.textContent,/not configured/);
 });
 test("Strong Filipino markers preserve mixed-language replies in cloud path",async()=>{
@@ -929,14 +929,19 @@ test("Strong Filipino markers preserve mixed-language replies in cloud path",asy
  assert.equal(h.cloudRequests.length,1);
  assert.equal(h.speechUtterances.length,0);
 });
-test("Public voice identifies device fallback and leaves the signed Azure endpoint untouched",()=>{
+test("Public Read Aloud without a reply grant never substitutes the device voice",()=>{
  const source=fs.readFileSync(path.resolve(__dirname,"../../frontend/js/ai-chat.js"),"utf8");
  const helpers=source.slice(source.indexOf("function selectPublicReadAloudVoice("),source.indexOf("function formatAiReply("));
  const utterances=[],notes=[];
  const context={AI_IS_PUBLIC_LANDING:true,window:{speechSynthesis:{getVoices:()=>[{name:"Google US English",lang:"en-US"}],cancel(){},speak(u){utterances.push(u);}},SpeechSynthesisUtterance:class{}},appendAiSystemNote(t){notes.push(t);}};
  vm.createContext(context);vm.runInContext(helpers,context);
  context.speakText("Hindi po kasama ang entrance fee.",()=>{});
- assert.equal(utterances[0].lang,"fil-PH");
- assert.match(notes[0],/Microsoft Blessica is not available/);
- assert.match(notes[0],/Sign in/);
+ assert.equal(utterances.length,0);
+ assert.match(notes[0],/Blessica voice is unavailable for this reply/);
+});
+
+ test("Signed English Read Aloud uses the same Azure Blessica audio as Taglish",async()=>{
+ const h=mount({customerToken:"signed-test-token",cloudStatus:200,voices:[{name:"Google US English",lang:"en-US"}]});
+ h.voice.readAloud("Parking is free for all vehicles.");await h.settle();
+ assert.equal(h.cloudRequests.length,1);assert.equal(h.speechUtterances.length,0);assert.match(h.nodes.aiVoiceInfo.textContent,/Microsoft Blessica Neural/);h.cloudAudio[0].onended();
 });
