@@ -64,6 +64,7 @@ const {
 const {
   isComparisonQuestion, selectComparisonRooms, comparisonReply, comparisonVisualCards,
   isPairRecommendationQuestion, pairForRecommendation, pairRecommendation,
+  comparisonIntent, comparisonForQuestion,
 } = require("./aiAccommodationComparison");
 
 const ai = new GoogleGenAI({
@@ -1305,7 +1306,8 @@ exports.chatWithGemini = async (req, res) => {
     const budgetSearch=budgetIntent(message,scopeContext,recentScopeTurns);
     const confirmedGuestFacts=matchConfirmedGuestFacts(message);
     const unknownPropertyDetail=unconfirmedPropertyDetail(message);
-    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || directPhoto || guideQuestion || directRate || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry || onlineBalanceMethod || unknownPropertyDetail || confirmedGuestFacts.length || combinedFaq || preferenceCorrection || budgetSearch ||
+    const comparisonPlan = comparisonIntent(message, scopeContext, explicitGuestCount(message));
+    const knownScope = comparisonPlan?.useSaved || generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || directPhoto || guideQuestion || directRate || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry || onlineBalanceMethod || unknownPropertyDetail || confirmedGuestFacts.length || combinedFaq || preferenceCorrection || budgetSearch ||
       pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal ||
       isGeneralPaymentOptionsQuestion(message) || Boolean(paymentChannel);
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
@@ -1329,6 +1331,100 @@ exports.chatWithGemini = async (req, res) => {
         matched_rooms: [], catalog_recommendations: [],
         alternative_dates: [], booking_preview: null, recommendation_cards: [],
       });
+    }
+
+    // Explicit comparisons and pair follow-ups must outrank old date/slot
+    // searches and guest-count corrections. Fresh booking/availability intents
+    // are deliberately excluded by comparisonIntent; scope guard above wins.
+    // AI-51: A recommendation between TWO named rooms must consider BOTH
+    // fresh records before filtering capacity. Previously the generic preview
+    // chose Family Room A first, rejected its 7-pax capacity for 10 guests,
+    // and incorrectly said there was no match despite Family Room B fitting.
+    if (comparisonPlan?.kind === "recommend") {
+      const pairCatalog = await getAccommodationCatalog();
+      const pair = pairForRecommendation(pairCatalog, message, scopeContext, comparisonPlan);
+      if (pair) {
+        const guests = explicitGuestCount(message) ||
+          savedGuestCount({ guests: req.body.guests }) ||
+          savedGuestCount(scopeContext);
+        const language = detectReplyLanguage(message) ||
+          normalizeLanguageStyle(req.body.language_style) ||
+          normalizeLanguageStyle(scopeContext.language_style) || "taglish";
+        const recommendation = pairRecommendation(pair, guests, language);
+        const context = {
+          ...scopeContext, language_style: language,
+          ...(guests ? { guests } : {}),
+          intent: "ask_recommendation",
+          recommendation_category: pair.complete && pair.rows.every(r=>requestedCategory(r.category_name||r.room_name)===requestedCategory(pair.rows[0].category_name||pair.rows[0].room_name))
+            ? requestedCategory(pair.rows[0].category_name||pair.rows[0].room_name) || null : null,
+          availability_pending:false, extended_pending:false, wants_booking:false,
+          comparison_pending_guest_count:Boolean(pair.complete&&!guests),
+          compared_room_ids:pair.complete?pair.rows.map(r=>Number(r.id)):null,
+        };
+        // Never carry old room focus over when no recommendation is grounded.
+        delete context.room_id;
+        delete context.room_name;
+        if (recommendation.chosen) {
+          context.room_id = recommendation.chosen.id;
+          context.room_name = recommendation.chosen.room_name || recommendation.chosen.name;
+        }
+        return sendSuccess({
+          success: true, mode: "verified_pair_recommendation",
+          reply: recommendation.reply,
+          extracted_context: context,
+          matched_rooms: [], catalog_recommendations: [],
+          alternative_dates: [], booking_preview: null,
+          recommendation_cards: recommendation.chosen
+            ? verifiedAccommodationCards([recommendation.chosen], false) : [],
+        });
+      }
+    }
+
+    // AI-50: Compare TWO specifically named DB accommodations before the
+    // single-room preview/overview shortcuts. "Family Room B at A" is a pair,
+    // not a request to preview Family Room B only.
+    if (comparisonPlan?.kind === "compare") {
+      const comparisonCatalog = await getAccommodationCatalog();
+      const comparison = comparisonForQuestion(comparisonCatalog, message, scopeContext, comparisonPlan);
+      if (comparison) {
+        const language = detectReplyLanguage(message) ||
+          normalizeLanguageStyle(req.body.language_style) ||
+          normalizeLanguageStyle(scopeContext.language_style) || "taglish";
+        const guests=explicitGuestCount(message);
+        const context = { ...scopeContext, language_style: language,
+          ...(guests?{guests}:{}),
+          availability_pending:false, extended_pending:false, wants_booking:false,
+          comparison_pending_guest_count:false, intent:"ask_recommendation",
+          recommendation_category:comparison.complete && comparison.rows.every(r=>requestedCategory(r.category_name||r.room_name)===requestedCategory(comparison.rows[0].category_name||comparison.rows[0].room_name))
+            ? requestedCategory(comparison.rows[0].category_name||comparison.rows[0].room_name)||null:null,
+        };
+        // Store only the pair's DB IDs; never trust saved context for facts.
+        // Follow-up "alin sa dalawang ito para sa 10 guests?" will read fresh
+        // capacity, status and rates again before choosing.
+        if (comparison.complete) {
+          context.compared_room_ids = comparison.rows.map(room => Number(room.id));
+        } else {
+          context.compared_room_ids = null;
+        }
+        // Two cards should not leave the stale single-room focus active.
+        delete context.room_id;
+        delete context.room_name;
+        // Compare both listings in the reply, but never show only one
+        // "available" preview if the other unit is inactive/under maintenance.
+        const cardRows = comparison.complete &&
+          comparison.rows.every(room =>
+            String(room.status || "").trim().toLowerCase() === "available")
+          ? comparison.rows : [];
+        return sendSuccess({
+          success: true,
+          mode: "verified_accommodation_comparison",
+          reply: comparisonReply(comparison, language),
+          extracted_context: context,
+          matched_rooms: [], catalog_recommendations: [],
+          alternative_dates: [], booking_preview: null,
+          recommendation_cards: comparisonVisualCards(verifiedAccommodationCards(cardRows, false),cardRows),
+        });
+      }
     }
 
     // Explicit search corrections are read-only. Revalidate dated results
@@ -2010,86 +2106,6 @@ exports.chatWithGemini = async (req, res) => {
       });
     }
 
-
-    // AI-51: A recommendation between TWO named rooms must consider BOTH
-    // fresh records before filtering capacity. Previously the generic preview
-    // chose Family Room A first, rejected its 7-pax capacity for 10 guests,
-    // and incorrectly said there was no match despite Family Room B fitting.
-    if (isPairRecommendationQuestion(message)) {
-      const pairCatalog = await getAccommodationCatalog();
-      const pair = pairForRecommendation(pairCatalog, message, scopeContext);
-      if (pair) {
-        const guests = explicitGuestCount(message) ||
-          savedGuestCount({ guests: req.body.guests }) ||
-          savedGuestCount(scopeContext);
-        const language = detectReplyLanguage(message) ||
-          normalizeLanguageStyle(req.body.language_style) ||
-          normalizeLanguageStyle(scopeContext.language_style) || "taglish";
-        const recommendation = pairRecommendation(pair, guests, language);
-        const context = {
-          ...scopeContext, language_style: language,
-          ...(guests ? { guests } : {}),
-          intent: "ask_recommendation", recommendation_category: "room",
-          ...(pair.complete ? { compared_room_ids: pair.rows.map(r => Number(r.id)) } : {}),
-        };
-        // Never carry old room focus over when no recommendation is grounded.
-        delete context.room_id;
-        delete context.room_name;
-        if (recommendation.chosen) {
-          context.room_id = recommendation.chosen.id;
-          context.room_name = recommendation.chosen.room_name;
-        }
-        return sendSuccess({
-          success: true, mode: "verified_pair_recommendation",
-          reply: recommendation.reply,
-          extracted_context: context,
-          matched_rooms: [], catalog_recommendations: [],
-          alternative_dates: [], booking_preview: null,
-          recommendation_cards: recommendation.chosen
-            ? verifiedAccommodationCards([recommendation.chosen], false) : [],
-        });
-      }
-    }
-
-    // AI-50: Compare TWO specifically named DB accommodations before the
-    // single-room preview/overview shortcuts. "Family Room B at A" is a pair,
-    // not a request to preview Family Room B only.
-    if (isComparisonQuestion(message)) {
-      const comparisonCatalog = await getAccommodationCatalog();
-      const comparison = selectComparisonRooms(comparisonCatalog, message);
-      if (comparison) {
-        const language = detectReplyLanguage(message) ||
-          normalizeLanguageStyle(req.body.language_style) ||
-          normalizeLanguageStyle(scopeContext.language_style) || "taglish";
-        const context = { ...scopeContext, language_style: language };
-        // Store only the pair's DB IDs; never trust saved context for facts.
-        // Follow-up "alin sa dalawang ito para sa 10 guests?" will read fresh
-        // capacity, status and rates again before choosing.
-        if (comparison.complete) {
-          context.compared_room_ids = comparison.rows.map(room => Number(room.id));
-        } else {
-          delete context.compared_room_ids;
-        }
-        // Two cards should not leave the stale single-room focus active.
-        delete context.room_id;
-        delete context.room_name;
-        // Compare both listings in the reply, but never show only one
-        // "available" preview if the other unit is inactive/under maintenance.
-        const cardRows = comparison.complete &&
-          comparison.rows.every(room =>
-            String(room.status || "").trim().toLowerCase() === "available")
-          ? comparison.rows : [];
-        return sendSuccess({
-          success: true,
-          mode: "verified_accommodation_comparison",
-          reply: comparisonReply(comparison, language),
-          extracted_context: context,
-          matched_rooms: [], catalog_recommendations: [],
-          alternative_dates: [], booking_preview: null,
-          recommendation_cards: comparisonVisualCards(verifiedAccommodationCards(cardRows, false),cardRows),
-        });
-      }
-    }
 
     // AI-37: Personalized recommendations need the party size first.
     // Browsing the room catalog ("What rooms do you have?") is NOT a
