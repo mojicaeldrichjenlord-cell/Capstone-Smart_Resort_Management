@@ -213,7 +213,10 @@ function comparisonIntent(message,context={},guestCount=0) {
   const shortFact=/^(?:alin(?:g)?\s+(?:po\s+)?(?:ang\s+)?mas\s+(?:mura|malaki)|which(?:\s+one)?\s+(?:is\s+)?(?:cheaper|larger|bigger)|what(?:'s| is)\s+the\s+difference)[?!.]*$/i.test(q);
   const priceChoice=/\b(?:which(?: one)? is (?:cheaper|larger|bigger)|alin(?:g)? (?:ang )?mas (?:mura|malaki))\b/i.test(q)&&/\b(?:or|and|at|o|vs|versus|between)\b/i.test(q);
   if(priceOrFact&&(isComparisonQuestion(q)||priceChoice||(saved&&(refers||shortFact))))return {kind:"compare",useSaved:saved&&(refers||shortFact)};
-  if(isPairRecommendationQuestion(q)|| (saved&&(shortChoice||groupThenChoice||(refers&&/\b(?:recommend|suggest|better|mas okay|mas maganda|alin|which|piliin)\b/i.test(q)))))return {kind:"recommend",useSaved:saved&&(refers||shortChoice||groupThenChoice)};
+  // A conjunction introducing a rate question is not evidence of two units.
+  const rateTail=/\b(?:at|and|tsaka|pati)\s+(?:magkano|how much|what (?:is|are) (?:the )?rates?|what (?:is|are) (?:the )?prices?)\s*(?:po)?[?!.]*$/i;
+  const pairQuestion=isPairRecommendationQuestion(q)&&(!rateTail.test(q)||isPairRecommendationQuestion(q.replace(rateTail,"")));
+  if(pairQuestion|| (saved&&(shortChoice||groupThenChoice||(refers&&/\b(?:recommend|suggest|better|mas okay|mas maganda|alin|which|piliin)\b/i.test(q)))))return {kind:"recommend",useSaved:saved&&(refers||shortChoice||groupThenChoice)};
   if(isComparisonQuestion(q))return {kind:"compare",useSaved:saved&&refers};
   return null;
 }
