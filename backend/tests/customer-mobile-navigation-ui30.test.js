@@ -158,11 +158,11 @@ test("UI-30 safe viewport styles remain available for the mobile auto-maximize b
     const html = read("frontend/customerHTML/" + page);
     // UI-38 bumps only the shared chat layout; UI-30 resize behavior is preserved.
     assert.match(html, /ai-chat-layout\.css\?v=20261126-ui96/,page);
-    assert.match(html, /ai-chat\.js\?v=20261130-ui143e/,page);
+    assert.match(html, /ai-chat\.js\?v=20261209-ai-roadmap12/,page);
     assert.match(html, /ai-chat-polish\.js\?v=20261126-ui96/,page);
   }
   for (const page of ["index.html","rooms.html"]) {
-    assert.match(read("frontend/customerHTML/" + page),/ai-chat-airy\.css\?v=20261127-qa124-release/);
+    assert.match(read("frontend/customerHTML/" + page),/ai-chat-airy\.css\?v=20261209-ai-roadmap12/);
   }
 });
 
