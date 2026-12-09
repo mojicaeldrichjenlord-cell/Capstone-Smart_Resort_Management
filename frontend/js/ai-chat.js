@@ -136,6 +136,12 @@ async function sendAiMessage(options = {}) {
     const current = getStoredAiContext();
     delete current.room_id;
     delete current.room_name;
+    // A new broad search ends a prior comparison, but a follow-up referring
+    // to the same pair must retain its exact IDs.
+    if (!isAiPairFollowUp(message,current)) {
+      delete current.compared_room_ids;
+      delete current.comparison_pending_guest_count;
+    }
     saveAiContext(current);
   }
   const recentTurns = getAiRecentConversationTurns(message);
@@ -206,6 +212,17 @@ async function sendAiMessage(options = {}) {
         // preserve an older selected accommodation by merging nullish keys.
         delete merged.room_id;
         delete merged.room_name;
+      }
+      // Do not resurrect an older pair after a new catalog/availability
+      // search. FAQ/policy replies may omit these fields without ending it.
+      const pairMode = data.mode === "verified_accommodation_comparison" || data.mode === "verified_pair_recommendation";
+      if (pairMode) {
+        merged.recommendation_category = data.extracted_context.recommendation_category ?? null;
+      } else if (["verified_accommodation_preview","verified_cheapest_accommodation","verified_room_price_followup",
+        "verified_live_availability","verified_preference_correction","verified_budget_recommendation",
+        "accommodation_selection_needed","recommendation_needs_guest_count"].includes(data.mode)) {
+        delete merged.compared_room_ids;
+        delete merged.comparison_pending_guest_count;
       }
       saveAiContext(merged);
 
@@ -368,6 +385,12 @@ function getAiRecentConversationTurns(currentMessage) {
   return turns.slice(-6);
 }
 
+function isAiPairFollowUp(text,context={}) {
+  if(!Array.isArray(context.compared_room_ids)||context.compared_room_ids.length!==2)return false;
+  const q=String(text||"").trim();
+  return /\b(?:sa (?:kanilang )?dalawa|dalawang ito|silang dalawa|sa kanila|between them|(?:these|those) two|both (?:rooms|cottages|accommodations|of them)|either of them|which one of them|which would you recommend)\b/i.test(q) ||
+    /^(?:so\s+|then\s+|at\s+)?(?:alin(?:g)?\s+(?:(?:po|ang)\s+){0,2}(?:mas\s+(?:okay|ok|maganda|bagay|sulit|recommended)|(?:ang\s+)?(?:recommended|irerecommend))|which(?:\s+one)?\s+(?:is\s+)?(?:better|best|more suitable|recommended)|ano(?:ng)?\s+mas\s+(?:okay|maganda|bagay))(?:\s+(?:po|sa amin|for us|para sa amin|for \d{1,3} (?:guests|people|pax)|para sa \d{1,3} (?:guests|tao|pax)))*[?!.]*$/i.test(q);
+}
 function isFreshAiAccommodationSearch(text, context = {}) {
   const input = String(text || "").toLowerCase().trim();
   const focusedName = String(context?.room_name || "").toLowerCase().trim();
@@ -628,7 +651,14 @@ function clearAiConversation() {
 }
 
 function mergeContext(oldContext = {}, newContext = {}) {
+  const ids = Object.prototype.hasOwnProperty.call(newContext,"compared_room_ids")
+    ? newContext.compared_room_ids : oldContext.compared_room_ids;
+  const pair = Array.isArray(ids) && ids.length===2 &&
+    ids.every(id=>Number.isSafeInteger(Number(id))&&Number(id)>0) &&
+    Number(ids[0])!==Number(ids[1]) ? ids.map(Number) : null;
   return {
+    ...(pair ? {compared_room_ids:pair,comparison_pending_guest_count:
+      newContext.comparison_pending_guest_count ?? oldContext.comparison_pending_guest_count ?? false} : {}),
     availability_pending: newContext.availability_pending ?? oldContext.availability_pending ?? false,
     extended_pending: newContext.extended_pending ?? oldContext.extended_pending ?? false,
     stay_duration: newContext.stay_duration ?? oldContext.stay_duration ?? null,
