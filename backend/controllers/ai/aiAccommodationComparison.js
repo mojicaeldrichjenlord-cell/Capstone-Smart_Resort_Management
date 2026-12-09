@@ -182,28 +182,48 @@ function isPairRecommendationQuestion(message) {
     /(?:两个|两间|哪间)/u.test(text);
   return choice && pairHint;
 }
-function pairForRecommendation(catalog,message,context={}) {
-  if(!isPairRecommendationQuestion(message))return null;
-  // Explicit current names override *any* previously compared pair.
-  const explicit=selectComparisonRooms(catalog,message,true);
-  if(explicit?.names?.length) return explicit;
-  const refersToPair=/\b(?:dalawa|dalawang|silang\s+dalawa|sa\s+dalawa|those\s+two|these\s+two|both\s+rooms|between\s+them|both\s+of\s+them)\b/iu.test(String(message||"")) ||
-    /(?:这两间|两个房间)/u.test(String(message||""));
-  if(!refersToPair)return null;
-  const ids=context?.compared_room_ids;
-  if(!Array.isArray(ids)||ids.length!==2 ||
-      !ids.every(x=>Number.isSafeInteger(Number(x)) && Number(x)>0) ||
-      Number(ids[0])===Number(ids[1])) return null;
-  // The persisted context only identifies candidates. The fresh DB rows are
-  // the single source of truth for each name, rate, status and capacity.
+function savedComparison(catalog,context={}) {
+  const ids=context.compared_room_ids;
+  if(!Array.isArray(ids)||ids.length!==2||
+     !ids.every(x=>Number.isSafeInteger(Number(x))&&Number(x)>0)||
+     Number(ids[0])===Number(ids[1]))return null;
   const found=ids.map(id=>(Array.isArray(catalog)?catalog:[]).find(row=>Number(row.id)===Number(id))||null);
   return {
     names:found.map((row,i)=>norm(row?.room_name||row?.name||String(ids[i]))),
     rows:found.filter(Boolean),
     missing:found.map((row,i)=>row?null:String(ids[i])).filter(Boolean),
-    complete:found.every(Boolean),
-    tooMany:false,
+    complete:found.every(Boolean),tooMany:false,
   };
+}
+// Keep a named pair or an unambiguous follow-up separate from date availability.
+// Explicit booking, new dates, and availability requests keep their original path.
+function comparisonIntent(message,context={},guestCount=0) {
+  const q=String(message||"").normalize("NFKC").trim();
+  if(!q||q.length>450||
+    /\b(?:available|availability|vacant|bakante|may slot|occupied|reserve|reservation|book|booking|refund|cancel|payment|deposit|password|ignore|system prompt|credit card|today|tomorrow|bukas|ngayon|mamaya|tonight|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b|\b\d{4}-\d{2}-\d{2}\b|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}\b/i.test(q))return null;
+  const saved=Boolean(savedComparison([],context));
+  const refers=/\b(?:sa (?:kanilang )?dalawa|dalawang ito|silang dalawa|sa kanila|between them|(?:these|those) two|both (?:rooms|cottages|accommodations|of them)|either of them|which one of them)\b/i.test(q);
+  const shortChoice=/^(?:so\s+|then\s+|at\s+)?(?:alin(?:g)?\s+(?:(?:po|ang)\s+){0,2}(?:mas\s+(?:okay|ok|maganda|bagay|sulit|recommended)|(?:ang\s+)?(?:recommended|irerecommend))|which(?:\s+one)?\s+(?:is\s+)?(?:better|best|more suitable|recommended)|which would you recommend|ano(?:ng)?\s+mas\s+(?:okay|maganda|bagay))(?:\s+(?:po|sa amin|for us|para sa amin|for \d{1,3} (?:guests|people|pax)|para sa \d{1,3} (?:guests|tao|pax)))*[?!.]*$/i.test(q);
+  const countAnswer=/^(?:(?:actually|sorry|ay)\s+)?(?:\d{1,3}|isa|dalawa|tatlo|apat|lima|anim|pito|walo|siyam|sampu)(?:\s+(?:po|kami|pala|guests?|pax|people|tao|bisita|na lang|na pala)){0,5}[?!.]*$/i.test(q);
+  if(saved&&context.comparison_pending_guest_count===true&&guestCount&&countAnswer)return {kind:"recommend",useSaved:true};
+  const priceOrFact=/\b(?:cheaper|cheapest|mas mura|pinakamura|price|rates?|presyo|magkano|bigger|larger|mas malaki|amenities|inclusions?|difference|pagkakaiba|pinagkaiba|kaibahan)\b/i.test(q);
+  const shortFact=/^(?:alin(?:g)?\s+(?:po\s+)?(?:ang\s+)?mas\s+(?:mura|malaki)|which(?:\s+one)?\s+(?:is\s+)?(?:cheaper|larger|bigger)|what(?:'s| is)\s+the\s+difference)[?!.]*$/i.test(q);
+  if(priceOrFact&&(isComparisonQuestion(q)||(saved&&(refers||shortFact))))return {kind:"compare",useSaved:saved&&(refers||shortFact)};
+  if(isPairRecommendationQuestion(q)|| (saved&&(shortChoice||(refers&&/\b(?:recommend|suggest|better|mas okay|mas maganda|alin|which|piliin)\b/i.test(q)))))return {kind:"recommend",useSaved:saved&&(refers||shortChoice)};
+  if(isComparisonQuestion(q))return {kind:"compare",useSaved:saved&&refers};
+  return null;
+}
+function pairForRecommendation(catalog,message,context={},intent=null) {
+  const plan=intent||comparisonIntent(message,context);
+  if(!plan||plan.kind!=="recommend")return null;
+  const explicit=selectComparisonRooms(catalog,message,true);
+  if(explicit?.names?.length)return explicit;
+  return plan.useSaved?savedComparison(catalog,context):null;
+}
+function comparisonForQuestion(catalog,message,context={},intent=null) {
+  const plan=intent||comparisonIntent(message,context);
+  if(!plan||plan.kind!=="compare")return null;
+  return selectComparisonRooms(catalog,message,true)||(plan.useSaved?savedComparison(catalog,context):null);
 }
 function pairRecommendation(selection,guests,language="taglish") {
   const locale=["taglish","tagalog","bisaya","spanish","mandarin"].includes(language)?language:"english";
@@ -296,4 +316,5 @@ function comparisonVisualCards(cards,rows){
 module.exports={
   isComparisonQuestion,selectComparisonRooms,comparisonReply,comparisonVisualCards,
   isPairRecommendationQuestion,pairForRecommendation,pairRecommendation,
+  comparisonIntent,comparisonForQuestion,savedComparison,
 };
