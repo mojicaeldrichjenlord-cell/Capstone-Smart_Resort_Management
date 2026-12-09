@@ -497,14 +497,15 @@ test("iOS Safari records PCM WAV and reviews transcript without auto-sending", a
 });
 
 test("iOS hands-free turn transcribes after silence and resumes listening", async () => {
-  const h = mount({ ios: true, audioAvailable: true, customerToken: "fake-customer-token" });
+  const h = mount({ ios: true, audioAvailable: true, customerToken: "fake-customer-token", cloudStatus: 200 });
   h.fire("aiVoiceLive"); await h.settle();
   for (let i = 0; i < 22; i++) h.audioProcessors[0].feed(0.1);
   for (let i = 0; i < 42; i++) h.audioProcessors[0].feed(0);
   await h.settle();
   assert.equal(h.requests.length, 1);
   assert.equal(h.requests[0].message, "How do I book a room?");
-  h.speechUtterances[0].onend();
+  assert.equal(h.speechUtterances.length,0);
+  h.cloudAudio[0].onended();
   h.runScheduled(); await h.settle();
   assert.equal(h.audioProcessors.length, 2);
   h.fire("aiVoiceLive");
