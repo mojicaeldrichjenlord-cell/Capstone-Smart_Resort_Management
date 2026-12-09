@@ -205,11 +205,15 @@ function comparisonIntent(message,context={},guestCount=0) {
   const refers=/\b(?:sa (?:kanilang )?dalawa|dalawang ito|silang dalawa|sa kanila|between them|(?:these|those) two|both (?:rooms|cottages|accommodations|of them)|either of them|which one of them)\b/i.test(q);
   const shortChoice=/^(?:so\s+|then\s+|at\s+)?(?:alin(?:g)?\s+(?:(?:po|ang)\s+){0,2}(?:mas\s+(?:okay|ok|maganda|bagay|sulit|recommended)|(?:ang\s+)?(?:recommended|irerecommend))|which(?:\s+one)?\s+(?:is\s+)?(?:better|best|more suitable|recommended)|which would you recommend|ano(?:ng)?\s+mas\s+(?:okay|maganda|bagay))(?:\s+(?:po|sa amin|for us|para sa amin|for \d{1,3} (?:guests|people|pax)|para sa \d{1,3} (?:guests|tao|pax)))*[?!.]*$/i.test(q);
   const countAnswer=/^(?:(?:actually|sorry|ay)\s+)?(?:\d{1,3}|isa|dalawa|tatlo|apat|lima|anim|pito|walo|siyam|sampu)(?:\s+(?:po|kami|pala|guests?|pax|people|tao|bisita|na lang|na pala)){0,5}[?!.]*$/i.test(q);
-  if(saved&&context.comparison_pending_guest_count===true&&guestCount&&countAnswer)return {kind:"recommend",useSaved:true};
+  if(saved&&guestCount&&countAnswer&&(context.comparison_pending_guest_count===true||
+      (context.intent==="ask_recommendation"&&/\b(?:kami|guests?|pax|people|tao|bisita)\b/i.test(q))))
+    return {kind:"recommend",useSaved:true};
+  const groupThenChoice=guestCount&&/^(?:kung |if |for |para sa )?(?:\d{1,3}|isa|dalawa|tatlo|apat|lima|anim|pito|walo|siyam|sampu)(?:\s+(?:po|kami|guests?|pax|people|tao|bisita)){1,4}[,\s]+(?:alin(?:g)?\s+(?:ang\s+)?mas\s+(?:okay|ok|maganda|bagay|sulit)|which(?: one)? (?:is )?(?:better|best))\s*[?!.]*$/i.test(q);
   const priceOrFact=/\b(?:cheaper|cheapest|mas mura|pinakamura|price|rates?|presyo|magkano|bigger|larger|mas malaki|amenities|inclusions?|difference|pagkakaiba|pinagkaiba|kaibahan)\b/i.test(q);
   const shortFact=/^(?:alin(?:g)?\s+(?:po\s+)?(?:ang\s+)?mas\s+(?:mura|malaki)|which(?:\s+one)?\s+(?:is\s+)?(?:cheaper|larger|bigger)|what(?:'s| is)\s+the\s+difference)[?!.]*$/i.test(q);
-  if(priceOrFact&&(isComparisonQuestion(q)||(saved&&(refers||shortFact))))return {kind:"compare",useSaved:saved&&(refers||shortFact)};
-  if(isPairRecommendationQuestion(q)|| (saved&&(shortChoice||(refers&&/\b(?:recommend|suggest|better|mas okay|mas maganda|alin|which|piliin)\b/i.test(q)))))return {kind:"recommend",useSaved:saved&&(refers||shortChoice)};
+  const priceChoice=/\b(?:which(?: one)? is (?:cheaper|larger|bigger)|alin(?:g)? (?:ang )?mas (?:mura|malaki))\b/i.test(q)&&/\b(?:or|and|at|o|vs|versus|between)\b/i.test(q);
+  if(priceOrFact&&(isComparisonQuestion(q)||priceChoice||(saved&&(refers||shortFact))))return {kind:"compare",useSaved:saved&&(refers||shortFact)};
+  if(isPairRecommendationQuestion(q)|| (saved&&(shortChoice||groupThenChoice||(refers&&/\b(?:recommend|suggest|better|mas okay|mas maganda|alin|which|piliin)\b/i.test(q)))))return {kind:"recommend",useSaved:saved&&(refers||shortChoice||groupThenChoice)};
   if(isComparisonQuestion(q))return {kind:"compare",useSaved:saved&&refers};
   return null;
 }
