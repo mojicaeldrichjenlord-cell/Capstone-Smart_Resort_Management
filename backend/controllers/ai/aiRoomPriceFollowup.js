@@ -106,9 +106,16 @@ function shortlistRoomFollowup(rows,intent,context={}) {
     (intent.stay==="day" ? price(r.day_price)!==null :
       intent.stay==="night" ? price(r.overnight_price)!==null :
       (price(r.day_price)!==null || price(r.overnight_price)!==null)));
-  const baseline=valid.find(r=>Number(r.id)===Number(context?.room_id) &&
+  const priorIds=Array.isArray(context.last_verified_room_ids)?context.last_verified_room_ids.map(Number).filter(id=>Number.isSafeInteger(id)&&id>0).slice(0,3):[];
+  const selectedBaseline=valid.find(r=>Number(r.id)===Number(context?.room_id) &&
     (!context?.room_name || String(r.room_name||r.name).toLowerCase()===
       String(context.room_name).toLowerCase())) || null;
+  const prior=valid.filter(r=>priorIds.includes(Number(r.id)));
+  const baseline=selectedBaseline||(intent.stay!=="any"?prior.sort((a,b)=>(amountFor(a,intent.stay)??Infinity)-(amountFor(b,intent.stay)??Infinity))[0]:null)||null;
+  const budget=Number(context.max_price);
+  const withinBudget=r=>!Number.isFinite(budget)||budget<=0||
+    (intent.stay==="any"?["day","night"].some(slot=>amountFor(r,slot)!==null&&amountFor(r,slot)<=budget):amountFor(r,intent.stay)!==null&&amountFor(r,intent.stay)<=budget);
+  const budgeted=valid.filter(withinBudget);
   // For unknown stay slots, compare day-to-day and night-to-night. Never
   // compare one room's day price with another room's overnight price.
   const cheaperThanBase = r => {
@@ -119,7 +126,7 @@ function shortlistRoomFollowup(rows,intent,context={}) {
       return base!==null && next!==null && next<base;
     });
   };
-  const candidates=valid.filter(r=>Number(r.id)!==Number(baseline?.id));
+  const candidates=budgeted.filter(r=>Number(r.id)!==Number(baseline?.id));
   // Repeating "room" for the SAME group should not bounce away from the
   // suitable room already shown. A changed group size should find a new
   // appropriately sized room when there is one.
@@ -128,8 +135,8 @@ function shortlistRoomFollowup(rows,intent,context={}) {
   const matching=intent.kind==="cheaper" && baseline
     ? candidates.filter(cheaperThanBase)
     : intent.kind==="group" && !changedGroup
-      ? valid
-      : candidates.length ? candidates : valid;
+      ? budgeted
+      : candidates.length ? candidates : budgeted;
   const score=r=>{
     const p=intent.stay==="any"
       ? Math.min(price(r.day_price)??Infinity,price(r.overnight_price)??Infinity)
