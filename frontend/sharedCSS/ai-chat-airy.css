@@ -738,3 +738,91 @@ html[data-customer-theme="dark"] .ai-chat-window .ai-type-pages button:not([aria
  .ai-chat-window .ai-compact-previews .ai-recommendation-photo{height:68px;}
  .ai-chat-window .ai-type-pages{display:none!important;}
 }
+
+/* AI-08: Exactly two columns for explicit comparisons, including mobile. */
+.ai-chat-window .ai-comparison-preview .ai-recommendations-grid,.ai-chat-window.maximized .ai-comparison-preview .ai-recommendations-grid{display:grid;grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;overflow:visible;scroll-snap-type:none;padding:0;align-items:stretch;}
+.ai-chat-window .ai-comparison-preview .ai-recommendation-card{min-width:0;display:flex;flex-direction:column;}
+.ai-chat-window .ai-comparison-preview .ai-recommendation-body{flex:1;min-width:0;overflow-wrap:anywhere;}
+.ai-chat-window .ai-comparison-preview .ai-recommendation-body strong{min-height:2.5em;}
+.ai-chat-window .ai-comparison-preview .ai-recommendation-actions{margin-top:auto;padding-top:5px;}
+.ai-comparison-facts{display:grid;gap:0;}
+.ai-comparison-field{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:3px;padding:5px 0;border-top:1px solid currentColor;font-size:.72rem;line-height:1.25;}
+.ai-comparison-field span{opacity:.75;}
+.ai-comparison-field b{font-size:.75rem;}
+.ai-comparison-details{font-size:.73rem;line-height:1.4;padding:6px 0;overflow-wrap:anywhere;}
+.ai-comparison-details[hidden]{display:none!important;}
+.ai-comparison-details ul{margin:4px 0 7px;padding-inline-start:15px;}
+.ai-comparison-details li{margin:2px 0;}
+.ai-chat-window .ai-comparison-toggle{width:100%;margin:7px 0 0;padding:8px;border:1px solid currentColor;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:.78rem;cursor:pointer;}
+@media(max-width:560px){.ai-chat-window .ai-comparison-preview .ai-comparison-field{display:grid;gap:2px;min-height:39px;}.ai-chat-window .ai-comparison-preview .ai-recommendation-actions{grid-template-columns:minmax(0,1fr);}.ai-chat-window .ai-comparison-preview .ai-recommendation-body strong{min-height:3em;}}
+
+/* AI-09: Optional booking summary, scoped to eligible per-unit cards. */
+.ai-chat-window .ai-booking-summary{border:1px solid currentColor;border-radius:8px;margin:4px 0;padding:0;min-width:0;font-size:.75rem;line-height:1.35;}
+.ai-chat-window .ai-booking-summary>summary{padding:7px;cursor:pointer;font-weight:650;}
+.ai-chat-window .ai-booking-summary-content{padding:0 7px 7px;}
+.ai-chat-window .ai-booking-summary-row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px;padding:4px 0;overflow-wrap:anywhere;}
+.ai-chat-window .ai-booking-summary-row b{font-size:inherit;text-align:end;}
+.ai-chat-window .ai-booking-summary-total{border-top:1px solid currentColor;margin-top:3px;padding-top:6px;}
+.ai-chat-window .ai-booking-summary-note{font-size:.7rem;opacity:.85;line-height:1.4;margin:5px 0 0;}
+
+/* AI-10: contextual replies stay in the scrollable transcript, not over input. */
+.ai-chat-window .ai-dynamic-quick-replies{display:flex;flex-wrap:wrap;gap:6px;max-width:100%;padding:2px 0 7px;align-items:flex-start;}
+.ai-chat-window .ai-dynamic-quick-replies .ai-quick-question{width:auto;max-width:100%;min-height:34px;padding:6px 10px;font-size:.76rem;line-height:1.3;white-space:normal;overflow-wrap:anywhere;}
+.ai-chat-window .ai-dynamic-quick-replies .ai-quick-question:focus-visible{outline:2px solid currentColor;outline-offset:2px;}
+@media(max-width:560px){.ai-chat-window .ai-dynamic-quick-replies .ai-quick-question{min-height:38px;}}
+
+
+/* QA-09: compact, accessible card surfaces. Layout only; booking links,
+   selected IDs, gallery and pricing modal behavior remain unchanged. */
+@media screen {
+  .ai-chat-window .ai-recommendations {min-width:0;max-width:100%;width:100%;}
+  .ai-chat-window .ai-recommendations-grid {min-width:0;align-items:stretch;}
+  .ai-chat-window .ai-recommendation-card {min-width:0;display:flex;flex-direction:column;overflow:hidden;}
+  .ai-chat-window .ai-recommendation-body {flex:1;display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere;}
+  .ai-chat-window .ai-recommendation-actions {margin-top:auto;padding-top:5px;}
+  .ai-chat-window .ai-recommendation-link {min-width:0;box-sizing:border-box;text-align:center;line-height:1.2;white-space:normal;overflow-wrap:anywhere;}
+  .ai-chat-window .ai-compact-previews .ai-recommendation-body strong {min-height:2.5em;}
+  .ai-chat-window .ai-compact-previews .ai-recommendation-price {min-height:2.5em;}
+  .ai-chat-window .ai-comparison-preview .ai-comparison-field {border-color:#d4e1e5;min-height:34px;}
+  .ai-chat-window .ai-comparison-preview .ai-comparison-field span {opacity:1;color:#475569;}
+  .ai-chat-window .ai-comparison-preview .ai-comparison-field b {min-width:0;overflow-wrap:anywhere;}
+  .ai-chat-window .ai-booking-summary {border-color:#cbdde1;}
+  .ai-chat-window .ai-booking-summary-total {border-color:#cbdde1;}
+  .ai-chat-window .ai-booking-summary-note {opacity:1;color:#475569;}
+  .ai-chat-window .ai-voice-panel .ai-voice-info {white-space:normal;overflow-wrap:anywhere;text-overflow:clip;}
+  .ai-chat-window .ai-dynamic-quick-replies {padding-bottom:8px;}
+  .ai-chat-window .ai-dynamic-quick-replies .ai-quick-question {min-height:40px;}
+  .ai-chat-window :is(.ai-recommendation-link,.ai-type-pages button,.ai-comparison-toggle,.ai-pricing-guide-card,.ai-booking-summary summary):focus-visible,
+  .ai-pricing-guide-dialog button:focus-visible {outline:3px solid #0d9488;outline-offset:2px;}
+  .ai-pricing-guide-dialog {box-sizing:border-box;max-width:calc(100vw - 24px);}
+  .ai-pricing-guide-dialog .ai-pricing-guide-header {position:sticky;top:0;z-index:1;background:inherit;padding:4px 0;}
+  .ai-pricing-guide-dialog .ai-pricing-guide-header button {min-height:40px;}
+  .ai-pricing-guide-dialog .ai-gallery-controls button {min-height:40px;}
+  html[data-customer-theme="dark"] body.customer-manager-tone .ai-chat-window .ai-recommendation-link:not(.primary) {
+    background:#203145!important;color:#d9f5ef!important;border-color:#526d7e!important;
+  }
+  html[data-customer-theme="dark"] body.customer-manager-tone .ai-chat-window .ai-recommendation-link.primary {
+    background:#0f766e!important;color:#fff!important;border-color:#2fa99b!important;
+  }
+  html[data-customer-theme="dark"] body.customer-manager-tone .ai-chat-window .ai-recommendation-link.primary:hover {background:#115e59!important;}
+  html[data-customer-theme="dark"] body.customer-manager-tone .ai-chat-window :is(.ai-comparison-field,.ai-booking-summary,.ai-booking-summary-total,.ai-comparison-toggle) {border-color:#526d7e;color:#edf3f8;}
+  html[data-customer-theme="dark"] body.customer-manager-tone .ai-chat-window :is(.ai-comparison-field span,.ai-booking-summary-note) {color:#c5d3e1!important;opacity:1;}
+  html[data-customer-theme="dark"] body.customer-manager-tone .ai-chat-window .ai-recommendation-body .ai-recommendation-price {color:#a5f3e5!important;}
+  html[data-customer-theme="dark"] .ai-pricing-guide-dialog :is(p,small,.ai-gallery-controls span) {color:#c5d3e1;}
+}
+@media screen and (max-width:767px) {
+  .ai-chat-window .ai-compact-previews:not(.ai-comparison-preview) .ai-recommendations-grid {
+    grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:minmax(128px,calc((100% - 8px)/2));gap:8px;overflow-x:auto;overflow-y:hidden;
+  }
+  .ai-chat-window .ai-compact-previews .ai-recommendation-photo {height:70px;}
+  .ai-chat-window .ai-compact-previews .ai-recommendation-body {padding:7px;}
+  .ai-chat-window .ai-compact-previews:not(.ai-comparison-preview) .ai-recommendation-actions {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .ai-chat-window .ai-compact-previews .ai-recommendation-link {min-height:36px;}
+  .ai-chat-window .ai-comparison-preview .ai-recommendation-actions {grid-template-columns:minmax(0,1fr);}
+  .ai-chat-window .ai-comparison-preview .ai-recommendation-link {min-height:38px;}
+  .ai-chat-window .ai-dynamic-quick-replies .ai-quick-question {min-height:40px;}
+}
+@media screen and (max-width:355px) {
+  .ai-chat-window .ai-compact-previews:not(.ai-comparison-preview) .ai-recommendations-grid {grid-auto-columns:minmax(128px,calc((100% - 8px)/2));}
+  .ai-chat-window .ai-comparison-preview .ai-comparison-field {font-size:.70rem;}
+}

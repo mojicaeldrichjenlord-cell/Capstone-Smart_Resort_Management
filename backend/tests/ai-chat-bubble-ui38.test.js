@@ -28,7 +28,7 @@ test("UI-38 reply actions and structured booking previews remain usable", () => 
   assert.match(css, /\.ai-chat-window \.ai-message\.assistant > \.ai-bubble:has\(\.ai-confirm-booking-btn\)\s*\{[^}]*width:\s*min\(100%,\s*430px\);/s);
   assert.match(js, /wrapper\.className = \`ai-message \$\{role\}\`/);
   assert.match(js, /wrapper\.appendChild\(bubble\)/);
-  assert.match(js, /appendReplyActions\(wrapper, text\)/);
+  assert.match(js, /appendReplyActions\(wrapper, text, voiceGrant\)/);
 });
 
 test("UI-38 fresh CSS is requested across Landing and all Customer chat pages", () => {

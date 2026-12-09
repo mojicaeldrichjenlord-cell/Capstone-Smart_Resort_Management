@@ -326,7 +326,11 @@ function verifiedGuestAmenitiesReply(m,language="taglish") {
   const p=phrases[locale],answer=[];
   if (m.wifi) answer.push(m.cottage?p.wifiOutside:m.rooms?p.wifiRoom:p.wifi);
   if (m.wifiDetail) answer.push(p.wifiDetails);
-  if (m.food) answer.push(p.food + " " + p.corkage);
+  // For an explicit fee question, give the verified no-fee answer FIRST.
+  // For permission-only inquiries, retain the direct permission lead.
+  if (m.food) answer.push(m.corkage
+    ? p.corkage + " " + p.food.replace(/^(?:Yes, |Yes po, |Opo, |Oo, |Sí, )/u,"").replace(/^\p{Ll}/u,c=>c.toUpperCase())
+    : p.food + " " + p.corkage);
   else if (m.corkage) answer.push(p.corkage);
   if (m.pool) answer.push(p.pool);
   if (m.poolFee) answer.push(p.poolFee);

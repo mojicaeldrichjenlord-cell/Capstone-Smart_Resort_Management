@@ -2,6 +2,7 @@
 const {categoryMatches,findExactNamedRoom,requestedCategory,guestCountFromText}=require("./aiVerifiedPreview");
 const {verifiedAccommodationCards}=require("./aiConversationStyle");
 const {naturalRoomDetailsReply}=require("./aiNaturalRoomDetails");
+const {isTestListing}=require("./aiCatalogTypeBrowse");
 const {explicitGuestCount,correctedGuestCount,isPersonalizedRecommendation}=require("./aiRecommendationIntake");
 const slots=["day_tour","night","day_extended","night_extended"];
 const names={day_tour:"Day Tour",night:"Overnight",day_extended:"Day Extended",night_extended:"Night Extended"};
@@ -67,6 +68,7 @@ async function liveAvailability({message,context={},extracted={},catalog=[],toda
  const tl=["tagalog","taglish"].includes(language);
  const say=(en,ph)=>tl?ph:en;
  const q=String(message||"");
+ catalog=(Array.isArray(catalog)?catalog:[]).filter(r=>Number.isSafeInteger(Number(r.id))&&Number(r.id)>0&&!isTestListing(r.room_name));
  const direct= q.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0];
  const date=direct||(/\b(?:tomorrow|bukas)\b/i.test(q)?plusDays(today,1):/\b(?:today|ngayon)\b/i.test(q)?today:extracted.check_in||context.check_in);
  const slot=getSlot(q,extracted,context);
@@ -82,7 +84,9 @@ async function liveAvailability({message,context={},extracted={},catalog=[],toda
  const category=cheaper?.scope||newCategory||context.recommendation_category||previousCategory||null;
  const duration=Number(extracted.stay_duration||((slot&&slot!==context.slot_preference)?1:context.stay_duration)||1);
  const extendedPending=!slot&&(/\b(?:22|23)\s*(?:h|hours?|oras)\b|\bextended(?:\s+stay)?\b/i.test(q)||context.extended_pending===true);
- const next={...context,availability_pending:true,extended_pending:extendedPending,check_in:date||null,check_out:null,check_in_time:null,check_out_time:null,slot_preference:slot,stay_duration:duration,guests:guests||null,room_id:exact?Number(exact.id):null,room_name:exact?exact.room_name:null,recommendation_category:category,intent:"ask_availability",language_style:language};
+ const budgetValue=Number(extracted.max_price??context.max_price);
+ const budget=Number.isFinite(budgetValue)&&budgetValue>0&&budgetValue<=1000000?budgetValue:0;
+ const next={...context,...(budget?{max_price:budget}:{}),availability_pending:true,extended_pending:extendedPending,check_in:date||null,check_out:null,check_in_time:null,check_out_time:null,slot_preference:slot,stay_duration:duration,guests:guests||null,room_id:exact?Number(exact.id):null,room_name:exact?exact.room_name:null,recommendation_category:category,intent:"ask_availability",language_style:language};
  // QA-122: an availability reply must not silently discard a separate
  // request for the named accommodation's listed rate or inclusions.
  // Use only this fresh catalog row, never the previous room or model guesses.
@@ -108,7 +112,12 @@ async function liveAvailability({message,context={},extracted={},catalog=[],toda
  if(!Number.isInteger(duration)||duration<1||duration>5||(!slot.endsWith("extended")&&duration!==1))return result(say("Extended stays can be 1–5 days; regular slots are one day/night. Which duration would you like?","1–5 days po ang extended stay, at isang araw/gabi lang ang regular slot. Ilang days po ang gusto ninyo?"));
  if(extracted.check_in_time||extracted.check_out_time)return result(say("We use fixed schedules rather than custom check-in or checkout times. Would you like me to check the fixed "+names[slot]+" slot?","Fixed schedules po tayo, hindi custom check-in o checkout time. I-check ko po ba ang fixed "+names[slot]+" slot?"));
  const rateFor=r=>Number(slot==="day_tour"?r.day_price:slot==="night"?r.overnight_price:r.extended_price);
- let candidates=exact?[exact]:catalog.filter(r=>categoryMatches(r,category)&&(!guests||Number(r.capacity)>=guests));
+ const categoryOK=(r,type)=>type==="all"||(categoryMatches(r,type)&&(type!=="cottage"||!/^rooms?$/i.test(String(r.category_name||r.category||"").trim())));
+ const fitsGroup=r=>!guests||Number(r.capacity)>=guests;
+ const fitsBudget=r=>!budget||(rateFor(r)>0&&rateFor(r)*(slot.endsWith("extended")?duration:1)<=budget);
+ const eligible=r=>String(r.status||"").trim().toLowerCase()==="available"&&fitsGroup(r)&&fitsBudget(r)&&rateFor(r)>0;
+ const exactBudgetMismatch=Boolean(exact&&budget&&rateFor(exact)>0&&!fitsBudget(exact));
+ let candidates=exact?[exact]:catalog.filter(r=>categoryOK(r,category)&&fitsGroup(r)&&fitsBudget(r));
  // Compare against the lowest preceding verified card or selected room.
  // Read the current catalog rate, not a client-supplied price.
  const previousIds=Array.isArray(context.last_verified_room_ids)?context.last_verified_room_ids.slice(0,3).map(Number):[];
@@ -118,6 +127,7 @@ async function liveAvailability({message,context={},extracted={},catalog=[],toda
  const baseline=cheaper&&priorRates.length?Math.min(...priorRates):null;
  if(cheaper)candidates=candidates.filter(r=>String(r.status).trim().toLowerCase()==="available"&&rateFor(r)>0&&(baseline===null||rateFor(r)<baseline));
  candidates=candidates.sort((a,b)=>cheaper?rateFor(a)-rateFor(b)||Number(a.capacity)-Number(b.capacity)||Number(a.id)-Number(b.id):Number(a.capacity)-Number(b.capacity)||(rateFor(a)||Infinity)-(rateFor(b)||Infinity)||Number(a.id)-Number(b.id));
+ if(!exact)candidates=require("./aiCatalogTypeBrowse").diversePreviewRows(candidates,candidates.length,true);
  const limit=12,checked=[];
  for(const room of candidates.slice(0,limit)){
    const rate=Number(slot==="day_tour"?room.day_price:slot==="night"?room.overnight_price:room.extended_price);
@@ -138,41 +148,72 @@ async function liveAvailability({message,context={},extracted={},catalog=[],toda
  };
  if(yes.length){
    const cards=yes.map(r=>card(r)).filter(Boolean);
-   if(yes.length===1){next.room_id=Number(yes[0].room.id);next.room_name=yes[0].room.room_name;}
+   if(yes.length===1){
+     const chosen=yes[0];
+     next.room_id=Number(chosen.room.id);next.room_name=chosen.room.room_name;
+     // Save only the booking API's verified schedule, not a guessed checkout.
+     const schedule=chosen.schedule||{};
+     next.check_out=validDate(schedule.check_out_date)?schedule.check_out_date:null;
+     next.check_in_time=typeof schedule.check_in_time==="string"?schedule.check_in_time:null;
+     next.check_out_time=typeof schedule.check_out_time==="string"?schedule.check_out_time:null;
+   }
    const name=exact?exact.room_name:yes.length===1?yes[0].room.room_name:null;
    if(cheaper){
      const group=guests?guests+" guests":"your group";
      const heading=baseline===null?say("I couldn't confirm the previous rate for comparison, but these are affordable options I checked for "+group+".","Hindi ko po ma-confirm ang naunang rate para maikumpara, pero ito ang mga abot-kayang options na na-check ko para sa "+group+"."):say("I found cheaper available options for "+group+" than the previous lowest listed accommodation rate of ₱"+baseline.toLocaleString("en-PH")+".","May nahanap po akong mas murang available options para sa "+group+" kaysa sa naunang pinakamababang accommodation rate na ₱"+baseline.toLocaleString("en-PH")+".");
      return result(heading+" "+date+" ("+names[slot]+").",cards);
    }
+   if(exactBudgetMismatch)return result(say("The selected slot is available, but the accommodation rate exceeds your saved budget of ₱"+budget.toLocaleString("en-PH")+". Entrance fees are separate. Would you like me to find a lower-priced option?","Available po ang slot, pero lampas ang accommodation rate sa saved budget ninyong ₱"+budget.toLocaleString("en-PH")+". Separate ang entrance fees. Hanapan ko po ba kayo ng mas murang option?"),cards);
    if(exact&&guests>Number(exact.capacity)&&Number(exact.capacity)>0)return result(say("The selected slot is available, but "+exact.room_name+" has a listed capacity of "+exact.capacity+" for your group of "+guests+". Would you like me to find a larger option?","Available po ang slot, pero "+exact.capacity+" pax ang listed capacity ng "+exact.room_name+" para sa "+guests+" guests ninyo. Hanapan ko po ba kayo ng mas malaking option?"),cards);
    return result(say("Good news! "+(name||"These options")+" "+(name?"is":"are")+" available for "+date+" ("+names[slot]+") at the time of checking. You can choose Book This to continue.","Good news po! Available pa "+(name?"ang "+name:"itong mga options")+" sa "+date+" ("+names[slot]+") noong chineck ko. Pwede po kayong mag-proceed sa booking."),cards);
  }
  if(exact&&no.length){
    const alternatives=[];
-   const similar=catalog.filter(r=>Number(r.id)!==Number(exact.id)&&String(r.status).toLowerCase()==="available"&&(category?categoryMatches(r,category):String(r.category_name).toLowerCase()===String(exact.category_name).toLowerCase())&&(!guests||Number(r.capacity)>=guests)).sort((a,b)=>Number(a.capacity)-Number(b.capacity));
+   const similar=catalog.filter(r=>Number(r.id)!==Number(exact.id)&&eligible(r)&&(category?categoryOK(r,category):String(r.category_name).toLowerCase()===String(exact.category_name).toLowerCase())).sort((a,b)=>rateFor(a)-rateFor(b)||Number(a.capacity)-Number(b.capacity)||Number(a.id)-Number(b.id));
+   let alternativeUnknown=false;
    for(const room of similar.slice(0,8)){
      const rate=Number(slot==="day_tour"?room.day_price:slot==="night"?room.overnight_price:room.extended_price);
      if(!(rate>0))continue;
      const outcome=await checkOne(handler,room,date,slot,duration);
      if(outcome.status==="available")alternatives.push(card({room,rate,...outcome}));
+     if(outcome.status==="unknown")alternativeUnknown=true;
      if(alternatives.length>=2)break;
    }
-   if(alternatives.length<2&&String(exact.status).toLowerCase()==="available"&&no[0].rate>0){
+   if(alternatives.length<2&&eligible(exact)){
      for(let offset=1;offset<=3;offset++){
        const nextDate=plusDays(date,offset),outcome=await checkOne(handler,exact,nextDate,slot,duration);
        if(outcome.status==="available")alternatives.push(card({room:exact,rate:no[0].rate,...outcome},nextDate));
+       if(outcome.status==="unknown")alternativeUnknown=true;
        if(alternatives.length>=2)break;
      }
    }
-   return result(say("Sorry, "+exact.room_name+" is not available for "+date+" ("+names[slot]+"). "+(alternatives.length?"I found these alternative options.":"Would another date or slot work?"),"Sorry po, unavailable ang "+exact.room_name+" sa "+date+" ("+names[slot]+"). "+(alternatives.length?"May nakita akong alternative options para sa inyo.":"Okay po ba ang ibang date o time slot?")),[card(no[0]),...alternatives].filter(Boolean).slice(0,3));
+   const sameDate=alternatives.filter(a=>a.booking_selection.check_in===date);
+   const otherDate=alternatives.filter(a=>a.booking_selection.check_in!==date);
+   const summary=[sameDate.length&&say("Same-date alternatives: ","Options sa parehong date: ")+sameDate.map(a=>a.name).join(", ")+".",otherDate.length&&say("Alternative dates: ","Ibang dates: ")+otherDate.map(a=>a.name+" — "+a.booking_selection.check_in).join("; ")+".",alternativeUnknown&&say("Some other options could not be verified.","May iba pang options na hindi ko na-verify.")].filter(Boolean).join(" ");
+   return result(say("Sorry, "+exact.room_name+" is not available for "+date+" ("+names[slot]+").","Sorry po, unavailable ang "+exact.room_name+" sa "+date+" ("+names[slot]+").")+" "+(summary?summary+" ":"")+(alternatives.length?say("Would any of these options work for you?","Okay po ba sa inyo ang alinman sa options na ito?"):say("Would another date or slot work?","Okay po ba ang ibang date o time slot?")),[card(no[0]),...alternatives].filter(Boolean).slice(0,3));
  }
  if(cheaper){
    if(unknown)return result(say("I couldn't verify all lower-priced options for the same schedule. Please try again.","Hindi ko po na-verify lahat ng mas murang options sa parehong schedule. Try po natin ulit."));
    const limited=candidates.length>limit;
    return result(baseline!==null?say("I found no cheaper available option in the same category for "+guests+" guests "+(limited?"among the options checked ":"")+"on "+date+" ("+names[slot]+"). Would you consider another accommodation type?","Wala po akong nakitang mas murang available sa parehong accommodation type para sa "+guests+" guests "+(limited?"sa mga na-check ":"")+"sa "+date+" ("+names[slot]+"). Okay po ba sa inyo ang ibang accommodation type?"):say("I couldn't find a verified affordable option for the same category and schedule. Would another type work?","Wala po akong na-verify na affordable option sa parehong category at schedule. Okay po ba ang ibang accommodation type?"));
  }
- if(!candidates.length)return result(say("I couldn't find a matching accommodation. Would another type work?","Wala po akong nakitang tugmang accommodation. Okay po ba ang ibang type?"));
+ if(!candidates.length)return result(budget?say("I couldn't find a listed match within your ₱"+budget.toLocaleString("en-PH")+" accommodation budget for the selected schedule and group. Would another type work?","Wala po akong nakitang listed match na pasok sa ₱"+budget.toLocaleString("en-PH")+" accommodation budget at napiling schedule at guest count. Okay po ba ang ibang type?"):say("I couldn't find a matching accommodation. Would another type work?","Wala po akong nakitang tugmang accommodation. Okay po ba ang ibang type?"));
+ // For constrained group searches, up to six extra read-only checks for
+ // nearby dates. Preserve the requested slot and category.
+ if(!unknown&&(budget||extracted.intent==="ask_alternative_dates")){
+   const pool=candidates.filter(eligible).slice(0,2),later=[];
+   let laterUnknown=false;
+   for(let offset=1;offset<=3&&later.length<2;offset++){
+     for(const room of pool){
+       const d=plusDays(date,offset),outcome=await checkOne(handler,room,d,slot,duration);
+       if(outcome.status==="available")later.push(card({room,rate:rateFor(room),...outcome},d));
+       if(outcome.status==="unknown")laterUnknown=true;
+       if(later.length>=2)break;
+     }
+   }
+   if(later.length)return result(say("No same-date match was found among the options checked. I checked these alternative dates for the same schedule and group: ","Wala po akong nakitang match sa napiling date sa mga na-check. Ito po ang alternative dates na na-check sa parehong schedule at guest count: ")+later.map(a=>a.name+" — "+a.booking_selection.check_in).join("; ")+". "+say("Would any of these dates work?","Okay po ba sa inyo ang alinman sa dates na ito?"),later);
+   if(laterUnknown)return result(say("No same-date match was found among the options checked, and I couldn't verify all alternative dates. Would you like to try another date?","Wala pong match sa date sa mga na-check, at hindi ko na-verify lahat ng alternative dates. Try po ba natin ang ibang date?"));
+ }
  return result(say(unknown?"I couldn't verify all the requested schedules. Please try again.":"No available match was found among the "+checked.length+" options checked. Would another date or slot work?",unknown?"Hindi ko po na-verify lahat ng schedule. Try po natin ulit.":"Wala po akong nakitang available sa "+checked.length+" options na na-check. Okay po ba ang ibang date o slot?"),no.slice(0,3).map(r=>card(r)).filter(Boolean));
 }
 module.exports={scheduleTurn,scheduleGuestChange,liveAvailability,validDate,checkOne,getSlot};

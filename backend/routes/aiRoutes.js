@@ -7,6 +7,7 @@ const { getGeminiUsageSnapshot } = require("../controllers/ai/geminiResilience")
 const { aiRateGuard } = require("../middleware/aiRateLimit");
 const { voiceStatus, speakBlessica } =
   require("../controllers/ai/azureSpeechController");
+const { attachPublicVoiceGrant, publicBlessica } = require("../controllers/ai/publicBlessicaVoice");
 const { transcribeVoice } = require("../controllers/ai/geminiSpeechController");
 
 const {
@@ -38,11 +39,12 @@ function limitAiPayload(kind) {
     return next();
   };
 }
-router.post("/chat", limitAiPayload("chat"), aiRateGuard.middleware, chatWithGemini);
+router.post("/chat", limitAiPayload("chat"), aiRateGuard.middleware, attachPublicVoiceGrant, chatWithGemini);
 // Browser-independent Filipina voice. Paid Azure synthesis requires a real,
 // signed-in customer token, so anonymous requests cannot consume Azure credits.
 router.get("/voice/status", voiceStatus);
 router.post("/voice", requireCustomerAuth, speakBlessica);
+router.post("/voice-public", publicBlessica);
 // Signed, rate-limited, raw short WAV upload, not the unbounded JSON parser.
 router.post("/transcribe", requireCustomerAuth, aiRateGuard.middleware,
   express.raw({ type: ["audio/wav", "audio/x-wav"], limit: "500kb" }),

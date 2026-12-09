@@ -355,7 +355,7 @@ test("Customer pages load AI chat before interactive voice and include voice sty
     const html = fs.readFileSync(path.resolve(
       __dirname, "../../frontend/customerHTML", page), "utf8");
     const chatIndex = html.indexOf('src="../js/ai-chat.js');
-    const voiceIndex = html.indexOf('src="../js/ai-voice.js?v=20261127-qa127-release"');
+    const voiceIndex = html.indexOf('src="../js/ai-voice.js?v=20261209-ai-qa28"');
     assert.ok(chatIndex > 0 && voiceIndex > chatIndex);
     assert.match(html, /sharedCSS\/ai-voice\.css/);
   }
@@ -440,7 +440,7 @@ test("Without Azure credentials, Taglish falls back to an available Filipino bro
   assert.equal(h.requests.length, 0);
 });
 
-test("Unavailable Azure returns 503 and falls back to browser without retrying", async () => {
+test("Unavailable signed Azure returns 503 without substituting a browser voice", async () => {
   const h = mount({ savedLanguage: "taglish", customerToken: "synthetic-test-token",
     cloudStatus: 503, voices: [{ name: "Built-in Filipino", lang: "fil-PH" }] });
   h.voice.readAloud("Kumusta po");
@@ -449,11 +449,12 @@ test("Unavailable Azure returns 503 and falls back to browser without retrying",
   assert.match(h.cloudRequests[0].url, /\/ai\/voice$/);
   assert.equal(h.cloudRequests[0].opts.method, "POST");
   assert.equal(h.cloudRequests[0].opts.headers.Authorization, "Bearer synthetic-test-token");
-  assert.equal(h.speechUtterances[0].voice.name, "Built-in Filipino");
+  assert.equal(h.speechUtterances.length,0);
+  assert.match(h.nodes.aiVoiceInfo.textContent,/Microsoft Blessica unavailable/);
   h.voice.readAloud("Magandang araw");
   await h.settle();
   assert.equal(h.cloudRequests.length, 1, "Unavailable Azure should not be queried repeatedly");
-  assert.equal(h.speechUtterances.length, 2);
+  assert.equal(h.speechUtterances.length, 0);
 });
 
 test("Available Azure Blessica plays MP3 instead of browser TTS", async () => {
@@ -496,14 +497,15 @@ test("iOS Safari records PCM WAV and reviews transcript without auto-sending", a
 });
 
 test("iOS hands-free turn transcribes after silence and resumes listening", async () => {
-  const h = mount({ ios: true, audioAvailable: true, customerToken: "fake-customer-token" });
+  const h = mount({ ios: true, audioAvailable: true, customerToken: "fake-customer-token", cloudStatus: 200 });
   h.fire("aiVoiceLive"); await h.settle();
   for (let i = 0; i < 22; i++) h.audioProcessors[0].feed(0.1);
   for (let i = 0; i < 42; i++) h.audioProcessors[0].feed(0);
   await h.settle();
   assert.equal(h.requests.length, 1);
   assert.equal(h.requests[0].message, "How do I book a room?");
-  h.speechUtterances[0].onend();
+  assert.equal(h.speechUtterances.length,0);
+  h.cloudAudio[0].onended();
   h.runScheduled(); await h.settle();
   assert.equal(h.audioProcessors.length, 2);
   h.fire("aiVoiceLive");
@@ -872,4 +874,75 @@ test("Signed Firefox-like device without installed voices can play the same clou
  assert.equal(h.speechUtterances.length,0);
  assert.match(h.nodes.aiVoiceInfo.textContent,/Microsoft Blessica Neural/);
  h.cloudAudio[0].onended();
+});
+
+test("Browser alternative recognizes an allowlisted resort name without changing booking details",async()=>{
+  const h=mount({savedLanguage:"taglish"});
+  h.fire("aiVoiceLive");
+  h.recognitionInstances[0].say("May nepa hut 2 ba for 7 guests?",true,["May nipa hut 2 ba for 7 guests?"]);
+  h.recognitionInstances[0].stop();await h.settle();
+  assert.equal(h.requests[0].message,"May nipa hut 2 ba for 7 guests?");
+});
+test("Browser alternatives cannot substitute guest count or room suffix",async()=>{
+  const h=mount({savedLanguage:"taglish"});
+  h.fire("aiVoiceLive");
+  h.recognitionInstances[0].say("May nepa hut 2 ba for 7 guests?",true,["May nipa hut 3 ba for 10 guests?"]);
+  h.recognitionInstances[0].stop();await h.settle();
+  assert.equal(h.requests[0].message,"May nepa hut 2 ba for 7 guests?");
+});
+test("Browser alternatives cannot silently remove a negation or change a date",async()=>{
+  const h=mount({savedLanguage:"taglish"});
+  h.fire("aiVoiceLive");
+  h.recognitionInstances[0].say("Hindi full shade ang gusto ko sa December 20",true,["Pool shade ang gusto ko sa December 21"]);
+  h.recognitionInstances[0].stop();await h.settle();
+  assert.equal(h.requests[0].message,"Hindi full shade ang gusto ko sa December 20");
+});
+test("Interim dictation does not normalize the customer's existing typed draft",()=>{
+  const h=mount({savedLanguage:"taglish",recentTurns:[{role:"user",text:"Tell me about the cottage."}]});
+  h.nodes.aiChatInput.value="May premyo ba?";
+  h.fire("aiMicBtn");h.recognitionInstances[0].say("Magkano ang room?",false);
+  assert.equal(h.nodes.aiChatInput.value,"May premyo ba? Magkano ang room?");
+});
+
+
+test("Chrome with only English device voices uses signed Azure Blessica for Taglish",async()=>{
+ const h=mount({customerToken:"signed-test-token",cloudStatus:200,voices:[{name:"Google US English",lang:"en-US"}]});
+ h.voice.readAloud("Hindi po available ang room. Puwede po bang ibang date?");
+ await h.settle();
+ assert.equal(h.cloudRequests.length,1);
+ assert.equal(h.speechUtterances.length,0);
+ assert.match(h.nodes.aiVoiceInfo.textContent,/Microsoft Blessica Neural/);
+ h.cloudAudio[0].onended();
+});
+test("No Filipino browser voice does not claim that an English default is Blessica",async()=>{
+ const h=mount({customerToken:"signed-test-token",cloudStatus:503,voices:[{name:"Google US English",lang:"en-US"}]});
+ h.voice.readAloud("Hindi po puwede.");await h.settle();
+ assert.equal(h.cloudRequests.length,1);
+ assert.equal(h.speechUtterances.length,0);
+ assert.match(h.nodes.aiVoiceInfo.textContent,/Microsoft Blessica unavailable/);
+ assert.match(h.nodes.aiVoiceInfo.textContent,/not configured/);
+});
+test("Strong Filipino markers preserve mixed-language replies in cloud path",async()=>{
+ const h=mount({customerToken:"signed-test-token",cloudStatus:200,voices:[]});
+ h.voice.readAloud("Hindi po kasama ang Spanish term na hola sa booking details.");
+ await h.settle();
+ assert.equal(h.voice.getLanguage(),"taglish");
+ assert.equal(h.cloudRequests.length,1);
+ assert.equal(h.speechUtterances.length,0);
+});
+test("Public Read Aloud without a reply grant never substitutes the device voice",()=>{
+ const source=fs.readFileSync(path.resolve(__dirname,"../../frontend/js/ai-chat.js"),"utf8");
+ const helpers=source.slice(source.indexOf("function selectPublicReadAloudVoice("),source.indexOf("function formatAiReply("));
+ const utterances=[],notes=[];
+ const context={AI_IS_PUBLIC_LANDING:true,window:{speechSynthesis:{getVoices:()=>[{name:"Google US English",lang:"en-US"}],cancel(){},speak(u){utterances.push(u);}},SpeechSynthesisUtterance:class{}},appendAiSystemNote(t){notes.push(t);}};
+ vm.createContext(context);vm.runInContext(helpers,context);
+ context.speakText("Hindi po kasama ang entrance fee.",()=>{});
+ assert.equal(utterances.length,0);
+ assert.match(notes[0],/Blessica voice is unavailable for this reply/);
+});
+
+ test("Signed English Read Aloud uses the same Azure Blessica audio as Taglish",async()=>{
+ const h=mount({customerToken:"signed-test-token",cloudStatus:200,voices:[{name:"Google US English",lang:"en-US"}]});
+ h.voice.readAloud("Parking is free for all vehicles.");await h.settle();
+ assert.equal(h.cloudRequests.length,1);assert.equal(h.speechUtterances.length,0);assert.match(h.nodes.aiVoiceInfo.textContent,/Microsoft Blessica Neural/);h.cloudAudio[0].onended();
 });

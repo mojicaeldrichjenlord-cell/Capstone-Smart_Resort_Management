@@ -76,6 +76,8 @@
   let manualReadDone = null;
   let playingUrl = null;
   let cloudUnavailable = false;
+  let cloudUnavailableToken = null;
+  let cloudFailure = "";
   let gestureAudio = null;
   let pendingCloudReplay = null;
 
@@ -106,8 +108,18 @@
   // reusable element directly inside a user gesture, before any network await.
   // The two silent PCM samples are local; no network request or Azure credit.
   const SILENT_AUDIO = "data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQIAAACAgA==";
+  function currentVoiceToken() {
+    const token=sessionStorage.getItem("customerToken");
+    // Authentication/configuration failure is scoped to the current session.
+    // A new sign-in must not inherit the old failure.
+    if(cloudUnavailable && cloudUnavailableToken!==token){
+      cloudUnavailable=false;cloudUnavailableToken=null;cloudFailure="";
+    }
+    return token;
+  }
   function prepareCloudPlayback() {
-    if (cloudUnavailable || !sessionStorage.getItem("customerToken") || typeof Audio !== "function") return;
+    const token=currentVoiceToken();
+    if (cloudUnavailable || !token || typeof Audio !== "function") return;
     if (playingAudio || gestureAudio) return;
     try {
       const audio = new Audio();
@@ -131,6 +143,7 @@
     if (/[\u0600-\u06ff]/u.test(text)) return "arabic";
     if (/[\u3400-\u9fff]/u.test(text) ||
         /\b(?:ni\s*hao|nihao|xie\s*xie|fangjian|yuding)\b/i.test(text)) return "mandarin";
+    if (/\b(?:po|opo|kayo|kami|ninyo|niyo|hindi|puwede|pwede|walang|wala|salamat|magkano|paano|kuwarto|kwarto|mga|yung|natin|kailangan|bawal|magandang|ba|namin|nyo)\b/iu.test(text)) return "taglish";
     if (/\b(?:hola|gracias|habitaciones?|reservar|reservaci[oó]n|precios?|cu[aá]nto|buenos|tienen|quiero|puedo|por\s+favor|estamos|ofrecemos|está|están|sí)\b/iu.test(text))
       return "spanish";
     if (/\b(?:bonjour|merci|chambre|chambres|réservation|réserver|hôtel|piscine|combien|nous\s+avons)\b/iu.test(text))
@@ -284,7 +297,7 @@
     const voices = window.speechSynthesis.getVoices?.() || [];
     return voices.filter(voice => {
       const lang = String(voice.lang || "").toLowerCase();
-      if (state.language === "taglish") return /^(fil|tl|en)(-|$)/.test(lang);
+      if (state.language === "taglish") return /^(fil|tl)(-|$)/.test(lang);
       const base = getLocale().tts.split("-")[0].toLowerCase();
       return lang === base || lang.startsWith(base + "-");
     });
@@ -330,8 +343,9 @@
     } else if (state.language === "taglish") {
       // User-approved Filipino/Taglish voice, available in Edge on some devices.
       chosen = voices.find(v =>
-        /microsoft\s+blessica/i.test(String(v.name || "")) &&
-        /natural|online/i.test(String(v.name || "")));
+        /blessica/i.test(String(v.name || "")+" "+String(v.voiceURI || "")) &&
+        /natural|online|neural/i.test(String(v.name || "")+" "+String(v.voiceURI || ""))) ||
+        voices.find(v=>/blessica/i.test(String(v.name || "")+" "+String(v.voiceURI || "")));
     }
 
     // Spanish and Mandarin retain the previous default auto-selection.
@@ -346,8 +360,11 @@
   async function playBlessicaCloud(content, serial, onFinish, useBrowser, watchdog) {
     // This endpoint verifies the signed customer token and keeps the Azure key
     // exclusively on the backend. Do not send password/payment details.
-    const token = sessionStorage.getItem("customerToken");
-    if (!token || cloudUnavailable || content.length > 2000) return false;
+    const token = currentVoiceToken();
+    if(!token){cloudFailure="Sign in to use the Azure voice.";return false;}
+    if(cloudUnavailable)return false;
+    if(content.length>2000){cloudFailure="This reply exceeds the cloud voice length limit.";return false;}
+    cloudFailure="";
     const controller = new AbortController();
     voiceRequest = controller;
     const deadline=setTimeout(()=>controller.abort(),18000);
@@ -364,11 +381,16 @@
       if (!response.ok) {
         // If Azure has not been configured, avoid repeating paid-voice
         // requests until the page is refreshed after backend setup.
-        if ([401, 403, 503].includes(response.status)) cloudUnavailable = true;
+        if ([401, 403, 503].includes(response.status)) {
+          cloudUnavailable = true;cloudUnavailableToken=token;
+        }
+        cloudFailure=response.status===401||response.status===403?"Voice session expired; sign in again.":response.status===503?"Azure Speech is not configured on this server.":response.status===429?"Cloud voice limit reached.":"Cloud audio could not be generated.";
         throw new Error("Blessica voice returned HTTP " + response.status);
       }
       const blob = await response.blob();
       if (serial !== state.speechSequence) return true;
+      if(blob.type && !/^audio\/(?:mpeg|mp3)(?:;|$)/i.test(blob.type)) {cloudFailure="The server did not return MP3 audio.";throw new Error("Unexpected voice response type");}
+      if(typeof blob.size==="number" && blob.size<100){cloudFailure="Cloud audio was empty.";throw new Error("Invalid voice audio");}
       playingUrl = URL.createObjectURL(blob);
       const audio = gestureAudio || new Audio();
       playingAudio = audio;
@@ -400,7 +422,7 @@
           setReplay("");
           if (controls?.info) controls.info.textContent =
             "Voice output: Microsoft Blessica Neural (cloud audio).";
-          status("Speaking with Microsoft Blessica (Filipino).");
+          status("Speaking with Microsoft Blessica.");
           watchdog();
         } catch (error) {
           if (serial !== state.speechSequence || playingAudio !== audio) return;
@@ -427,6 +449,7 @@
     } catch (error) {
       if (serial !== state.speechSequence) return true;
       releaseCloudPlayback();
+      if(!cloudFailure)cloudFailure="Azure Speech could not be reached.";
       console.warn("Blessica cloud voice unavailable:", error.message);
       status("Blessica cloud voice unavailable; using browser voice.");
       return false;
@@ -480,7 +503,8 @@
       const chosenVoice = selectSpeechVoice(utterance);
       reportBrowserVoice(chosenVoice);
       if (state.language === "taglish" && controls?.info && !/blessica/i.test(String(chosenVoice?.name || ""))) {
-        controls.info.textContent += " (Browser fallback — Blessica unavailable.)";
+        controls.info.textContent += " (Browser fallback — Blessica unavailable.)" + (cloudFailure?" "+cloudFailure:"");
+        status("Using a browser fallback voice, not Microsoft Blessica.");
       }
       utterance.rate = isIOS ? 1 : 0.98;
       utterance.pitch = 1;
@@ -495,15 +519,26 @@
       }
     };
 
-    if (state.language === "taglish" && !browserOnly) {
-      // Cloud voice is independent of installed browser voices.
-      // Browser TTS is only the graceful fallback when Azure is not ready.
-      playBlessicaCloud(content, serial, finish, speakInBrowser, watchdog)
+    const blessicaLanguage=["taglish","english"].includes(state.language);
+    const signedSurface=Boolean(currentVoiceToken())||(typeof AI_IS_PUBLIC_LANDING!=="undefined"&&!AI_IS_PUBLIC_LANDING);
+    const strictBlessica=blessicaLanguage&&signedSurface&&!browserOnly;
+    const cloudFallback=()=>{
+      if(!strictBlessica){speakInBrowser();return;}
+      if(serial!==state.speechSequence||finished)return;
+      finish(false);
+      revealVoiceOptions();
+      if(controls?.info)controls.info.textContent="Microsoft Blessica unavailable. "+(cloudFailure||"Cloud audio could not play.");
+      status("Microsoft Blessica could not play. Tap Play Reply to retry.");
+    };
+    if (blessicaLanguage && !browserOnly && (strictBlessica || state.language==="taglish")) {
+      // English and Filipino signed-in replies share one cloud voice.
+      // Never silently replace the requested voice with another browser voice.
+      playBlessicaCloud(content, serial, finish, cloudFallback, watchdog)
         .then(played => {
-          if (!played && serial === state.speechSequence) speakInBrowser();
+          if (!played && serial === state.speechSequence) cloudFallback();
         })
         .catch(() => {
-          if (serial === state.speechSequence) speakInBrowser();
+          if (serial === state.speechSequence) cloudFallback();
         });
       return;
     }
@@ -840,11 +875,34 @@
     return text;
   }
 
+  // Only favor a near-confidence browser alternative when its difference
+  // is an allowlisted resort term, not a change to the rest of the sentence.
+  // Keep actual room suffixes, numbers, negation, and dates untouched.
+  function voiceTermSignature(value, accommodationContext) {
+    let text=String(value||"").normalize("NFKC").toLowerCase().replace(/\s+/g," ").trim();
+    if(!accommodationContext)return text;
+    const prize=/\b(?:raffle|contest|giveaway|winner|winning|panalo|paligsahan|claim|prize|promo(?:tion)?|discount)\b/i.test(text);
+    const search=/\b(?:anong|ano|which|what|show|pakita|patingin|preview|picture|photo|list|options?|hanap)\b/i.test(text)||/\bfull[ -]shades?\b.*\b(?:meron|available)\b/i.test(text);
+    if(search)text=text.replace(/\b(?:full|pool)[ -]shade(s?)\b/gi,"pool shade$1");
+    if(!prize&&/\b(?:may|meron|pwede|puwede|patingin|pakita|show|tingnan|picture|photos?|preview|send)\b/i.test(text))text=text.replace(/\bpre[ -]?myo\b/gi,"preview");
+    return text.replace(/\b(?:accomodation|accommodation)(s?)\b/g,"accommodation$1")
+      .replace(/\b(?:pavillion|pavilion)(s?)\b/g,"pavilion$1")
+      .replace(/\b(?:nipa|nepa)[ -]hut(s?)\b/g,"nipa hut$1")
+      .replace(/\bpool[ -]?side\b/g,"poolside")
+      .replace(/\b(?:down[ -]?payment)\b/g,"downpayment")
+      .replace(/\b(?:resto[ -]?bar)\b/g,"restobar")
+      .replace(/\b(?:pay[ -]?pal)\b/g,"paypal")
+      .replace(/\b(?:day[ -]?tour)\b/g,"day tour");
+  }
+  function voicePreferredTermScore(value) {
+    const text=String(value||"").toLowerCase();
+    return (text.match(/\b(?:pool shade|preview|accommodations?|pavilions?|nipa huts?|poolside|downpayment|restobar|paypal|day tour)\b/g)||[]).length;
+  }
   function chooseVoiceRecognitionAlternative(result) {
     const primary = String(result?.[0]?.transcript || "");
     if (!["taglish", "english"].includes(state.language) || !result || result.length < 2) return primary;
     const accommodationContext = recentAccommodationVoiceContext() ||
-      /\b(?:room|cottage|shade|nipa|pavilion|resort|pool)\b/i.test(primary);
+      /\b(?:rooms?|cottages?|shades?|nipa|nepa|huts?|pavill?ions?|resort|pool|accom+odations?|accommodations?|down[ -]?payment|pay[ -]?pal|resto[ -]?bar|day[ -]?tour)\b/i.test(primary);
     const primaryConfidence = Number(result[0]?.confidence);
     for (let i = 1; i < Math.min(result.length, 3); i++) {
       const alternative = String(result[i]?.transcript || "");
@@ -852,11 +910,12 @@
       if (Number.isFinite(primaryConfidence) && primaryConfidence > 0 &&
           Number.isFinite(confidence) && confidence > 0 &&
           confidence < primaryConfidence - 0.15) continue;
-      if (/\bpool[ -]shade\b/i.test(alternative) && /\bfull[ -]shade\b/i.test(primary)) {
-        return alternative;
-      }
-      if (accommodationContext && /\bpreview\b/i.test(alternative) &&
-          /\bpremyo\b/i.test(primary)) return alternative;
+      if (!accommodationContext || !alternative.trim()) continue;
+      // Require comparable reported confidence. Without confidence evidence,
+      // retain the primary instead of treating the alternative as certain.
+      if (!(primaryConfidence>0&&confidence>0)) continue;
+      if(voiceTermSignature(primary,true)===voiceTermSignature(alternative,true)&&
+         voicePreferredTermScore(alternative)>voicePreferredTermScore(primary)) return alternative;
     }
     return primary;
   }
@@ -900,9 +959,9 @@
         else pending += transcript;
       }
       if (final) state.finalText += final;
-      const text = [state.draftPrefix, state.finalText.trim(), pending.trim()]
-        .filter(Boolean).join(" ").slice(0, state.transcriptLimit);
-      input.value = normalizeArvicVoiceTranscript(text);
+      // Normalize only captured speech. Never rewrite an existing typed draft.
+      const spoken = [state.finalText.trim(),pending.trim()].filter(Boolean).join(" ").slice(0,state.transcriptLimit);
+      input.value = [state.draftPrefix,normalizeArvicVoiceTranscript(spoken)].filter(Boolean).join(" ").slice(0,state.transcriptLimit);
       if (kind === "live") status("Heard: " + input.value.slice(0, 90));
     };
     recognizer.onerror = event => {
@@ -1039,7 +1098,7 @@
   function readAloud(text, onDone = null) {
     if (state.live) stopConversation("Voice conversation stopped to play this reply.");
     state.language = inferReplyLanguage(text);
-    if (state.language === "taglish") prepareCloudPlayback();
+    if (["taglish","english"].includes(state.language)) prepareCloudPlayback();
     status("Reading response in " + getLocale().label + "…");
     // Keep manual reply lifecycle separate from hands-free live speech.
     speakReply(text, ok => {if(ok)status("Finished reading aloud.");}, false,
@@ -1106,7 +1165,7 @@
       const text=replayText;if(!text)return;
       if (pendingCloudReplay) { void pendingCloudReplay(); return; }
       // A retry after a genuine synthesis failure uses the normal cloud-first path.
-      if (inferReplyLanguage(text) === "taglish") prepareCloudPlayback();
+      if (["taglish","english"].includes(inferReplyLanguage(text))) prepareCloudPlayback();
       speakReply(text,ok=>{if(ok)status("Finished reading aloud.");},false);
     });
  

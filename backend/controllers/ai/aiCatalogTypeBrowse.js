@@ -2,7 +2,7 @@
 // Presentation-only browse of actual active catalog listings. Do not use for
 // date-specific availability, targeted comparisons, or booking selections.
 const {verifiedAccommodationCards}=require("./aiConversationStyle");
-const {categoryMatches}=require("./aiVerifiedPreview");
+const {categoryMatches,requestedCategory,findExactNamedRoom}=require("./aiVerifiedPreview");
 const clean=x=>String(x||"").normalize("NFKC").trim().replace(/\s+/g," ").toLowerCase();
 // Correct only known catalog terms; do not rewrite booking details or names.
 function normalizeCatalogQuestion(message){
@@ -25,7 +25,9 @@ function broadCatalogInquiry(message){
  const q=normalizeCatalogQuestion(message).replace(/[?!.,]+$/,"").trim();
  const match=q.match(/^(?:ano(?:ng)?|alin(?:g)?|what|which)(?:\s+(?:po|are|kind(?:s)?|type(?:s)?|of|the|mga|klase|ng|uri)){0,6}\s+(accommodations?|rooms?|cottages?|kwarto|kuwarto|kubo|function areas?|pavilions?)(?:\s+(?:ang|na|po|meron|mayroon|may|kayo|kayong|ninyo|niyo|nyo|do|you|have|are|there|available|at|your|resort|the)){0,8}$/i);
  const show=q.match(/^(?:show me|list|pakita(?: po)?|ipakita(?: po)?|patingin(?: po)?)(?:\s+(?:all|the|mga|ng|of|your|all the)){0,4}\s+(accommodations?|rooms?|cottages?|function areas?|pavilions?)$/i);
- const noun=(match||show)?.[1];if(!noun)return null;
+ const allTypes=q.match(/^(?:show me|show|list|pakita(?: po)?|ipakita(?: po)?|patingin(?: po)?)\s+(?:lahat ng|all(?: the)?)\s+(?:types? of|klase ng|uri ng)\s+(accommodations?|rooms?|cottages?|function areas?)(?:\s+(?:ninyo|niyo|nyo|namin|you have|at your resort))?$/i);
+ const other=q.match(/^(?:ano(?:ng)?(?: pa(?:ng)?)?\s+(?:mga\s+)?ibang|what other)\s+(rooms?|cottages?|accommodations?|function areas?)(?:\s+(?:ang|meron|mayroon|kayo|ninyo|niyo|nyo|do|you|have|are|there|po)){0,8}$/i);
+ const noun=(match||show||allTypes||other)?.[1];if(!noun)return null;
  const category=/^rooms?$|^(?:kwarto|kuwarto)$/.test(noun)?"room":/^cottages?$|^kubo$/.test(noun)?"cottage":/^function|^pavilion/.test(noun)?"function":"all";
  return {category,language:/^(?:ano|alin|pakita|ipakita|patingin)/.test(q)?"taglish":"english"};
 }
@@ -34,7 +36,38 @@ function browseType(name){
  // and unrelated custom listings remain separate.
  return String(name||"").trim()
  .replace(/^(Double Room|Single Room Cottage|Big Nipa Hut|Small Nipa Hut|Big Shade|Small Shade)\s+\d+[a-z]?$/i,"$1")
- .replace(/^(Single Room (?:\(?Pool\s*side\)?)|Pool Shade)\s+[a-z]$/i,"$1");
+ .replace(/^(Single Room (?:\(?Pool\s*side\)?)|Pool Shade)\s+(?:[a-z]|\d+[a-z]?)$/i,"$1");
+}
+// Preserve actual unit IDs. Prioritize distinct accommodation types.
+function diversePreviewRows(rows,limit=3,keepVariants=false){
+ const seen=new Set(),ids=new Set(),first=[],rest=[];
+ for(const row of Array.isArray(rows)?rows:[]){
+   const id=Number(row?.id),name=String(row.room_name||row.name||"").trim();
+   if(!Number.isSafeInteger(id)||id<=0||ids.has(id)||!name||isTestListing(name))continue;
+   ids.add(id);
+   const key=JSON.stringify([clean(row.category_name||row.category).replace(/s$/,""),clean(browseType(name))]);
+   if(seen.has(key))rest.push(row);else{seen.add(key);first.push(row);}
+ }
+ return (keepVariants?first.concat(rest):first).slice(0,limit);
+}
+// Photo-only requests must not inherit old guest count, date or unit focus.
+function directPhotoBrowse(message){
+ const q=normalizeCatalogQuestion(message).replace(/[?!.,]+$/,"").trim();
+ const m=q.match(/^(?:(?:may|meron)(?: po)?\s+(?:preview|photo|picture|image|litrato|larawan)\s+(?:ka|kayo)(?: po)?\s+ba\s+(?:ng|of|for)\s+|(?:show(?: me)?|pakita(?: po)?|ipakita(?: po)?|patingin(?: po)?)\s+(?:the |ng |mga )?(?:(?:preview|photos?|pictures?|images?|litrato|larawan)\s+(?:of|ng|for)\s+)?)(.+)$/i)||
+   q.match(/^(.+?)\s+(?:preview|photos?|pictures?|images?)(?:\s+(?:please|po))?$/i);
+ if(!m)return null;
+ const target=m[1].replace(/\s+(?:please|po)$/i,"").trim(),category=requestedCategory(target);
+ if(!category)return null;
+ const tail=target.replace(/\b(?:single room cottage|single room \(?pool\s*side\)?|family rooms?|double rooms?|single rooms?|pool(?:side| side)? shades?|big nipa huts?|small nipa huts?|nipa huts?|big shades?|small shades?|shades?|pool pavilion|pavilions?|function areas?|rooms?|cottages?|kwarto|kuwarto|kubo)\b/gi,"").replace(/[()\s]/g,"");
+ if(tail&&!/^(?:[a-z]|\d{1,3}[a-z]?)$/i.test(tail))return null;
+ return {category,target,named:Boolean(tail)};
+}
+function directPhotoCards(catalog,intent){
+ const active=(Array.isArray(catalog)?catalog:[]).filter(row=>clean(row.status)==="available"&&!isTestListing(row.room_name||row.name));
+ const exact=findExactNamedRoom(active,intent.target);
+ if(exact&&categoryMatches(exact,intent.category)&&(!intent.named||clean(exact.room_name||exact.name)===clean(intent.target)))return verifiedAccommodationCards([exact],false);
+ if(intent.named)return [];
+ return buildCatalogTypeCards(active,intent.category);
 }
 function browseGroup(row){
  const c=clean(row.category_name||row.category);
@@ -51,7 +84,7 @@ function buildCatalogTypeCards(rows,category="all"){
    // A literal test-only label is excluded from general guest-facing browse;
    // no row is deleted and explicit unit-specific paths remain unchanged.
    if(isTestListing(name))continue;
-   if(category!=="all"&&!categoryMatches(row,category))continue;
+   if(category!=="all"&&(!categoryMatches(row,category)||(category==="cottage"&&browseGroup(row)==="Rooms")))continue;
    seen.add(id);
    const type=browseType(name),group=browseGroup(row);
    // One exact representative unit per type, even when amenities differ.
@@ -91,4 +124,4 @@ function largestCatalogReply(rows,language){
  const names=rows.map(r=>browseType(r.room_name||r.name)).join(", "),capacity=Number(rows[0].capacity);
  return tl?(rows.length>1?"Ang may pinakamataas na capacity po ay ":"Ang may pinakamataas na capacity po ay ")+names+", up to "+capacity+" pax bawat accommodation. Anong date po ang balak ninyong mag-stay?":(rows.length>1?"The highest-capacity options are ":"Our highest-capacity option is ")+names+", with up to "+capacity+" guests per accommodation. When are you planning to visit?";
 }
-module.exports={largestAccommodationInquiry,largestCatalogRows,largestCatalogReply,broadCatalogInquiry,buildCatalogTypeCards,browseType,normalizeCatalogQuestion,isTestListing,isGeneralPricingGuideQuestion,pricingGuideReply};
+module.exports={directPhotoBrowse,directPhotoCards,diversePreviewRows,largestAccommodationInquiry,largestCatalogRows,largestCatalogReply,broadCatalogInquiry,buildCatalogTypeCards,browseType,normalizeCatalogQuestion,isTestListing,isGeneralPricingGuideQuestion,pricingGuideReply};

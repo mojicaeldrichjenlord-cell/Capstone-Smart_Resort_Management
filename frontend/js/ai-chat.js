@@ -119,7 +119,8 @@ async function sendAiMessage(options = {}) {
 
   if (!input || !sendBtn || aiMessageInFlight) return null;
   const isAccommodationAction = options.source === "accommodation";
-  const message = isAccommodationAction ? String(options.message || "").trim() : input.value.trim();
+  const isQuickReply = options.source === "quick_reply";
+  const message = isAccommodationAction || isQuickReply ? String(options.message || "").trim() : input.value.trim();
   if (!message) return null;
 
   // Manual messages must not race with an active voice conversation.
@@ -135,13 +136,21 @@ async function sendAiMessage(options = {}) {
     const current = getStoredAiContext();
     delete current.room_id;
     delete current.room_name;
+    if (!isAiPairFollowUp(message,current)) delete current.last_verified_room_ids;
+    // A new broad search ends a prior comparison, but a follow-up referring
+    // to the same pair must retain its exact IDs.
+    if (!isAiPairFollowUp(message,current)) {
+      delete current.compared_room_ids;
+      delete current.comparison_pending_guest_count;
+    }
     saveAiContext(current);
   }
   const recentTurns = getAiRecentConversationTurns(message);
   // Starter prompts are visual shortcuts only, never conversation memory.
   document.getElementById("aiQuickQuestions")?.remove();
+  document.getElementById("aiDynamicQuickReplies")?.remove();
   appendAiMessage("user", message);
-  if (!isAccommodationAction) input.value = "";
+  if (!isAccommodationAction && !isQuickReply) input.value = "";
 
   const storedContext = getStoredAiContext();
   const pageContext = getAiPageContext();
@@ -150,6 +159,7 @@ async function sendAiMessage(options = {}) {
     message,
     recent_turns: recentTurns,
     catalog_preview_version: 3,
+    ...(AI_IS_PUBLIC_LANDING ? {public_voice:true} : {}),
     ...pageContext,
     context: freshSearch ? getStoredAiContext() : storedContext,
     // AI-44: Voice transcripts use the very same per-message language
@@ -185,7 +195,7 @@ async function sendAiMessage(options = {}) {
 
     if (data.extracted_context) {
       const merged = mergeContext(getStoredAiContext(), data.extracted_context);
-      if (data.mode === "verified_live_availability") {
+      if (data.mode === "verified_live_availability" || data.mode === "verified_preference_correction" || data.mode === "verified_budget_recommendation") {
         Object.assign(merged,data.extracted_context);
       }
       // Keep ONE-card recommendations focused for follow-up amenity questions.
@@ -205,6 +215,25 @@ async function sendAiMessage(options = {}) {
         delete merged.room_id;
         delete merged.room_name;
       }
+      // Do not resurrect an older pair after a new catalog/availability
+      // search. FAQ/policy replies may omit these fields without ending it.
+      const pairMode = data.mode === "verified_accommodation_comparison" || data.mode === "verified_pair_recommendation";
+      if (pairMode) {
+        merged.recommendation_category = data.extracted_context.recommendation_category ?? null;
+      } else if (["verified_accommodation_preview","verified_cheapest_accommodation","verified_room_price_followup",
+        "verified_live_availability","verified_preference_correction","verified_budget_recommendation",
+        "accommodation_selection_needed","recommendation_needs_guest_count"].includes(data.mode)) {
+        delete merged.compared_room_ids;
+        delete merged.comparison_pending_guest_count;
+      }
+      // Track only the latest grounded recommendation cards, not policy
+      // answers or unavailable/alternative-date previews.
+      if (["verified_budget_recommendation","verified_accommodation_preview","verified_room_price_followup","verified_cheapest_accommodation","verified_personalized_rates","verified_preference_correction","verified_pair_recommendation","verified_accommodation_comparison","verified_live_availability"].includes(data.mode)) {
+        const ids = Array.isArray(data.extracted_context.last_verified_room_ids)
+          ? data.extracted_context.last_verified_room_ids
+          : (Array.isArray(data.recommendation_cards) ? data.recommendation_cards.filter(c=>!c.catalog_type && c.availability_status!=="unavailable" && (!c.booking_selection?.check_in || c.booking_selection.check_in===merged.check_in)).map(c=>c.id) : []);
+        merged.last_verified_room_ids = [...new Set(ids.map(Number).filter(id=>Number.isSafeInteger(id)&&id>0))].slice(0,3);
+      }
       saveAiContext(merged);
 
       // Save silently. Repeating context summaries on every reply feels robotic.
@@ -214,7 +243,7 @@ async function sendAiMessage(options = {}) {
     // while signed-in customers see "View Details". Match the visible label
     // without changing backend recommendations or authentication behavior.
     const aiReply = aiReplyForSurface(data.reply || "No reply generated.");
-    appendAiMessage("assistant", aiReply);
+    appendAiMessage("assistant", aiReply, true, data.public_voice_grant);
     // AI-48: Backend requests a known safe booking or human handoff. Never
     // derive link destinations from model text or user-supplied URLs.
     if (data.handoff === "booking" || data.handoff === "human") {
@@ -237,6 +266,7 @@ async function sendAiMessage(options = {}) {
     if (data.booking_preview) {
       appendBookingPreviewCard(data.booking_preview);
     }
+    appendAiDynamicQuickReplies(data.quick_replies);
     return aiReply;
   } catch (error) {
     // A response from a prior public New Chat must never reappear later.
@@ -365,6 +395,12 @@ function getAiRecentConversationTurns(currentMessage) {
   return turns.slice(-6);
 }
 
+function isAiPairFollowUp(text,context={}) {
+  if(!Array.isArray(context.compared_room_ids)||context.compared_room_ids.length!==2)return false;
+  const q=String(text||"").trim();
+  return /\b(?:sa (?:kanilang )?dalawa|dalawang ito|silang dalawa|sa kanila|between them|(?:these|those) two|both (?:rooms|cottages|accommodations|of them)|either of them|which one of them|which would you recommend)\b/i.test(q) ||
+    /^(?:so\s+|then\s+|at\s+)?(?:alin(?:g)?\s+(?:(?:po|ang)\s+){0,2}(?:mas\s+(?:okay|ok|maganda|bagay|sulit|recommended)|(?:ang\s+)?(?:recommended|irerecommend))|which(?:\s+one)?\s+(?:is\s+)?(?:better|best|more suitable|recommended)|ano(?:ng)?\s+mas\s+(?:okay|maganda|bagay))(?:\s+(?:po|sa amin|for us|para sa amin|for \d{1,3} (?:guests|people|pax)|para sa \d{1,3} (?:guests|tao|pax)))*[?!.]*$/i.test(q);
+}
 function isFreshAiAccommodationSearch(text, context = {}) {
   const input = String(text || "").toLowerCase().trim();
   const focusedName = String(context?.room_name || "").toLowerCase().trim();
@@ -527,6 +563,38 @@ function appendAiStarterSuggestions(messages) {
   messages.appendChild(wrapper);
 }
 
+// Only the latest server response has active chips. They are ephemeral
+// UI controls, not saved messages; the normal chat request owns all routing.
+function normalizeAiQuickReplies(items){
+ if(!Array.isArray(items))return [];
+ const seen=new Set(),out=[];
+ for(const item of items.slice(0,4)){
+   if(typeof item?.label!=="string"||typeof item.message!=="string")continue;
+   const label=item.label.trim(),message=item.message.trim();
+   if(!label||label.length>55||!message||message.length>180||/https?:\/\/|<[^>]*>|[\r\n]/i.test(label+" "+message)||seen.has(message.toLowerCase()))continue;
+   seen.add(message.toLowerCase());out.push({label,message});
+ }
+ return out;
+}
+function appendAiDynamicQuickReplies(items){
+ document.getElementById("aiDynamicQuickReplies")?.remove();
+ const messages=document.getElementById("aiChatMessages"),choices=normalizeAiQuickReplies(items);
+ if(!messages||!choices.length)return;
+ const wrapper=document.createElement("div");wrapper.id="aiDynamicQuickReplies";wrapper.className="ai-dynamic-quick-replies";
+ wrapper.setAttribute("role","group");wrapper.setAttribute("aria-label","Suggested replies");
+ for(const item of choices){
+   const button=document.createElement("button");button.type="button";button.className="ai-quick-question";
+   button.textContent=item.label;button.title=item.message;
+   button.addEventListener("click",()=>{
+     if(aiMessageInFlight||!wrapper.isConnected)return;
+     // No overwrite of an unsent draft; no direct booking or payment action.
+     sendAiMessage({source:"quick_reply",message:item.message});
+   });
+   wrapper.appendChild(button);
+ }
+ messages.appendChild(wrapper);messages.scrollTop=messages.scrollHeight;
+}
+
 // AI-48: Fixed first-party UI actions. Backend has already verified the
 // concierge route; links are never generated by Gemini or supplied by guests.
 function appendAiConciergeActions(handoff) {
@@ -593,7 +661,17 @@ function clearAiConversation() {
 }
 
 function mergeContext(oldContext = {}, newContext = {}) {
+  const ids = Object.prototype.hasOwnProperty.call(newContext,"compared_room_ids")
+    ? newContext.compared_room_ids : oldContext.compared_room_ids;
+  const pair = Array.isArray(ids) && ids.length===2 &&
+    ids.every(id=>Number.isSafeInteger(Number(id))&&Number(id)>0) &&
+    Number(ids[0])!==Number(ids[1]) ? ids.map(Number) : null;
+  const lastIds = Object.prototype.hasOwnProperty.call(newContext,"last_verified_room_ids")
+    ? newContext.last_verified_room_ids : oldContext.last_verified_room_ids;
   return {
+    ...(Array.isArray(lastIds)?{last_verified_room_ids:[...new Set(lastIds.map(Number).filter(id=>Number.isSafeInteger(id)&&id>0))].slice(0,3)}:{}),
+    ...(pair ? {compared_room_ids:pair,comparison_pending_guest_count:
+      newContext.comparison_pending_guest_count ?? oldContext.comparison_pending_guest_count ?? false} : {}),
     availability_pending: newContext.availability_pending ?? oldContext.availability_pending ?? false,
     extended_pending: newContext.extended_pending ?? oldContext.extended_pending ?? false,
     stay_duration: newContext.stay_duration ?? oldContext.stay_duration ?? null,
@@ -683,7 +761,7 @@ function detectOfflineLanguage(message, context = {}) {
   return context.language_style === "tagalog" ? "taglish" : context.language_style || "english";
 }
 
-function appendAiMessage(role, text, save = true) {
+function appendAiMessage(role, text, save = true, voiceGrant = null) {
   const messages = document.getElementById("aiChatMessages");
   if (!messages) return;
 
@@ -705,7 +783,7 @@ function appendAiMessage(role, text, save = true) {
   messages.appendChild(wrapper);
 
   if (role === "assistant") {
-    appendReplyActions(wrapper, text);
+    appendReplyActions(wrapper, text, voiceGrant);
   }
 
   messages.scrollTop = messages.scrollHeight;
@@ -749,7 +827,7 @@ function isSpanishOrMandarinAiReply(replyText) {
     (strongSignals.length >= 1 && grammarSignals.length >= 2);
 }
 
-function appendReplyActions(wrapper, originalText) {
+function appendReplyActions(wrapper, originalText, voiceGrant = null) {
   const actions = document.createElement("div");
   actions.className = "ai-reply-actions"; // Shared compact controls across Customer pages.
   actions.style.display = "flex";
@@ -764,7 +842,7 @@ function appendReplyActions(wrapper, originalText) {
     "border:none;background:#e2e8f0;color:#0f172a;padding:6px 10px;border-radius:8px;font-size:0.82rem;font-weight:700;cursor:pointer;";
   speakBtn.setAttribute("aria-pressed", "false");
   speakBtn.addEventListener("click", () =>
-    toggleReadAloud(speakBtn, getCurrentBubbleText(wrapper, originalText)));
+    toggleReadAloud(speakBtn, getCurrentBubbleText(wrapper, originalText), getCurrentBubbleText(wrapper, originalText) === originalText ? voiceGrant : null));
 
   const translateEnglishBtn = document.createElement("button");
   translateEnglishBtn.type = "button";
@@ -1337,6 +1415,97 @@ function openAiAccommodationGallery(room,trigger) {
     }catch(_){/* Keep the verified cover if the gallery is unavailable. */}
   })();
 }
+// All comparison facts are rendered as text, never Admin-supplied HTML.
+// These rows are a current listing snapshot, not an availability result.
+function aiComparisonFacts(room){
+ const box=document.createElement("div");box.className="ai-comparison-facts";
+ const fields=[
+   ["Capacity",Number(room.capacity)>0?Number(room.capacity)+" pax":"Not listed"],
+   ["Day Tour",aiRoomMoney(room.day_price)],
+   ["Overnight",aiRoomMoney(room.overnight_price)],
+   ["Extended",aiRoomMoney(room.extended_price)],
+   ["Free entrance",room.comparison_details.free_entrance_pax!=null&&Number.isFinite(Number(room.comparison_details.free_entrance_pax))&&Number(room.comparison_details.free_entrance_pax)>=0?Number(room.comparison_details.free_entrance_pax)+" pax":"Not listed"]
+ ];
+ for(const [label,value] of fields){
+   const row=document.createElement("div");row.className="ai-comparison-field";
+   const key=document.createElement("span");key.textContent=label;
+   const val=document.createElement("b");val.textContent=value;
+   row.append(key,val);box.appendChild(row);
+ }
+ return box;
+}
+function aiComparisonDetails(room){
+ const section=document.createElement("div");section.className="ai-comparison-details";section.hidden=true;
+ const entries=Array.isArray(room.comparison_details.amenities)?room.comparison_details.amenities.filter(x=>typeof x==="string"&&x.trim()).slice(0,20):[];
+ const label=document.createElement("b");label.textContent="Listed amenities";section.appendChild(label);
+ if(entries.length){
+   const list=document.createElement("ul");
+   for(const value of entries){const li=document.createElement("li");li.textContent=value;list.appendChild(li);}
+   section.appendChild(list);
+ }else{
+   const note=document.createElement("p");note.textContent="Not listed";section.appendChild(note);
+ }
+ const desc=String(room.comparison_details.description||"").trim();
+ if(desc){const h=document.createElement("b");h.textContent="Description";const text=document.createElement("p");text.textContent=desc;section.append(h,text);}
+ return section;
+}
+// AI-09: A read-only estimate from the exact card, never from saved global
+// conversation context. A dated alternative can have a different date.
+function aiBookingSummaryData(room){
+ const s=room?.booking_selection;
+ if(!s||!Number.isSafeInteger(Number(room.id))||Number(room.id)<=0||
+    ["unavailable","unknown"].includes(room.availability_status))return null;
+ const slots={day_tour:["Day Tour","day_price"],night:["Overnight","overnight_price"],day_extended:["Day Extended","extended_price"],night_extended:["Night Extended","extended_price"]};
+ const chosen=slots[s.slot_type];
+ const duration=Number(s.stay_duration);
+ if(!chosen||!Number.isInteger(duration)||duration<1||duration>5||
+    (!s.slot_type.endsWith("extended")&&duration!==1))return null;
+ const rate=Number(room[chosen[1]]);
+ if(!Number.isFinite(rate)||rate<=0)return null;
+ // A verified card's checked rate must agree with the listed slot rate.
+ if(room.selected_rate!=null&&Number(room.selected_rate)!==rate)return null;
+ const total=rate*duration;
+ if(!Number.isFinite(total)||total<=0)return null;
+ const validDate=v=>{
+   if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;
+   const d=new Date(v+"T00:00:00Z");return Number.isFinite(d.getTime())&&d.toISOString().slice(0,10)===v;
+ };
+ const date=validDate(s.check_in)?s.check_in:null;
+ const end=validDate(s.check_out)?s.check_out:null;
+ const guests=Number(s.guests);
+ return {name:String(room.name||"Accommodation"),date,end,
+  startTime:date&&s.check_in_time?String(s.check_in_time):null,
+  endTime:end&&s.check_out_time?String(s.check_out_time):null,
+  guests:Number.isSafeInteger(guests)&&guests>=1&&guests<=200?guests:null,
+  slot:chosen[0],duration,rate,total,deposit:total*0.5,balance:total*0.5,
+  checked:Boolean(date&&room.availability_verified===true&&room.availability_status==="available")};
+}
+function aiBookingSummaryCard(room){
+ const data=aiBookingSummaryData(room);
+ if(!data)return null;
+ const details=document.createElement("details");details.className="ai-booking-summary";
+ const heading=document.createElement("summary");heading.textContent="Booking summary";
+ const content=document.createElement("div");content.className="ai-booking-summary-content";
+ const row=(label,value,highlight=false)=>{
+   const node=document.createElement("div");node.className="ai-booking-summary-row"+(highlight?" ai-booking-summary-total":"");
+   const left=document.createElement("span");left.textContent=label;
+   const right=document.createElement("b");right.textContent=value;node.append(left,right);content.appendChild(node);
+ };
+ const amount=n=>"₱"+formatMoney(n);
+ row("Accommodation",data.name);
+ row("Check-in",data.date?data.date+(data.startTime?" · "+formatTime(data.startTime):""):"Choose on booking page");
+ if(data.end)row("Check-out",data.end+(data.endTime?" · "+formatTime(data.endTime):""));
+ row("Schedule",data.slot);
+ row("Duration",data.duration+(data.duration===1?" slot/day":" days"));
+ row("Guests",data.guests?String(data.guests):"Choose on booking page");
+ if(data.duration>1)row("Listed rate",amount(data.rate)+" × "+data.duration);
+ row("Estimated accommodation total",amount(data.total),true);
+ row("Estimated PayPal downpayment (50%)",amount(data.deposit));
+ row("Estimated cash balance at Front Desk",amount(data.balance));
+ const note=document.createElement("p");note.className="ai-booking-summary-note";
+ note.textContent=(data.checked?"Slot was available when checked. ":"Date/slot availability is not verified. ")+"Entrance fees and other charges are separate. Not reserved yet; final availability and official amounts are verified on the booking page.";
+ content.appendChild(note);details.append(heading,content);return details;
+}
 function appendAiRecommendationCards(items, save = true) {
   const messages = document.getElementById("aiChatMessages");
   if (!messages || !Array.isArray(items)) return;
@@ -1351,14 +1520,17 @@ function appendAiRecommendationCards(items, save = true) {
   if (!cards.length) return;
 
   const wrapper = document.createElement("div");
-  const compact=cards.every(room=>!room.booking_selection&&!room.availability_verified&&!room.availability_status);
-  wrapper.className = "ai-recommendations"+(typeBrowse?" ai-type-browser":"")+(compact||typeBrowse?" ai-compact-previews":"");
+  const compact=cards.every(room=>!room.booking_selection?.check_in&&!room.availability_verified&&!room.availability_status);
+  const comparing=cards.length===2&&new Set(cards.map(r=>Number(r.id))).size===2&&cards.every(room=>room.comparison_details&&typeof room.comparison_details==="object");
+  wrapper.className = "ai-recommendations"+(typeBrowse?" ai-type-browser":"")+(compact||typeBrowse?" ai-compact-previews":"")+(comparing?" ai-comparison-preview":"");
   const caption = document.createElement("p");
   caption.className = "ai-recommendations-caption";
   caption.textContent = "Accommodation previews · Rates are listed prices; final slot availability is checked when booking.";
+  if(comparing)caption.textContent="Compare accommodations · Listed rates only; dates and slots not checked.";
   wrapper.appendChild(caption);
   const grid = document.createElement("div");
   grid.className = "ai-recommendations-grid";
+  const comparisonPanels=[];
   let updateCatalogPage=null,pagination=null;
   if(typeBrowse){
     caption.textContent=cards.length+" accommodation types · Sample unit rates; check availability when booking.";
@@ -1440,8 +1612,13 @@ function appendAiRecommendationCards(items, save = true) {
     }else note.textContent = room.availability_verified
       ? "Preliminary date match · Recheck exact time slot before payment"
       : "Listing available · Date and time slot not checked yet";
-    body.append(name, info, prices);
-    if(!compact&&!typeBrowse)body.appendChild(note);
+    if(comparing){
+      const details=aiComparisonDetails(room);comparisonPanels.push(details);
+      body.append(name,aiComparisonFacts(room),details);
+    }else{
+      body.append(name, info, prices);
+      if(!compact&&!typeBrowse)body.appendChild(note);
+    }
 
     const actions = document.createElement("div");
     actions.className = "ai-recommendation-actions";
@@ -1461,11 +1638,22 @@ function appendAiRecommendationCards(items, save = true) {
     if(compact||typeBrowse){ask.textContent="Ask";book.textContent=AI_IS_PUBLIC_LANDING?"Log in":"Book";}else actions.append(detail);
     if(room.availability_status!=="unavailable"&&room.availability_status!=="unknown")actions.append(book);
     actions.append(ask);
+    if(!comparing&&!typeBrowse){const summary=aiBookingSummaryCard(room);if(summary)body.appendChild(summary);}
     body.appendChild(actions);
     card.appendChild(body);
     grid.appendChild(card);
   });
   wrapper.appendChild(grid);
+  if(comparing){
+    const toggle=document.createElement("button");toggle.type="button";toggle.className="ai-comparison-toggle";
+    toggle.textContent="Compare amenities & details";toggle.setAttribute("aria-expanded","false");
+    toggle.addEventListener("click",()=>{
+      const open=toggle.getAttribute("aria-expanded")!=="true";
+      toggle.setAttribute("aria-expanded",String(open));toggle.textContent=open?"Hide amenities & details":"Compare amenities & details";
+      for(const panel of comparisonPanels)panel.hidden=!open;
+    });
+    wrapper.appendChild(toggle);
+  }
   if(pagination)wrapper.appendChild(pagination);
   messages.appendChild(wrapper);
   if(updateCatalogPage){
@@ -2318,11 +2506,12 @@ function stopActiveReadAloud() {
   if (!active) return;
   activeReadAloud = null;
   setReadAloudButton(active.button, false);
-  if (active.voice) window.ArvicVoice?.stopReadAloud?.();
+  if (active.cancel) active.cancel();
+  else if (active.voice) window.ArvicVoice?.stopReadAloud?.();
   else window.speechSynthesis?.cancel();
 }
 
-function toggleReadAloud(button, text) {
+function toggleReadAloud(button, text, voiceGrant = null) {
   if (activeReadAloud?.button === button) {
     stopActiveReadAloud();
     return;
@@ -2337,16 +2526,18 @@ function toggleReadAloud(button, text) {
     activeReadAloud = null;
     setReadAloudButton(button, false);
   };
-  try { speakText(text, done); }
+  try { speakText(text, done, voiceGrant, active); }
   catch (_) { done(); appendAiSystemNote("Audio playback unavailable. Please try again."); }
 }
 
-// QA-127: Public Read Aloud uses local browser voice selection only.
-// No customer token, cloud TTS request or microphone is needed.
+// Non-English/Filipino languages may retain their matching device voice.
+// Public English and Filipino replies use a bounded server-issued cloud grant.
 function selectPublicReadAloudVoice(text) {
   const content = String(text || "");
   let locale = "en-US";
   if (/[\u3400-\u9fff]/u.test(content)) locale = "zh-CN";
+  // Strong Filipino markers must outrank ambiguous mixed-language words.
+  else if (/\b(?:po|opo|kayo|kami|ninyo|niyo|hindi|puwede|pwede|walang|wala|salamat|magkano|paano|kuwarto|kwarto|mga|yung|natin|kailangan|bawal|magandang|ba|namin|nyo)\b/iu.test(content)) locale = "fil-PH";
   else if (/\b(?:hola|gracias|habitaciones?|reservar|reservaci[oó]n|precios?|cu[aá]nto|buenos|tienen|quiero|puedo|por\s+favor|estamos|ofrecemos|está|están)\b/iu.test(content)) locale = "es-ES";
   else if (/\b(?:po|opo|kayo|kami|ninyo|niyo|inyong|meron|mayroong|walang|wala|kwarto|kuwarto|magkano|paano|saan|ilan|puwede|pwede|yung|salamat|magandang|araw|bawal|libre|kasama|ang|mga|ng|naman|natin|ito|iyon|kailangan|bayad)\b/iu.test(content)) locale = "fil-PH";
 
@@ -2361,8 +2552,9 @@ function selectPublicReadAloudVoice(text) {
   let candidates = [];
   if (locale === "fil-PH") {
     candidates = voices.filter(filipino);
-    const blessica = candidates.find(v => /blessica/i.test(name(v)) && /natural|neural|online/i.test(name(v))) ||
-      candidates.find(v => /blessica/i.test(name(v)));
+    const identity = v => name(v)+" "+String(v.voiceURI||"");
+    const blessica = candidates.find(v => /blessica/i.test(identity(v)) && /natural|neural|online/i.test(identity(v))) ||
+      candidates.find(v => /blessica/i.test(identity(v)));
     if (blessica) return {voice: blessica, locale};
     // Do not explicitly select an English or male-only foreign voice over
     // Filipino. If none are reported, request Filipino from the browser.
@@ -2374,10 +2566,48 @@ function selectPublicReadAloudVoice(text) {
   return {voice: candidates[0] || null, locale};
 }
 
-function speakText(text, done) {
+// The public greeting is a fixed server-owned string, not arbitrary input.
+function playPublicBlessica(text, done, voiceGrant, active) {
+  const greeting=text==="Magandang araw po! Welcome sa Arvic Seaside Beach Resort and Hotel. Tulungan ko kayong mag-check ng rooms, rates at booking options. Ano pong gusto niyong malaman?";
+  if(!greeting&&!/^[A-Za-z0-9_-]{32}$/.test(String(voiceGrant||""))){
+    done();appendAiSystemNote("Blessica voice is unavailable for this reply. Ask a new resort question to try again.",false);return;
+  }
+  const controller=new AbortController();
+  let audio=null,url=null,stopped=false,deadline=null;
+  const stop=()=>{
+    if(stopped)return;stopped=true;controller.abort();clearTimeout(deadline);
+    if(audio){audio.onended=null;audio.onerror=null;audio.pause();audio.removeAttribute("src");audio.load();}
+    if(url)URL.revokeObjectURL(url);
+  };
+  if(active)active.cancel=stop;
+  const fail=message=>{if(stopped)return;stop();done();appendAiSystemNote(message,false);};
+  // Prime the media element synchronously from the Read Aloud gesture.
+  try {
+    audio=new Audio();audio.playsInline=true;audio.preload="auto";
+    audio.src="data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAABAAgAZGF0YQIAAACAgA==";
+    Promise.resolve(audio.play()).catch(()=>{});
+  }catch(_){fail("Blessica playback is unavailable on this device.");return;}
+  deadline=setTimeout(()=>fail("Blessica voice timed out. Please try again."),22000);
+  fetch(AI_API_BASE+"/ai/voice-public",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(greeting?{greeting:true}:{grant:voiceGrant}),signal:controller.signal})
+    .then(async response=>{
+      if(stopped)return;
+      if(!response.ok)throw new Error(response.status===429?"Blessica voice limit reached. Try again later.":response.status===403?"This voice preview expired. Ask a new resort question.":"Blessica cloud voice is temporarily unavailable.");
+      const blob=await response.blob();if(stopped)return;
+      if(!/^audio\/(?:mpeg|mp3)(?:;|$)/i.test(blob.type||"")||blob.size<100)throw new Error("Blessica cloud returned invalid audio.");
+      clearTimeout(deadline);url=URL.createObjectURL(blob);audio.src=url;
+      audio.onended=()=>{stop();done();};
+      audio.onerror=()=>fail("Blessica audio could not play. Please try again.");
+      await audio.play();
+    }).catch(error=>{if(!stopped)fail(error?.name==="NotAllowedError"?"Playback was blocked. Tap Read Aloud to try again.":error?.message||"Blessica voice is unavailable.");});
+}
+
+function speakText(text, done, voiceGrant = null, active = null) {
   if (window.ArvicVoice?.readAloud) {
     window.ArvicVoice.readAloud(text, done);
     return;
+  }
+  if(typeof AI_IS_PUBLIC_LANDING!=="undefined"&&AI_IS_PUBLIC_LANDING&&["fil-PH","en-US"].includes(selectPublicReadAloudVoice(text).locale)) {
+    playPublicBlessica(text,done,voiceGrant,active);return;
   }
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
     done();

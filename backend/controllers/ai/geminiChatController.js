@@ -1,9 +1,13 @@
 ﻿const { GoogleGenAI } = require("@google/genai");
-const { withFollowUp, acceptedOffer, isClosing, closingReply } = require("./aiFollowUpQuestions");
+const { withFollowUp, acceptedOffer, isClosing, closingReply, withQuickReplies } = require("./aiFollowUpQuestions");
 const {normalizeGuestInput}=require("./aiGuestInputNormalization");
 const {onlineBalanceMethodQuestion,onlineBalanceMethodReply,unconfirmedPropertyDetail}=require("./aiGuestFaqRouting");
 const {matchConfirmedGuestFacts,confirmedGuestFactsReply}=require("./aiConfirmedGuestFacts");
-const { broadCatalogInquiry, buildCatalogTypeCards, largestAccommodationInquiry, largestCatalogRows, largestCatalogReply, isTestListing, isGeneralPricingGuideQuestion, pricingGuideReply, normalizeCatalogQuestion } = require("./aiCatalogTypeBrowse");
+const {multiQuestionFaq,mixedQuestionPlan,composeMixedReply}=require("./aiMultiQuestionFaq");
+const {parsePreferenceCorrection,correctionReply}=require("./aiPreferenceCorrection");
+const {budgetIntent,budgetReply}=require("./aiBudgetRecommendations");
+const {explicitRateInquiry,explicitRateReply}=require("./aiExplicitRateInquiry");
+const { directPhotoBrowse, directPhotoCards, broadCatalogInquiry, buildCatalogTypeCards, largestAccommodationInquiry, largestCatalogRows, largestCatalogReply, isTestListing, isGeneralPricingGuideQuestion, pricingGuideReply, normalizeCatalogQuestion } = require("./aiCatalogTypeBrowse");
 const db = require("../../config/db");
 const { generateGemini, geminiPublicError, geminiErrorStatus } = require("./geminiResilience");
 // Verified policy knowledge uses no paid Gemini calls or customer booking writes.
@@ -48,7 +52,7 @@ const { generalAccommodationInquiry, isPersonalizedRecommendation, explicitGuest
 } = require("./aiRecommendationIntake");
 const {
   unknownRecordReply, clarifyAmbiguousResortQuestion,
-  matchUnverifiedServiceQuestion, guardUnsupportedPesoClaims,
+  matchUnverifiedServiceQuestion, guardGroundedModelReply,
 } = require("./aiGroundedResponseRules");
 const {
   matchConciergeGuide, isMixedEntranceAndCorkage, conciergeGuideReply,
@@ -58,8 +62,9 @@ const {
   isCatalogRateOverviewQuestion, catalogRateOverview, personalizedRateOverview,
 } = require("./aiCatalogRateGuide");
 const {
-  isComparisonQuestion, selectComparisonRooms, comparisonReply,
+  isComparisonQuestion, selectComparisonRooms, comparisonReply, comparisonVisualCards,
   isPairRecommendationQuestion, pairForRecommendation, pairRecommendation,
+  comparisonIntent, comparisonForQuestion,
 } = require("./aiAccommodationComparison");
 
 const ai = new GoogleGenAI({
@@ -223,6 +228,7 @@ function normalizeSlotPreference(value) {
   const text = String(value || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
   if (["day", "day_tour", "morning", "umaga"].includes(text)) return "day_tour";
   if (["night", "overnight", "evening", "gabi"].includes(text)) return "night";
+  if (["day_extended","night_extended"].includes(text)) return text;
   return null;
 }
 
@@ -320,8 +326,13 @@ function mergeContext(existing = {}, extracted = {}) {
   const slotPreference = normalizeSlotPreference(extracted.slot_preference) ||
     normalizeSlotPreference(existing.slot_preference);
   return {
+    ...(Array.isArray(extracted.last_verified_room_ids ?? existing.last_verified_room_ids)
+      ? {last_verified_room_ids:[...new Set((extracted.last_verified_room_ids ?? existing.last_verified_room_ids).map(Number).filter(id=>Number.isSafeInteger(id)&&id>0))].slice(0,3)}:{}),
     // Add the field only when it is known: keep older context shapes compatible.
     ...(slotPreference ? { slot_preference: slotPreference } : {}),
+    // Persist the search category across neutral FAQs; do not derive it from
+    // a single last displayed accommodation. Null extraction means no update.
+    ...((extracted.recommendation_category || existing.recommendation_category) && {recommendation_category: extracted.recommendation_category || existing.recommendation_category}),
     check_in: cleanContextValue(extracted.check_in) ?? cleanContextValue(existing.check_in),
     check_out: cleanContextValue(extracted.check_out) ?? cleanContextValue(existing.check_out),
     check_in_time:
@@ -1101,6 +1112,7 @@ async function buildQuotaLimitedAccommodationReply(payload, requestCatalog = nul
 function reservationRecallReply(message, context, language) {
   const q = String(message || "").normalize("NFKC").trim();
   if (q.length > 240) return null;
+  const summary = /^(?:(?:please|can you|could you|paki|pwede po bang)\s+)*(?:(?:show|give me|summari[sz]e|review|recap|i-summary|isummary|i-recap|paki-summary|paki recap|paki-summarize)\s+(?:(?:my|our|the|current|yung|ang|mga)\s+){0,3}(?:booking|reservation|stay|accommodation)(?:\s+(?:details|preferences|summary|plan))?|(?:(?:my|our|the|current|yung|ang)\s+)?(?:booking|reservation|stay)\s+summary)(?:\s+(?:please|po|namin|ko|natin|ulit))?[?!.]*$/i.test(q);
   const recall = /\b(?:naaalala|naalala|natatandaan|tandaan|remember|recall|remind me)\b/i.test(q) ||
     /\b(?:ano|anong|ilan|ilang|what|which|how many)\b.{0,170}\b(?:ulit|again)\b/i.test(q) ||
     /\b(?:what|which|how many)\b.{0,170}\b(?:did i (?:say|mention|tell you|give you)|i (?:said|mentioned|told you))\b/i.test(q);
@@ -1108,12 +1120,13 @@ function reservationRecallReply(message, context, language) {
     /\b(?:rooms?|kwarto|kuwarto|cottage|accommodations?|reservation details|booking details)\b/i,
     /\b(?:date|check[\s-]?in|petsa|araw)\b/i,
     /\b(?:schedule|slot|overnight|day tour|iskedyul)\b/i,
-    /\b(?:guests?|pax|tao|people|bilang|party size)\b/i,
+    /\b(?:guests?|pax|tao|people|bilang|party size|kami|kame)\b/i,
+    /\b(?:budget|max(?:imum)? price|spending limit)\b/i,
   ];
   // Restrict the deterministic path to questions about previously supplied
   // details, rather than a new room/price/availability question.
   const previouslySupplied = /\b(?:sinabi|binigay|nabanggit|naibigay|kanina|previous(?:ly)?|earlier|before|last time|did i (?:say|mention|tell you|give you)|i (?:said|mentioned|told you)|ulit|again)\b/i.test(q);
-  if (!recall || !previouslySupplied || !bookingFields.some(p => p.test(q)) ||
+  if ((!summary && (!recall || !previouslySupplied || !bookingFields.some(p => p.test(q)))) ||
       /\b(?:available|availability|magkano|how much|rate|price|amenities|recommend|suggest|change|palitan|update|book now|reserve now)\b/i.test(q)) return null;
   const tl = ["tagalog", "taglish"].includes(language);
   const room = typeof context.room_name === "string" ? context.room_name.replace(/<[^>]*>|[\u0000-\u001f\u007f]/g, " ").trim().slice(0,120) : "";
@@ -1121,13 +1134,22 @@ function reservationRecallReply(message, context, language) {
   const slot = {day_tour:"Day Tour",night:"Overnight",day_extended:"Day Extended",night_extended:"Night Extended"}[context.slot_preference];
   const guests = Number(context.guests);
   const guestCount = Number.isSafeInteger(guests) && guests > 0 && guests <= 200 ? guests : null;
-  const details = [room && (tl?"Accommodation: ":"Accommodation: ")+room,date && "Date: "+date,slot && "Schedule: "+slot,guestCount && "Guests: "+guestCount].filter(Boolean);
+  const budget=Number(context.max_price);
+  const knownBudget=Number.isFinite(budget)&&budget>0&&budget<=1000000?budget:null;
+  const checkout=validDate(context.check_out)?context.check_out:"";
+  const safeTime=value=>typeof value==="string"&&/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value)?value.slice(0,5):"";
+  const checkInTime=safeTime(context.check_in_time),checkOutTime=safeTime(context.check_out_time);
+  const duration=Number(context.stay_duration);
+  const details = [room && "Accommodation: "+room,date && "Date: "+date,slot && "Schedule: "+slot,guestCount && "Guests: "+guestCount,knownBudget && "Budget: ₱"+knownBudget.toLocaleString("en-PH"),
+    summary&&checkout&&"Check-out: "+checkout,summary&&checkInTime&&"Check-in time: "+checkInTime,
+    summary&&checkOutTime&&"Check-out time: "+checkOutTime,summary&&Number.isInteger(duration)&&duration>=1&&duration<=5&&"Duration: "+duration+" day(s)"].filter(Boolean);
   if (!details.length) return tl
     ? "Wala pa po kayong nabibigay na reservation details sa conversation natin. Anong accommodation, date, schedule at ilang guests po?"
     : "I don't have any reservation details in this conversation yet. Which accommodation, date, schedule and guest count would you like?";
   const missing = [!room&&(tl?"accommodation":"accommodation"),!date&&(tl?"date":"date"),!slot&&(tl?"schedule":"schedule"),!guestCount&&(tl?"bilang ng guests":"guest count")].filter(Boolean);
   return (tl?"Ito po ang details na nasabi ninyo: ":"Here are the details you shared: ")+details.join("; ")+
-    (missing.length ? (tl?". Paki-confirm pa po ang ":". Please confirm the missing ")+missing.join(", ")+ "." : ".");
+    (missing.length ? (tl?". Paki-confirm pa po ang ":". Please confirm the missing ")+missing.join(", ")+ "." : ".")+
+    (summary?(tl?" Preferences lang po ito, hindi confirmed booking. Separate ang entrance fees; final rates at availability ay sa booking page.":" These are your preferences, not a confirmed reservation. Entrance fees are separate; final rates and availability are confirmed on the booking page."):"");
 }
 
 // Handle a guest's AI conversation with English, Filipino or Taglish responses.
@@ -1159,10 +1181,11 @@ exports.chatWithGemini = async (req, res) => {
     const followUpLanguage = () => detectReplyLanguage(message) ||
       normalizeLanguageStyle(req.body.context?.language_style) ||
       normalizeLanguageStyle(req.body.language_style) || "taglish";
-    const sendSuccess = payload => res.status(200).json(withFollowUp(payload, {
+    let mixedPlan=null;
+    const sendSuccess = payload => res.status(200).json(withQuickReplies(withFollowUp(composeMixedReply(payload,mixedPlan,reservationRecallReply), {
       message, recentTurns: followUpTurns, language: followUpLanguage(),
       context: req.body.context || {},
-    }));
+    }),{message}));
     // Only an explicit, fixed resort offer can resolve a short affirmative.
     // Never interpret arbitrary assistant text as a command or booking action.
     if (!isExplicitlyUnrelated(message) && followUpTurns.at(-1)?.role === "assistant") {
@@ -1206,6 +1229,16 @@ exports.chatWithGemini = async (req, res) => {
     // chatbot but lacks the single essential detail. Ask one question first.
     const clarificationLanguage = detectReplyLanguage(message) ||
       normalizeLanguageStyle(scopeContext.language_style) || "taglish";
+    // Preserve the primary route and exact cards, after checking full input scope.
+    if(Number(req.body.catalog_preview_version)>=3 && !isExplicitlyUnrelated(originalGuestMessage)){
+      mixedPlan=mixedQuestionPlan(message,{
+        language:clarificationLanguage,turns:recentScopeTurns,isUnrelated:isExplicitlyUnrelated,
+        isRecall:q=>Boolean(reservationRecallReply(q,{},clarificationLanguage)),
+        isPrimary:q=>Boolean(budgetIntent(q,scopeContext,recentScopeTurns)||explicitRateInquiry(q)||
+          (isPersonalizedRecommendation(q)&&!hasCompoundParty(q)&&!/\b(?:payment|deposit|refund|cancel|compare|booking status)\b/i.test(q))),
+      });
+      if(mixedPlan)message=mixedPlan.primary;
+    }
     // Preserve explicit off-topic restrictions even for a recall-shaped message.
     const recallReply = !isExplicitlyUnrelated(message) &&
       reservationRecallReply(message, scopeContext, clarificationLanguage);
@@ -1262,17 +1295,29 @@ exports.chatWithGemini = async (req, res) => {
     let semanticIntent = null;
     const catalogQuestion = normalizeCatalogQuestion(message);
     const generalBrowse = generalAccommodationInquiry(catalogQuestion);
-    const typeBrowse = broadCatalogInquiry(catalogQuestion) || (Number(req.body.catalog_preview_version) >= 2 ? generalBrowse : null);
+    const explicitTypeBrowse = broadCatalogInquiry(catalogQuestion);
+    const directPhoto = Number(req.body.catalog_preview_version)>=3 ? directPhotoBrowse(message) : null;
+    const typeBrowse = explicitTypeBrowse || (Number(req.body.catalog_preview_version) >= 2 ? generalBrowse : null);
     const guideQuestion = Number(req.body.catalog_preview_version) >= 3 && isGeneralPricingGuideQuestion(catalogQuestion);
+    const directRate = ["english","tagalog","taglish"].includes(clarificationLanguage) ? explicitRateInquiry(message) : null;
     const publicWashrooms = matchPublicWashrooms(message);
     const complimentaryMeals = matchComplimentaryMeals(message);
     const facilitiesOverview = matchFacilityOverview(message);
     const largestInquiry = largestAccommodationInquiry(message);
     const paymentChannel = matchPaymentChannelQuestion(message);
     const onlineBalanceMethod=onlineBalanceMethodQuestion(message,recentScopeTurns);
+    const combinedFaq=multiQuestionFaq(message,clarificationLanguage,recentScopeTurns);
+    const explicitPreferenceCorrection=parsePreferenceCorrection(message,recentScopeTurns,scopeContext);
+    // Preserve the tested original guest-count preview contract when the
+    // older resolver fully handles this undated, unconstrained correction.
+    const preferenceCorrection=explicitPreferenceCorrection?.kind==="guests" && guestCorrection &&
+      !scopeContext.max_price && !scopeContext.slot_preference && !scopeContext.check_in
+      ? null : explicitPreferenceCorrection;
+    const budgetSearch=budgetIntent(message,scopeContext,recentScopeTurns);
     const confirmedGuestFacts=matchConfirmedGuestFacts(message);
     const unknownPropertyDetail=unconfirmedPropertyDetail(message);
-    const knownScope = generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || guideQuestion || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry || onlineBalanceMethod || unknownPropertyDetail || confirmedGuestFacts.length ||
+    const comparisonPlan = comparisonIntent(message, scopeContext, explicitGuestCount(message));
+    const knownScope = comparisonPlan?.useSaved || generalBrowse || isResortQuestion(message, scopeContext, recentScopeTurns) || typeBrowse || directPhoto || guideQuestion || directRate || publicWashrooms || complimentaryMeals || facilitiesOverview || largestInquiry || onlineBalanceMethod || unknownPropertyDetail || confirmedGuestFacts.length || combinedFaq || preferenceCorrection || budgetSearch ||
       pendingGuestRecommendationAnswer(message, recentScopeTurns, scopeContext) || guestCorrection || roomPriceFollowup || simpleInventoryInquiry || simplePersonal ||
       isGeneralPaymentOptionsQuestion(message) || Boolean(paymentChannel);
     // Keep strong off-topic exclusions. For unfamiliar wording, classify the meaning first.
@@ -1296,6 +1341,125 @@ exports.chatWithGemini = async (req, res) => {
         matched_rooms: [], catalog_recommendations: [],
         alternative_dates: [], booking_preview: null, recommendation_cards: [],
       });
+    }
+
+    // Explicit comparisons and pair follow-ups must outrank old date/slot
+    // searches and guest-count corrections. Fresh booking/availability intents
+    // are deliberately excluded by comparisonIntent; scope guard above wins.
+    // AI-51: A recommendation between TWO named rooms must consider BOTH
+    // fresh records before filtering capacity. Previously the generic preview
+    // chose Family Room A first, rejected its 7-pax capacity for 10 guests,
+    // and incorrectly said there was no match despite Family Room B fitting.
+    if (comparisonPlan?.kind === "recommend") {
+      const pairCatalog = await getAccommodationCatalog();
+      const pair = pairForRecommendation(pairCatalog, message, scopeContext, comparisonPlan);
+      if (pair) {
+        const guests = explicitGuestCount(message) ||
+          savedGuestCount({ guests: req.body.guests }) ||
+          savedGuestCount(scopeContext);
+        const language = detectReplyLanguage(message) ||
+          normalizeLanguageStyle(req.body.language_style) ||
+          normalizeLanguageStyle(scopeContext.language_style) || "taglish";
+        const recommendation = pairRecommendation(pair, guests, language);
+        const context = {
+          ...scopeContext, language_style: language,
+          ...(guests ? { guests } : {}),
+          intent: "ask_recommendation",
+          recommendation_category: pair.complete && pair.rows.every(r=>requestedCategory(r.category_name||r.room_name)===requestedCategory(pair.rows[0].category_name||pair.rows[0].room_name))
+            ? requestedCategory(pair.rows[0].category_name||pair.rows[0].room_name) || null : null,
+          availability_pending:false, extended_pending:false, wants_booking:false,
+          comparison_pending_guest_count:Boolean(pair.complete&&!guests),
+          compared_room_ids:pair.complete?pair.rows.map(r=>Number(r.id)):null,
+        };
+        // Never carry old room focus over when no recommendation is grounded.
+        delete context.room_id;
+        delete context.room_name;
+        if (recommendation.chosen) {
+          context.room_id = recommendation.chosen.id;
+          context.room_name = recommendation.chosen.room_name || recommendation.chosen.name;
+        }
+        return sendSuccess({
+          success: true, mode: "verified_pair_recommendation",
+          reply: recommendation.reply,
+          extracted_context: context,
+          matched_rooms: [], catalog_recommendations: [],
+          alternative_dates: [], booking_preview: null,
+          recommendation_cards: recommendation.chosen
+            ? verifiedAccommodationCards([recommendation.chosen], false) : [],
+        });
+      }
+    }
+
+    // AI-50: Compare TWO specifically named DB accommodations before the
+    // single-room preview/overview shortcuts. "Family Room B at A" is a pair,
+    // not a request to preview Family Room B only.
+    if (comparisonPlan?.kind === "compare") {
+      const comparisonCatalog = await getAccommodationCatalog();
+      const comparison = comparisonForQuestion(comparisonCatalog, message, scopeContext, comparisonPlan);
+      if (comparison) {
+        const language = detectReplyLanguage(message) ||
+          normalizeLanguageStyle(req.body.language_style) ||
+          normalizeLanguageStyle(scopeContext.language_style) || "taglish";
+        const guests=explicitGuestCount(message);
+        const context = { ...scopeContext, language_style: language,
+          ...(guests?{guests}:{}),
+          availability_pending:false, extended_pending:false, wants_booking:false,
+          comparison_pending_guest_count:false, intent:"ask_recommendation",
+          recommendation_category:comparison.complete && comparison.rows.every(r=>requestedCategory(r.category_name||r.room_name)===requestedCategory(comparison.rows[0].category_name||comparison.rows[0].room_name))
+            ? requestedCategory(comparison.rows[0].category_name||comparison.rows[0].room_name)||null:null,
+        };
+        // Store only the pair's DB IDs; never trust saved context for facts.
+        // Follow-up "alin sa dalawang ito para sa 10 guests?" will read fresh
+        // capacity, status and rates again before choosing.
+        if (comparison.complete) {
+          context.compared_room_ids = comparison.rows.map(room => Number(room.id));
+        } else {
+          context.compared_room_ids = null;
+        }
+        // Two cards should not leave the stale single-room focus active.
+        delete context.room_id;
+        delete context.room_name;
+        // Compare both listings in the reply, but never show only one
+        // "available" preview if the other unit is inactive/under maintenance.
+        const cardRows = comparison.complete &&
+          comparison.rows.every(room =>
+            String(room.status || "").trim().toLowerCase() === "available")
+          ? comparison.rows : [];
+        return sendSuccess({
+          success: true,
+          mode: "verified_accommodation_comparison",
+          reply: comparisonReply(comparison, language),
+          extracted_context: context,
+          matched_rooms: [], catalog_recommendations: [],
+          alternative_dates: [], booking_preview: null,
+          recommendation_cards: comparisonVisualCards(verifiedAccommodationCards(cardRows, false),cardRows),
+        });
+      }
+    }
+
+    // Explicit search corrections are read-only. Revalidate dated results
+    // through the same fixed-slot availability handler, never a booking write.
+    if(preferenceCorrection){
+      const correction=correctionReply({message,context:scopeContext,change:preferenceCorrection,catalog:await getAccommodationCatalog(),language:clarificationLanguage});
+      if(correction.live){
+        const result=await liveAvailability({message:"",context:correction.next,extracted:{},catalog:correction.rows,today:getResortTodayText(),language:clarificationLanguage,handler:require("../shared/bookingController").checkItemAvailability});
+        result.reply=correction.heading+" "+result.reply;
+        return sendSuccess(result);
+      }
+      return sendSuccess(correction);
+    }
+
+    // Explicit undated budget queries use fresh listed rates and capacity.
+    if(budgetSearch){
+      const catalog=budgetSearch.allIn||!budgetSearch.category||!budgetSearch.guests||!budgetSearch.slot?[]:await getAccommodationCatalog();
+      return sendSuccess(budgetReply(budgetSearch,catalog,scopeContext,clarificationLanguage));
+    }
+
+    // Answer independently recognized FAQs before single-topic shortcuts.
+    if(combinedFaq){
+      return sendSuccess({success:true,mode:"verified_multi_question_faq",inquiry_topic:combinedFaq.topics.join(","),
+        reply:combinedFaq.reply,extracted_context:mergeContext(scopeContext,{language_style:clarificationLanguage}),
+        matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
     }
 
     // Confirmed resort-wide details outrank generic accommodation suggestions
@@ -1353,6 +1517,17 @@ exports.chatWithGemini = async (req, res) => {
         matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
     }
 
+    // The newest explicit listed-rate question outranks stale room/date focus
+    // and payment routing. Leave booking preferences unchanged on a read-only
+    // rate inquiry; subsequent date selection is handled by the ordinary flow.
+    if(directRate && !req.body.check_in && !req.body.check_out && !req.body.guests){
+      const quote=explicitRateReply(directRate,await getAccommodationCatalog(),clarificationLanguage);
+      return sendSuccess({success:true,mode:"verified_explicit_rate",reply:quote.reply,
+        extracted_context:{...scopeContext,language_style:clarificationLanguage},
+        matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,
+        recommendation_cards:verifiedAccommodationCards(quote.rows,false)});
+    }
+
     // General methods are a resort policy, not a selected-room price quote.
     // Keep this after scope validation and before any catalog/room handler.
     if (isGeneralPaymentOptionsQuestion(message) || paymentChannel) {
@@ -1374,28 +1549,40 @@ exports.chatWithGemini = async (req, res) => {
     }
 
     // Guide-only generic rates; leave specific prices and dated flows intact.
-    if(guideQuestion && !req.body.check_in && !req.body.check_out &&
-       !scopeContext.availability_pending && !scopeContext.wants_booking &&
-       !req.body.guests && !hasBudgetConstraint){
+    if(guideQuestion && !req.body.check_in && !req.body.check_out && !req.body.guests){
       const language=detectReplyLanguage(message)||clarificationLanguage;
       return sendSuccess({success:true,mode:"catalog_pricing_guide",reply:pricingGuideReply(language),
         extracted_context:mergeContext(scopeContext,{language_style:language}),matched_rooms:[],
         catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
     }
 
+    // Explicit photo-only reads are independent of old booking focus.
+    if(directPhoto && !req.body.check_in && !req.body.check_out && !req.body.guests &&
+       ["english","tagalog","taglish"].includes(clarificationLanguage)){
+      const cards=directPhotoCards(await getAccommodationCatalog(),directPhoto);
+      const tl=clarificationLanguage!=="english",names=cards.map(card=>card.catalog_type||card.name).join(", ");
+      const reply=cards.length
+        ? (tl?"Ito po ang listed previews ng "+names+". Hindi pa checked ang date availability. Gusto niyo po bang malaman ang rates o amenities?":"Here are the listed previews for "+names+". Date availability has not been checked. Would you like to know the rates or amenities?")
+        : (tl?"Wala po akong makitang matching active listing para sa "+directPhoto.target+". Gusto niyo po bang makita ang ibang accommodation types?":"I couldn't find a matching active listing for "+directPhoto.target+". Would you like to see other accommodation types?");
+      const next={...scopeContext,language_style:clarificationLanguage,intent:"ask_recommendation",recommendation_category:directPhoto.category,availability_pending:false};
+      delete next.room_id;delete next.room_name;
+      if(cards.length===1&&!cards[0].catalog_type){next.room_id=cards[0].id;next.room_name=cards[0].name;}
+      return sendSuccess({success:true,mode:"verified_accommodation_preview",reply,extracted_context:next,matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:cards});
+    }
+
     // Full type browser only for undated general catalog inquiries. Existing
     // personalized and live availability paths retain their original limits.
-    if(typeBrowse && !scopeContext.check_in && !scopeContext.check_out &&
-       !scopeContext.availability_pending && !scopeContext.wants_booking &&
-       !req.body.check_in && !req.body.check_out && !req.body.guests &&
-       (!scopeContext.guests || broadCatalogInquiry(catalogQuestion)) && !hasBudgetConstraint) {
+    if(typeBrowse && !req.body.check_in && !req.body.check_out && !req.body.guests &&
+       ((Number(req.body.catalog_preview_version)>=3 && explicitTypeBrowse) ||
+        (!scopeContext.check_in && !scopeContext.check_out && !scopeContext.availability_pending && !scopeContext.wants_booking &&
+         (!scopeContext.guests || explicitTypeBrowse) && !hasBudgetConstraint))) {
       const catalog=await getAccommodationCatalog();
       const cards=buildCatalogTypeCards(catalog,typeBrowse.category);
       const tl=typeBrowse.language==="taglish";
       const reply=cards.length
         ? (tl?"Narito po ang iba't ibang accommodation types na nasa current resort listing. Pili lang po kayo sa previews. Ilan po kayong guests para matulungan ko kayong pumili?":"Here are the accommodation types in our current resort catalog. You can browse the previews below. How many guests are coming so I can help you choose?")
         : (tl?"Wala po akong makitang matching active accommodation sa current listing. Gusto niyo po bang mag-check ng ibang accommodation type?":"I couldn't find a matching active listing. Would you like to check another accommodation type?");
-      const next={...scopeContext,language_style:typeBrowse.language,intent:cards.length?"ask_recommendation":"ask_availability",recommendation_category:typeBrowse.category==="all"?null:typeBrowse.category};
+      const next={...scopeContext,language_style:typeBrowse.language,intent:cards.length?"ask_recommendation":"ask_availability",recommendation_category:typeBrowse.category==="all"?null:typeBrowse.category,availability_pending:false};
       delete next.room_id;delete next.room_name;
       return sendSuccess({success:true,mode:"verified_accommodation_preview",reply,extracted_context:next,
         matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:cards});
@@ -1492,7 +1679,8 @@ exports.chatWithGemini = async (req, res) => {
         ...scopeContext,
         guests: roomPriceFollowup.guests || scopeContext.guests || null,
         intent: "ask_recommendation",
-        recommendation_category: roomPriceFollowup.scope,
+        recommendation_category: roomPriceFollowup.category || roomPriceFollowup.scope,
+        ...(roomPriceFollowup.stay==="day" ? {slot_preference:"day_tour"} : roomPriceFollowup.stay==="night" ? {slot_preference:"night"} : {}),
         language_style: language,
       };
       // Clear stale focus; on one new candidate, establish that precise room.
@@ -1928,86 +2116,6 @@ exports.chatWithGemini = async (req, res) => {
       });
     }
 
-
-    // AI-51: A recommendation between TWO named rooms must consider BOTH
-    // fresh records before filtering capacity. Previously the generic preview
-    // chose Family Room A first, rejected its 7-pax capacity for 10 guests,
-    // and incorrectly said there was no match despite Family Room B fitting.
-    if (isPairRecommendationQuestion(message)) {
-      const pairCatalog = await getAccommodationCatalog();
-      const pair = pairForRecommendation(pairCatalog, message, scopeContext);
-      if (pair) {
-        const guests = explicitGuestCount(message) ||
-          savedGuestCount({ guests: req.body.guests }) ||
-          savedGuestCount(scopeContext);
-        const language = detectReplyLanguage(message) ||
-          normalizeLanguageStyle(req.body.language_style) ||
-          normalizeLanguageStyle(scopeContext.language_style) || "taglish";
-        const recommendation = pairRecommendation(pair, guests, language);
-        const context = {
-          ...scopeContext, language_style: language,
-          ...(guests ? { guests } : {}),
-          intent: "ask_recommendation", recommendation_category: "room",
-          ...(pair.complete ? { compared_room_ids: pair.rows.map(r => Number(r.id)) } : {}),
-        };
-        // Never carry old room focus over when no recommendation is grounded.
-        delete context.room_id;
-        delete context.room_name;
-        if (recommendation.chosen) {
-          context.room_id = recommendation.chosen.id;
-          context.room_name = recommendation.chosen.room_name;
-        }
-        return sendSuccess({
-          success: true, mode: "verified_pair_recommendation",
-          reply: recommendation.reply,
-          extracted_context: context,
-          matched_rooms: [], catalog_recommendations: [],
-          alternative_dates: [], booking_preview: null,
-          recommendation_cards: recommendation.chosen
-            ? verifiedAccommodationCards([recommendation.chosen], false) : [],
-        });
-      }
-    }
-
-    // AI-50: Compare TWO specifically named DB accommodations before the
-    // single-room preview/overview shortcuts. "Family Room B at A" is a pair,
-    // not a request to preview Family Room B only.
-    if (isComparisonQuestion(message)) {
-      const comparisonCatalog = await getAccommodationCatalog();
-      const comparison = selectComparisonRooms(comparisonCatalog, message);
-      if (comparison) {
-        const language = detectReplyLanguage(message) ||
-          normalizeLanguageStyle(req.body.language_style) ||
-          normalizeLanguageStyle(scopeContext.language_style) || "taglish";
-        const context = { ...scopeContext, language_style: language };
-        // Store only the pair's DB IDs; never trust saved context for facts.
-        // Follow-up "alin sa dalawang ito para sa 10 guests?" will read fresh
-        // capacity, status and rates again before choosing.
-        if (comparison.complete) {
-          context.compared_room_ids = comparison.rows.map(room => Number(room.id));
-        } else {
-          delete context.compared_room_ids;
-        }
-        // Two cards should not leave the stale single-room focus active.
-        delete context.room_id;
-        delete context.room_name;
-        // Compare both listings in the reply, but never show only one
-        // "available" preview if the other unit is inactive/under maintenance.
-        const cardRows = comparison.complete &&
-          comparison.rows.every(room =>
-            String(room.status || "").trim().toLowerCase() === "available")
-          ? comparison.rows : [];
-        return sendSuccess({
-          success: true,
-          mode: "verified_accommodation_comparison",
-          reply: comparisonReply(comparison, language),
-          extracted_context: context,
-          matched_rooms: [], catalog_recommendations: [],
-          alternative_dates: [], booking_preview: null,
-          recommendation_cards: verifiedAccommodationCards(cardRows, false),
-        });
-      }
-    }
 
     // AI-37: Personalized recommendations need the party size first.
     // Browsing the room catalog ("What rooms do you have?") is NOT a
@@ -3028,6 +3136,7 @@ Never reintroduce yourself each reply or begin routine replies with "Welcome",
 Be warm, natural and helpful like a friendly resort receptionist, not a robot.
 Respond DIRECTLY to what the guest just said, using conversational wording. Use complete, grammatically correct sentences, correct punctuation, and familiar words. In English, sound like a helpful receptionist speaking plain, fluent English; for Filipino conversations, default to natural everyday Taglish, using familiar English resort terms rather than deep or literal Tagalog. Keep the same complete facts in text and spoken replies. Avoid stiff literal translations, unnecessary introductions, repeated resort names, jargon, and incomplete fragments. Explain the answer before asking the follow-up; a follow-up must never replace a requested detail. Put the informative answer first and the single follow-up question last. For general payment-method inquiries, explain the verified online, same-day walk-in, and Facebook/Messenger payment options without asking for an accommodation first. Only ask for a room or slot when needed for a specific price or availability estimate.
 Normal replies: 1-2 short sentences for a simple question, roughly 10-35 words when sufficient. Completeness takes priority over this length guide. Answer every part of a multi-part question, with all relevant verified conditions, numbers and next steps. Use additional short sentences or a clear list when needed; never cut an answer short to fit the guide. End informative resort answers with ONE useful, topic-specific follow-up question; omit it for greetings, acknowledgments, explicit endings, refusals or errors. Do not duplicate an existing question.
+For a yes/no policy question, start with the direct verified answer in the first sentence. For example, if asked whether corkage applies to outside food and drinks, lead with no corkage fee, then explain the permission. Do not lead a negative-policy answer with an ambiguous "yes". Do not add filler like "based on our current resort records" to every established resort-policy answer; retain necessary uncertainty for unverified details, listed rates and date availability. For a follow-up, prefer the guest's current topic or one useful next step. Do not reuse a recent optional offer, restart a booking questionnaire after a simple FAQ, or ask for an already supplied guest count, schedule, date or budget. If relevant offers are exhausted, invite the guest to name their next resort question.
 Text chat should be natural and concise too, not just voice mode.
 Do not repeat saved booking details or greet the customer every turn.
 Understand intent across paraphrases, slang, typos, speech transcripts and mixed languages. Never ask again for information the customer has already provided or that is clearly established in the current conversation. If there are several plausible meanings, ask one specific clarifying question rather than guessing. A missing verified resort fact is different from an unclear customer intent.
@@ -3172,7 +3281,8 @@ ${message}
     // the model or an older chat. A rejected reply never surfaces its cards
     // as if a payment or room rate had been verified.
     const modelReply = tidyAssistantReply(response.text || "", message);
-    const groundedReply = guardUnsupportedPesoClaims(modelReply, {
+    const groundedReply = guardGroundedModelReply(modelReply, {
+      verifiedAvailability: Boolean(hasAvailabilityDetails && matchedRooms.length),
       language: mergedContext.language_style,
       records: [
         ...(requestCatalog || []), ...availableRooms, ...matchedRooms,

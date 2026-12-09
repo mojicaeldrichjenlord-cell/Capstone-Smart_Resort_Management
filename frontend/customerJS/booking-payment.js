@@ -384,7 +384,7 @@ function renderDraftSummary() {
           Category: ${escapeHtml(accommodation.category_name)}<br />
           Slot: ${escapeHtml(slot?.label || "-")} (${formatTimeDisplay(slot?.start)} - ${formatTimeDisplay(slot?.end)})<br />
           Reservation Date: ${formatDateDisplay(item.check_in_date)}<br />
-          Check-out Date: ${formatDateDisplay(checkOutDate)}<br />
+          Check-out Date: ${formatDateDisplay(checkOutDate)} · ${formatTimeDisplay(slot?.end)}<br />
           Stay Duration: ${escapeHtml(durationLabel)}<br />
           Max Capacity: ${accommodation.max_capacity || 0} guest(s)<br />
           Price: ₱${formatMoney(slotPrice)}${isLongStaySlot(slotType) ? ` × ${stayDuration} = ₱${formatMoney(itemTotal)}` : ""}
@@ -1548,9 +1548,11 @@ function calculateCheckOutDate(
     cleanDuration > 1 ? cleanDuration : endMinutes <= startMinutes ? 1 : 0;
 
   if (daysToAdd > 0) {
-    const date = new Date(`${checkInDate}T00:00:00`);
-    date.setDate(date.getDate() + daysToAdd);
-    return date.toISOString().split("T")[0];
+    // Date-only resort calendar arithmetic; do not convert local midnight to UTC.
+    const date = new Date(`${checkInDate}T00:00:00Z`);
+    if (!Number.isFinite(date.getTime())) return checkInDate;
+    date.setUTCDate(date.getUTCDate() + daysToAdd);
+    return date.toISOString().slice(0, 10);
   }
 
   return checkInDate;
