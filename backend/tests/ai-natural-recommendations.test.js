@@ -287,7 +287,7 @@ test("UI-26 airy chatbot theme loads after Customer theme on both pages", () => 
     const mainTheme = html.indexOf("customer-manager-tone.css");
     const assistantTheme = html.indexOf("ai-chat-airy.css");
     assert.ok(mainTheme !== -1 && assistantTheme > mainTheme, page);
-    assert.match(html, /ai-voice\.js\?v=20261209-ai-roadmap12/);
+    assert.match(html, /ai-voice\.js\?v=20261209-ai-qa08/);
     assert.match(html, /id="aiMicBtn"/);
     assert.match(html, /id="aiChatSendBtn"|id="aiSendBtn"/);
   }
@@ -408,8 +408,8 @@ test("UI-27 customer chatbot docks to lower-right and keeps a responsive branded
       path.join(__dirname, "../../frontend/customerHTML", page), "utf8");
     assert.match(html, /class="ai-assistant-brand"/, page);
     assert.match(html, /Arvic Seaside Resort AI Assistant/, page);
-    assert.match(html, /ai-chat-airy\.css\?v=20261209-ai-roadmap12/, page);
-    assert.match(html, /ai-chat\.js\?v=20261209-ai-roadmap12/, page);
+    assert.match(html, /ai-chat-airy\.css\?v=20261209-ai-qa09/, page);
+    assert.match(html, /ai-chat\.js\?v=20261209-ai-qa08/, page);
     assert.match(html, /id="aiChatMaximize"/, page);
     assert.match(html, /id="aiChatClose"/, page);
     assert.match(html, /id="aiMicBtn"/, page);
@@ -452,7 +452,7 @@ test("UI-28 open voice settings remain compact while preserving voice controls a
   for (const page of ["index.html", "rooms.html"]) {
     const html = fs.readFileSync(
       path.join(__dirname, "../../frontend/customerHTML", page), "utf8");
-    assert.match(html, /ai-chat-airy\.css\?v=20261209-ai-roadmap12/);
-    assert.match(html, /ai-voice\.js\?v=20261209-ai-roadmap12/);
+    assert.match(html, /ai-chat-airy\.css\?v=20261209-ai-qa09/);
+    assert.match(html, /ai-voice\.js\?v=20261209-ai-qa08/);
   }
 });
