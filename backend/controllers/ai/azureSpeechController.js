@@ -84,6 +84,9 @@ async function speakBlessica(req, res) {
       message: "Voice request limit reached. Try again later."
     });
   }
+  return synthesizeBlessica(text,res);
+}
+async function synthesizeBlessica(text,res) {
   // This particular endpoint always uses the selected approved Filipina voice.
   // Browser locale, user text, or request JSON cannot change the Azure voice.
   const ssml =
@@ -130,4 +133,4 @@ async function speakBlessica(req, res) {
   }
 }
 
-module.exports = { voiceStatus, speakBlessica, escapeXml };
+module.exports = { voiceStatus, speakBlessica, escapeXml, synthesizeBlessica, isConfigured };
