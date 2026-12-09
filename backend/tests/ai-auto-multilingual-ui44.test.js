@@ -52,7 +52,7 @@ test("AI-44 all authenticated Customer pages load fresh voice implementation", (
   for (const page of ["index.html", "rooms.html", "booking.html",
     "my-bookings.html", "profile.html", "resort-map.html"]) {
     const html = read("frontend/customerHTML/" + page);
-    assert.match(html, /ai-voice\.js\?v=20261209-ai-qa08/, page);
+    assert.match(html, /ai-voice\.js\?v=20261209-ai-qa28/, page);
     assert.match(html, /ai-voice\.css\?v=20261126-ai105-release/, page);
   }
   const landing = read("frontend/customerHTML/landing.html");
