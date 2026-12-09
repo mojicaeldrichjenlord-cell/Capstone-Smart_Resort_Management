@@ -901,3 +901,42 @@ test("Interim dictation does not normalize the customer's existing typed draft",
   h.fire("aiMicBtn");h.recognitionInstances[0].say("Magkano ang room?",false);
   assert.equal(h.nodes.aiChatInput.value,"May premyo ba? Magkano ang room?");
 });
+
+
+test("Chrome with only English device voices uses signed Azure Blessica for Taglish",async()=>{
+ const h=mount({customerToken:"signed-test-token",cloudStatus:200,voices:[{name:"Google US English",lang:"en-US"}]});
+ h.voice.readAloud("Hindi po available ang room. Puwede po bang ibang date?");
+ await h.settle();
+ assert.equal(h.cloudRequests.length,1);
+ assert.equal(h.speechUtterances.length,0);
+ assert.match(h.nodes.aiVoiceInfo.textContent,/Microsoft Blessica Neural/);
+ h.cloudAudio[0].onended();
+});
+test("No Filipino browser voice does not claim that an English default is Blessica",async()=>{
+ const h=mount({customerToken:"signed-test-token",cloudStatus:503,voices:[{name:"Google US English",lang:"en-US"}]});
+ h.voice.readAloud("Hindi po puwede.");await h.settle();
+ assert.equal(h.cloudRequests.length,1);
+ assert.equal(h.speechUtterances[0].voice,undefined);
+ assert.equal(h.speechUtterances[0].lang,"fil-PH");
+ assert.match(h.nodes.aiVoiceInfo.textContent,/Browser fallback.*Blessica unavailable/);
+ assert.match(h.nodes.aiVoiceInfo.textContent,/not configured/);
+});
+test("Strong Filipino markers preserve mixed-language replies in cloud path",async()=>{
+ const h=mount({customerToken:"signed-test-token",cloudStatus:200,voices:[]});
+ h.voice.readAloud("Hindi po kasama ang Spanish term na hola sa booking details.");
+ await h.settle();
+ assert.equal(h.voice.getLanguage(),"taglish");
+ assert.equal(h.cloudRequests.length,1);
+ assert.equal(h.speechUtterances.length,0);
+});
+test("Public voice identifies device fallback and leaves the signed Azure endpoint untouched",()=>{
+ const source=fs.readFileSync(path.resolve(__dirname,"../../frontend/js/ai-chat.js"),"utf8");
+ const helpers=source.slice(source.indexOf("function selectPublicReadAloudVoice("),source.indexOf("function formatAiReply("));
+ const utterances=[],notes=[];
+ const context={AI_IS_PUBLIC_LANDING:true,window:{speechSynthesis:{getVoices:()=>[{name:"Google US English",lang:"en-US"}],cancel(){},speak(u){utterances.push(u);}},SpeechSynthesisUtterance:class{}},appendAiSystemNote(t){notes.push(t);}};
+ vm.createContext(context);vm.runInContext(helpers,context);
+ context.speakText("Hindi po kasama ang entrance fee.",()=>{});
+ assert.equal(utterances[0].lang,"fil-PH");
+ assert.match(notes[0],/Microsoft Blessica is not available/);
+ assert.match(notes[0],/Sign in/);
+});
