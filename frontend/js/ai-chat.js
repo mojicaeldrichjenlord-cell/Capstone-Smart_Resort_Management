@@ -136,6 +136,7 @@ async function sendAiMessage(options = {}) {
     const current = getStoredAiContext();
     delete current.room_id;
     delete current.room_name;
+    if (!isAiPairFollowUp(message,current)) delete current.last_verified_room_ids;
     // A new broad search ends a prior comparison, but a follow-up referring
     // to the same pair must retain its exact IDs.
     if (!isAiPairFollowUp(message,current)) {
@@ -223,6 +224,14 @@ async function sendAiMessage(options = {}) {
         "accommodation_selection_needed","recommendation_needs_guest_count"].includes(data.mode)) {
         delete merged.compared_room_ids;
         delete merged.comparison_pending_guest_count;
+      }
+      // Track only the latest grounded recommendation cards, not policy
+      // answers or unavailable/alternative-date previews.
+      if (["verified_budget_recommendation","verified_accommodation_preview","verified_room_price_followup","verified_cheapest_accommodation","verified_personalized_rates","verified_preference_correction","verified_pair_recommendation","verified_accommodation_comparison","verified_live_availability"].includes(data.mode)) {
+        const ids = Array.isArray(data.extracted_context.last_verified_room_ids)
+          ? data.extracted_context.last_verified_room_ids
+          : (Array.isArray(data.recommendation_cards) ? data.recommendation_cards.filter(c=>!c.catalog_type && c.availability_status!=="unavailable" && (!c.booking_selection?.check_in || c.booking_selection.check_in===merged.check_in)).map(c=>c.id) : []);
+        merged.last_verified_room_ids = [...new Set(ids.map(Number).filter(id=>Number.isSafeInteger(id)&&id>0))].slice(0,3);
       }
       saveAiContext(merged);
 
@@ -656,7 +665,10 @@ function mergeContext(oldContext = {}, newContext = {}) {
   const pair = Array.isArray(ids) && ids.length===2 &&
     ids.every(id=>Number.isSafeInteger(Number(id))&&Number(id)>0) &&
     Number(ids[0])!==Number(ids[1]) ? ids.map(Number) : null;
+  const lastIds = Object.prototype.hasOwnProperty.call(newContext,"last_verified_room_ids")
+    ? newContext.last_verified_room_ids : oldContext.last_verified_room_ids;
   return {
+    ...(Array.isArray(lastIds)?{last_verified_room_ids:[...new Set(lastIds.map(Number).filter(id=>Number.isSafeInteger(id)&&id>0))].slice(0,3)}:{}),
     ...(pair ? {compared_room_ids:pair,comparison_pending_guest_count:
       newContext.comparison_pending_guest_count ?? oldContext.comparison_pending_guest_count ?? false} : {}),
     availability_pending: newContext.availability_pending ?? oldContext.availability_pending ?? false,
