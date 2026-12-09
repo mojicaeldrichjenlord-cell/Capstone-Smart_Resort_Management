@@ -422,7 +422,7 @@
           setReplay("");
           if (controls?.info) controls.info.textContent =
             "Voice output: Microsoft Blessica Neural (cloud audio).";
-          status("Speaking with Microsoft Blessica (Filipino).");
+          status("Speaking with Microsoft Blessica.");
           watchdog();
         } catch (error) {
           if (serial !== state.speechSequence || playingAudio !== audio) return;
@@ -519,15 +519,26 @@
       }
     };
 
-    if (state.language === "taglish" && !browserOnly) {
-      // Cloud voice is independent of installed browser voices.
-      // Browser TTS is only the graceful fallback when Azure is not ready.
-      playBlessicaCloud(content, serial, finish, speakInBrowser, watchdog)
+    const blessicaLanguage=["taglish","english"].includes(state.language);
+    const signedSurface=Boolean(currentVoiceToken())||(typeof AI_IS_PUBLIC_LANDING!=="undefined"&&!AI_IS_PUBLIC_LANDING);
+    const strictBlessica=blessicaLanguage&&signedSurface&&!browserOnly;
+    const cloudFallback=()=>{
+      if(!strictBlessica){speakInBrowser();return;}
+      if(serial!==state.speechSequence||finished)return;
+      finish(false);
+      revealVoiceOptions();
+      if(controls?.info)controls.info.textContent="Microsoft Blessica unavailable. "+(cloudFailure||"Cloud audio could not play.");
+      status("Microsoft Blessica could not play. Tap Play Reply to retry.");
+    };
+    if (blessicaLanguage && !browserOnly && (strictBlessica || state.language==="taglish")) {
+      // English and Filipino signed-in replies share one cloud voice.
+      // Never silently replace the requested voice with another browser voice.
+      playBlessicaCloud(content, serial, finish, cloudFallback, watchdog)
         .then(played => {
-          if (!played && serial === state.speechSequence) speakInBrowser();
+          if (!played && serial === state.speechSequence) cloudFallback();
         })
         .catch(() => {
-          if (serial === state.speechSequence) speakInBrowser();
+          if (serial === state.speechSequence) cloudFallback();
         });
       return;
     }
@@ -1087,7 +1098,7 @@
   function readAloud(text, onDone = null) {
     if (state.live) stopConversation("Voice conversation stopped to play this reply.");
     state.language = inferReplyLanguage(text);
-    if (state.language === "taglish") prepareCloudPlayback();
+    if (["taglish","english"].includes(state.language)) prepareCloudPlayback();
     status("Reading response in " + getLocale().label + "…");
     // Keep manual reply lifecycle separate from hands-free live speech.
     speakReply(text, ok => {if(ok)status("Finished reading aloud.");}, false,
@@ -1154,7 +1165,7 @@
       const text=replayText;if(!text)return;
       if (pendingCloudReplay) { void pendingCloudReplay(); return; }
       // A retry after a genuine synthesis failure uses the normal cloud-first path.
-      if (inferReplyLanguage(text) === "taglish") prepareCloudPlayback();
+      if (["taglish","english"].includes(inferReplyLanguage(text))) prepareCloudPlayback();
       speakReply(text,ok=>{if(ok)status("Finished reading aloud.");},false);
     });
  
