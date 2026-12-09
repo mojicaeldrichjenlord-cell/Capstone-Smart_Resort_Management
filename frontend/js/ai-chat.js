@@ -159,6 +159,7 @@ async function sendAiMessage(options = {}) {
     message,
     recent_turns: recentTurns,
     catalog_preview_version: 3,
+    ...(AI_IS_PUBLIC_LANDING ? {public_voice:true} : {}),
     ...pageContext,
     context: freshSearch ? getStoredAiContext() : storedContext,
     // AI-44: Voice transcripts use the very same per-message language
@@ -242,7 +243,7 @@ async function sendAiMessage(options = {}) {
     // while signed-in customers see "View Details". Match the visible label
     // without changing backend recommendations or authentication behavior.
     const aiReply = aiReplyForSurface(data.reply || "No reply generated.");
-    appendAiMessage("assistant", aiReply);
+    appendAiMessage("assistant", aiReply, true, data.public_voice_grant);
     // AI-48: Backend requests a known safe booking or human handoff. Never
     // derive link destinations from model text or user-supplied URLs.
     if (data.handoff === "booking" || data.handoff === "human") {
@@ -760,7 +761,7 @@ function detectOfflineLanguage(message, context = {}) {
   return context.language_style === "tagalog" ? "taglish" : context.language_style || "english";
 }
 
-function appendAiMessage(role, text, save = true) {
+function appendAiMessage(role, text, save = true, voiceGrant = null) {
   const messages = document.getElementById("aiChatMessages");
   if (!messages) return;
 
@@ -782,7 +783,7 @@ function appendAiMessage(role, text, save = true) {
   messages.appendChild(wrapper);
 
   if (role === "assistant") {
-    appendReplyActions(wrapper, text);
+    appendReplyActions(wrapper, text, voiceGrant);
   }
 
   messages.scrollTop = messages.scrollHeight;
@@ -826,7 +827,7 @@ function isSpanishOrMandarinAiReply(replyText) {
     (strongSignals.length >= 1 && grammarSignals.length >= 2);
 }
 
-function appendReplyActions(wrapper, originalText) {
+function appendReplyActions(wrapper, originalText, voiceGrant = null) {
   const actions = document.createElement("div");
   actions.className = "ai-reply-actions"; // Shared compact controls across Customer pages.
   actions.style.display = "flex";
@@ -841,7 +842,7 @@ function appendReplyActions(wrapper, originalText) {
     "border:none;background:#e2e8f0;color:#0f172a;padding:6px 10px;border-radius:8px;font-size:0.82rem;font-weight:700;cursor:pointer;";
   speakBtn.setAttribute("aria-pressed", "false");
   speakBtn.addEventListener("click", () =>
-    toggleReadAloud(speakBtn, getCurrentBubbleText(wrapper, originalText)));
+    toggleReadAloud(speakBtn, getCurrentBubbleText(wrapper, originalText), getCurrentBubbleText(wrapper, originalText) === originalText ? voiceGrant : null));
 
   const translateEnglishBtn = document.createElement("button");
   translateEnglishBtn.type = "button";
@@ -2505,11 +2506,12 @@ function stopActiveReadAloud() {
   if (!active) return;
   activeReadAloud = null;
   setReadAloudButton(active.button, false);
-  if (active.voice) window.ArvicVoice?.stopReadAloud?.();
+  if (active.cancel) active.cancel();
+  else if (active.voice) window.ArvicVoice?.stopReadAloud?.();
   else window.speechSynthesis?.cancel();
 }
 
-function toggleReadAloud(button, text) {
+function toggleReadAloud(button, text, voiceGrant = null) {
   if (activeReadAloud?.button === button) {
     stopActiveReadAloud();
     return;
@@ -2524,12 +2526,12 @@ function toggleReadAloud(button, text) {
     activeReadAloud = null;
     setReadAloudButton(button, false);
   };
-  try { speakText(text, done); }
+  try { speakText(text, done, voiceGrant, active); }
   catch (_) { done(); appendAiSystemNote("Audio playback unavailable. Please try again."); }
 }
 
-// QA-127: Public Read Aloud uses local browser voice selection only.
-// No customer token, cloud TTS request or microphone is needed.
+// Non-English/Filipino languages may retain their matching device voice.
+// Public English and Filipino replies use a bounded server-issued cloud grant.
 function selectPublicReadAloudVoice(text) {
   const content = String(text || "");
   let locale = "en-US";
@@ -2564,10 +2566,48 @@ function selectPublicReadAloudVoice(text) {
   return {voice: candidates[0] || null, locale};
 }
 
-function speakText(text, done) {
+// The public greeting is a fixed server-owned string, not arbitrary input.
+function playPublicBlessica(text, done, voiceGrant, active) {
+  const greeting=text==="Magandang araw po! Welcome sa Arvic Seaside Beach Resort and Hotel. Tulungan ko kayong mag-check ng rooms, rates at booking options. Ano pong gusto niyong malaman?";
+  if(!greeting&&!/^[A-Za-z0-9_-]{32}$/.test(String(voiceGrant||""))){
+    done();appendAiSystemNote("Blessica voice is unavailable for this reply. Ask a new resort question to try again.",false);return;
+  }
+  const controller=new AbortController();
+  let audio=null,url=null,stopped=false,deadline=null;
+  const stop=()=>{
+    if(stopped)return;stopped=true;controller.abort();clearTimeout(deadline);
+    if(audio){audio.onended=null;audio.onerror=null;audio.pause();audio.removeAttribute("src");audio.load();}
+    if(url)URL.revokeObjectURL(url);
+  };
+  if(active)active.cancel=stop;
+  const fail=message=>{if(stopped)return;stop();done();appendAiSystemNote(message,false);};
+  // Prime the media element synchronously from the Read Aloud gesture.
+  try {
+    audio=new Audio();audio.playsInline=true;audio.preload="auto";
+    audio.src="data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAABAAgAZGF0YQIAAACAgA==";
+    Promise.resolve(audio.play()).catch(()=>{});
+  }catch(_){fail("Blessica playback is unavailable on this device.");return;}
+  deadline=setTimeout(()=>fail("Blessica voice timed out. Please try again."),22000);
+  fetch(AI_API_BASE+"/ai/voice-public",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(greeting?{greeting:true}:{grant:voiceGrant}),signal:controller.signal})
+    .then(async response=>{
+      if(stopped)return;
+      if(!response.ok)throw new Error(response.status===429?"Blessica voice limit reached. Try again later.":response.status===403?"This voice preview expired. Ask a new resort question.":"Blessica cloud voice is temporarily unavailable.");
+      const blob=await response.blob();if(stopped)return;
+      if(!/^audio\/(?:mpeg|mp3)(?:;|$)/i.test(blob.type||"")||blob.size<100)throw new Error("Blessica cloud returned invalid audio.");
+      clearTimeout(deadline);url=URL.createObjectURL(blob);audio.src=url;
+      audio.onended=()=>{stop();done();};
+      audio.onerror=()=>fail("Blessica audio could not play. Please try again.");
+      await audio.play();
+    }).catch(error=>{if(!stopped)fail(error?.name==="NotAllowedError"?"Playback was blocked. Tap Read Aloud to try again.":error?.message||"Blessica voice is unavailable.");});
+}
+
+function speakText(text, done, voiceGrant = null, active = null) {
   if (window.ArvicVoice?.readAloud) {
     window.ArvicVoice.readAloud(text, done);
     return;
+  }
+  if(typeof AI_IS_PUBLIC_LANDING!=="undefined"&&AI_IS_PUBLIC_LANDING&&["fil-PH","en-US"].includes(selectPublicReadAloudVoice(text).locale)) {
+    playPublicBlessica(text,done,voiceGrant,active);return;
   }
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
     done();
@@ -2579,13 +2619,6 @@ function speakText(text, done) {
 
   const utterance = new window.SpeechSynthesisUtterance(String(text || ""));
   const selected = selectPublicReadAloudVoice(text);
-  // Public chat deliberately does not send text to the paid signed Azure
-  // endpoint. Make an unavailable local voice explicit instead of implying
-  // a browser default is Microsoft Blessica.
-  if(typeof AI_IS_PUBLIC_LANDING!=="undefined"&&AI_IS_PUBLIC_LANDING&&selected.locale==="fil-PH"&&
-    !/blessica/i.test(String(selected.voice?.name||"")+" "+String(selected.voice?.voiceURI||""))) {
-    appendAiSystemNote("Microsoft Blessica is not available in this browser. Using the device voice. Sign in for the Azure voice.");
-  }
   if (selected.voice) utterance.voice = selected.voice;
   utterance.lang = selected.voice?.lang || selected.locale;
   utterance.rate = 1;
