@@ -326,6 +326,8 @@ function mergeContext(existing = {}, extracted = {}) {
   const slotPreference = normalizeSlotPreference(extracted.slot_preference) ||
     normalizeSlotPreference(existing.slot_preference);
   return {
+    ...(Array.isArray(extracted.last_verified_room_ids ?? existing.last_verified_room_ids)
+      ? {last_verified_room_ids:[...new Set((extracted.last_verified_room_ids ?? existing.last_verified_room_ids).map(Number).filter(id=>Number.isSafeInteger(id)&&id>0))].slice(0,3)}:{}),
     // Add the field only when it is known: keep older context shapes compatible.
     ...(slotPreference ? { slot_preference: slotPreference } : {}),
     // Persist the search category across neutral FAQs; do not derive it from
@@ -1110,6 +1112,7 @@ async function buildQuotaLimitedAccommodationReply(payload, requestCatalog = nul
 function reservationRecallReply(message, context, language) {
   const q = String(message || "").normalize("NFKC").trim();
   if (q.length > 240) return null;
+  const summary = /^(?:(?:please|can you|could you|paki|pwede po bang)\s+)*(?:(?:show|give me|summari[sz]e|review|recap|i-summary|isummary|i-recap|paki-summary|paki recap|paki-summarize)\s+(?:(?:my|our|the|current|yung|ang|mga)\s+){0,3}(?:booking|reservation|stay|accommodation)(?:\s+(?:details|preferences|summary|plan))?|(?:(?:my|our|the|current|yung|ang)\s+)?(?:booking|reservation|stay)\s+summary)(?:\s+(?:please|po|namin|ko|natin|ulit))?[?!.]*$/i.test(q);
   const recall = /\b(?:naaalala|naalala|natatandaan|tandaan|remember|recall|remind me)\b/i.test(q) ||
     /\b(?:ano|anong|ilan|ilang|what|which|how many)\b.{0,170}\b(?:ulit|again)\b/i.test(q) ||
     /\b(?:what|which|how many)\b.{0,170}\b(?:did i (?:say|mention|tell you|give you)|i (?:said|mentioned|told you))\b/i.test(q);
@@ -1123,7 +1126,7 @@ function reservationRecallReply(message, context, language) {
   // Restrict the deterministic path to questions about previously supplied
   // details, rather than a new room/price/availability question.
   const previouslySupplied = /\b(?:sinabi|binigay|nabanggit|naibigay|kanina|previous(?:ly)?|earlier|before|last time|did i (?:say|mention|tell you|give you)|i (?:said|mentioned|told you)|ulit|again)\b/i.test(q);
-  if (!recall || !previouslySupplied || !bookingFields.some(p => p.test(q)) ||
+  if ((!summary && (!recall || !previouslySupplied || !bookingFields.some(p => p.test(q)))) ||
       /\b(?:available|availability|magkano|how much|rate|price|amenities|recommend|suggest|change|palitan|update|book now|reserve now)\b/i.test(q)) return null;
   const tl = ["tagalog", "taglish"].includes(language);
   const room = typeof context.room_name === "string" ? context.room_name.replace(/<[^>]*>|[\u0000-\u001f\u007f]/g, " ").trim().slice(0,120) : "";
@@ -1133,13 +1136,20 @@ function reservationRecallReply(message, context, language) {
   const guestCount = Number.isSafeInteger(guests) && guests > 0 && guests <= 200 ? guests : null;
   const budget=Number(context.max_price);
   const knownBudget=Number.isFinite(budget)&&budget>0&&budget<=1000000?budget:null;
-  const details = [room && (tl?"Accommodation: ":"Accommodation: ")+room,date && "Date: "+date,slot && "Schedule: "+slot,guestCount && "Guests: "+guestCount,knownBudget && "Budget: ₱"+knownBudget.toLocaleString("en-PH")].filter(Boolean);
+  const checkout=validDate(context.check_out)?context.check_out:"";
+  const safeTime=value=>typeof value==="string"&&/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value)?value.slice(0,5):"";
+  const checkInTime=safeTime(context.check_in_time),checkOutTime=safeTime(context.check_out_time);
+  const duration=Number(context.stay_duration);
+  const details = [room && "Accommodation: "+room,date && "Date: "+date,slot && "Schedule: "+slot,guestCount && "Guests: "+guestCount,knownBudget && "Budget: ₱"+knownBudget.toLocaleString("en-PH"),
+    summary&&checkout&&"Check-out: "+checkout,summary&&checkInTime&&"Check-in time: "+checkInTime,
+    summary&&checkOutTime&&"Check-out time: "+checkOutTime,summary&&Number.isInteger(duration)&&duration>=1&&duration<=5&&"Duration: "+duration+" day(s)"].filter(Boolean);
   if (!details.length) return tl
     ? "Wala pa po kayong nabibigay na reservation details sa conversation natin. Anong accommodation, date, schedule at ilang guests po?"
     : "I don't have any reservation details in this conversation yet. Which accommodation, date, schedule and guest count would you like?";
   const missing = [!room&&(tl?"accommodation":"accommodation"),!date&&(tl?"date":"date"),!slot&&(tl?"schedule":"schedule"),!guestCount&&(tl?"bilang ng guests":"guest count")].filter(Boolean);
   return (tl?"Ito po ang details na nasabi ninyo: ":"Here are the details you shared: ")+details.join("; ")+
-    (missing.length ? (tl?". Paki-confirm pa po ang ":". Please confirm the missing ")+missing.join(", ")+ "." : ".");
+    (missing.length ? (tl?". Paki-confirm pa po ang ":". Please confirm the missing ")+missing.join(", ")+ "." : ".")+
+    (summary?(tl?" Preferences lang po ito, hindi confirmed booking. Separate ang entrance fees; final rates at availability ay sa booking page.":" These are your preferences, not a confirmed reservation. Entrance fees are separate; final rates and availability are confirmed on the booking page."):"");
 }
 
 // Handle a guest's AI conversation with English, Filipino or Taglish responses.
