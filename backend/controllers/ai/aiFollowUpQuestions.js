@@ -223,40 +223,69 @@ function acceptedOffer(message,turns) {
   }
   return null;
 }
+// Invite a new topic when all relevant optional offers have been used.
+// A generic invitation never resolves "yes" into a booking or navigation.
+const openQuestions={
+ english:["What else would you like to know about your stay?","Is there anything else about the resort I can help you with?"],
+ taglish:["Ano pa po ang gusto niyong malaman tungkol sa stay niyo?","May iba pa po ba kayong gustong itanong tungkol sa resort?"],
+ tagalog:["Ano pa po ang gusto ninyong malaman tungkol sa inyong pagbisita?","May iba pa po ba kayong tanong tungkol sa resort?"],
+ spanish:["¿Qué más te gustaría saber sobre tu estancia?","¿Hay algo más sobre el resort en lo que pueda ayudarte?"],
+ mandarin:["您还想了解住宿的哪些信息？","关于度假村，您还有其他问题吗？"],
+ bisaya:["Unsa pa ang gusto ninyo mahibaloan bahin sa inyong stay?","Naa pa moy laing pangutana bahin sa resort?"]
+};
 function withFollowUp(payload,{message,recentTurns=[],language,context={}}={}) {
   if(!payload?.success || typeof payload.reply!=="string" || !payload.reply.trim()) return payload;
-  const text=payload.reply.trim(), mode=String(payload.mode||"");
-  if(payload.resort_scope_allowed===false || /^(?:resort_greeting|resort_scope_only|grounding_fallback|unverified_resort_service|unverified_resort_policy|invalid_window)$/.test(mode) || isClosing(message) || greeting.test(normalize(message)) ) return payload;
-  const smart=smartFollowUp(payload,{message,recentTurns,language:payload.extracted_context?.language_style||language,context});
-  if(smart)return smart;
+  let text=payload.reply.trim();
+  const mode=String(payload.mode||"");
+  const verified=/^(?:verified_|policy_answer|concierge_|database_fallback|reservation_context_recall)/.test(mode);
+  if(payload.resort_scope_allowed===false || /^(?:resort_greeting|resort_scope_only|grounding_fallback|unverified_resort_service|unverified_resort_policy|invalid_window)$/.test(mode) || isClosing(message) || (greeting.test(normalize(message))&&!(verified&&affirmative.test(normalize(message))))) return payload;
+  const lang=payload.extracted_context?.language_style || language || "taglish";
+  const turns=Array.isArray(recentTurns)?recentTurns:[];
+  const priorUsers=turns.filter(t=>t.role==="user").map(t=>t.text).join(" ");
+  const priorAssistant=turns.filter(t=>t.role==="assistant").map(t=>normalize(t.text));
+  const offered=new Set(turns.filter(t=>t.role==="assistant").map(t=>acceptedOffer("yes",[t])?.key).filter(Boolean));
+  const smart=smartFollowUp(payload,{message,recentTurns,language:lang,context});
+  if(smart){
+    if(endQuestion.test(smart.reply))return smart;
+    text=smart.reply.trim();
+    payload=smart;
+  }
   // Preserve every statement verbatim; move a single leading question to the end.
   // Do not rewrite multi-question replies, links, or clarification-only messages.
   const leading=text.match(/^([^\n.!。！？?؟]{1,200}[?？؟])\s+([\s\S]+)$/u);
   if(leading && !/[?？؟]/u.test(leading[2]) && /[.!。！]$/u.test(leading[2].trim()) && !/https?:\/\//i.test(leading[2])) {
     return {...payload,reply:leading[2].trim()+" "+leading[1].trim()};
   }
-  if(endQuestion.test(text) || /[?？؟]/u.test(text)) return payload;
-  const lang=payload.extracted_context?.language_style || language;
-  // Do not append offers to non-informative model acknowledgments, placeholders or errors.
-  // A model reply must contain resort-topic evidence (or a verified rate) before adding a question.
-  if (!mode && !Object.values(patterns).some(pattern=>pattern.test(text)) && !/₱|\b(?:php|pax|guests?|resort|pets?|dogs?|cats?)\b/iu.test(text)) return payload;
+  // Only remove a repeated, recognized optional offer. Never remove actual
+  // intake/clarification questions or a requested fact.
+  if(endQuestion.test(text)){
+    const offer=acceptedOffer("yes",[{role:"assistant",text}]);
+    const tail=text.match(/(?:^|(?<=[.!。！\n])\s+)([^.!。！？?؟\n]+[?？؟])\s*$/u);
+    if(!offer||!offered.has(offer.key)||!tail||tail.index===0)return payload;
+    const body=text.slice(0,tail.index).trim();
+    if(!body||/[?？؟]/u.test(body))return payload;
+    text=body;
+    payload={...payload,reply:body};
+  }
+  if(/[?？؟]/u.test(text))return payload;
+  const evidence=Object.values(patterns).some(pattern=>pattern.test(text))||/₱|\b(?:php|pax|guests?|resort|pets?|dogs?|cats?)\b/iu.test(text);
+  if(!verified&&!evidence)return payload;
   const topic=topicFor(payload,message) || topicFor(payload,text);
-  const candidates=choices[topic] || (mode && /^(?:verified_|policy_answer|concierge_|database_fallback|reservation_context_recall)/.test(mode) ? ["facilities","contact","schedule","walkin"] : []);
-  if(!candidates.length) return payload;
-  const turns=Array.isArray(recentTurns)?recentTurns:[];
-  const priorUsers=turns.filter(t=>t.role==="user").map(t=>t.text).join(" ");
-  const priorAssistant=turns.filter(t=>t.role==="assistant").map(t=>normalize(t.text));
+  const candidates=choices[topic] || (verified?["facilities","contact","schedule","walkin"]:[]);
   const current=normalize(message);
   const saved={...context,...payload.extracted_context};
   for(const key of candidates) {
     const q=question(key,lang);
-    if(!q || patterns[key]?.test(current) || patterns[key]?.test(priorUsers) || patterns[key]?.test(text) ||
+    if(!q || offered.has(key) || patterns[key]?.test(current) || patterns[key]?.test(priorUsers) || patterns[key]?.test(text) ||
        priorAssistant.some(t=>t.includes(normalize(q))) ||
        (key==="schedule" && (saved.slot_preference || (saved.check_in && saved.check_out))) ||
        (key==="rooms" && (saved.room_id || saved.room_name))) continue;
     return {...payload,reply:text+" "+q};
   }
-  // Never invent or recycle a question when all relevant offers have already been addressed.
+  if(verified&&evidence&&!/https?:\/\//i.test(text)){
+    const q=openQuestions[lang]?.find(q=>!priorAssistant.some(t=>t.includes(normalize(q))));
+    if(q)return {...payload,reply:text+" "+q};
+  }
   return payload;
 }
 // UI-only suggestions derived from exact known questions, never model
