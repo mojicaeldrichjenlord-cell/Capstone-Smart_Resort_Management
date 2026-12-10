@@ -256,3 +256,14 @@
     body.customer-manager-tone[data-customer-compact="booking"] .booking-add-item-btn { width: 100%; }
   }
 }
+
+/* REV-02: compact additions to existing reservation preview, both themes. */
+body.customer-manager-tone[data-customer-compact="booking"] .reservation-preview-payment-option {padding:9px 10px;display:grid;gap:5px;font-size:.82rem;}
+body.customer-manager-tone[data-customer-compact="booking"] .reservation-preview-payment-option select {width:100%;min-height:36px;border:1px solid var(--customer-accent);border-radius:8px;background:var(--customer-card-raised);color:var(--customer-text-primary);padding:5px 8px;font:inherit;}
+body.customer-manager-tone[data-customer-compact="booking"] :is(.rev02-entrance,.rev02-notice) {background:#fff4dc !important;color:#854d0e !important;}
+body.customer-manager-tone[data-customer-compact="booking"] :is(.rev02-entrance,.rev02-notice) :is(span,strong,p) {color:#854d0e !important;}
+body.customer-manager-tone[data-customer-compact="booking"] .rev02-notice {border:1px solid #e7c78b;border-radius:9px;padding:8px 10px;font-size:.75rem;line-height:1.4;}
+body.customer-manager-tone[data-customer-compact="booking"] .rev02-notice p {margin:3px 0 0;}
+body.customer-manager-tone[data-customer-compact="booking"] .rev02-onsite {padding:9px 10px;background:var(--customer-card-raised);border-radius:8px;gap:8px;}
+html[data-customer-theme="dark"] body.customer-manager-tone[data-customer-compact="booking"] :is(.rev02-entrance,.rev02-notice) {background:#382e1c !important;color:#fcd683 !important;border-color:#82632f;}
+html[data-customer-theme="dark"] body.customer-manager-tone[data-customer-compact="booking"] :is(.rev02-entrance,.rev02-notice) :is(span,strong,p) {color:#fcd683 !important;}

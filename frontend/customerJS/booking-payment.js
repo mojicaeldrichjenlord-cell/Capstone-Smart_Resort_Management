@@ -394,7 +394,10 @@ function renderDraftSummary() {
     .join("");
 
   const entranceFee = getEstimatedEntranceFee();
-  const downpayment = accommodationTotal * 0.5;
+  const fullPayment = bookingDraft.payment_type === "full";
+  const downpayment = fullPayment ? accommodationTotal : Math.round(accommodationTotal * 50) / 100;
+  const paymentLabel = document.getElementById("checkoutPaymentLabel");
+  if (paymentLabel) paymentLabel.textContent = fullPayment ? "Full payment due now (100%)" : "Downpayment due now (50%)";
   const remaining = accommodationTotal - downpayment;
 
   currentDownpaymentAmount = downpayment;
@@ -761,13 +764,13 @@ function updatePaymentMethodUI() {
 
   if (paymentPageIntro) {
     paymentPageIntro.textContent = isPayPal
-      ? "Review your reservation and complete the required 50% accommodation downpayment through PayPal."
+      ? "Review your reservation and complete the selected accommodation payment through PayPal."
       : "Review your reservation, open the selected payment QR code, then upload your proof of transaction for admin verification.";
   }
 
   if (policyPaymentStatusText) {
     policyPaymentStatusText.textContent = isPayPal
-      ? "For PayPal, the reservation is confirmed automatically only after PayPal reports a successful captured downpayment."
+      ? "For PayPal, the reservation is confirmed automatically only after PayPal reports a successful captured payment."
       : "For GCash/Maya, the reservation remains pending until the submitted payment proof is verified.";
   }
 
@@ -873,6 +876,7 @@ function getPayPalDraftSignature() {
     contact_no: bookingDraft.contact_no || "",
     guest_count: Number(bookingDraft.guest_count || 0),
     entrance_type: bookingDraft.entrance_type || "",
+    ...(bookingDraft.payment_type === "full" ? {payment_type:"full"} : {}),
     note: bookingDraft.note || "",
     items: Array.isArray(bookingDraft.items) ? bookingDraft.items : [],
   };
@@ -942,7 +946,7 @@ async function createPayPalReservationIfNeeded() {
     ...bookingDraft,
     user_id: bookingDraft.user_id || user.id,
     payment_method: "paypal",
-    payment_type: "downpayment",
+    payment_type: bookingDraft.payment_type === "full" ? "full" : "downpayment",
     terms_accepted: true,
     terms_version: BOOKING_TERMS_VERSION,
     proof_reference: "",
@@ -1047,7 +1051,7 @@ async function capturePayPalOrderForCheckout(orderId) {
     );
   }
 
-  setPayPalStatus("PayPal approved. Capturing your downpayment...", "info", true);
+  setPayPalStatus("PayPal approved. Capturing your payment...", "info", true);
 
   const response = await fetch(
     `${API_BASE}/paypal/reservations/${pending.bookingId}/capture`,
@@ -1128,7 +1132,7 @@ async function preparePayPalCheckout() {
             );
 
             showMessage(
-              "PayPal downpayment received. Your reservation is confirmed.",
+              "PayPal payment received. Your reservation is confirmed.",
               "success",
             );
 
@@ -1332,7 +1336,7 @@ async function submitReservation(e) {
 
   if (String(paymentMethod).toLowerCase() === "paypal") {
     showMessage(
-      "Use the PayPal button to complete your automated downpayment.",
+      "Use the PayPal button to complete your automated payment.",
       "error",
     );
     preparePayPalCheckout().catch((error) => {
@@ -1399,7 +1403,7 @@ async function submitReservation(e) {
     ...bookingDraft,
     user_id: bookingDraft.user_id || user.id,
     payment_method: paymentMethod,
-    payment_type: "downpayment",
+    payment_type: bookingDraft.payment_type === "full" ? "full" : "downpayment",
     proof_reference: paymentReference,
     note: [bookingDraft.note, paymentReminderNote].filter(Boolean).join(" | "),
   };
