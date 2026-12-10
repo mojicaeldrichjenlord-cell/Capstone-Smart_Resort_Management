@@ -239,7 +239,7 @@ test("UI-143D six role pages retain every original ID, script and stylesheet in 
   const html=read(page);
   assert.deepEqual([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]).sort(),b.ids,page);
   assert.deepEqual([...html.matchAll(/<script\b[^>]*src="([^"]+)"/g)].map(m=>m[1]).filter(x=>!x.includes("operations-theme-ui143d")),b.scripts,page);
-  assert.deepEqual([...html.matchAll(/<link\b[^>]*href="([^"]+)"/g)].map(m=>m[1]).filter(x=>!x.includes("operations-compact-ui143d")),[...b.links,"../sharedCSS/dashboard-compact-ui152.css?v=20261205-"+(page.includes("managerDashboard")?"ui152a":page.includes("managerReports")?"ui152b":"ui152"),...(page.includes("managerReservations")?["../sharedCSS/frontdesk-cancellation-rev01.css?v=20261210-rev01"]:[])],page);
+  assert.deepEqual([...html.matchAll(/<link\b[^>]*href="([^"]+)"/g)].map(m=>m[1]).filter(x=>!x.includes("operations-compact-ui143d")),[...b.links,...(page.includes("managerReservations")?["../sharedCSS/frontdesk-cancellation-rev01.css?v=20261210-rev01"]:[]),"../sharedCSS/dashboard-compact-ui152.css?v=20261205-"+(page.includes("managerDashboard")?"ui152a":page.includes("managerReports")?"ui152b":"ui152")],page);
   assert.match(html,new RegExp('data-ops-ui143d="'+b.role+'"'));
   assert.match(html,new RegExp('data-ops-role="'+b.role+'"'));
   assert.equal(html.match(/operations-theme-ui143d\.js\?v=20261205-ui153/g)?.length,1);
