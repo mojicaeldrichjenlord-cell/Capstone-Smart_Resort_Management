@@ -989,7 +989,7 @@ async function createReservation({
   }
 
   if (!isManualReservation) {
-    if (!["downpayment", "full"].includes(cleanPaymentType)) throw { status: 400, message: "Choose 50% downpayment or full accommodation payment." };
+    if (cleanPaymentType !== "downpayment") throw { status: 400, message: "Online reservations require a 50% accommodation downpayment." };
     const onlinePaymentMethod = cleanPaymentMethod.toLowerCase();
 
     /*
@@ -1407,16 +1407,14 @@ async function createReservation({
   } else {
     // Customer online checkout is PayPal-only.
     noteParts.push("Online Payment Method: PayPal");
-    // Server-owned intent comes BEFORE the free-form Customer Note.
-    noteParts.push(`Online Payment Intent: ${cleanPaymentType === "full" ? "full" : "downpayment"}`);
     noteParts.push(
-      cleanPaymentType === "full" ? `PayPal Required Full Payment: ₱${accommodationTotal.toFixed(2)} (100% of accommodation total)` : `PayPal Required Downpayment: ₱${requiredDownpayment.toFixed(2)} (50% of accommodation total)`,
+      `PayPal Required Downpayment: ₱${requiredDownpayment.toFixed(2)} (50% of accommodation total)`,
     );
     noteParts.push(
       "Online Reservation Payment Status: Pending PayPal approval and capture.",
     );
     noteParts.push(
-      "Entrance fee is excluded from the PayPal accommodation payment and will be finalized onsite.",
+      "Entrance fee is excluded from the PayPal downpayment and will be finalized onsite.",
     );
   }
 
@@ -1565,7 +1563,7 @@ async function createReservation({
         ? isManualPayPal
           ? "Manual reservation created successfully. Continue to PayPal before recording the reservation as paid or checked in."
           : "Manual reservation created successfully."
-        : `Reservation created successfully. Continue to PayPal to pay the ${cleanPaymentType === "full" ? "full accommodation amount" : "required 50% accommodation downpayment"}.`,
+        : "Reservation created successfully. Continue to PayPal to pay the required 50% accommodation downpayment.",
     };
   } catch (error) {
     await connection.rollback();

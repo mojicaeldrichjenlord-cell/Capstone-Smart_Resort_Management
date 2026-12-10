@@ -36,7 +36,7 @@ test("all payment and transaction IDs used by existing JS remain exactly once", 
     assert.equal(occurrences(html, 'id="' + id + '"'), 1, "ID lost/duplicated: " + id);
   }
   assert.match(script, /currentDownpaymentAmount\s*=\s*downpayment/);
-  assert.match(script, /const downpayment = fullPayment \? accommodationTotal : Math\.round\(accommodationTotal \* 0\.5 \* 100\) \/ 100/);
+  assert.match(script, /const downpayment = accommodationTotal \* 0\.5/);
   assert.match(script, /formatMoney\(remaining \+ entranceFee\)/);
   assert.match(script, /paypalButton\.addEventListener\("click"/);
 });
@@ -69,7 +69,7 @@ test("breakdown emphasizes pay-now, distinguishes onsite and retains estimates",
   assert.match(html, /Remaining balance at resort/);
   assert.match(html, /Estimated entrance fee \(onsite\)/);
   assert.match(html, /Estimated total due at resort/);
-  assert.match(html, /Online payment is based on the accommodation total only/);
+  assert.match(html, /Down payment is based on the accommodation total only/);
   assert.match(html, /only an estimate for the first day/);
   assert.match(css, /\.customer-payment-page \.payment-row:nth-child\(2\)/);
   assert.match(css, /--checkout-teal:\s*#0f766e/);

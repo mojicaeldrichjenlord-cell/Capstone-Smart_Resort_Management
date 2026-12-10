@@ -521,7 +521,7 @@ function renderSimplePaymentSummary(data) {
       <h3>Payment Summary</h3>
 
       ${amountRow("Accommodation Total", data.accommodationTotal)}
-      ${amountRow(data.remainingBalance <= 0 && data.paidAmount >= data.accommodationTotal ? "Full Accommodation Payment" : "Downpayment Paid", data.paidAmount)}
+      ${amountRow("Downpayment Paid", data.paidAmount)}
       ${amountRow("Remaining Balance", data.remainingBalance)}
       ${amountRow("Entrance Fee Estimate", data.estimatedEntranceFee)}
       ${renderEntranceAdjustmentRows(data.entranceAdjustments || [])}

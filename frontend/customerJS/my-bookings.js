@@ -245,8 +245,7 @@ function renderBookingCard(booking) {
           <div><strong>Payment Method:</strong> ${formatPaymentMethod(paymentMethod)}</div>
           <div><strong>Payment Status:</strong> ${formatPaymentStatus(paymentStatus)}</div>
           <div><strong>Accommodation Total:</strong> ₱${formatMoney(booking.accommodation_total)}</div>
-          <div><strong>Accommodation Paid:</strong> ₱${formatMoney(booking.paid_amount)}</div>
-          <div><strong>Remaining Accommodation Balance:</strong> ₱${formatMoney(booking.remaining_balance)}</div>
+          <div><strong>Required Down Payment:</strong> ₱${formatMoney(booking.required_downpayment)}</div>
         </div>
 
         <div style="display:flex;gap:10px;flex-wrap:wrap;">

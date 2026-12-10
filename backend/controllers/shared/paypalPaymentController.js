@@ -169,14 +169,6 @@ function buildPayPalPaymentPlan(reservation) {
   const requiredDownpayment = calculateRequiredDownpayment(reservation);
 
   if (bookingSource === "online") {
-    // Only accept the intent in the server-generated note header, never in customer free text.
-    const full = /^Entrance Type: (?:Beach Only|Pool & Beach) \| Free Entrance Included: \d+ pax \| Chargeable Entrance Guests: \d+ \| Discount reminder: Senior\/PWD\/Kids discount will be verified at the front desk\. \| Online Payment Method: PayPal \| Online Payment Intent: full \|/i.test(String(reservation.note || ""));
-    if (full) return {
-      flow: "customer_online_full", label: "Customer Online - Full Payment", amount: accommodationTotal,
-      description: `Full accommodation payment for ${reservation.reservation_code}`,
-      paymentStatusAfterCapture: "paid", reservationStatusAfterCapture: "approved",
-      paidAmountAfterCapture: accommodationTotal, remainingBalanceAfterCapture: 0, shouldCheckInAfterCapture: false,
-    };
     return {
       flow: "customer_online_downpayment",
       label: "Customer Online - 50% Downpayment",
@@ -1333,8 +1325,8 @@ exports.captureOrderForReservation = lockedPaymentOperation(async (req, reservat
     });
 
     const successMessage =
-      ["customer_online_downpayment", "customer_online_full"].includes(result.paymentFlow)
-        ? "PayPal payment captured successfully. Reservation is confirmed."
+      result.paymentFlow === "customer_online_downpayment"
+        ? "PayPal downpayment captured successfully. Reservation is confirmed."
         : result.paymentFlow === "frontdesk_walkin_full"
           ? "Walk-in PayPal payment captured successfully. Reservation is approved and the guest is checked in."
           : "Front Desk PayPal payment captured successfully. Reservation is approved.";

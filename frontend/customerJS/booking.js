@@ -274,7 +274,6 @@ function setupBookingForm(user) {
   }
 
   [
-    document.getElementById("onlinePaymentType"),
     document.getElementById("guestCount"),
     document.getElementById("entranceType"),
     document.getElementById("customerNote"),
@@ -380,7 +379,6 @@ function setupBookingForm(user) {
       guest_count,
       entrance_type,
       note: customerNote,
-      payment_type: document.querySelector?.('input[name="onlinePaymentType"]:checked')?.value === "full" ? "full" : "downpayment",
       items,
       saved_at: new Date().toISOString(),
     };
@@ -838,8 +836,6 @@ function restoreDraftIfAny() {
     if (draft.contact_no) document.getElementById("contactNo").value = draft.contact_no;
     if (draft.entrance_type) document.getElementById("entranceType").value = draft.entrance_type;
     if (draft.note) document.getElementById("customerNote").value = draft.note;
-    const paymentOption = document.querySelector('input[name="onlinePaymentType"][value="' + (draft.payment_type === "full" ? "full" : "downpayment") + '"]');
-    if (paymentOption) paymentOption.checked = true;
 
     if (Array.isArray(draft.items) && draft.items.length) {
       bookingItemsWrap.innerHTML = "";
@@ -1760,8 +1756,7 @@ function updateSummary() {
     accommodationTotal += Number(slot.price || 0) * getStayDuration(item);
   });
 
-  const fullPayment = document.querySelector?.('input[name="onlinePaymentType"]:checked')?.value === "full";
-  const requiredDownpayment = fullPayment ? accommodationTotal : Math.round(accommodationTotal * 0.5 * 100) / 100;
+  const requiredDownpayment = accommodationTotal * 0.5;
   const remainingBalance = accommodationTotal - requiredDownpayment;
   const estimatedEntranceFee = getEstimatedEntranceFee();
 
@@ -1771,10 +1766,6 @@ function updateSummary() {
   document.getElementById("requiredDownpayment").textContent = `₱${formatMoney(requiredDownpayment)}`;
 
   document.getElementById("highlightRemainingBalance").textContent = `₱${formatMoney(remainingBalance)}`;
-  const paymentLabel = document.getElementById("onlinePaymentLabel");
-  if (paymentLabel) paymentLabel.textContent = fullPayment ? "Required Full Payment (100%)" : "Required Down Payment (50%)";
-  const onsite = document.getElementById("estimatedOnsiteCash");
-  if (onsite) onsite.textContent = `₱${formatMoney(remainingBalance + estimatedEntranceFee)}`;
 }
 
 // ============================================================
