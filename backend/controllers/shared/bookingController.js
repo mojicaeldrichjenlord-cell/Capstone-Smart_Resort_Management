@@ -953,6 +953,7 @@ async function createReservation({
   );
   const cleanPaymentType = normalizeText(payment_type || "downpayment");
   const totalGuests = toNumber(guest_count, 0);
+  if (!Number.isSafeInteger(totalGuests) || totalGuests < 1) throw { status: 400, message: "Guest count must be a positive whole number." };
   const rawManualReservationType = normalizeText(
     reservation_type || manual_reservation_type || "",
   ).toLowerCase();
@@ -1237,6 +1238,17 @@ async function createReservation({
       hasOvernightStyle = true;
     }
   }
+
+  // REV-05: use authoritative database capacity, not browser-supplied limits.
+  // Repeated schedules for the same physical room do not increase capacity.
+  const capacityIds = new Set(reservationItems.map(item => Number(item.accommodation_id)));
+  let combinedCapacity = 0;
+  for (const id of capacityIds) {
+    const capacity = Number(accommodationMap[id]?.max_capacity);
+    if (!Number.isSafeInteger(capacity) || capacity <= 0) throw { status: 400, message: "Selected accommodation capacity is unavailable." };
+    combinedCapacity += capacity;
+  }
+  if (totalGuests > combinedCapacity) throw { status: 400, message: `Guest count cannot exceed the combined accommodation capacity of ${combinedCapacity} guests.` };
 
   const totalFreeEntrancePax = getTotalFreeEntrancePaxFromItems(
     items,
