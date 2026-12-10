@@ -557,7 +557,7 @@ test("UI-143E all nine signed-in customer pages preserve IDs and original script
    assert.deepEqual([...html.matchAll(/<script\b[^>]*src="([^"]+)"/g)].map(m=>m[1]),b.scripts,n);
    const links=[...html.matchAll(/<link\b[^>]*href="([^"]+)"/g)].map(m=>m[1]);
    if(n==="landing"){assert.deepEqual(links,b.links);assert.doesNotMatch(html,/data-customer-compact/);}
-   else{assert.deepEqual(links,[...b.links,"../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e",...(n==="booking"?["../customerCSS/booking-layout-ui149f.css?v=20261202-ui149f.3"]:[]),...(n==="index"?["../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152"]:[])],n);assert.match(html,new RegExp('data-customer-compact="'+n+'"'));}
+   else{assert.deepEqual(links,[...b.links,"../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e",...(n==="booking"?["../customerCSS/booking-layout-ui149f.css?v=20261202-ui149f.3.1"]:[]),...(n==="index"?["../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152"]:[])],n);assert.match(html,new RegExp('data-customer-compact="'+n+'"'));}
  }
  const home=read("customerHTML/index.html");assert.doesNotMatch(home,/Relaxing visual theme|Mobile-friendly layout/);
  assert.doesNotMatch(home,/home-shortcuts-ui143e/);for(const target of ["rooms","resort-map","my-bookings","profile"]) assert.match(home,new RegExp('href="'+target+'\\.html"'));
