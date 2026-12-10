@@ -381,6 +381,7 @@ function renderReservationCard(booking) {
         </section>
       </div>
       ${window.CustomerBookingNote.render(booking)}
+      ${window.ArvicCancellation?.cancelButton(booking)||""}${window.ArvicCancellation?.detailsButton(booking)||""}
     </article>
   `;
 }

@@ -133,7 +133,8 @@ document.addEventListener("DOMContentLoaded", () => {
             buttons.appendChild(button);
           }
         } else {
-          buttons.textContent = "View only";
+          if (String(reservation.status).toLowerCase()==="cancelled" && window.ArvicCancellation) buttons.innerHTML=window.ArvicCancellation.detailsButton(reservation);
+          else buttons.textContent = "View only";
         }
         tr.appendChild(action);
         tbody.appendChild(tr);

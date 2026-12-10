@@ -1181,6 +1181,7 @@ function renderReservationCard(
         </div>
 
         ${window.CustomerBookingNote.render(booking)}
+        ${window.ArvicCancellation?.detailsButton(booking)||""}
         <div class="reservation-footer">
           <div class="created-text">
             Created:

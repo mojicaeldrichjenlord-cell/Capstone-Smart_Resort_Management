@@ -48,6 +48,8 @@ const {
   requireFrontDeskAuth,
 } = require("../middleware/frontDeskAuth");
 const { requireAdminAuth } = require("../middleware/adminAuth");
+const { requireManagerAuth } = require("../middleware/managerAuth");
+const { cancelBeforeCheckIn, readCancellation } = require("../controllers/frontdesk/frontdeskCancellationController");
 const { requireCustomerAuth } = require("../middleware/customerAuth");
 const { requireReceiptAuth } = require("../middleware/receiptAuth");
 const { requireOperationalBookingRead } = require("../middleware/operationalBookingReadAuth");
@@ -382,6 +384,9 @@ router.get(
 /* ======================================================
    BOOKING UPDATE ROUTES
 ====================================================== */
+
+router.put("/:id/frontdesk-cancel", requireFrontDeskAuth, cancelBeforeCheckIn);
+router.get("/:id/cancellation-information", (req,res,next) => /^Bearer mgr1\./i.test(String(req.get("authorization")||"")) ? requireManagerAuth(req,res,next) : requireOperationalBookingRead(req,res,next), readCancellation);
 
 router.put(
   "/:id/cancel",
