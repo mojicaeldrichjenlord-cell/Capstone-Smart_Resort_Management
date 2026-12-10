@@ -531,15 +531,11 @@ function appendAiStarterSuggestions(messages) {
   label.className = "ai-quick-questions-label";
   label.textContent = "You can ask me about";
   wrapper.appendChild(label);
-  const prompts = AI_IS_PUBLIC_LANDING ? [
+  const prompts = [
     ["Room & cottage rates", "How much are the rooms and cottages?"],
     ["Book & pay online", "How do I book and pay online?"],
     ["Entrance & corkage", "What are your entrance fee and corkage policies?"],
     ["Exact location", "What is your exact location?"],
-  ] : [
-    ["Parking", "Do you offer free parking?"],
-    ["Cottages", "How many cottages do you have?"],
-    ["Find a room", "Which room do you recommend for 10 guests?"],
   ];
   const row = document.createElement("div");
   row.className = "ai-quick-questions-row";
