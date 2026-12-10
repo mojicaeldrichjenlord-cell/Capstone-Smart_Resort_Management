@@ -9,7 +9,7 @@ test("UI-134C loading statuses cover catalog, slots, selected schedule and final
   assert.match(css,/\.booking-slot-status\[data-state="checking"\]/);
   assert.match(css,/\.booking-availability-note\[data-state="checking"\]/);
   assert.match(css,/\.booking-availability-summary\[data-state="checking"\]/);
-  assert.match(js,/ArvicLoading.begin\(bookingForm,[^\n]+"Checking availability/);
+  assert.match(js,/ArvicLoading.begin\(bookingForm,[^\n]+"Proceeding to Payment/);
   assert.match(js,/if \(!schedulesAvailable\) \{ release\(\); return; \}/);
   assert.match(js,/if \(event.persisted\) release\(\)/);
 });

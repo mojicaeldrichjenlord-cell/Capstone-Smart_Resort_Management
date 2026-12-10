@@ -347,7 +347,7 @@ function setupBookingForm(user) {
     // Stage 95-J: block the payment page until every selected accommodation
     // has been rechecked with the real backend (no mock availability).
     if (customerBookingSubmissionChecking) return;
-    const finish = window.ArvicLoading.begin(bookingForm, document.getElementById("nextToPaymentBtn"), "Checking availability...");
+    const finish = window.ArvicLoading.begin(bookingForm, document.getElementById("nextToPaymentBtn"), "Proceeding to Payment...");
     if (!finish) return;
     customerBookingSubmissionChecking = true;
     const release = () => {
