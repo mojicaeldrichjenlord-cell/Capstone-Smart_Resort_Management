@@ -133,7 +133,9 @@ document.addEventListener("DOMContentLoaded", () => {
             buttons.appendChild(button);
           }
         } else {
-          if (String(reservation.status).toLowerCase()==="cancelled" && window.ArvicCancellation) buttons.innerHTML=window.ArvicCancellation.detailsButton(reservation);
+          if (String(reservation.status).toLowerCase()==="cancelled" && window.ArvicCancellation) {
+            const detailButton=document.createElement("button");detailButton.type="button";detailButton.className="rev01-details";detailButton.dataset.cancellationId=String(Number(reservation.id));detailButton.textContent="View Cancellation";buttons.appendChild(detailButton);
+          }
           else buttons.textContent = "View only";
         }
         tr.appendChild(action);

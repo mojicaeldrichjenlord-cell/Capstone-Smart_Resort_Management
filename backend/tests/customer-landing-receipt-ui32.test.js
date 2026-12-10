@@ -100,7 +100,7 @@ test("UI-33 customer checkout and landing policy agree on PayPal capture and 50%
   assert.match(checkout, /<h2>Pay with PayPal<\/h2>/);
   assert.match(checkout, /<option value="paypal" selected>PayPal<\/option>/);
   assert.match(checkout, /50% down payment or full accommodation amount/i);
-  assert.match(checkout, /Entrance fees, the remaining accommodation\s+balance/i);
+  assert.match(checkout, /Entrance fees, any remaining accommodation\s+balance/i);
   assert.match(checkout, /successful captured payment/i);
   assert.match(checkout, /50% downpayment or full accommodation payment through PayPal/i);
   assert.doesNotMatch(checkout, /GCash and Maya proof of payment must be verified/i);

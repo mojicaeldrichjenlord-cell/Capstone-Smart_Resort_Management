@@ -69,7 +69,7 @@ test("breakdown emphasizes pay-now, distinguishes onsite and retains estimates",
   assert.match(html, /Remaining balance at resort/);
   assert.match(html, /Estimated entrance fee \(onsite\)/);
   assert.match(html, /Estimated total due at resort/);
-  assert.match(html, /Down payment is based on the accommodation total only/);
+  assert.match(html, /Online payment is based on the accommodation total only/);
   assert.match(html, /only an estimate for the first day/);
   assert.match(css, /\.customer-payment-page \.payment-row:nth-child\(2\)/);
   assert.match(css, /--checkout-teal:\s*#0f766e/);
