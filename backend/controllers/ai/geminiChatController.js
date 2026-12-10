@@ -851,13 +851,13 @@ function findCatalogNameMention(catalog, message) {
 // booking/payment is always completed on the secure Customer booking page.
 function getQuotaBookingGuidance(language) {
   return {
-    english: "For online reservations, choose an accommodation and a fixed Day Tour (morning) or Night (evening) slot on the booking page; check-in/check-out times are not customizable. The required PayPal downpayment is 50% of the final accommodation price. Pay the remaining 50% in cash at the Front Desk; entrance fees and applicable charges are separate. The secure payment page shows the exact amount before payment; a booking is not confirmed by this chat.",
-    tagalog: "Para po sa online reservation, pumili kayo ng accommodation at fixed Day Tour (umaga) o Night (gabi) slot sa booking page; hindi custom ang check-in at check-out times. Ang kinakailangang downpayment sa PayPal ay 50% ng final accommodation price. Ang natitirang 50%, entrance fee, at iba pang applicable charges ay babayaran sa resort. Makikita ninyo ang eksaktong halaga sa secure payment page bago magbayad. Hindi po nakukumpirma ang booking sa chat.",
-    taglish: "For online booking po, choose a room at fixed Day Tour or Night slot sa booking page. Hindi custom yung check-in time. 50% ng final room price ang downpayment via PayPal; yung remaining 50% ay cash sa Front Desk; separate ang entrance fees at other charges. Check niyo po yung final amount sa payment page. Hindi pa confirmed ang booking dito sa chat.",
-    bisaya: "Para sa online booking, pilia ang accommodation ug fixed Day Tour o Night slot sa booking page. 50% sa final presyo ang downpayment sa PayPal. Ang nahibiling bayad ug entrance fees bayran sa resort. Sa booking page makita ang final amount; dili makumpirma ang reservation dinhi sa chat.",
-    spanish: "Para reservar en línea, elija alojamiento y horario en la página de reservas. El anticipo obligatorio por PayPal es el 50 % del precio final del alojamiento. El 50 % restante, la entrada y otros cargos se pagan en el resort. Confirme el importe exacto en la página de pago; el chat no confirma reservas.",
-    mandarin: "在线预订时，请在预订页面选择住宿和时段。须通过 PayPal 支付最终住宿价格的 50% 作为订金。剩余 50%、入场费及其他现场费用在度假村支付。准确金额以安全付款页面为准；聊天不会确认预订。",
-  }[language] || "For online reservations, pay 50% of the final accommodation price through PayPal on the secure booking page. Pay the balance and entrance fees onsite.";
+    english: "For online reservations, choose an accommodation and a fixed Day Tour (morning) or Night (evening) slot on the booking page; check-in/check-out times are not customizable. Choose a 50% PayPal downpayment or full accommodation payment. If paying the deposit, pay the remaining 50% in cash at the Front Desk; entrance fees and applicable charges are separate. The secure payment page shows the exact amount before payment; a booking is not confirmed by this chat.",
+    tagalog: "Para po sa online reservation, pumili kayo ng accommodation at fixed Day Tour (umaga) o Night (gabi) slot sa booking page; hindi custom ang check-in at check-out times. Puwedeng pumili ng 50% downpayment o full accommodation payment sa PayPal. Kung downpayment ang pinili, ang natitirang 50% ay cash sa resort; hiwalay ang entrance fee at ibang applicable charges. Makikita ninyo ang eksaktong halaga sa secure payment page bago magbayad. Hindi po nakukumpirma ang booking sa chat.",
+    taglish: "For online booking po, choose a room at fixed Day Tour or Night slot sa booking page. Hindi custom yung check-in time. Choose 50% ng final room price as downpayment or full accommodation payment via PayPal; kung downpayment, yung remaining 50% ay cash sa Front Desk; separate ang entrance fees at other charges. Check niyo po yung final amount sa payment page. Hindi pa confirmed ang booking dito sa chat.",
+    bisaya: "Para sa online booking, pilia ang accommodation ug fixed Day Tour o Night slot sa booking page. Pilia ang 50% downpayment o full accommodation payment sa PayPal. Ang nahibiling bayad ug entrance fees bayran sa resort. Sa booking page makita ang final amount; dili makumpirma ang reservation dinhi sa chat.",
+    spanish: "Para reservar en línea, elija alojamiento y horario en la página de reservas. Elija anticipo del 50 % o pago completo del alojamiento por PayPal. El saldo pendiente, la entrada y otros cargos se pagan en el resort. Confirme el importe exacto en la página de pago; el chat no confirma reservas.",
+    mandarin: "在线预订时，请在预订页面选择住宿和时段。通过 PayPal 选择 50% 订金或全额住宿费。剩余住宿费、入场费及其他现场费用在度假村支付。准确金额以安全付款页面为准；聊天不会确认预订。",
+  }[language] || "For online reservations, choose 50% downpayment or full accommodation payment through PayPal on the secure booking page. Pay any balance and entrance fees onsite.";
 }
 
 // Direct short answer for one stable numeric policy; no Gemini credits.
@@ -3094,8 +3094,8 @@ give a short readable list (one item per line) only where it adds clarity.
 Never create a list of fictional rooms, inclusions, special rates or entrance fees.
 For approved online payment guidance, use these verified steps:
 Customer registers or logs in, chooses an accommodation and fixed slot,
-reviews the availability and final amount, and pays the 50% accommodation
-downpayment via PayPal. Only a successful captured PayPal payment
+reviews the availability and final amount, and chooses the 50% accommodation
+downpayment or full accommodation payment via PayPal. Only a successful captured PayPal payment
 automatically confirms the online reservation; NO uploaded receipt or
 payment screenshot is required. Remaining accommodation balance and
 separate entrance fees / applicable charges are collected at the resort.
@@ -3186,7 +3186,7 @@ Important rules:
 Verified resort operations and policies (NEVER contradict these facts):
 ${policyPromptLines()}
 ${resortInquiryPromptLines()}
-- Fixed resort payment policy: online reservations require a PayPal downpayment equal to 50% of the FINAL accommodation price; entrance fees are EXCLUDED from that downpayment. The remaining 50% of a website booking accommodation price must be paid in cash personally at the Front Desk (not GCash or Maya); entrance fees and applicable charges are separate and paid onsite.
+- Fixed resort payment policy: online reservations offer either a PayPal downpayment equal to 50% of the FINAL accommodation price or full accommodation payment. Entrance fees are EXCLUDED from both. If the 50% option is selected, the remaining 50% must be paid in cash personally at the Front Desk (not GCash or Maya); entrance fees and applicable charges are separate and paid onsite.
 - When asked for the general online downpayment percentage, say 50% directly; NEVER say the percentage is unknown or only confirmed on the booking page. The booking page confirms the final peso amount for the selected accommodation and schedule.
 - Only use the room/system data provided below.
 - Confirmed category distinction: normal Cottage-category accommodations have NO included amenities. "Single Room Cottage" belongs to Room category, and DOES have separately listed room amenities. Never confuse them.

@@ -1398,13 +1398,13 @@ async function createReservation({
     // Server-owned intent comes BEFORE the free-form Customer Note.
     noteParts.push(`Online Payment Intent: ${cleanPaymentType === "full" ? "full" : "downpayment"}`);
     noteParts.push(
-      `PayPal Required Downpayment: ₱${requiredDownpayment.toFixed(2)} (50% of accommodation total)`,
+      cleanPaymentType === "full" ? `PayPal Required Full Payment: ₱${accommodationTotal.toFixed(2)} (100% of accommodation total)` : `PayPal Required Downpayment: ₱${requiredDownpayment.toFixed(2)} (50% of accommodation total)`,
     );
     noteParts.push(
       "Online Reservation Payment Status: Pending PayPal approval and capture.",
     );
     noteParts.push(
-      "Entrance fee is excluded from the PayPal downpayment and will be finalized onsite.",
+      "Entrance fee is excluded from the PayPal accommodation payment and will be finalized onsite.",
     );
   }
 
