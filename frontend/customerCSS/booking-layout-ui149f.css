@@ -267,3 +267,8 @@ body.customer-manager-tone[data-customer-compact="booking"] .rev02-notice p {mar
 body.customer-manager-tone[data-customer-compact="booking"] .rev02-onsite {padding:9px 10px;background:var(--customer-card-raised);border-radius:8px;gap:8px;}
 html[data-customer-theme="dark"] body.customer-manager-tone[data-customer-compact="booking"] :is(.rev02-entrance,.rev02-notice) {background:#382e1c !important;color:#fcd683 !important;border-color:#82632f;}
 html[data-customer-theme="dark"] body.customer-manager-tone[data-customer-compact="booking"] :is(.rev02-entrance,.rev02-notice) :is(span,strong,p) {color:#fcd683 !important;}
+
+body.customer-manager-tone[data-customer-compact="booking"] #onlinePaymentType{margin:0;min-width:0;border:0;padding:0;display:flex;flex-wrap:wrap;gap:6px 14px}
+body.customer-manager-tone[data-customer-compact="booking"] #onlinePaymentType legend{font-weight:700;margin-bottom:5px}
+body.customer-manager-tone[data-customer-compact="booking"] #onlinePaymentType label{display:flex;align-items:center;gap:5px;cursor:pointer;font-size:.78rem}
+body.customer-manager-tone[data-customer-compact="booking"] #onlinePaymentType input[type=radio]{width:16px;height:16px;min-height:0;accent-color:var(--customer-accent);margin:0;}

@@ -39,6 +39,6 @@ test("UI-134C PayPal active statuses spin and terminal statuses clear without ch
   ctx.setPayPalStatus("Capturing","info",true);assert.equal(status.attrs["aria-busy"],"true");
   ctx.setPayPalStatus("Cancelled","info");assert.equal(status.attrs["aria-busy"],"false");
   ctx.setPayPalStatus("Error","error");assert.equal(status.attrs["aria-busy"],"false");
-  assert.match(pay,/setPayPalStatus\("PayPal approved\. Capturing your downpayment\.\.\.", "info", true\)/);
+  assert.match(pay,/setPayPalStatus\("PayPal approved\. Capturing your payment\.\.\.", "info", true\)/);
   assert.match(pay,/getSignedCheckoutAuthorization\(\)/);
 });

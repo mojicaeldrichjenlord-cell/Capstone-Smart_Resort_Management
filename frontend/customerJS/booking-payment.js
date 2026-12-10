@@ -395,7 +395,7 @@ function renderDraftSummary() {
 
   const entranceFee = getEstimatedEntranceFee();
   const fullPayment = bookingDraft.payment_type === "full";
-  const downpayment = fullPayment ? accommodationTotal : Math.round(accommodationTotal * 50) / 100;
+  const downpayment = fullPayment ? accommodationTotal : Math.round(accommodationTotal * 0.5 * 100) / 100;
   const paymentLabel = document.getElementById("checkoutPaymentLabel");
   if (paymentLabel) paymentLabel.textContent = fullPayment ? "Full payment due now (100%)" : "Downpayment due now (50%)";
   const remaining = accommodationTotal - downpayment;
