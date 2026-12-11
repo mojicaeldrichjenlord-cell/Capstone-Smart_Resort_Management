@@ -57,7 +57,8 @@ function asPositiveRate(value) {
   return Number.isFinite(amount) && amount > 0 ? amount : null;
 }
 
-function verifiedAccommodationCards(rows, availabilityVerified = false) {
+function verifiedAccommodationCards(rows, availabilityVerified = false, requestedGuests = 0) {
+  const guests = Number(requestedGuests);
   if (!Array.isArray(rows)) return [];
   const seen = new Set();
   return rows.filter((room) => {
@@ -78,6 +79,9 @@ function verifiedAccommodationCards(rows, availabilityVerified = false) {
     overnight_price: asPositiveRate(room.overnight_price),
     extended_price: asPositiveRate(room.extended_price),
     availability_verified: Boolean(availabilityVerified),
+    // Snapshot the explicit party size per card; never read newer chat context on click.
+    ...(Number.isSafeInteger(guests) && guests > 0 && guests <= 200 && guests <= Number(room.capacity)
+      ? { booking_selection: { guests } } : {}),
   }));
 }
 

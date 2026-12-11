@@ -2174,7 +2174,7 @@ exports.chatWithGemini = async (req, res) => {
         extracted_context: updated,
         matched_rooms: [], catalog_recommendations: [],
         alternative_dates: [], booking_preview: null,
-        recommendation_cards: verifiedAccommodationCards(selection.rows, false),
+        recommendation_cards: verifiedAccommodationCards(selection.rows, false, selection.requestedGuests),
       });
     }
     // Preview discovery can be phrased as a request for suitable lodging without
@@ -2460,7 +2460,7 @@ exports.chatWithGemini = async (req, res) => {
         extracted_context: nextContext,
         matched_rooms: [], catalog_recommendations: [],
         alternative_dates: [], booking_preview: null,
-        recommendation_cards: verifiedAccommodationCards(selection.rows, false),
+        recommendation_cards: verifiedAccommodationCards(selection.rows, false, selection.requestedGuests),
       });
     }
 
