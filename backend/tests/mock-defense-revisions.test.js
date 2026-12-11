@@ -26,3 +26,12 @@ test("Customer online booking has no full payment option",()=>{
  assert.doesNotMatch(js,/onlinePaymentType|fullPayment/);
  assert.match(pay,/payment_type: "downpayment"/);
 });
+
+test("REV01 centered role-themed dialogs and cancellation action before check-in",()=>{
+ const css=read("../frontend/sharedCSS/frontdesk-cancellation-rev01.css"),js=read("../frontend/frontdeskJS/frontdeskGuests.js");
+ assert.match(css,/dialog\.rev01-dialog\s*\{[^}]*position: fixed;[^}]*inset: 0;[^}]*margin: auto;/);
+ for(const role of ["frontdesk","admin","ops"])assert.ok(css.includes('[data-'+role+'-theme="dark"]'));
+ const row=js.match(/<div class="guest-actions">([\s\S]*?)<\/div>/);
+ assert.ok(row);assert.match(row[1],/ArvicCancellation\?\.cancelButton\(booking\)[\s\S]*renderGuestAction\(/);
+ assert.equal((js.match(/ArvicCancellation\?\.cancelButton\(booking\)/g)||[]).length,1);
+});

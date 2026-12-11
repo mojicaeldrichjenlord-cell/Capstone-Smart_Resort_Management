@@ -115,3 +115,7 @@ test("UI-137B only accommodation items scroll when the list exceeds its compact 
   assert.match(css, /max-height:\s*min\(248px, 45dvh\)/);
   assert.doesNotMatch(css, /\.customer-payment-page \.payment-totals\s*\{[^}]*overflow-y:\s*(?:auto|scroll)/);
 });
+
+test("Checkout currency amounts never split across lines",()=>{
+ assert.match(css,/\.customer-payment-page :is\(\.payment-row,\.paypal-amount-row\) > strong\s*\{[^}]*flex: 0 0 auto;[^}]*white-space: nowrap;[^}]*overflow-wrap: normal;/);
+});

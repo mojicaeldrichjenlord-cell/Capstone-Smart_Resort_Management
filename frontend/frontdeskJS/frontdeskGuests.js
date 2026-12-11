@@ -1164,7 +1164,7 @@ function renderGuestCard(
       </div>
 
       ${window.CustomerBookingNote.render(booking)}
-      ${window.ArvicCancellation?.cancelButton(booking)||""}${window.ArvicCancellation?.detailsButton(booking)||""}
+      ${window.ArvicCancellation?.detailsButton(booking)||""}
       <div class="guest-card-footer">
         <div class="guest-state-message">
           ${escapeHtml(
@@ -1175,6 +1175,7 @@ function renderGuestCard(
         </div>
 
         <div class="guest-actions">
+          ${window.ArvicCancellation?.cancelButton(booking)||""}
           ${renderGuestAction(
             booking,
             bookingId,

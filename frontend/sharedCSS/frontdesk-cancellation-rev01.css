@@ -1,1 +1,81 @@
 .rev01-cancel,.rev01-details {font:inherit;font-weight:600;font-size:.82rem;border:1px solid #b91c1c;border-radius:8px;padding:8px 12px;background:#fff1f2;color:#991b1b;cursor:pointer;margin:3px 0;}.rev01-details{background:transparent;color:inherit;border-color:currentColor}.rev01-cancel:disabled{opacity:.5;cursor:not-allowed}.rev01-dialog{width:min(440px,calc(100vw - 32px));border:1px solid #cbd5e1;border-radius:14px;padding:18px;box-sizing:border-box;background:#fff;color:#172033;max-height:90vh;overflow:auto}.rev01-dialog::backdrop{background:rgba(0,0,0,.55)}.rev01-dialog h2{font-size:1.1rem;margin:0 0 10px}.rev01-content p,.rev01-content label{font-size:.85rem;line-height:1.45}.rev01-content label{display:block;margin:10px 0}.rev01-content select,.rev01-content textarea{display:block;width:100%;font:inherit;box-sizing:border-box;border:1px solid #94a3b8;border-radius:7px;padding:8px;background:inherit;color:inherit}.rev01-actions{display:flex;gap:8px;justify-content:flex-end}.rev01-dialog button{font:inherit;font-size:.85rem;padding:8px 12px;border-radius:8px;cursor:pointer}.rev01-content dl{display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:.85rem}.rev01-content dd{margin:0;overflow-wrap:anywhere}.rev01-content dt{font-weight:600}.rev01-content [role=status]{color:inherit}html[data-theme=dark] .rev01-dialog,body.dark-mode .rev01-dialog,html[data-customer-theme=dark] .rev01-dialog{background:#172033;color:#e5e7eb;border-color:#475569}html[data-theme=dark] .rev01-cancel,body.dark-mode .rev01-cancel{background:#451a24;color:#fecdd3;border-color:#fb7185}
+
+/* QA: native modal stays centered regardless of role or global dialog resets. */
+dialog.rev01-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  transform: none;
+  width: min(440px, calc(100% - 32px));
+  max-width: calc(100% - 32px);
+  height: fit-content;
+  max-height: min(90vh, calc(100% - 32px));
+  overflow: auto;
+  padding: 20px;
+  box-shadow: 0 18px 48px rgba(15,23,42,.22);
+}
+.rev01-dialog h2 { margin-bottom: 12px; line-height: 1.35; }
+.rev01-dialog .rev01-content { display: grid; gap: 10px; }
+.rev01-dialog .rev01-content p,
+.rev01-dialog .rev01-content label,
+.rev01-dialog .rev01-content dl { margin: 0; }
+.rev01-dialog .rev01-content label { font-weight: 600; }
+.rev01-dialog .rev01-content :is(select,textarea) { margin-top: 5px; font-weight: 400; }
+.rev01-dialog .rev01-content textarea { resize: vertical; min-height: 64px; }
+.rev01-dialog .rev01-content dl { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 8px 12px; }
+.rev01-dialog .rev01-actions { flex-wrap: wrap; }
+.rev01-dialog button { border: 1px solid #cbd5e1; background: #f1f5f9; color: #334155; min-height: 38px; margin: 0; }
+.rev01-dialog .rev01-content > button { justify-self: end; }
+.rev01-dialog button.rev01-cancel { background: #b91c1c; color: #fff; border-color: #b91c1c; }
+.rev01-dialog button:disabled { opacity: .5; cursor: not-allowed; }
+html:is([data-frontdesk-theme="dark"],[data-admin-theme="dark"],[data-ops-theme="dark"]) dialog.rev01-dialog {
+  color: #e2e8f0;
+  background: #172033;
+  border-color: #475569;
+  color-scheme: dark;
+}
+html:is([data-frontdesk-theme="dark"],[data-admin-theme="dark"],[data-ops-theme="dark"]) .rev01-dialog :is(select,textarea) {
+  background: #223047;
+  color: #e2e8f0;
+  border-color: #64748b;
+}
+html:is([data-frontdesk-theme="dark"],[data-admin-theme="dark"],[data-ops-theme="dark"]) .rev01-dialog button:not(.rev01-cancel) {
+  background: #223047;
+  color: #e2e8f0;
+  border-color: #64748b;
+}
+html:is([data-frontdesk-theme="dark"],[data-admin-theme="dark"],[data-ops-theme="dark"]) .rev01-cancel:not([data-confirm]) {
+  background: #451a24;
+  color: #fecdd3;
+  border-color: #fb7185;
+}
+/* Match the existing check-in button height; retain its original handler. */
+body.frontdesk-manager-tone .guest-actions > .rev01-cancel {
+  min-height: 40px;
+  margin: 0;
+  padding: 9px 13px;
+  border: 1px solid #b91c1c !important;
+  border-radius: 10px;
+  background: #fff1f2 !important;
+  color: #991b1b !important;
+}
+body.frontdesk-manager-tone .guest-actions > .rev01-cancel:hover:not(:disabled) {
+  background: #ffe4e6 !important;
+}
+html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone .guest-actions > .rev01-cancel {
+  background: #451a24 !important;
+  border-color: #fb7185 !important;
+  color: #fecdd3 !important;
+}
+html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone .guest-actions > .rev01-cancel:hover:not(:disabled) {
+  background: #642733 !important;
+}
+@media (max-width: 700px) {
+  body.frontdesk-manager-tone .guest-actions:has(> .rev01-cancel):has(> .checkin-btn) > :is(.rev01-cancel,.checkin-btn) {
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+    white-space: normal;
+    text-align: center;
+  }
+}
