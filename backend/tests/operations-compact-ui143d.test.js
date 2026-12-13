@@ -142,6 +142,7 @@ const baseline={
     "role": "manager",
     "ids": [
       "hkAssignSection",
+      "hkAccommodationCategory",
       "hkAssignee",
       "hkCountNeeds",
       "hkCountProgress",
@@ -171,7 +172,7 @@ const baseline={
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/action-confirm.js?v=20261130-ui140b3",
       "../sharedJS/manager-loading-ui134g.js?v=20261130-ui134g",
-      "../managerJS/managerHousekeeping.js?v=20261130-ui134g",
+      "../managerJS/managerHousekeeping.js?v=20261213-rev17",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ],
     "links": [
@@ -221,7 +222,7 @@ const baseline={
       "../sharedJS/housekeeping-loading-ui134h.js?v=20261130-ui134h",
       "../housekeepingJS/housekeepingDashboard.js?v=20261130-ui134h",
       "../sharedJS/action-confirm.js?v=20261130-ui140b3",
-      "../housekeepingJS/housekeepingTasks.js?v=20261130-ui147-compact20261206",
+      "../housekeepingJS/housekeepingTasks.js?v=20261213-rev17",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ],
     "links": [
