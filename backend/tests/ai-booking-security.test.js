@@ -1783,7 +1783,7 @@ const policyAccuracyCases = [
     name: "Refund policy avoids promising any refund",
     question: "What is the refund policy?",
     topic: "refund", response: /not transferred automatically/i,
-    verify: /resort management/i,
+    verify: /resort handles the actual return manually/i,
   },
   {
     name: "Cancellation requires 24 hours from booking, before scheduled check-in and pending/approved",
