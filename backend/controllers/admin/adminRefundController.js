@@ -12,8 +12,15 @@ exports.listRefunds=async(req,res)=>{
   try{
     const [rows]=await db.promise().query(
       `SELECT f.reservation_id,r.reservation_code,f.amount,f.status,f.requested_at_utc,
-        f.refunded_at_utc,f.refunded_by_admin_name,f.refund_method,f.refund_reference
+        f.refunded_at_utc,f.refunded_by_admin_name,f.refund_method,f.refund_reference,
+        CASE WHEN p.status='paid' AND p.provider='paypal' AND p.payment_purpose='reservation_payment'
+          AND p.currency='PHP' AND p.paypal_capture_status='COMPLETED'
+          AND NULLIF(TRIM(p.paypal_capture_id),'') IS NOT NULL AND p.paid_at IS NOT NULL
+          THEN p.amount ELSE NULL END AS verified_downpayment,
+        DATE_FORMAT(f.requested_at_utc,'%Y-%m-%dT%H:%i:%sZ') AS requested_at_iso,
+        DATE_FORMAT(f.refunded_at_utc,'%Y-%m-%dT%H:%i:%sZ') AS refunded_at_iso
        FROM reservation_refunds f JOIN reservations r ON r.id=f.reservation_id
+       LEFT JOIN payment_transactions p ON p.id=f.payment_transaction_id AND p.reservation_id=f.reservation_id
        WHERE f.status=? AND (?=0 OR f.reservation_id<?)
        ORDER BY f.reservation_id DESC LIMIT 101`,[status,cursor,cursor]);
     const page=rows.slice(0,100);
