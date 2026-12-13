@@ -37,6 +37,6 @@ test("UI-134D checkout locks optional note and consent with the existing payment
 });
 test("UI-134D all changed pages load spinner and helper before page script",()=>{
  for(const name of ["profile","rooms","accommodation-details","my-bookings","booking-receipt","resort-map","booking-payment"]){
-  const html=read("customerHTML/"+name+".html");assert.match(html,/action-loading.css/);assert.ok(html.indexOf("action-loading.js")<html.indexOf("customerJS/"+(name==="accommodation-details"?"rooms":name)+".js"));assert.match(html,["booking-payment","my-bookings","booking-receipt"].includes(name)?new RegExp(name+"\\.js\\?v=20261213-"+(name==="my-bookings"?"rev15":"rev14")):/20261130-ui134d/);
+  const html=read("customerHTML/"+name+".html");assert.match(html,/action-loading.css/);assert.ok(html.indexOf("action-loading.js")<html.indexOf("customerJS/"+(name==="accommodation-details"?"rooms":name)+".js"));assert.match(html,["booking-payment","my-bookings","booking-receipt"].includes(name)?new RegExp(name+"\\.js\\?v=20261213-"+(name==="my-bookings"?"rev15":name==="booking-receipt"?"rev18":"rev14")):/20261130-ui134d/);
  }
 });
