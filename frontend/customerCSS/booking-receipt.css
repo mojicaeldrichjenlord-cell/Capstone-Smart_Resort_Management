@@ -383,3 +383,10 @@ body.customer-manager-tone .receipt-shell {
     border-color: #d1d5db !important;
   }
 }
+
+/* REV-18: explicit accessible print action; existing white print layout retained. */
+.receipt-top-actions{justify-content:space-between;gap:8px;flex-wrap:wrap}
+.print-receipt-btn{font-family:inherit;cursor:pointer;background:#0f766e;color:white;border-color:#0f766e}
+.print-receipt-btn:hover{background:#115e59;color:white}
+.print-receipt-btn:disabled{opacity:.5;cursor:not-allowed}
+@media print{.print-receipt-btn{display:none!important}.minimal-receipt,.receipt-content,.receipt-section,.payment-summary{background:#fff!important;color:#111827!important}.minimal-receipt a{color:#111827!important}}
