@@ -27,9 +27,9 @@ const {
 router.get("/housekeeping/tasks", listManagerHousekeepingTasks);
 // Assignment dropdown (active, verified Housekeeping users only).
 router.get("/housekeeping/staff", listHousekeepingStaff);
-// Candidate completed checkouts; do not auto-create tasks on checkout.
+// Available room/cottage candidates independent of checkout.
 router.get("/housekeeping/eligible-items", listEligibleHousekeepingItems);
-// Create task manually; UNIQUE reservation_item_id blocks duplicates.
+// Create task manually; unique active accommodation key blocks duplicates.
 router.post("/housekeeping/tasks", createHousekeepingTask);
 // Assign/reassign before cleaning starts, using a version check.
 router.put("/housekeeping/tasks/:id/assign", reassignHousekeepingTask);
