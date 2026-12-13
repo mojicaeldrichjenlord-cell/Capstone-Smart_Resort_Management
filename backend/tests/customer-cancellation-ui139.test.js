@@ -25,7 +25,7 @@ test("UI-139 frontend honors API eligibility and expiry, not check-in date heuri
 test("UI-139 read and atomic write share cutoff; existing financial fields not modified",()=>{
  const s=read("backend/controllers/shared/bookingController.js");
  assert.match(s,/cancellationSecondsSql\("r"\)/);
- assert.match(s,/can_cancel: canCustomerCancel\(row\)/);
+ assert.match(s,/can_cancel: row\.booking_source === "online" && canCustomerCancel\(row\)/);
  const cancel=s.slice(s.indexOf("exports.cancelBooking ="),s.indexOf("// BACKEND/API HANDLER: Get booking receipt",s.indexOf("exports.cancelBooking =")));
  assert.match(cancel,/cancellationSecondsSql\("reservations"\) \+ "\) > 0"/);
  assert.match(cancel,/UPDATE reservations SET reservation_status = 'cancelled'/);
