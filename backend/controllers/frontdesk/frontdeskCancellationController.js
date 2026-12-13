@@ -22,7 +22,7 @@ exports.cancelBeforeCheckIn=async(req,res)=>{
    const [orders]=await c.query("SELECT id FROM payment_transactions WHERE reservation_id=? AND provider='paypal' AND LOWER(COALESCE(paypal_order_status,'')) <> 'voided' LIMIT 1 FOR UPDATE",[id]);
    if(orders.length)return await reject(409,"Pending PayPal payment needs reconciliation before cancellation.");
   }
-  const [[schedule]]=await c.query("SELECT MIN(TIMESTAMP(check_in_date,check_in_time)) AS first_checkin, SUM(CASE WHEN check_in_date IS NULL OR check_in_time IS NULL THEN 1 ELSE 0 END) AS incomplete, DATE_FORMAT(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 8 HOUR),'%Y-%m-%d %H:%i:%s') AS now_ph FROM reservation_items WHERE reservation_id=?",[id]);
+  const [[schedule]]=await c.query("SELECT MIN(DATE_FORMAT(TIMESTAMP(check_in_date,check_in_time),'%Y-%m-%d %H:%i:%s')) AS first_checkin, SUM(CASE WHEN check_in_date IS NULL OR check_in_time IS NULL THEN 1 ELSE 0 END) AS incomplete, DATE_FORMAT(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 8 HOUR),'%Y-%m-%d %H:%i:%s') AS now_ph FROM reservation_items WHERE reservation_id=?",[id]);
   const first=String(schedule?.first_checkin||""),now=String(schedule?.now_ph||"");
   if(!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(first)||Number(schedule.incomplete)||!now)return await reject(409,"Reservation schedule is incomplete. Review the reservation before cancellation.");
   if(reason==="Guest no-show"&&first>now)return await reject(409,"No-Show is available only once the scheduled check-in has started and staff have confirmed non-arrival.");
@@ -35,7 +35,7 @@ exports.cancelBeforeCheckIn=async(req,res)=>{
   await c.query("INSERT INTO reservation_cancellation_audit (reservation_id,staff_id,staff_name,staff_role,previous_status,reason,detail,cancelled_at) VALUES (?,?,?,?,?,?,?,UTC_TIMESTAMP())",[id,staff,staffName,role,previous,reason,detail||null]);
   await c.commit();
   return res.json({success:true,status:next,message:next==="no_show"?"Reservation marked No-Show. Accommodation released; payments retained.":"Reservation cancelled. Accommodation released; no automatic refund issued."});
- }catch(e){if(c)await c.rollback().catch(()=>{});console.error("Staff cancellation failed:",e.code||e.name);return res.status(500).json({message:"Unable to cancel safely. No cancellation was committed."});}
+ }catch(e){if(c)await c.rollback().catch(()=>{});console.error("Staff cancellation failed:",e.code||e.name);return res.status(e.code==="ER_NO_SUCH_TABLE"?503:500).json({message:"Unable to cancel safely. No cancellation was committed."});}
  finally{c?.release();}
 };
 exports.readCancellation=async(req,res)=>{
