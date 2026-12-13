@@ -73,7 +73,7 @@ test("DM-04 polish loads before the mobile layer, never on public or staff pages
     assert.match(head,/customer-theme-toggle\.js\?v=20261130-ui141/);
     assert.match(head,/customer-theme-toggle\.css\?v=20261205-ui153/);
   }
-  assert.match(read("frontend/customerHTML/my-bookings.html"),/my-bookings\.js\?v=20261213-rev14/);
+  assert.match(read("frontend/customerHTML/my-bookings.html"),/my-bookings\.js\?v=20261213-rev15/);
   for(const other of [
     "frontend/customerHTML/landing.html",
     "frontend/managerHTML/managerDashboard.html",
