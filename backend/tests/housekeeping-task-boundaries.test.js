@@ -9,7 +9,7 @@ const express = require("express");
 process.env.FRONTDESK_TOKEN_SECRET = randomBytes(48).toString("base64url");
 // Consistent synthetic bcrypt hash for signed staff tokens in mock DB users.
 const STAFF_TEST_HASH = require("./helpers/staffPasswordFixture");
-let accounts, task, proof, queries, missingTable, missingProofTable, occupied, completed, reservationItem;
+let accounts, task, proof, queries, missingTable, missingProofTable, occupied, completed, reservationItem, flexibleSchema;
 const currentDay = (() => {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit",
@@ -45,34 +45,28 @@ const fakeDb = {
             a.role === "housekeeping" && a.account_status === "active" &&
             a.is_verified === 1).map(a => ({ id: a.id, fullname: a.fullname }))];
         }
-        if (/LEFT JOIN housekeeping_tasks ht ON ht.reservation_item_id/i.test(sql)) {
-          return [[...(completed && !task ? [{
-            reservation_item_id: reservationItem,
-            accommodation: "Test Room A",
-            reservation_code: "TEST-HK-001", task_date: currentDay,
-          }] : [])]];
+        if (/FROM information_schema.COLUMNS/.test(sql))return [flexibleSchema?[{COLUMN_NAME:"active_accommodation_id"}]:[]];
+        if (/SELECT a.id AS accommodation_id,a.name AS accommodation/.test(sql)) {
+          return [[...(!task||task.status==="verified_ready"?[{accommodation_id:66,accommodation:"Test Room A",category:"Rooms",listing_status:"available",occupied:occupied?1:0}]:[])]];
         }
         if (/INSERT INTO housekeeping_tasks/i.test(sql)) {
-          const [managerId, staffId, itemId] = params;
+          const [day,managerId,staffId,accommodationId] = params;
           const person = accounts.get(staffId);
-          if (task) {
-            const e = new Error("Duplicate turnover");
+          if (task && task.status!=="verified_ready") {
+            const e = new Error("Duplicate active cleaning task");
             e.code = "ER_DUP_ENTRY"; e.errno = 1062; throw e;
           }
-          if (!completed || itemId !== reservationItem ||
-              !person || person.role !== "housekeeping" ||
-              person.account_status !== "active" || person.is_verified !== 1) {
-            return [{ affectedRows: 0 }];
-          }
+          if (accommodationId !== 66 || !person || person.role !== "housekeeping" ||
+              person.account_status !== "active" || person.is_verified !== 1) return [{affectedRows:0}];
           task = {
-            id: 45, reservation_item_id: itemId, accommodation_id: 66,
-            accommodation_name: "Test Room A", reservation_code: "TEST-HK-001",
-            task_date: currentDay, status: "needs_cleaning", version: 0,
-            assigned_to: staffId, assigned_name: person.fullname,
-            verified_by: null, started_at: null, cleaned_at: null, verified_at: null,
+            id: 45, reservation_item_id:null, accommodation_id:66,
+            accommodation_name:"Test Room A",reservation_code:"",
+            task_date:day,status:"needs_cleaning",version:0,
+            assigned_to:staffId,assigned_name:person.fullname,
+            verified_by:null,started_at:null,cleaned_at:null,verified_at:null,
           };
-          assert.equal(managerId, 1);
-          return [{ affectedRows: 1, insertId: 45 }];
+          proof=null;
+          assert.equal(managerId,1);return [{affectedRows:1,insertId:45}];
         }
         if (/SELECT ht.id, ht.reservation_item_id/i.test(sql)) {
           if (!task) return [[]];
@@ -116,10 +110,10 @@ const fakeDb = {
         }
         if (/UPDATE housekeeping_tasks ht SET ht.status = 'verified_ready'/i.test(sql)) {
           const [managerId, id, version, reviewedBy] = params;
-          assert.match(sql, /NOT EXISTS \(SELECT 1 FROM reservation_items ri/);
+          assert.match(sql, /ht.reservation_item_id IS NULL OR NOT EXISTS \(SELECT 1 FROM reservation_items ri/);
           assert.match(sql, /housekeeping_cleaning_proofs hp/);
           if (task && task.id === id && task.version === version &&
-              task.status === "cleaned" && !occupied &&
+              task.status === "cleaned" && (!occupied || task.reservation_item_id===null) &&
               proof?.reviewed_by === reviewedBy && reviewedBy === managerId) {
             task.status = "verified_ready"; task.verified_by = managerId;
             task.version++; return [{ affectedRows: 1 }];
@@ -220,7 +214,7 @@ beforeEach(() => {
     [3, { id:3, password: STAFF_TEST_HASH, fullname:"Other Housekeeper", role:"housekeeping", account_status:"active", is_verified:1 }],
   ]);
   task = null; proof = null; queries = []; missingTable = false; missingProofTable = false; occupied = false;
-  completed = true; reservationItem = 41;
+  completed = true; reservationItem = 41; flexibleSchema=true;
 });
 // Exercise routes via HTTP on a disposable local Express listener.
 async function call(route, { token = managerToken, method = "GET", body } = {}) {
@@ -236,7 +230,7 @@ async function call(route, { token = managerToken, method = "GET", body } = {}) 
   return { code: response.status, data: await response.json() };
 }
 const mgr = "/api/manager/housekeeping", hk = "/api/housekeeping";
-const create = (body = { reservation_item_id: 41, assigned_to: 2 }) =>
+const create = (body = { accommodation_id: 66, assigned_to: 2, task_date:currentDay }) =>
   call(mgr + "/tasks", { method: "POST", body });
 const createAndCheck = async () => {
   const result = await create();
@@ -284,30 +278,29 @@ test("Manager sees verified housekeeping staff without exposing contact details"
   assert.equal(r.data.staff[0].fullname,"House Keeper");
   assert.equal(r.data.staff[0].email,undefined);
 });
-test("Only completed reservation items without tasks appear in Manager candidate list", async () => {
+test("Room and cottage candidates do not require completed reservations", async () => {
   const r = await call(mgr + "/eligible-items?date=" + currentDay);
   assert.equal(r.code,200);
-  assert.equal(r.data.items[0].reservation_item_id,41);
+  assert.equal(r.data.items[0].accommodation_id,66);
+  assert.equal(r.data.items[0].reservation_item_id,undefined);
   assert.equal(r.data.items[0].first_name,undefined);
   assert.equal(taskWrites().length,0);
 });
-test("Manager creates a task for a completed reservation item", async () => {
+test("Manager creates a routine task with no reservation item", async () => {
   const r = await createAndCheck();
   assert.equal(r.data.id,45);
   assert.equal(task.status,"needs_cleaning");
   assert.equal(task.assigned_to,2);
   assert.equal(taskWrites().length,1);
-  assert.match(taskWrites()[0].sql,/r.reservation_status = 'completed'/);
-  assert.match(taskWrites()[0].sql,/u.is_verified = 1/);
+  assert.match(taskWrites()[0].sql,/SELECT NULL,a.id/);
+  assert.equal(task.reservation_item_id,null);
+  assert.match(taskWrites()[0].sql,/u.is_verified\s*=\s*1/);
   assert.doesNotMatch(taskWrites()[0].sql,/UPDATE reservations|UPDATE accommodations|UPDATE payment/i);
 });
-test("Uncompleted reservation cannot create a cleaning task", async () => {
-  completed = false;
-  const r = await create();
-  assert.equal(r.code,409);
-  assert.equal(task,null);
+test("No completed reservation is needed for routine cleaning", async () => {
+  completed = false; const r = await create(); assert.equal(r.code,201); assert.equal(task.reservation_item_id,null);
 });
-test("Duplicate cleaning task for same reservation item is rejected", async () => {
+test("Duplicate active cleaning task for same accommodation is rejected", async () => {
   await createAndCheck();
   const r = await create();
   assert.equal(r.code,409);
@@ -320,9 +313,9 @@ test("Unknown or disabled staff cannot be assigned a new task", async () => {
   assert.equal(task,null);
 });
 for(const body of [
-  { reservation_item_id: "foo", assigned_to: 2 },
-  { reservation_item_id: 41, assigned_to: 0 },
-  { reservation_item_id: 41, assigned_to: 2, created_by: 3 },
+  { accommodation_id: "foo", assigned_to: 2, task_date:currentDay },
+  { accommodation_id: 66, assigned_to: 0, task_date:currentDay },
+  { accommodation_id: 66, assigned_to: 2, task_date:currentDay, created_by: 3 },
 ]) {
   test("Invalid task creation request is blocked", async () => {
     assert.equal((await create(body)).code,400);
@@ -336,7 +329,8 @@ test("Housekeeping sees only their own assigned tasks", async () => {
   assert.equal(own.code,200);
   assert.equal(own.data.tasks.length,1);
   assert.equal(other.data.tasks.length,0);
-  assert.equal(own.data.tasks[0].reservation_code,"TEST-HK-001");
+  assert.equal(own.data.tasks[0].reservation_code,"");
+  assert.equal(own.data.tasks[0].reservation_item_id,null);
   assert.equal(own.data.tasks[0].guest_phone,undefined);
 });
 // Status transitions require the assigned staff's signed role token.
@@ -388,9 +382,9 @@ test("Manager verification is blocked before cleaning", async () => {
   assert.equal(task.status,"needs_cleaning");
 });
 // Physical readiness cannot be certified while a checked-in booking exists.
-test("Manager cannot verify as ready while the accommodation has checked-in guest", async () => {
+test("Legacy turnover task cannot verify ready while the accommodation has checked-in guest", async () => {
   await createAndCheck(); await start(); await cleaned();
-  occupied = true;
+  task.reservation_item_id=41;occupied = true;
   const r = await verify();
   assert.equal(r.code,409);
   assert.equal(r.data.code,"TASK_CHANGED_OR_OCCUPIED");
@@ -669,4 +663,12 @@ test("UI-147 staff saved proof is read-only and visible only to its signed assig
   assert.equal((await read(otherToken)).status,404);
   task.assigned_to=2;missingProofTable=true;
   assert.equal((await read(staffToken)).status,503);
+});
+
+test("REV-17 routine task proof review is independent of occupancy; later cleaning can be assigned",async()=>{
+ occupied=true;await createAndCheck();await start();await cleaned();assert.equal((await verify()).code,200);assert.equal(task.status,"verified_ready");assert.equal((await create()).code,201);assert.equal(task.reservation_item_id,null);
+});
+test("REV-17 missing flexible schema fails closed and old payload is rejected",async()=>{
+ flexibleSchema=false;assert.equal((await create()).code,503);assert.equal(taskWrites().length,0);
+ assert.equal((await create({reservation_item_id:41,assigned_to:2})).code,400);
 });
