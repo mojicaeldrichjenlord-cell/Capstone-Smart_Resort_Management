@@ -26,8 +26,8 @@ const CANCELLATION_REFUND_GUIDANCE = Object.freeze({
 });
 
 const POLICY_FACTS = Object.freeze({
-  cancellation: "Customers may cancel their own pending/approved reservations in My Bookings within 24 hours of making the booking and before scheduled check-in begins, provided they have not checked in. Front Desk handles checked-in reservations. Cancelling does not automatically reverse any payment.",
-  refund: `Automated refunds and dispute decisions are outside the current system scope. Management handles refund requests manually and determines eligibility according to resort policy and verified payment records. Do not promise a refund or quote an amount. After explaining the manual process, suggest contacting the resort using its official Facebook page (${OFFICIAL_RESORT_FACEBOOK_URL}), Front Desk (${OFFICIAL_RESORT_PHONE_PRIMARY}), or alternative number (${OFFICIAL_RESORT_PHONE_ALTERNATIVE}).`,
+  cancellation: "Customers may cancel their own pending/approved reservations in My Bookings within 24 hours of making the booking and before scheduled check-in begins, provided they have not checked in. Front Desk handles checked-in reservations. After the cancellation window closes, the downpayment is non-refundable. Guest no-show is non-refundable. Staff cancellation never automatically creates a refund. Cancelling does not automatically reverse any payment.",
+  refund: `Eligible paid customer cancellations automatically create a Pending Refund record for the actual verified payment; unpaid reservations have no refund due. The money is returned manually outside the system and Admin records completion. After 24 hours or scheduled check-in begins, the downpayment is non-refundable; no-show is non-refundable. Unresolved payments require reconciliation and staff cancellations do not automatically generate a refund. Never claim automatic money transfer, promise a refund, invent amounts or personal statuses. Direct customers to My Bookings for their actual status. After explaining the manual process, suggest contacting the resort using its official Facebook page (${OFFICIAL_RESORT_FACEBOOK_URL}), Front Desk (${OFFICIAL_RESORT_PHONE_PRIMARY}), or alternative number (${OFFICIAL_RESORT_PHONE_ALTERNATIVE}).`,
   entrance: "Entrance fees are separate from the 50% online accommodation downpayment. The booking page may show an estimate; actual entrance fees, guest adjustments and applicable verified discounts are finalized and collected onsite by Front Desk. Do not quote a fixed entrance price.",
   walkin: "Front Desk can create same-day manual walk-in reservations. Full accommodation payment is handled onsite for walk-ins using Cash, GCash or Maya. Actual slots and charges must be checked before confirming. Facebook/Messenger manual reservations accept GCash or Maya with 50% accommodation downpayment or full payment. Manual wallet payments require valid transaction reference and proof. Entrance fees are separate.",
   booking: "Customer online reservations require at least two calendar days ahead in Asia/Manila, fixed slot validation, and a 50% accommodation downpayment through PayPal only. Successful capture confirms the booking. The remaining 50% accommodation balance from website bookings is paid in cash at Front Desk only (not GCash or Maya); separate entrance fees are paid onsite. The AI provides information and preliminary suggestions only; it cannot confirm or pay for bookings.",
@@ -135,10 +135,22 @@ const REFUND_FACEBOOK_GUIDANCE = Object.freeze({
   mandarin: "如需退款申请方面的协助，请向度假村官方 Facebook 页面发送消息：",
 });
 
+const REFUND_POLICY_UPDATE = Object.freeze({
+  "english": "After the cancellation window closes, the downpayment is non-refundable. Guest no-shows are non-refundable. An eligible paid customer cancellation creates a Pending Refund record for the verified payment; the resort returns the money manually. Unpaid reservations have no refund due. Check My Bookings for your actual refund status; I cannot verify a personal refund here.",
+  "tagalog": "Kapag lumampas na sa cancellation window, hindi na refundable ang downpayment. Hindi rin refundable ang no-show. Kung eligible ang cancellation at verified ang bayad, may Pending Refund record; manual po ang pagbabalik ng pera ng resort. Kung walang bayad, walang refund. Tingnan po ang My Bookings para sa aktuwal na status.",
+  "taglish": "After the cancellation window, non-refundable na po ang downpayment. Non-refundable din ang guest no-show. Eligible paid cancellations create a Pending Refund record based on verified payment, pero manual po ang pagbalik ng pera ng resort. Kung walang bayad, walang refund due. Check po ang My Bookings para sa actual refund status.",
+  "spanish": "Después del plazo de cancelación, el anticipo no es reembolsable. La no presentación tampoco es reembolsable. Una cancelación elegible con pago verificado crea un registro de reembolso pendiente; el resort devuelve el dinero manualmente. Sin pago no hay reembolso. Consulte My Bookings para conocer el estado real.",
+  "mandarin": "超过取消期限后订金不可退还，未到店也不予退款。符合条件且已核实付款的客户取消会创建待退款记录，由度假村人工退款。未付款则无需退款。请在 My Bookings 查看实际退款状态。"
+});
+
 function getPolicyReply(kind, language) {
   const locale = ["english","tagalog","taglish","spanish","mandarin"].includes(language)
     ? language : "english";
-  const answer = NATURAL_POLICY_REPLIES[kind]?.[locale] || ANSWERS[kind]?.[locale] || null;
+  let answer = NATURAL_POLICY_REPLIES[kind]?.[locale] || ANSWERS[kind]?.[locale] || null;
+  if (answer && ["cancellation","refund","cancellationRefund"].includes(kind)) {
+    if(kind==="refund") answer = CANCELLATION_GUIDANCE[locale];
+    answer += " " + REFUND_POLICY_UPDATE[locale];
+  }
   if (!answer) return null;
   if (kind === "refund" || kind === "cancellationRefund") {
     return answer + "\n\n" + REFUND_FACEBOOK_GUIDANCE[locale] +
@@ -157,11 +169,11 @@ function matchGeneralPolicyQuestion(message) {
   const t = String(message || "").normalize("NFKC").trim().toLowerCase();
   if (!t || t.length > 350) return null;
   // A duration of 24 hours in a generic cancellation FAQ is not a booking ID.
-  const scopeText = /cancel|kansela|取消|退订/i.test(t)
+  const scopeText = /cancel|refund|no[ -]?show|kansela|取消|退订|退款/i.test(t)
     ? t.replace(/\b24\s*(?:hours?|hrs?|h|oras|horas)\b|24\s*小时/gi, "") : t;
   if (/\b\d{2,}\b|₱|\bphp\b|\b(?:nipa|hut|villa|pavilion|cottages?|rooms?|accommodation\s+(?:a|b|c)|transaction|receipt|reference|booking\s+code|status\s+of|already\s+paid|paid\s+already|payment\s+status|available\s+(?:on|for)|price\s+of)\b/i.test(scopeText)) return null;
   const refund = /\b(?:refunds?|refundable|money back|refund\s+request|return.*payment|reembolsos?)\b|ibalik.*(?:pera|bayad)|balik.*(?:pera|bayad)|marefund|ma-refund|退款|退费/i.test(t);
-  const cancel = /\b(?:cancel|cancellation|cancelled|canceled|cancelling|cancelar|cancelaci[oó]n)\b|(?:i|mag|pa)?kansela|mag-?cancel|取消|退订/i.test(t);
+  const cancel = /\b(?:cancel|cancellation|cancelled|canceled|cancelling|cancelar|cancelaci[oó]n|no[ -]?show)\b|(?:i|mag|pa)?kansela|mag-?cancel|取消|退订/i.test(t);
   const entrance = /\bentrance(?:\s+fees?|\s+payment|\s+charges?)?\b|bayad.*(?:entrance|pasok)|\b(?:tarifa\s+de\s+entrada|precio\s+de\s+entrada)\b|入场费|门票/i.test(t);
   const walkin = /\bwalk[\s-]?ins?\b|\b(?:sin\s+reserva|sin\s+reservaci[oó]n)\b|现场预订|到店预订/i.test(t);
   const question = /[?？¿]|吗|可以|多少|怎么|\b(?:how|what|where|when|can|may|do|does|is|are|allowed|policy|paano|pwede|puwede|maaari|magkano|kailangan|saan|ilan|ano|anong|tumatanggap|may|puedo|c[oó]mo|cu[aá]nto)\b/i.test(t);
