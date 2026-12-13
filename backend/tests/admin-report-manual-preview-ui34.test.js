@@ -33,7 +33,7 @@ test("UI-81 reports retain both paid-charge figures in one card, not the three r
     assert.ok(!section.includes(field), "Removed card still present: " + field);
     assert.ok(!reportsJs.includes('setText("' + field + '"'), "Obsolete JS update: " + field);
   }
-  assert.match(reportsHtml, /admin-reports\.js\?v=20261130-ui134e/);
+  assert.match(reportsHtml, /admin-reports\.js\?v=20261213-rev13/);
   assert.match(reportsHtml, /admin-reports-minimal\.css\?v=20261124-ui81/);
 });
 
@@ -45,7 +45,7 @@ test("UI-34 reports retain paid charges, accurate caveat and balanced print layo
   assert.match(reportsJs, /setText\("paidBedOverlapAmount"/);
   assert.doesNotMatch(reportsJs, /entranceReconciliationTotals/);
   assert.match(reportsHtml, /not audited net revenue/);
-  assert.match(reportsHtml, /Refunds, payment corrections, and differences between/);
+  assert.match(reportsHtml, /Entrance refunds, payment corrections, and differences between/);
   assert.match(reportsHtml, /not included in these displayed totals/);
   assert.match(reportsCss, /report-breakdown-row\s*\{/);
   const print = reportsCss.slice(reportsCss.indexOf("@media print"));
