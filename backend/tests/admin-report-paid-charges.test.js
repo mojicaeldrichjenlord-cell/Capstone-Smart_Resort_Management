@@ -99,7 +99,7 @@ test("The report makes all financial sources visible as estimates", () => {
   assert.match(html,/Bookings Collected/);
   assert.match(html,/Paid additional charges/i);
   assert.match(html,/Extra bed already counted/i);
-  assert.match(html,/Refunds, payment corrections,[\s\S]*?not included in these displayed totals/);
+  assert.match(html,/Entrance refunds, payment corrections,[\s\S]*?not included in these displayed totals/);
   assert.doesNotMatch(html,/id="adjustedCollectionsEstimate"/);
   assert.match(html,/not audited net revenue/);
 });
@@ -157,7 +157,7 @@ test("Separate displayed estimates preserve base and paid-charge overlap; dated 
 
 test("Without verified refund totals the UI must not show net collections", () => {
   assert.match(html,/not audited net revenue/);
-  assert.match(html,/Refunds, payment corrections,[\s\S]*?not included in these displayed totals/);
+  assert.match(html,/Entrance refunds, payment corrections,[\s\S]*?not included in these displayed totals/);
   assert.doesNotMatch(script,/setText\("adjustedCollectionsEstimate"/);
   assert.match(script,/setText\("paidBookingChargesAmount", "Unavailable"\)/);
 });
