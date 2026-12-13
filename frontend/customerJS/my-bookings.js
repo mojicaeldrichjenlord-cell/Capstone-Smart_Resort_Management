@@ -282,7 +282,7 @@ function renderBookingCard(booking) {
           <a class="btn-primary" style="flex:1;text-align:center;" href="resume-payment.html?id=${Number(booking.id)}">Continue Payment</a>
           <button type="button" class="btn-secondary" style="flex:1;" onclick="checkExistingPayment(${Number(booking.id)},this)">Check Payment Status</button>
         </div><p class="customer-cancellation-note" style="margin:8px 0;font-size:.82rem;">Already approved or charged by PayPal? Check the existing payment first. Do not pay twice.</p>` : ""}
-        ${["pending", "approved"].includes(status) && !Number(booking.is_checked_in) && !booking.checked_in_at ? `<p class="customer-cancellation-note" style="margin:10px 0 0;font-size:.82rem;line-height:1.5;">${canCancelReservation ? "Cancel before "+escapeHtml(policyDate(booking.cancellation_deadline_iso))+" (PH time). Eligible refunds are processed manually." : "Online cancellation is no longer available. Downpayments are non-refundable after the cancellation window."}</p>` : ""}
+        ${["pending", "approved"].includes(status) && !Number(booking.is_checked_in) && !booking.checked_in_at ? `<p class="customer-cancellation-note customer-cancellation-deadline-note" style="margin:10px 0 0;font-size:.82rem;line-height:1.5;">${canCancelReservation ? "Cancel before "+escapeHtml(policyDate(booking.cancellation_deadline_iso))+" (PH time). Eligible refunds are processed manually." : "Online cancellation is no longer available. Downpayments are non-refundable after the cancellation window."}</p>` : ""}
         ${renderRefundStatus(booking)}
       </div>
     </div>
@@ -418,7 +418,7 @@ function refreshCancellationButtons() {
   for (const button of document.querySelectorAll("[data-cancel-until]")) {
     const deadline = Number(button.dataset.cancelUntil);
     if (!Number.isFinite(deadline) || Date.now() >= deadline) {
-      const note = button.parentElement?.nextElementSibling;
+      const note = button.closest(".customer-booking-history-card")?.querySelector(".customer-cancellation-deadline-note");
       if (note?.classList.contains("customer-cancellation-note")) note.textContent = "Online cancellation is no longer available. Downpayments are non-refundable after the cancellation window.";
       if (selectedCancellationId!=null && button.getAttribute("onclick")===`cancelBooking(${selectedCancellationId})` && !cancellingReservations.size) {
         const dialog=document.getElementById("customerCancelDialog");
