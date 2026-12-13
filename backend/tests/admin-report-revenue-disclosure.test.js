@@ -28,9 +28,10 @@ function evaluate(booking) {
 test("Report makes estimated collection semantics explicit on screen and print", () => {
   assert.match(html, /Bookings Collected/);
   assert.match(html, /estimates from reservation payment snapshots/);
-  // UI-34 intentionally hides adjusted net cards, not their accounting caveat.
-  assert.match(html, /Refunds, payment corrections, and differences between[\s\S]*?not included in these displayed totals/);
+  // REV-13 deducts completed booking refunds, but not entrance adjustments.
+  assert.match(html, /Entrance refunds, payment corrections, and differences between[\s\S]*?not included in these displayed totals/);
   assert.match(html, /dated payment records for accurate reconciliation/);
+  assert.match(html, /Completed booking refunds are deducted on their actual completion dates; pending refunds are not deducted/);
   assert.match(html, /Estimated Collections by Accommodation Category/);
   assert.doesNotMatch(html, /<h3>Money Collected<\/h3>/);
   assert.match(css, /@media print[\s\S]*\.revenue-report-disclaimer/);
