@@ -46,7 +46,7 @@ let paypalSetupPromise = null;
 let paypalButtonBound = false;
 let paypalReady = false;
 let checkoutInitializing = true;
-const BOOKING_TERMS_VERSION = "booking-2026-11-30-v2";
+const BOOKING_TERMS_VERSION = "booking-2026-12-13-v3";
 function bookingTermsAccepted() {
   return document.getElementById("bookingTermsAccepted")?.checked === true;
 }
