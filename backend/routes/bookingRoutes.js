@@ -391,6 +391,7 @@ router.get(
 ====================================================== */
 
 router.put("/:id/frontdesk-cancel", requireFrontDeskAuth, cancelBeforeCheckIn);
+router.put("/:id/staff-cancel", (req,res,next) => /^Bearer adm1\./i.test(String(req.get("authorization")||"")) ? requireAdminAuth(req,res,next) : requireFrontDeskAuth(req,res,next), cancelBeforeCheckIn);
 router.get("/:id/cancellation-information", (req,res,next) => /^Bearer mgr1\./i.test(String(req.get("authorization")||"")) ? requireManagerAuth(req,res,next) : requireOperationalBookingRead(req,res,next), readCancellation);
 
 router.put(

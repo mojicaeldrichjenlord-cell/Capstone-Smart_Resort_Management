@@ -1209,12 +1209,7 @@ function renderReservationCard(
           Receipt
         </button>
 
-        ${renderCancelButton(
-          booking,
-          bookingId,
-          bookingStatus,
-        )}
-        ${renderNoShowButton(booking, bookingId, bookingStatus)}
+        ${window.ArvicCancellation?.cancelButton(booking)||""}
       </div>
     </article>
   `;

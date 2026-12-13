@@ -452,6 +452,7 @@ function getGuestState(booking) {
       "completed",
       "cancelled",
       "rejected",
+      "no_show",
     ].includes(
       reservationStatus,
     )
