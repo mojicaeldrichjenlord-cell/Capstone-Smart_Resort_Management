@@ -359,6 +359,7 @@ async function submitCustomerCancellation() {
     return;
   }
   if (!source || Date.now() >= Number(source.dataset.cancelUntil)) {
+    confirm.disabled = true;
     error.textContent = "The cancellation window has closed. Your reservation has not been cancelled.";
     error.hidden = false;
     return;
@@ -384,8 +385,13 @@ async function submitCustomerCancellation() {
     error.hidden = false;
   } finally {
     cancellingReservations.delete(bookingId);
-    confirm.disabled = keep.disabled = false;
+    keep.disabled = false;
+    confirm.disabled = dialog.open && (!source.isConnected || Date.now() >= Number(source.dataset.cancelUntil));
     source.disabled = false;
+    if (confirm.disabled) {
+      error.textContent = "The cancellation window has closed. Refresh My Bookings to verify your reservation status.";
+      error.hidden = false;
+    }
     confirm.textContent = "Confirm Cancellation";
     confirm.removeAttribute("aria-busy");
     refreshCancellationButtons();
