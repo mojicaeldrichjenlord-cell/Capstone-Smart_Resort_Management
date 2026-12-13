@@ -39,6 +39,8 @@ app.use("/uploads", (req, res, next) => {
 }, express.static(path.join(__dirname, "uploads")));
 
 app.use(cors());
+// Provider events are small; bound webhook JSON before the larger upload parser.
+app.use("/api/paypal/webhook", express.json({limit:"128kb"}));
 app.use(express.json({ limit: "50mb" }));
 app.use(
   express.urlencoded({
