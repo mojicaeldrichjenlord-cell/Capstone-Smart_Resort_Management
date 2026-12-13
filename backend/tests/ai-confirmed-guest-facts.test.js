@@ -21,7 +21,7 @@ test("Do not hijack independent room searches or unrelated topics",()=>{
 test("Verified mattress price and child criteria; no refund guarantee or stacking promise",()=>{
  assert.match(confirmedGuestFactsReply(["bedding"],"taglish"),/₱200 bawat isa/);
  assert.match(confirmedGuestFactsReply(["reschedule"],"taglish"),/within 24 hours.*bago ang scheduled check-in.*hindi automatic/);
- assert.match(confirmedGuestFactsReply(["discounts"],"taglish"),/20%.*entrance fee/);
+ assert.match(confirmedGuestFactsReply(["discounts"],"taglish"),/special entrance rates.*hindi iisang percentage discount/);
  assert.match(confirmedGuestFactsPrompt(),/Children aged 3–10 years with height 3–4 ft/);
 });
 test("New confirmed FAQ route precedes generic fallback and returns no accommodation cards",()=>{
@@ -54,3 +54,5 @@ test("Mandatory accommodation policy answers entrance-only and walk-in inquiries
  const {acceptedOffer}=require("../controllers/ai/aiFollowUpQuestions");
  assert.equal(acceptedOffer("oo",[{role:"assistant",text:confirmedGuestFactsReply(["accommodationRequired"],"taglish")}])?.message,"Anong mga accommodation meron kayo?");
 });
+
+test("REV-19 bed limits and manual entrance eligibility are not overstated",()=>{const bed=confirmedGuestFactsReply(["bedding"],"english");assert.match(bed,/Single Room \(Pool or Cottage\) 2, Double Room 4, Family Room A 6, Family Room B 8/);const discount=confirmedGuestFactsReply(["discounts"],"english");assert.match(discount,/fixed special rates/);assert.match(discount,/does not automatically waive/);assert.doesNotMatch(discount,/20%/);assert.match(confirmedGuestFactsReply(["birthday"],"english"),/does not automatically apply/);assert.match(confirmedGuestFactsReply(["reschedule"],"english"),/Pending Refund record/);});
