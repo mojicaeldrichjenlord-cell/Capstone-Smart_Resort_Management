@@ -359,7 +359,7 @@ const baseline={
       "../sharedJS/toast.js",
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/action-loading.js?v=20261130-ui134c",
-      "../customerJS/my-bookings.js?v=20261213-rev14",
+      "../customerJS/my-bookings.js?v=20261213-rev15",
       "../js/ai-chat-widget.js?v=20261116-chatv2",
       "../js/ai-chat.js?v=20261213-rev14",
       "../js/ai-voice.js?v=20261209-ai-qa28",
