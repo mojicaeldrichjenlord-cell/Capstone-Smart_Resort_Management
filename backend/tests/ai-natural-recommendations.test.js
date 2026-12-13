@@ -409,7 +409,7 @@ test("UI-27 customer chatbot docks to lower-right and keeps a responsive branded
     assert.match(html, /class="ai-assistant-brand"/, page);
     assert.match(html, /Arvic Seaside Resort AI Assistant/, page);
     assert.match(html, /ai-chat-airy\.css\?v=20261209-ai-qa09/, page);
-    assert.match(html, /ai-chat\.js\?v=20261209-ai-qa28/, page);
+    assert.match(html, /ai-chat\.js\?v=20261213-rev14/, page);
     assert.match(html, /id="aiChatMaximize"/, page);
     assert.match(html, /id="aiChatClose"/, page);
     assert.match(html, /id="aiMicBtn"/, page);
