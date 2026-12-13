@@ -98,6 +98,7 @@ document.addEventListener("DOMContentLoaded", () => {
   if (!checkAdminAccess()) return;
   setupLogout();
   setupReportEvents();
+  setupRefundRecords();
   setDateInputsToToday();
   loadTodayReports();
 });
@@ -240,7 +241,7 @@ async function loadFilteredReports(startDate, endDate) {
 // A failed request displays an error rather than outdated report figures.
 async function fetchReports(url) {
   const loading=window.ArvicAdminLoading;
-  const release=loading.begin("report-read",{button:document.getElementById("applyReportFilterBtn"),controls:loading.byIds(["reportStartDate","reportEndDate","clearReportFilterBtn","printReportBtn","reportAccommodationMetric","reportActivityMetric"]),status:document.getElementById("adminReportLoading"),label:"Loading Reports..."});
+  const release=loading.begin("report-read",{button:document.getElementById("applyReportFilterBtn"),controls:loading.byIds(["reportStartDate","reportEndDate","clearReportFilterBtn","printReportBtn","reportAccommodationMetric","reportActivityMetric","viewRefundRecordsBtn"]),status:document.getElementById("adminReportLoading"),label:"Loading Reports..."});
   if(!release)return;
   try {
     hideReportError();
@@ -266,7 +267,7 @@ async function fetchReports(url) {
         headers: { Authorization: "Bearer " + adminToken }, cache: "no-store",
       });
       const finance = await financeResponse.json();
-      if (!financeResponse.ok || !finance.success || !Array.isArray(finance.collections)) throw new Error("Booking collections unavailable.");
+      if (!financeResponse.ok || !finance.success || !Array.isArray(finance.collections) || !finance.summary || !["gross_collections","completed_refunds","pending_refunds_all_dates","net_collections"].every(key=>typeof finance.summary[key]==="number" && Number.isFinite(finance.summary[key]))) throw new Error("Booking collections unavailable.");
       collectionRows = finance.collections;
     } catch (financeError) {
       showReportError("Booking collections could not be verified. " + financeError.message);
@@ -417,6 +418,11 @@ function updateStats(bookings, collections = bookings) {
   setText("approvedBookingsCount", approvedBookings);
   setText("completedBookingsCount", completedBookings);
   setText("totalRevenueAmount", collections === null ? "Unavailable" : `₱${formatMoney(moneyCollected)}`);
+  setText("reportCancelledCount", bookings.filter(b=>String(b.status||"").toLowerCase()==="cancelled").length);
+  setText("reportNoShowCount", bookings.filter(b=>String(b.status||"").toLowerCase()==="no_show").length);
+  for (const [id,key] of [["reportPendingRefundAmount","pending_refund_amount"],["reportCompletedRefundAmount","completed_refund_amount"]]) {
+    setText(id, collections===null ? "Unavailable" : `₱${formatMoney((collections||[]).reduce((sum,row)=>sum+Math.round(Number(row[key]||0)*100),0)/100)}`);
+  }
 
   if (paidChargesLoaded) {
     const summary = summarizePaidAdditionalCharges(collections || [], paidChargeRows);
@@ -626,7 +632,7 @@ function renderSalesByCategoryChart(bookings) {
   });
 
   const labels = Object.keys(categorySales).filter((label) => {
-    return Number(categorySales[label] || 0) > 0;
+    return Number(categorySales[label] || 0) !== 0;
   });
 
   const finalLabels = labels.length ? labels : ["No data"];
@@ -640,12 +646,12 @@ function renderSalesByCategoryChart(bookings) {
   }
 
   salesByCategoryChart = new Chart(canvas, {
-    type: "doughnut",
+    type: "bar",
     data: {
       labels: finalLabels,
       datasets: [
         {
-          label: "Sales Value",
+          label: "Net collections",
           data: values,
           backgroundColor: [
             REPORT_COLORS.blue,
@@ -658,8 +664,7 @@ function renderSalesByCategoryChart(bookings) {
         },
       ],
     },
-    options: getDoughnutChartOptions("money"),
-    plugins: [reportDonutCenter],
+    options: getMoneyBarChartOptions(),
   });
 }
 
@@ -1430,5 +1435,88 @@ function formatMoney(value) {
   return Number(value || 0).toLocaleString(undefined, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
+  });
+}
+
+
+// REV-13: Admin-only manual refund recording. No payment-provider call.
+function setupRefundRecords() {
+  const dialog=document.getElementById("refundRecordsDialog");
+  const open=document.getElementById("viewRefundRecordsBtn");
+  if(!dialog||!open)return;
+  const el=id=>document.getElementById(id);
+  const list=el("refundRecordsList"), status=el("refundRecordsStatus"), more=el("refundRecordsMore");
+  const form=el("refundRecordForm"), method=el("refundRecordMethod"), reference=el("refundRecordReference"), confirmed=el("refundRecordConfirmed");
+  const submit=el("refundRecordSubmit"), close=el("refundRecordsClose"), filter=el("refundRecordFilter");
+  const notice=el("refundRecordsNotice");
+  let cursor=null, loading=false, saving=false, selected=null;
+  const endpoint=API_BASE+"/bookings/admin-report/refunds";
+  const currency=value=>value==null?"Requires review":"₱"+Number(value).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
+  const date=value=>value?new Date(value).toLocaleString("en-PH",{timeZone:"Asia/Manila"}):"—";
+  function controls(){
+    close.disabled=saving;filter.disabled=loading||saving;more.disabled=loading||saving;
+    submit.disabled=loading||saving;method.disabled=saving;reference.disabled=saving;confirmed.disabled=saving;
+    list.querySelectorAll("button").forEach(b=>b.disabled=loading||saving);
+  }
+  function resetForm(){selected=null;form.reset();form.hidden=true;}
+  async function request(url,opts={}){
+    const token=sessionStorage.getItem("adminToken");
+    if(!token)throw Error("Admin session expired. Please log in again.");
+    const res=await fetch(url,{...opts,cache:"no-store",headers:{Authorization:"Bearer "+token,...opts.headers}});
+    const data=await res.json();
+    if(!res.ok||!data.success)throw Error(data.message||"Refund records unavailable.");
+    return data;
+  }
+  function render(row){
+    const article=document.createElement("article");article.className="refund-record";
+    const heading=document.createElement("h3");heading.textContent=row.reservation_code||("Reservation #"+row.reservation_id);article.append(heading);
+    const dl=document.createElement("dl");
+    for(const [label,value] of [["Original verified downpayment",currency(row.verified_downpayment)],["Refundable amount",currency(row.amount)],["Status",row.status==="refunded"?"Refunded":"Pending Refund"],["Cancellation / request date (PH)",date(row.requested_at_iso)],["Refund method",row.refund_method||"—"],["Transaction reference",row.refund_reference||"—"],["Refunded by",row.refunded_by_admin_name||"—"],["Refunded date (PH)",date(row.refunded_at_iso)]]){
+      const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value;dl.append(dt,dd);
+    }
+    article.append(dl);
+    if(row.status==="pending"&&row.verified_downpayment!=null&&Number(row.verified_downpayment)>0&&Math.round(Number(row.verified_downpayment)*100)===Math.round(Number(row.amount)*100)){
+      const button=document.createElement("button");button.type="button";button.className="btn-primary";button.textContent="Mark as Refunded";
+      button.addEventListener("click",()=>{if(saving||loading)return;resetForm();selected=row.reservation_id;el("refundRecordSelection").textContent=heading.textContent+" · "+currency(row.amount);form.hidden=false;method.focus();});
+      article.append(button);
+    }
+    list.append(article);
+  }
+  async function load(append=false){
+    if(loading||saving)return;
+    loading=true;controls();status.textContent="Loading refund records…";
+    if(!append){list.replaceChildren();cursor=null;resetForm();}
+    try{
+      const query=new URLSearchParams({status:filter.value});
+      if(append&&cursor)query.set("before",String(cursor));
+      const data=await request(endpoint+"?"+query);
+      if(!Array.isArray(data.refunds))throw Error("Invalid refund response.");
+      data.refunds.forEach(render);cursor=data.next_before;
+      status.textContent=list.children.length?"":"No refund records found.";
+    }catch(e){status.textContent=e.message;cursor=null;}
+    finally{loading=false;more.hidden=!cursor;controls();}
+  }
+  open.addEventListener("click",()=>{if(loading||saving||window.ArvicAdminLoading.isBusy("report-read"))return;notice.textContent="";filter.value="pending";dialog.showModal();load();});
+  close.addEventListener("click",()=>{if(!saving)dialog.close();});
+  dialog.addEventListener("cancel",e=>{if(saving)e.preventDefault();});
+  filter.addEventListener("change",()=>load());
+  more.addEventListener("click",()=>load(true));
+  el("refundRecordBack").addEventListener("click",()=>{if(!saving)resetForm();});
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();
+    if(saving||loading||!selected||!confirmed.checked||!method.value||!reference.value.trim())return;
+    if(!form.reportValidity())return;
+    saving=true;controls();notice.textContent="Recording manual refund…";
+    let recorded=false;
+    try{
+      await request(endpoint+"/"+encodeURIComponent(selected)+"/complete",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({method:method.value,reference:reference.value.trim(),confirmed:true})});
+      recorded=true;notice.textContent="Refund recorded successfully. No money transfer was performed by the system.";resetForm();
+    }catch(e){notice.textContent=e.message;}
+    finally{saving=false;controls();}
+    // Reload after any ambiguous result before allowing another attempt.
+    await load();
+    if(recorded || !window.ArvicAdminLoading.isBusy("report-read")){
+      if(activeReportMode==="today")await loadTodayReports();else await loadFilteredReports(activeStartDate,activeEndDate);
+    }
   });
 }
