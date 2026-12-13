@@ -560,9 +560,6 @@
       return;
     }
 
-    if (!validQuantity) {
-      collectButton.disabled=true;collectButton.textContent="Review Extra Bed Limit";return;
-    }
     if (quantityDirty) {
       collectButton.disabled =
         true;
@@ -830,8 +827,8 @@
     // Refresh first so confirmation uses current backend truth.
     await loadSummary();
 
-    if (!currentSummary || !Number.isSafeInteger(Number(currentSummary.max_extra_beds)) || Number(currentSummary.extra_bed_count)>Number(currentSummary.max_extra_beds)) {
-      showExtraBedMessage("Review the accommodation bed limit before collecting additional fees.","error");return;
+    if (!currentSummary) {
+      return;
     }
 
     const remaining =
