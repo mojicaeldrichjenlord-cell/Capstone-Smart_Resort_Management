@@ -182,12 +182,13 @@ for (const prefix of ["/api/bookings", "/api/admin/bookings"]) {
     });
   }
   for (const id of [101, 106]) {
-    test(`${prefix}: valid pre-check-in cancellation preserves every financial field (${id})`, async () => {
+    test(`${prefix}: legacy pre-check-in cancellation cannot bypass staff audit (${id})`, async () => {
       const original = { ...reservations.get(id) };
-      assert.equal((await request(endpoint(id), { status: "cancelled" })).status, 200);
-      assert.deepEqual(reservations.get(id), { ...original, reservation_status: "cancelled" });
-      assert.equal(writes.length, 1);
-      assert.match(writes[0].sql, /^UPDATE reservations SET reservation_status = \? WHERE/);
+      const result=await request(endpoint(id), { status: "cancelled" });
+      assert.equal(result.status,409);
+      assert.equal(result.body.code,"USE_STAFF_CANCELLATION");
+      assert.deepEqual(reservations.get(id),original);
+      assert.equal(writes.length,0);
     });
   }
   test(`${prefix}: expired or missing cancellation schedule cannot change reservation`, async () => {
@@ -209,17 +210,17 @@ for (const prefix of ["/api/bookings", "/api/admin/bookings"]) {
     assert.equal(writes.length, 0);
   });
   test(`${prefix}: missing reservation returns 404`, async () => {
-    assert.equal((await request(endpoint(999), { status: "cancelled" })).status, 404);
+    assert.equal((await request(endpoint(999), { status: "approved" })).status, 404);
     assert.equal(writes.length, 0);
   });
   for (const change of ["check-in", "completion"]) {
     test(`${prefix}: concurrent ${change} cannot be overwritten`, async () => {
       concurrentChange = change;
-      const result = await request(endpoint(106), { status: "cancelled" });
+      const result = await request(endpoint(106), { status: "pending" });
       assert.equal(result.status, 409);
       assert.equal(result.body.code, "RESERVATION_CHANGED");
       assert.equal(writes.length, 0);
-      assert.notEqual(reservations.get(106).reservation_status, "cancelled");
+      assert.notEqual(reservations.get(106).reservation_status, "pending");
     });
   }
 }
