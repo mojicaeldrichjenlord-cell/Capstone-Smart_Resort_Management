@@ -1872,9 +1872,11 @@ test("General policy facts are embedded in Gemini prompt for non-FAQ conversatio
   });
   assert.equal(result.status, 200);
   assert.ok(modelCalls >= 1);
-  assert.match(modelPrompts.at(-1), /Automated refunds and dispute decisions are outside the current system scope/);
+  assert.match(modelPrompts.at(-1), /Eligible paid customer cancellations automatically create a Pending Refund record/);
   assert.match(modelPrompts.at(-1), /Customers may cancel their own pending\/approved reservations/);
   assert.match(modelPrompts.at(-1), /Entrance fees are separate/);
+  assert.match(modelPrompts.at(-1), /Do not promise a refund/);
+  assert.match(modelPrompts.at(-1), /no-show is non-refundable/);
 });
 
 
