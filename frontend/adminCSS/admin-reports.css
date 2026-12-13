@@ -502,3 +502,28 @@
   .report-charge-card p { font-size:.9rem!important; }
   .report-charge-card small { font-size:.56rem!important; }
 }
+
+
+/* REV-13: compact refund card and accessible, scrollable native modal. */
+.refund-summary{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:12px 0}
+.refund-summary h2{margin:0 0 4px;font-size:1.05rem}
+.refund-summary small{font-size:.75rem}
+.refund-summary-values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;flex:1 1 420px}
+.refund-summary-values div{font-size:.8rem;min-width:0}
+.refund-summary-values strong{display:block;font-size:1.05rem;overflow-wrap:anywhere}
+.refund-record-dialog{box-sizing:border-box;width:min(720px,94vw);max-height:85vh;overflow:auto;border:1px solid #cbd5e1;border-radius:16px;padding:20px;background:#fff;color:#14283a}
+.refund-record-dialog::backdrop{background:rgba(15,23,42,.55)}
+.refund-record-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;position:static}
+.refund-record-dialog h2,.refund-record-dialog h3{margin:0}
+.refund-record-dialog select,.refund-record-dialog input:not([type=checkbox]){box-sizing:border-box;max-width:100%;padding:8px;border:1px solid #94a3b8;border-radius:6px;background:inherit;color:inherit}
+.refund-record-dialog form,.refund-record{border:1px solid #94a3b8;border-radius:10px;padding:12px;margin:10px 0}
+.refund-record-dialog form:not([hidden]){display:grid;gap:8px}
+.refund-record-dialog [hidden]{display:none!important}
+.refund-record dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 12px;font-size:.85rem}
+.refund-record dd{margin:0;overflow-wrap:anywhere}
+.refund-confirm-check{display:flex;align-items:flex-start;gap:8px}
+html[data-admin-theme="dark"] .refund-record-dialog{color-scheme:dark;background:#172b3b;color:#f1f5f9;border-color:#526779}
+html[data-admin-theme="dark"] .refund-summary{background:#172b3b;color:#f1f5f9;border-color:#526779}
+#salesByCategoryChartLegend[hidden]{display:none!important}
+@media screen and (max-width:600px){.refund-summary-values{grid-template-columns:repeat(2,minmax(0,1fr))}.refund-record-dialog{padding:12px}}
+@media print{.refund-record-dialog,.refund-screen-only{display:none!important}.refund-summary{background:#fff!important;color:#111!important;border:1px solid #ddd!important;break-inside:avoid}.refund-summary-values{grid-template-columns:repeat(4,minmax(0,1fr))}}
