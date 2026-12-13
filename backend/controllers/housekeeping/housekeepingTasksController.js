@@ -60,7 +60,7 @@ function sendError(res, error, label) {
 function slim(row) {
   return {
     id: Number(row.id),
-    reservation_item_id: Number(row.reservation_item_id),
+    reservation_item_id: row.reservation_item_id == null ? null : Number(row.reservation_item_id),
     accommodation_id: Number(row.accommodation_id),
     accommodation: String(row.accommodation_name || ""),
     reservation_code: String(row.reservation_code || ""),
@@ -86,8 +86,8 @@ const taskListSql =
   "(SELECT 1 FROM housekeeping_cleaning_proofs hp WHERE hp.task_id=ht.id LIMIT 1) AS has_proof " +
   "FROM housekeeping_tasks ht " +
   "JOIN accommodations a ON a.id = ht.accommodation_id " +
-  "JOIN reservation_items ri ON ri.id = ht.reservation_item_id " +
-  "JOIN reservations r ON r.id = ri.reservation_id " +
+  "LEFT JOIN reservation_items ri ON ri.id = ht.reservation_item_id " +
+  "LEFT JOIN reservations r ON r.id = ri.reservation_id " +
   "JOIN users u ON u.id = ht.assigned_to ";
 
 // HK-48 release safety: The new proof table is a separately approved
@@ -156,70 +156,46 @@ exports.listHousekeepingStaff = async (_req, res) => {
   } catch (error) { return sendError(res, error, "staff lookup"); }
 };
 
-// MANAGER: offer completed reservation items not yet assigned a cleaning task.
-// Pending/approved/rejected reservations must not appear in this list.
+// REV-17: cleaning is independent from checkout and booking availability.
+const roomCategorySql = "(LOWER(c.name) LIKE '%room%' OR LOWER(c.name) LIKE '%cottage%' OR LOWER(c.name) LIKE '%hut%' OR LOWER(c.name) LIKE '%shade%')";
+const occupiedSql = "EXISTS (SELECT 1 FROM reservation_items ri JOIN reservations r ON r.id=ri.reservation_id WHERE ri.accommodation_id=a.id AND r.reservation_status='approved' AND r.is_checked_in=1)";
 exports.listEligibleHousekeepingItems = async (req, res) => {
   const day = getDay(req, res);
   if (!day) return;
   try {
     const [rows] = await db.promise().query(
-      "SELECT ri.id AS reservation_item_id, a.name AS accommodation, " +
-      "r.reservation_code, DATE_FORMAT(ri.check_out_date,'%Y-%m-%d') AS task_date " +
-      "FROM reservation_items ri " +
-      "JOIN reservations r ON r.id = ri.reservation_id " +
-      "JOIN accommodations a ON a.id = ri.accommodation_id " +
-      "LEFT JOIN housekeeping_tasks ht ON ht.reservation_item_id = ri.id " +
-      "WHERE r.reservation_status = 'completed' AND ri.check_out_date = ? " +
-      "AND ht.id IS NULL ORDER BY ri.id DESC LIMIT 200",
-      [day]);
-    return res.json({ success: true, date: day, items: rows.map(x => ({
-      reservation_item_id: Number(x.reservation_item_id),
-      accommodation: String(x.accommodation || ""),
-      reservation_code: String(x.reservation_code || ""),
-      task_date: String(x.task_date || "").slice(0,10),
-    })) });
-  } catch (error) { return sendError(res, error, "eligible items"); }
+      "SELECT a.id AS accommodation_id,a.name AS accommodation,c.name AS category,a.status AS listing_status,"+
+      occupiedSql+" AS occupied FROM accommodations a JOIN accommodation_categories c ON c.id=a.category_id "+
+      "WHERE "+roomCategorySql+" AND NOT EXISTS (SELECT 1 FROM housekeeping_tasks ht WHERE ht.accommodation_id=a.id AND ht.status<>'verified_ready') "+
+      "ORDER BY c.name,a.name,a.id LIMIT 300");
+    return res.json({success:true,date:day,items:rows.map(x=>({
+      accommodation_id:Number(x.accommodation_id),accommodation:String(x.accommodation||""),
+      category:String(x.category||""),listing_status:String(x.listing_status||""),occupied:Number(x.occupied)===1
+    }))});
+  }catch(error){return sendError(res,error,"eligible accommodations");}
 };
 
-// MANAGER: create one task per completed reservation item. The UNIQUE constraint
-// prevents duplicates even when two managers click Create simultaneously.
-// Creates a unique cleaning task for a completed reservation item.
-// The task is operational: creating it must not change room availability or payment status.
-exports.createHousekeepingTask = async (req, res) => {
-  const body = req.body;
-  const item = positiveId(body?.reservation_item_id);
-  const assignee = positiveId(body?.assigned_to);
-  if (!body || typeof body !== "object" || Array.isArray(body) ||
-      Object.keys(body).length !== 2 || !item || !assignee) {
-    return res.status(400).json({ success: false,
-      message: "Select one completed reservation item and active Housekeeping staff." });
-  }
-  try {
-    // Atomic INSERT SELECT: only completed bookings and verified active staff.
-    // Unique reservation_item_id prevents duplicate turnover tasks even in races.
-    const [result] = await db.promise().query(
-      "INSERT INTO housekeeping_tasks " +
-      "(reservation_item_id, accommodation_id, task_date, assigned_to, created_by) " +
-      "SELECT ri.id, ri.accommodation_id, ri.check_out_date, u.id, ? " +
-      "FROM reservation_items ri " +
-      "JOIN reservations r ON r.id = ri.reservation_id " +
-      "JOIN users u ON u.id = ? " +
-      "WHERE ri.id = ? AND r.reservation_status = 'completed' " +
-      "AND LOWER(u.role) = 'housekeeping' AND u.account_status = 'active' " +
-      "AND u.is_verified = 1",
-      [req.managerUser.id, assignee, item]);
-    if (Number(result.affectedRows) !== 1) {
-      return res.status(409).json({ success: false,
-        code: "TASK_INELIGIBLE", message: "Completed reservation item or active Housekeeping staff not found." });
-    }
-    return res.status(201).json({ success: true, id: Number(result.insertId),
-      message: "Turnover task assigned. Accommodation availability is unchanged." });
-  } catch (error) {
-    if (error?.code === "ER_DUP_ENTRY" || error?.errno === 1062) {
-      return res.status(409).json({ success: false, code: "TASK_ALREADY_EXISTS",
-        message: "This reservation item already has a cleaning task." });
-    }
-    return sendError(res, error, "create task");
+// Unique generated active_accommodation_id (migration) prevents concurrent
+// duplicate active cleaning jobs, while allowing unlimited verified history.
+exports.createHousekeepingTask = async (req,res)=>{
+  const body=req.body, accommodation=positiveId(body?.accommodation_id), assignee=positiveId(body?.assigned_to), day=body?.task_date;
+  if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).length!==3||!accommodation||!assignee||!dayValid(day))
+    return res.status(400).json({success:false,message:"Select one room or cottage, task date, and active Housekeeping staff."});
+  try{
+    // Fail closed if REV-17 migration has not been applied.
+    const [schema]=await db.promise().query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='housekeeping_tasks' AND COLUMN_NAME='active_accommodation_id'");
+    if(!schema.length)return res.status(503).json({success:false,code:"HOUSEKEEPING_MIGRATION_REQUIRED",message:"Flexible cleaning task migration is required."});
+    const [result]=await db.promise().query(
+      "INSERT INTO housekeeping_tasks (reservation_item_id,accommodation_id,task_date,assigned_to,created_by) "+
+      "SELECT NULL,a.id,?,u.id,? FROM accommodations a JOIN accommodation_categories c ON c.id=a.category_id JOIN users u ON u.id=? "+
+      "WHERE a.id=? AND "+roomCategorySql+" AND LOWER(u.role)='housekeeping' AND u.account_status='active' AND u.is_verified=1 "+
+      "AND NOT EXISTS (SELECT 1 FROM housekeeping_tasks ht WHERE ht.accommodation_id=a.id AND ht.status<>'verified_ready')",
+      [day,req.managerUser.id,assignee,accommodation]);
+    if(Number(result.affectedRows)!==1)return res.status(409).json({success:false,code:"TASK_INELIGIBLE",message:"Room, staff, or active cleaning task changed. Refresh and select again."});
+    return res.status(201).json({success:true,id:Number(result.insertId),message:"Cleaning task assigned. Booking availability is unchanged."});
+  }catch(error){
+    if(error?.code==="ER_DUP_ENTRY"||error?.errno===1062)return res.status(409).json({success:false,code:"TASK_ALREADY_EXISTS",message:"This accommodation already has an active cleaning task."});
+    return sendError(res,error,"create task");
   }
 };
 
@@ -324,16 +300,16 @@ exports.verifyHousekeepingTask = async (req, res) => {
       "UPDATE housekeeping_tasks ht SET ht.status = 'verified_ready', " +
       "ht.verified_at = NOW(), ht.verified_by = ?, ht.version = ht.version + 1 " +
       "WHERE ht.id = ? AND ht.status = 'cleaned' AND ht.version = ? " +
-      "AND NOT EXISTS (SELECT 1 FROM reservation_items ri " +
+      "AND (ht.reservation_item_id IS NULL OR NOT EXISTS (SELECT 1 FROM reservation_items ri " +
       "JOIN reservations r ON r.id = ri.reservation_id " +
       "WHERE ri.accommodation_id = ht.accommodation_id " +
-      "AND r.reservation_status = 'approved' AND r.is_checked_in = 1) " +
+      "AND r.reservation_status = 'approved' AND r.is_checked_in = 1)) " +
       "AND EXISTS (SELECT 1 FROM housekeeping_cleaning_proofs hp " +
       "WHERE hp.task_id=ht.id AND hp.reviewed_by=? AND hp.reviewed_at IS NOT NULL)",
       [req.managerUser.id, id, version, req.managerUser.id]);
     if (Number(result.affectedRows) !== 1) {
       return res.status(409).json({ success: false, code: "TASK_CHANGED_OR_OCCUPIED",
-        message: "Task changed, proof was not reviewed, or the accommodation is occupied. View the proof and refresh." });
+        message: "Task changed, proof was not reviewed, or a legacy turnover task is occupied. View the proof and refresh." });
     }
     return res.json({ success: true,
       message: "Cleaning verified. This does not alter booking availability." });
