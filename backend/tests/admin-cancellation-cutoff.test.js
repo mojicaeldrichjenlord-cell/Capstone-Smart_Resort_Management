@@ -1,113 +1,66 @@
-// QA — Admin cancellation is allowed only before the earliest check-in.
-// No external DB, Aiven, payment or API operations.
+// REV-12: test unified Admin cancellation, legacy status bypass, and clock rules.
 "use strict";
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const fs = require("node:fs");
-const path = require("node:path");
-const Module = require("node:module");
-
-function stub(relative, exportsObject) {
-  const filename = require.resolve(relative);
-  const fakeModule = new Module(filename);
-  fakeModule.filename = filename;
-  fakeModule.loaded = true;
-  fakeModule.exports = exportsObject;
-  require.cache[filename] = fakeModule;
-}
-
-let row, dateWindow, updates;
-const fakeDb = {
-  promise() {
-    return {
-      async query(sql, params) {
-        if (/FROM reservations WHERE id = \? LIMIT 1/.test(sql)) return [[row]];
-        if (/FROM reservation_items WHERE reservation_id = \?/.test(sql)) return [[dateWindow]];
-        if (/UPDATE reservations SET reservation_status =/.test(sql)) {
-          updates++;
-          assert.match(sql, /checked_in_at IS NULL/);
-          return [{ affectedRows: 1 }];
-        }
-        throw new Error("Unexpected query " + sql);
-      },
-    };
-  },
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const Module=require("node:module");
+let row,schedule,updates,audits,commits,rollbacks,legacyQueries;
+const db={
+ promise(){return {
+  async query(){legacyQueries++;throw Error("Legacy cancellation must not query or write.");},
+  async getConnection(){return {
+   async beginTransaction(){},async rollback(){rollbacks++;},async commit(){commits++;},release(){},
+   async query(sql,params){
+    if(sql.startsWith("SELECT id,reservation_status"))return [[row]];
+    if(sql.startsWith("SELECT MIN"))return [[schedule]];
+    if(sql.startsWith("SELECT id,fullname"))return [[{id:7,fullname:"Test Admin"}]];
+    if(sql.startsWith("UPDATE")){updates++;assert.match(sql,/checked_in_at IS NULL/);return [{affectedRows:1}];}
+    if(sql.startsWith("INSERT")){audits++;assert.match(sql,/reservation_cancellation_audit/);assert.equal(params[3],"admin");return [{affectedRows:1}];}
+    throw Error("Unexpected query "+sql);
+   }
+  };}
+ };}
 };
-stub("../config/db", fakeDb);
-stub("../utils/checkInWindow", {
-  getManilaDateTimeKey: () => "2026-11-16 19:00:00",
-});
-const { updateAdminBookingStatus } = require("../controllers/admin/adminBookingController");
-function reset() {
-  row = { id: 28, reservation_status: "approved", is_checked_in: 0, checked_in_at: null };
-  dateWindow = {
-    item_count: 1, invalid_items: 0, earliest_checkin: "2026-11-17 07:00:00",
-  };
-  updates = 0;
+const filename=require.resolve("../config/db"),entry=new Module(filename);entry.filename=filename;entry.loaded=true;entry.exports=db;require.cache[filename]=entry;
+const {updateAdminBookingStatus}=require("../controllers/admin/adminBookingController");
+const {cancelBeforeCheckIn}=require("../controllers/frontdesk/frontdeskCancellationController");
+function reset(){
+ row={id:28,reservation_status:"approved",is_checked_in:0,checked_in_at:null};
+ schedule={first_checkin:"2026-11-17 07:00:00",incomplete:0,now_ph:"2026-11-16 19:00:00"};
+ updates=audits=commits=rollbacks=legacyQueries=0;
 }
-async function run() {
-  const response = {
-    code: 200, body: null,
-    status(code) { this.code = code; return this; },
-    json(body) { this.body = body; return this; },
-  };
-  await updateAdminBookingStatus(
-    { params: { id: 28 }, body: { status: "cancelled" } },
-    response,
-  );
-  return response;
+async function run(reason="Emergency",confirmed=true,handler=cancelBeforeCheckIn){
+ const response={code:200,status(code){this.code=code;return this;},json(body){this.body=body;return this;}};
+ await handler({params:{id:28},adminUser:{id:7},body:{reason,confirmed,status:"cancelled"}},response);return response;
 }
-
-test("allows approved future reservation to be cancelled by Admin", async () => {
-  reset();
-  const result = await run();
-  assert.equal(result.code, 200);
-  assert.equal(updates, 1);
+test("Legacy status endpoint rejects cancellation regardless of schedule without writes",async()=>{
+ reset();const result=await run("Emergency",true,updateAdminBookingStatus);
+ assert.equal(result.code,409);assert.equal(result.body.code,"USE_STAFF_CANCELLATION");assert.equal(legacyQueries,0);assert.equal(updates,0);
 });
-test("rejects cancellation after scheduled check-in time", async () => {
-  reset();
-  dateWindow.earliest_checkin = "2026-11-13 07:00:00";
-  const result = await run();
-  assert.equal(result.code, 409);
-  assert.equal(updates, 0);
-  assert.match(result.body.message, /check-in has started or passed/i);
+test("Unified Admin cancellation allows a confirmed operational reason before check-in",async()=>{
+ reset();const result=await run();assert.equal(result.code,200);assert.equal(result.body.status,"cancelled");assert.equal(updates,1);assert.equal(audits,1);assert.equal(commits,1);
 });
-test("rejects cancellation exactly at check-in start", async () => {
-  reset();
-  dateWindow.earliest_checkin = "2026-11-16 19:00:00";
-  const result = await run();
-  assert.equal(result.code, 409);
-  assert.equal(updates, 0);
+test("Unified Admin No-Show rejects future check-in",async()=>{
+ reset();assert.equal((await run("Guest no-show")).code,409);assert.equal(updates,0);assert.equal(audits,0);
 });
-test("rejects cancellation of a previously checked-in stay", async () => {
-  reset();
-  row.checked_in_at = "2026-11-15 19:05:00";
-  const result = await run();
-  assert.equal(result.code, 409);
-  assert.equal(updates, 0);
+test("Confirmed No-Show is available exactly at scheduled check-in",async()=>{
+ reset();schedule.first_checkin=schedule.now_ph;
+ const result=await run("Guest no-show");assert.equal(result.code,200);assert.equal(result.body.status,"no_show");assert.equal(audits,1);
 });
-test("rejects cancellation when any accommodation item has invalid schedule", async () => {
-  reset();
-  dateWindow.item_count = 2;
-  dateWindow.invalid_items = 1;
-  const result = await run();
-  assert.equal(result.code, 409);
-  assert.equal(updates, 0);
+test("Past unresolved approved reservations can be cancelled for an operational reason",async()=>{
+ reset();schedule.first_checkin="2026-11-13 07:00:00";assert.equal((await run()).code,200);assert.equal(audits,1);
 });
-test("rejects cancellation for completed or No-Show records", async () => {
-  for (const status of ["completed", "no_show", "rejected"]) {
-    reset();
-    row.reservation_status = status;
-    const result = await run();
-    assert.equal(result.code, 409);
-    assert.equal(updates, 0);
-  }
+test("Unified cancellation rejects checked-in, terminal and invalid schedules",async()=>{
+ for(const edit of [()=>row.checked_in_at="2026-11-15 19:05:00",()=>row.is_checked_in=1,()=>row.reservation_status="completed",()=>row.reservation_status="no_show",()=>schedule.incomplete=1,()=>schedule.first_checkin=null]){
+  reset();edit();assert.equal((await run()).code,409);assert.equal(updates,0);assert.equal(audits,0);assert.equal(rollbacks,1);
+ }
 });
-test("Admin UI hides cancellation after first check-in and retains No-Show option", () => {
-  const ui = fs.readFileSync(path.join(__dirname, "../../frontend/adminJS/admin.js"), "utf8");
-  assert.match(ui, /function isEligibleForAdminCancellation/);
-  assert.match(ui, /earliest > getManilaNoShowDateTimeKey\(\)/);
-  assert.match(ui, /function renderNoShowButton/);
+test("Unified cancellation requires explicit confirmation and a reason",async()=>{
+ reset();assert.equal((await run("Emergency",false)).code,400);assert.equal(updates,0);
+ assert.equal((await run("Other",true)).code,400);assert.equal(audits,0);
+});
+test("Admin renders unified staff cancellation action",()=>{
+ const ui=fs.readFileSync(path.join(__dirname,"../../frontend/adminJS/admin.js"),"utf8");
+ const shared=fs.readFileSync(path.join(__dirname,"../../frontend/sharedJS/frontdesk-cancellation-rev01.js"),"utf8");
+ assert.match(ui,/ArvicCancellation/);assert.match(shared,/Guest no-show/);assert.match(shared,/staff-cancel/);
 });
 test("Booking availability gives different explanations for booked vs ended", () => {
   const controller = fs.readFileSync(
