@@ -73,4 +73,6 @@ const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
   console.log(`Server running on http://127.0.0.1:${PORT}`);
+  // Optional transactional notifications never participate in checkout transactions.
+  require("./services/reservationEmailService").startBookingEmailWorker();
 });
