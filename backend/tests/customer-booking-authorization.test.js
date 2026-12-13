@@ -12,6 +12,7 @@ let queries = [];
 let writes = [];
 let changeDuringUpdate = false;
 let expireDuringUpdate = false;
+let refunds=[], refundFailure=false, commits=0;
 
 function replaceModule(relativePath, exportsObject) {
   const filename = require.resolve(relativePath);
@@ -42,6 +43,11 @@ const fakeDb = {
           // My Bookings list uses a customer-owner filter.
           return [[]];
         }
+        if (/FROM payment_transactions/i.test(sql)) return [[{id:77,amount:500}]];
+        if (/^INSERT INTO reservation_refunds/i.test(sql)) {
+          if(refundFailure) throw Object.assign(Error('missing refund table'),{code:'ER_NO_SUCH_TABLE'});
+          refunds.push(params);return [{affectedRows:1}];
+        }
         if (/^UPDATE reservations SET reservation_status = 'cancelled'/i.test(sql)) {
           const [id, owner, oldStatus] = params;
           assert.match(sql, /AND user_id = \?/i);
@@ -71,10 +77,8 @@ const fakeDb = {
           async query(statement, params) {
             return fakeDb.promise().query(statement, params);
           },
-          async rollback() {},
-          async commit() {
-            throw new Error("Authorization probes must never commit.");
-          },
+          async rollback() { refunds=[]; },
+          async commit() { commits++; },
           release() {}
         };
       }
@@ -120,7 +124,7 @@ after(async () => {
 beforeEach(() => {
   user = { password: STAFF_TEST_HASH, id: 1, role: "customer", account_status: "active", is_verified: 1 };
   reservation = {
-    id: 101, user_id: 1, reservation_status: "pending",
+    id: 101, user_id: 1, booking_source:"online", reservation_status: "pending",
     is_checked_in: 0, checked_in_at: null, check_in_date: "2099-03-01", cancellation_seconds_remaining: 86399,
     accommodation_total: 1000, paid_amount: 500,
     remaining_balance: 500, required_downpayment: 500
@@ -129,6 +133,7 @@ beforeEach(() => {
   writes = [];
   changeDuringUpdate = false;
   expireDuringUpdate = false;
+  refunds=[];refundFailure=false;commits=0;
 });
 
 async function request(path, method, token, body) {
@@ -218,7 +223,9 @@ test("historically checked-in reservation cannot be cancelled", async () => {
 });
 test("valid own cancellation changes status only, not financial totals", async () => {
   const before = { ...reservation };
-  assert.equal((await cancel()).status, 200);
+  const result=await cancel();assert.equal(result.status, 200);
+  assert.equal(result.data.refund_status,"pending");assert.equal(result.data.refund_amount,500);
+  assert.deepEqual(refunds,[[101,77,1,500]]);assert.equal(commits,1);
   assert.deepEqual(reservation, { ...before, reservation_status: "cancelled" });
   assert.equal(writes.length, 1);
 });
@@ -263,3 +270,6 @@ test("Customer can list their own bookings", async () => {
   const listSql = queries.find((entry) => /WHERE r.user_id = \?/i.test(entry.sql));
   assert.deepEqual(listSql.params, ["1"]);
 });
+
+test("Failed refund insert leaves reservation unchanged",async()=>{refundFailure=true;const result=await cancel();assert.equal(result.status,503);assert.equal(reservation.reservation_status,"pending");assert.equal(writes.length,0);assert.equal(commits,0);});
+test("Cutoff race rolls back pending refund",async()=>{expireDuringUpdate=true;assert.equal((await cancel()).status,409);assert.equal(refunds.length,0);assert.equal(commits,0);});

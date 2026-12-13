@@ -9,6 +9,7 @@ const { hasValidNameParts, NAME_ERROR } = require("../../utils/guestInputValidat
 const db = require("../../config/db");
 const { BOOKING_TERMS_VERSION, hasConsent } = require("../../utils/termsConsent");
 const { cancellationSecondsSql, canCustomerCancel } = require("../../utils/customerCancellationWindow");
+const { createPendingCustomerRefund } = require("../../utils/reservationRefunds");
 const { updateAdminBookingStatus } = require("../admin/adminBookingController");
 const fs = require("fs");
 const { getVerifiedImageMime, MAX_PROOF_BYTES } = require("../../utils/paymentProofAccess");
@@ -1722,6 +1723,16 @@ exports.getUserBookings = async (req, res) => {
         r.reserved_at,
         r.created_at,
         (${cancellationSecondsSql("r")}) AS cancellation_seconds_remaining,
+        rf.status AS refund_status,
+        rf.amount AS refund_amount,
+        rf.refunded_at_utc,
+        CASE WHEN r.booking_source = 'online' AND r.paid_amount > 0 THEN (
+          SELECT CASE WHEN COUNT(*) = 1 THEN MAX(p.amount) ELSE NULL END
+          FROM payment_transactions p WHERE p.reservation_id=r.id AND p.provider='paypal'
+            AND p.payment_purpose='reservation_payment' AND p.status='paid' AND p.currency='PHP'
+            AND p.paypal_capture_status='COMPLETED' AND NULLIF(TRIM(p.paypal_capture_id),'') IS NOT NULL
+            AND p.paid_at IS NOT NULL
+        ) ELSE NULL END AS verified_downpayment_amount,
 
         first_item.slot_label,
         first_item.check_in_date,
@@ -1737,6 +1748,7 @@ exports.getUserBookings = async (req, res) => {
         item_counts.total_items,
         acc_list.accommodation_list
       FROM reservations r
+      LEFT JOIN reservation_refunds rf ON rf.reservation_id=r.id
       LEFT JOIN (
         SELECT
           reservation_id,
@@ -1797,63 +1809,66 @@ exports.getUserBookings = async (req, res) => {
 // Purpose: Handles the cancel booking part of this file.
 // ============================================================
 exports.cancelBooking = async (req, res) => {
+  const reservationId = Number(req.params.id);
+  const customerId = Number(req.customerUser?.id);
+  if (!Number.isSafeInteger(reservationId) || reservationId <= 0 ||
+      !Number.isSafeInteger(customerId) || customerId <= 0) {
+    return res.status(400).json({ message: "Invalid reservation or Customer session." });
+  }
+  let connection;
   try {
-    const reservationId = Number(req.params.id);
-    const customerId = Number(req.customerUser?.id);
-    if (!Number.isSafeInteger(reservationId) || reservationId <= 0 ||
-        !Number.isSafeInteger(customerId) || customerId <= 0) {
-      return res.status(400).json({ message: "Invalid reservation or Customer session." });
-    }
-
-    // Ownership must be verified server-side; client-controlled user IDs
-    // must never authorize a cancellation.
-    const [rows] = await db.promise().query(
-      "SELECT r.id, r.reservation_status, COALESCE(r.is_checked_in, 0) AS is_checked_in, r.checked_in_at, " +
+    // Same reservation lock used by PayPal capture and staff cancellation.
+    connection = await db.promise().getConnection();
+    await connection.beginTransaction();
+    const reject = async (code, message) => {
+      await connection.rollback();
+      return res.status(code).json({message});
+    };
+    const [rows] = await connection.query(
+      "SELECT r.id, r.user_id, r.booking_source, r.paid_amount, r.required_downpayment, r.note, " +
+      "r.reservation_status, COALESCE(r.is_checked_in, 0) AS is_checked_in, r.checked_in_at, " +
       "(" + cancellationSecondsSql("r") + ") AS cancellation_seconds_remaining " +
-      "FROM reservations r WHERE r.id = ? AND r.user_id = ? LIMIT 1",
+      "FROM reservations r WHERE r.id = ? AND r.user_id = ? LIMIT 1 FOR UPDATE",
       [reservationId, customerId],
     );
-    if (!rows.length) {
-      return res.status(404).json({ message: "Reservation not found." });
-    }
-
+    if (!rows.length) return await reject(404,"Reservation not found.");
     const reservation = rows[0];
     const status = String(reservation.reservation_status || "").trim().toLowerCase();
-    if (Number(reservation.is_checked_in) !== 0 || reservation.checked_in_at) {
-      return res.status(409).json({
-        message: "Checked-in reservations must be handled by Front Desk.",
-      });
-    }
-    if (!["pending", "approved"].includes(status)) {
-      return res.status(400).json({
-        message: "This reservation can no longer be cancelled.",
-      });
-    }
-    if (!canCustomerCancel(reservation)) {
-      return res.status(400).json({
-        message: "Cancellation is allowed only within 24 hours of booking and before check-in begins.",
-      });
-    }
+    if (Number(reservation.is_checked_in) !== 0 || reservation.checked_in_at)
+      return await reject(409,"Checked-in reservations must be handled by Front Desk.");
+    if (!["pending", "approved"].includes(status))
+      return await reject(400,"This reservation can no longer be cancelled.");
+    if (!canCustomerCancel(reservation))
+      return await reject(400,"Cancellation is allowed only within 24 hours of booking and before check-in begins. After the deadline, the downpayment is non-refundable.");
 
-    // Atomic guard: concurrent check-in/status changes cannot be overwritten.
-    // Financial fields remain unchanged.
-    const [result] = await db.promise().query(
+    // Check payment evidence and insert pending refund in the SAME transaction.
+    // If the cutoff expires or the status update fails, rollback both.
+    const refund = await createPendingCustomerRefund(connection,reservation,customerId);
+    const [result] = await connection.query(
       "UPDATE reservations SET reservation_status = 'cancelled' " +
       "WHERE id = ? AND user_id = ? AND COALESCE(is_checked_in, 0) = 0 " +
       "AND checked_in_at IS NULL AND reservation_status = ? " +
       "AND (" + cancellationSecondsSql("reservations") + ") > 0",
       [reservationId, customerId, reservation.reservation_status],
     );
-    if (result.affectedRows !== 1) {
-      return res.status(409).json({
-        message: "Reservation changed or the cancellation window has closed. Please refresh your bookings.",
-      });
-    }
-    return res.status(200).json({ message: "Reservation cancelled successfully. For refund requests, contact the resort through its official Facebook page or call 0956-912-5625 / 0967-817-0662." });
+    if (result.affectedRows !== 1)
+      return await reject(409,"Reservation changed or the cancellation window has closed. Please refresh your bookings.");
+    await connection.commit();
+    return res.status(200).json({
+      message: refund
+        ? "Reservation cancelled. Your refund is recorded as Pending Refund. Refunds are processed manually; contact the official resort Facebook page or call 0956-912-5625 / 0967-817-0662."
+        : "Reservation cancelled successfully. No payment was received, so no refund is due.",
+      refund_status: refund?.status || null,
+      refund_amount: refund?.amount || 0,
+    });
   } catch (error) {
-    console.error("cancelBooking error:", error);
-    return res.status(500).json({ message: "Failed to cancel reservation." });
-  }
+    if(connection) await connection.rollback().catch(()=>{});
+    if(error.status===409) return res.status(409).json({message:error.message});
+    console.error("cancelBooking error:", error.code || error.name);
+    return res.status(error.code==="ER_NO_SUCH_TABLE"?503:500).json({
+      message:"Unable to cancel safely. Your reservation and payment records have not been changed. Please contact the resort."
+    });
+  } finally { connection?.release(); }
 };
 
 // ============================================================

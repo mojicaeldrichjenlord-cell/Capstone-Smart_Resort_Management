@@ -14,7 +14,7 @@ test("Unpaid booking creates no refund; ambiguous receipts fail closed",async()=
  assert.equal(await createPendingCustomerRefund(c,{...booking,paid_amount:0},8),null);
  await assert.rejects(createPendingCustomerRefund(c,booking,8),/reconciliation/);
  await assert.rejects(createPendingCustomerRefund(c,booking,99),/own online/);
- assert.equal(calls,2);
+ assert.equal(calls,3);
 });
 test("Overpayment and duplicate captures require review",async()=>{
  for(const rows of [[{id:1,amount:5000}],[{id:1,amount:2000},{id:2,amount:2000}]]){
@@ -57,3 +57,6 @@ test("Admin-only routes and unique reservation/payment/reference constraints",()
  const ddl=fs.readFileSync(path.join(__dirname,"../../database/migrations/2026-12-13_reservation_refunds.sql"),"utf8");
  assert.match(ddl,/reservation_id INT NOT NULL PRIMARY KEY/);assert.match(ddl,/UNIQUE KEY uq_refund_payment/);assert.match(ddl,/UNIQUE KEY uq_refund_reference/);
 });
+
+test("PayPal demo refunds only actual captured money",async()=>{const calls=[],c={async query(sql,args){calls.push(args);return sql.includes("SELECT")?[[{id:21,amount:1}]]:[{affectedRows:1}]}};const result=await createPendingCustomerRefund(c,{...booking,note:"[PAYPAL DEMO] Actual PayPal capture: PHP 1.00; workflow credited official reservation payment: PHP 4000.00."},8);assert.equal(result.amount,1);assert.deepEqual(calls[1],[10,21,8,1]);});
+test("Unresolved unpaid PayPal order is not silently cancelled",async()=>{const c={async query(sql){return sql.includes("SELECT id,amount")?[[]]:[[{id:9}]]}};await assert.rejects(createPendingCustomerRefund(c,{...booking,paid_amount:0},8),/unresolved PayPal/);});
