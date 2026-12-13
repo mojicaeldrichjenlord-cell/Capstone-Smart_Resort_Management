@@ -42,6 +42,10 @@ test("UI-138D cancellation window and manual refund instructions match versioned
  assert.match(html,/Pending Refund record based on the verified payment/);
  assert.equal(hasConsent({terms_accepted:true,terms_version:"booking-2026-11-30-v2"},BOOKING_TERMS_VERSION),false);
  assert.match(html,/Refunds are not processed automatically upon cancellation/);
+ assert.equal(hasConsent({terms_accepted:true,terms_version:"booking-2026-12-13-v3"},BOOKING_TERMS_VERSION),false);
+ assert.match(html,/at least two calendar days/);
+ assert.match(html,/must be paid in cash at the Front Desk/);
+ assert.match(html,/Submitted reservations cannot be rescheduled online/);
  assert.match(html,/official Facebook page/);
  assert.match(html,/0956-912-5625/);
  assert.match(html,/0967-817-0662/);
