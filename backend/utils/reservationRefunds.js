@@ -28,6 +28,17 @@ async function createPendingCustomerRefund(connection,reservation,customerId) {
     if (unresolved.length) throw conflict("An unresolved PayPal payment requires reconciliation. Please contact the resort before cancelling.");
     return null;
   }
+  const amount=verifiedRefundAmount(reservation,payments);
+  await connection.query(
+    `INSERT INTO reservation_refunds
+       (reservation_id,payment_transaction_id,requested_by_customer_id,amount,status,requested_at_utc)
+     VALUES (?,?,?,?,'pending',UTC_TIMESTAMP())`,
+    [id,Number(payments[0].id),customerId,amount]);
+  return {status:"pending",amount};
+}
+// Same amount validation used by the read-only preview and locked cancellation.
+function verifiedRefundAmount(reservation,payments) {
+  const paid=cents(reservation.paid_amount);
   // Do not guess the amount from accommodation price or required payment.
   // Conflicting/legacy paid records need reconciliation, not an invented refund.
   const actual=payments.length===1?cents(payments[0].amount):0;
@@ -38,12 +49,25 @@ async function createPendingCustomerRefund(connection,reservation,customerId) {
   if (payments.length!==1||(!demoMatches&&actual!==paid)||actual===0||paid===0||
       paid>cents(reservation.required_downpayment))
     throw conflict("Payment records require Admin reconciliation before cancellation. Please contact the resort.");
-  const amount=actual/100;
-  await connection.query(
-    `INSERT INTO reservation_refunds
-       (reservation_id,payment_transaction_id,requested_by_customer_id,amount,status,requested_at_utc)
-     VALUES (?,?,?,?,'pending',UTC_TIMESTAMP())`,
-    [id,Number(payments[0].id),customerId,amount]);
-  return {status:"pending",amount};
+  return actual/100;
+
 }
-module.exports={createPendingCustomerRefund,cents};
+// Read-only display guidance. Never infer a refund from booking price.
+function customerRefundView(row,eligible=false) {
+  const status=String(row.status||row.reservation_status||"").toLowerCase();
+  if(row.refund_status==="pending"||row.refund_status==="refunded")
+    return {refund_display_status:row.refund_status,refundable_amount:row.refund_status==="pending"?Number(row.refund_amount):0};
+  const paid=Number(row.paid_amount||0), actual=row.verified_downpayment_amount;
+  const hasEvidence=paid>0||Number(row.verified_payment_count||0)>0||Number(row.unresolved_paypal_payment||0)>0;
+  if(status==="no_show")return {refund_display_status:hasEvidence?"non_refundable":"no_refund_due",refundable_amount:0};
+  if(status==="cancelled")return {refund_display_status:hasEvidence?"requires_review":"no_refund_due",refundable_amount:hasEvidence?null:0};
+  if(!["pending","approved"].includes(status)||Number(row.is_checked_in)||row.checked_in_at)
+    return {refund_display_status:null,refundable_amount:null};
+  if(!eligible)return {refund_display_status:hasEvidence?"non_refundable":"no_refund_due",refundable_amount:0};
+  if(!hasEvidence)return {refund_display_status:"no_refund_due",refundable_amount:0};
+  try {
+    if(row.booking_source!=="online"||actual==null)throw Error("Unverified payment");
+    return {refund_display_status:null,refundable_amount:verifiedRefundAmount(row,[{amount:actual}])};
+  }catch(_){return {refund_display_status:"requires_review",refundable_amount:null};}
+}
+module.exports={createPendingCustomerRefund,cents,customerRefundView};
