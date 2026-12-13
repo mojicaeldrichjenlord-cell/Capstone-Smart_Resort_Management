@@ -188,8 +188,7 @@ exports.createHousekeepingTask = async (req,res)=>{
     const [result]=await db.promise().query(
       "INSERT INTO housekeeping_tasks (reservation_item_id,accommodation_id,task_date,assigned_to,created_by) "+
       "SELECT NULL,a.id,?,u.id,? FROM accommodations a JOIN accommodation_categories c ON c.id=a.category_id JOIN users u ON u.id=? "+
-      "WHERE a.id=? AND "+roomCategorySql+" AND LOWER(u.role)='housekeeping' AND u.account_status='active' AND u.is_verified=1 "+
-      "AND NOT EXISTS (SELECT 1 FROM housekeeping_tasks ht WHERE ht.accommodation_id=a.id AND ht.status<>'verified_ready')",
+      "WHERE a.id=? AND "+roomCategorySql+" AND LOWER(u.role)='housekeeping' AND u.account_status='active' AND u.is_verified=1",
       [day,req.managerUser.id,assignee,accommodation]);
     if(Number(result.affectedRows)!==1)return res.status(409).json({success:false,code:"TASK_INELIGIBLE",message:"Room, staff, or active cleaning task changed. Refresh and select again."});
     return res.status(201).json({success:true,id:Number(result.insertId),message:"Cleaning task assigned. Booking availability is unchanged."});
