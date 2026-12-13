@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Continue Payment | Arvic Seaside</title>
+<link rel="icon" href="../favicon.svg">
+<script src="../sharedJS/customer-theme-toggle.js?v=20261130-ui141"></script>
+<link rel="stylesheet" href="../sharedCSS/global.css">
+<link rel="stylesheet" href="../customerCSS/customer-theme-tokens.css?v=20261121-dm01">
+<link rel="stylesheet" href="../customerCSS/customer-theme-toggle.css?v=20261205-ui153">
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#f3f7fa;color:#172534}
+main{max-width:600px;margin:24px auto;padding:16px}
+.recovery-card{background:#fff;border:1px solid #dbe7ef;border-radius:18px;padding:clamp(16px,4vw,26px)}
+h1{font-size:clamp(1.45rem,4vw,1.9rem);margin-top:0}p{line-height:1.55}
+.recovery-amount{font-size:1.6rem;font-weight:700}
+.recovery-actions{display:grid;gap:12px;margin-top:16px}
+.recovery-actions button,.recovery-back{padding:12px;border:1px solid #cbd5e1;border-radius:9px;font:inherit;font-weight:600;background:#fff;color:#164766;cursor:pointer}
+.recovery-actions button:disabled{opacity:.5;cursor:not-allowed}
+.recovery-back{display:inline-block;text-decoration:none;margin-bottom:12px}
+.recovery-warning{border-left:3px solid #c58b25;padding:8px 12px;background:#fff7e8;color:#65450d}
+body.customer-dark,html[data-theme="dark"] body,html[data-customer-theme="dark"] body{background:#0e1825;color:#e5edf5}
+html[data-theme="dark"] .recovery-card,html[data-customer-theme="dark"] .recovery-card{background:#182637;border-color:#33465b}
+html[data-theme="dark"] .recovery-actions button,html[data-customer-theme="dark"] .recovery-actions button,html[data-theme="dark"] .recovery-back,html[data-customer-theme="dark"] .recovery-back{background:#243449;color:#e4edf6;border-color:#40556a}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<a href="my-bookings.html" class="recovery-back">← My Bookings</a>
+<section class="recovery-card" aria-labelledby="recoveryHeading">
+<h1 id="recoveryHeading">Continue your payment</h1>
+<p id="recoveryReference">Checking reservation…</p>
+<p>Required accommodation downpayment (50%)</p>
+<p class="recovery-amount" id="recoveryAmount">—</p>
+<p class="recovery-warning">If PayPal already charged or approved this payment, check the existing order before paying again. This page never creates a new reservation. Remaining accommodation balance and entrance fees are paid onsite.</p>
+<p id="recoveryStatus" role="status" aria-live="polite">Checking existing payment…</p>
+<div class="recovery-actions">
+<button type="button" id="recoveryCheck">Check Payment Status</button>
+<button type="button" id="recoveryFinalize" hidden>Finalize Approved Payment</button>
+<paypal-button type="pay" id="recoveryPayPal" hidden></paypal-button>
+</div>
+<p><small>Eligible cancellations follow the 24-hour policy and must occur before scheduled check-in. Refunds are processed manually. Guest no-shows are non-refundable.</small></p>
+</section>
+</main>
+<script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
+<script src="../customerJS/resume-payment.js?v=20261213-rev15"></script>
+</body>
+</html>
