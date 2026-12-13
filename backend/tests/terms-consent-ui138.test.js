@@ -36,8 +36,11 @@ test("UI-138D cancellation window and manual refund instructions match versioned
  const html=read("frontend/customerHTML/booking-payment.html"),js=read("frontend/customerJS/booking-payment.js");
  assert.ok(html.includes("Version: "+BOOKING_TERMS_VERSION));
  assert.ok(js.includes('const BOOKING_TERMS_VERSION = "'+BOOKING_TERMS_VERSION+'"'));
- assert.match(html,/within 24 hours of making the booking/);
- assert.match(html,/Once 24 hours have elapsed from the time of booking, cancellation is no longer permitted/);
+ assert.match(html,/within 24 hours of booking and before scheduled check-in begins/);
+ assert.match(html,/After the cancellation window closes, the downpayment is non-refundable/);
+ assert.match(html,/Guest no-shows are non-refundable/);
+ assert.match(html,/Pending Refund record based on the verified payment/);
+ assert.equal(hasConsent({terms_accepted:true,terms_version:"booking-2026-11-30-v2"},BOOKING_TERMS_VERSION),false);
  assert.match(html,/Refunds are not processed automatically upon cancellation/);
  assert.match(html,/official Facebook page/);
  assert.match(html,/0956-912-5625/);
