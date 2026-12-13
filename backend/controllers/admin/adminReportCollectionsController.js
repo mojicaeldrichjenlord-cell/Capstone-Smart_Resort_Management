@@ -22,9 +22,13 @@ exports.getAdminReportCollections = async (req, res) => {
   const end = new Date(to.getTime()+16*3600000).toISOString().slice(0,19).replace("T"," ");
   try {
     const [rows] = await db.promise().query(`
-      WITH bounds AS (
-        SELECT TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),NOW()),CAST(? AS DATETIME)) AS start_at,
-               TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),NOW()),CAST(? AS DATETIME)) AS end_at
+      WITH utc_bounds AS (
+        SELECT CAST(? AS DATETIME) AS start_utc, CAST(? AS DATETIME) AS end_utc
+      ), bounds AS (
+        SELECT start_utc,end_utc,
+               TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),NOW()),start_utc) AS start_at,
+               TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),NOW()),end_utc) AS end_at
+        FROM utc_bounds
       ), ledger AS (
         SELECT p.reservation_id, SUM(p.amount) AS lifetime_paid,
           SUM(CASE WHEN p.paid_at >= b.start_at AND p.paid_at < b.end_at THEN p.amount ELSE 0 END) AS dated_paid
@@ -32,9 +36,17 @@ exports.getAdminReportCollections = async (req, res) => {
         WHERE p.status = 'paid' AND p.currency = 'PHP' AND p.amount > 0
           AND p.payment_purpose IN ('reservation_payment','accommodation_balance')
         GROUP BY p.reservation_id
+      ), refunds AS (
+        SELECT f.reservation_id,
+          SUM(CASE WHEN f.status='refunded' AND f.refunded_at_utc >= b.start_utc AND f.refunded_at_utc < b.end_utc THEN f.amount ELSE 0 END) AS completed_refund_amount,
+          SUM(CASE WHEN f.status='pending' THEN f.amount ELSE 0 END) AS pending_refund_amount
+        FROM reservation_refunds f CROSS JOIN bounds b
+        GROUP BY f.reservation_id
       ), amounts AS (
         SELECT r.id AS booking_id,
           COALESCE(l.dated_paid,0) AS dated_payment_amount,
+          COALESCE(f.completed_refund_amount,0) AS completed_refund_amount,
+          COALESCE(f.pending_refund_amount,0) AS pending_refund_amount,
           CASE WHEN r.booking_source = 'manual' AND LOWER(COALESCE(r.payment_method,'')) IN ('cash','gcash','maya','paymaya','walk_in')
             AND r.created_at >= b.start_at AND r.created_at < b.end_at
             AND r.payment_status IN ('paid','partially_paid')
@@ -45,6 +57,7 @@ exports.getAdminReportCollections = async (req, res) => {
           CASE WHEN r.extra_bed_paid = 1 AND r.extra_bed_paid_at >= b.start_at AND r.extra_bed_paid_at < b.end_at
             THEN COALESCE(r.extra_bed_fee,0) ELSE 0 END AS legacy_bed_amount
         FROM reservations r CROSS JOIN bounds b LEFT JOIN ledger l ON l.reservation_id = r.id
+        LEFT JOIN refunds f ON f.reservation_id = r.id
       )
       SELECT x.*, a.name AS room_name, c.name AS category
       FROM amounts x
@@ -52,18 +65,26 @@ exports.getAdminReportCollections = async (req, res) => {
       LEFT JOIN accommodations a ON a.id = ri.accommodation_id
       LEFT JOIN accommodation_categories c ON c.id = a.category_id
       WHERE x.dated_payment_amount > 0 OR x.legacy_manual_amount > 0 OR x.entrance_amount > 0 OR x.legacy_bed_amount > 0
+         OR x.completed_refund_amount > 0 OR x.pending_refund_amount > 0
       ORDER BY x.booking_id
     `, [start,end]);
     const collections = rows.map(row => {
       const dated = money(row.dated_payment_amount), manual = money(row.legacy_manual_amount);
       const entrance = money(row.entrance_amount), bed = money(row.legacy_bed_amount);
+      const gross=money(dated+manual+entrance+bed), refunded=money(row.completed_refund_amount);
       return {id:Number(row.booking_id),room_name:String(row.room_name||""),category:String(row.category||""),
         dated_payment_amount:dated,legacy_manual_amount:manual,entrance_amount:entrance,legacy_bed_amount:bed,
-        collection_amount:money(dated+manual+entrance+bed)};
+        gross_collection_amount:gross,completed_refund_amount:refunded,
+        pending_refund_amount:money(row.pending_refund_amount),
+        collection_amount:(Math.round(gross*100)-Math.round(refunded*100))/100};
     });
-    return res.json({success:true,collections});
+    const sum=key=>collections.reduce((total,row)=>total+Math.round(row[key]*100),0)/100;
+    return res.json({success:true,collections,summary:{
+      gross_collections:sum("gross_collection_amount"), completed_refunds:sum("completed_refund_amount"),
+      pending_refunds_all_dates:sum("pending_refund_amount"), net_collections:sum("collection_amount")
+    }});
   } catch (error) {
     console.error("Admin collection report failed:",error.code||error.name);
-    return res.status(500).json({message:"Unable to verify booking collections."});
+    return res.status(error.code==="ER_NO_SUCH_TABLE"?503:500).json({message:"Unable to verify booking collections and refunds."});
   }
 };
