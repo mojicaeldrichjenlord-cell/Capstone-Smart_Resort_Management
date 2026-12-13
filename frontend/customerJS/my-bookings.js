@@ -14,6 +14,7 @@ let currentUser = null;
 let cancellationTimer = null;
 const cancellingReservations = new Set();
 let selectedCancellationId = null;
+let cancellationBookingRecords = new Map();
 
 const BACKEND_ORIGIN =
   typeof API_BASE !== "undefined"
@@ -96,6 +97,7 @@ async function loadMyBookings(userId) {
       return;
     }
 
+    const requestedAt = Date.now();
     const {response,data}=await window.ArvicLoading.requestJson(`${API_BASE}/bookings/user/${userId}`, {
       headers: { Authorization: "Bearer " + customerToken },
     });
@@ -105,9 +107,11 @@ async function loadMyBookings(userId) {
     }
 
     const bookings = Array.isArray(data) ? data : data.bookings || [];
-    const receivedAt = Date.now();
+    cancellationBookingRecords = new Map();
     for (const booking of bookings) {
-      booking.cancelDeadline = receivedAt + Math.max(0, Number(booking.cancellation_seconds_remaining) || 0) * 1000;
+      // Use request start as the conservative local timer; the server is authoritative.
+      booking.cancelDeadline = requestedAt + Math.max(0, Number(booking.cancellation_seconds_remaining) || 0) * 1000;
+      cancellationBookingRecords.set(Number(booking.id),booking);
     }
 
     if (!bookings.length) {
@@ -261,6 +265,7 @@ function renderBookingCard(booking) {
             canCancelReservation
               ? `
                 <button
+                  type="button"
                   class="btn-secondary"
                   style="flex:1;"
                   data-cancel-until="${Number(booking.cancelDeadline)}"
@@ -272,8 +277,8 @@ function renderBookingCard(booking) {
               : ""
           }
         </div>
-        ${["pending", "approved"].includes(status) && !Number(booking.is_checked_in) && !booking.checked_in_at ? `<p class="customer-cancellation-note" style="margin:10px 0 0;font-size:.82rem;line-height:1.5;">${canCancelReservation ? "Cancellation is allowed within 24 hours of booking and before check-in begins." : "Online cancellation is no longer available."}</p>` : ""}
-        ${status === "cancelled" ? `<p style="margin:10px 0 0;font-size:.82rem;line-height:1.5;">For refund requests, message the official resort Facebook page or call 0956-912-5625 / 0967-817-0662. Refunds are not automatic.</p>` : ""}
+        ${["pending", "approved"].includes(status) && !Number(booking.is_checked_in) && !booking.checked_in_at ? `<p class="customer-cancellation-note" style="margin:10px 0 0;font-size:.82rem;line-height:1.5;">${canCancelReservation ? "Cancel before "+escapeHtml(policyDate(booking.cancellation_deadline_iso))+" (PH time). Eligible refunds are processed manually." : "Online cancellation is no longer available. Downpayments are non-refundable after the cancellation window."}</p>` : ""}
+        ${renderRefundStatus(booking)}
       </div>
     </div>
   `;
@@ -285,12 +290,32 @@ function renderBookingCard(booking) {
 
 // Ask for confirmation before requesting Customer cancellation of an eligible reservation.
 // The server must check ownership and cancellation timing even if the UI displays a Cancel button.
+
+// REV-14: render only server-provided refund evidence; never calculate from price.
+function policyDate(value) {
+  if (!value) return "Unavailable";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Unavailable" : date.toLocaleString("en-PH", {timeZone:"Asia/Manila",year:"numeric",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",second:"2-digit"});
+}
+function policyMoney(value) {
+  if (value==null||value===""||!Number.isFinite(Number(value))||Number(value)<0) return "Requires review";
+  return "₱"+formatMoney(value);
+}
+function renderRefundStatus(booking) {
+  const labels={pending:"Pending Refund",refunded:"Refunded",non_refundable:"Non-refundable",no_refund_due:"No refund due",requires_review:"Requires review"};
+  const key=booking.refund_display_status;
+  if (!Object.prototype.hasOwnProperty.call(labels,key)) return "";
+  const amount=["pending","refunded"].includes(key)?" · "+policyMoney(booking.refund_amount):"";
+  const advice=key==="pending"?"Money is returned manually by the resort.":key==="requires_review"?"Contact the resort to reconcile the payment.":key==="refunded"?"Refund completion is recorded by the resort.":"";
+  return `<div class="customer-cancellation-note" style="margin:10px 0 0;font-size:.85rem;line-height:1.5;"><strong>Refund status: ${escapeHtml(labels[key]+amount)}</strong>${advice?"<br>"+escapeHtml(advice):""}${["pending","requires_review"].includes(key)?"<br>Contact the official resort Facebook page or 0956-912-5625 / 0967-817-0662.":""}</div>`;
+}
+
 function setupCancellationDialog() {
   const dialog = document.getElementById("customerCancelDialog");
   const keep = document.getElementById("keepCustomerBooking");
   const confirm = document.getElementById("confirmCustomerCancellation");
-  keep.addEventListener("click", () => { if (!confirm.disabled) dialog.close(); });
-  dialog.addEventListener("cancel", event => { if (confirm.disabled) event.preventDefault(); });
+  keep.addEventListener("click", () => { if (!cancellingReservations.size) dialog.close(); });
+  dialog.addEventListener("cancel", event => { if (cancellingReservations.size) event.preventDefault(); });
   dialog.addEventListener("close", () => { selectedCancellationId = null; });
   confirm.addEventListener("click", submitCustomerCancellation);
 }
@@ -301,10 +326,20 @@ function cancelBooking(bookingId) {
   if (!source || source.disabled || !Number.isSafeInteger(bookingId) ||
       Date.now() >= Number(source.dataset.cancelUntil) || dialog.open ||
       cancellingReservations.size) return;
+  const booking=cancellationBookingRecords.get(bookingId);
+  if (!booking || !isCancellationAllowed(booking)) return;
   selectedCancellationId = bookingId;
+  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+  set("customerCancelReference",booking.reservation_code||"#"+booking.id);
+  set("customerCancelBookedAt",policyDate(booking.booking_time_iso));
+  set("customerCancelDeadline",policyDate(booking.cancellation_deadline_iso));
+  set("customerCancelPaid",booking.verified_downpayment_amount==null&&booking.refundable_amount===0?"₱0.00":policyMoney(booking.verified_downpayment_amount));
+  set("customerCancelRefundable",policyMoney(booking.refundable_amount));
+  document.getElementById("confirmCustomerCancellation").disabled=booking.refundable_amount==null;
   const error = document.getElementById("customerCancelError");
   error.hidden = true;
   error.textContent = "";
+  if(booking.refundable_amount==null){error.textContent="Payment records require review before cancellation. Contact the resort.";error.hidden=false;}
   dialog.showModal();
   document.getElementById("keepCustomerBooking").focus();
 }
@@ -316,7 +351,7 @@ async function submitCustomerCancellation() {
   const keep = document.getElementById("keepCustomerBooking");
   const error = document.getElementById("customerCancelError");
   const source = document.querySelector(`button[onclick="cancelBooking(${bookingId})"]`);
-  if (!dialog.open || !Number.isSafeInteger(bookingId) || cancellingReservations.size) return;
+  if (!dialog.open || !Number.isSafeInteger(bookingId) || cancellingReservations.size || confirm.disabled) return;
   const customerToken = sessionStorage.getItem("customerToken");
   if (!currentUser || !customerToken) {
     error.textContent = "Your session has expired. Please log in again.";
@@ -351,7 +386,7 @@ async function submitCustomerCancellation() {
     cancellingReservations.delete(bookingId);
     confirm.disabled = keep.disabled = false;
     source.disabled = false;
-    confirm.textContent = "Yes, Cancel Reservation";
+    confirm.textContent = "Confirm Cancellation";
     confirm.removeAttribute("aria-busy");
     refreshCancellationButtons();
   }
@@ -373,7 +408,14 @@ function refreshCancellationButtons() {
     const deadline = Number(button.dataset.cancelUntil);
     if (!Number.isFinite(deadline) || Date.now() >= deadline) {
       const note = button.parentElement?.nextElementSibling;
-      if (note?.classList.contains("customer-cancellation-note")) note.textContent = "Online cancellation is no longer available.";
+      if (note?.classList.contains("customer-cancellation-note")) note.textContent = "Online cancellation is no longer available. Downpayments are non-refundable after the cancellation window.";
+      if (selectedCancellationId!=null && button.getAttribute("onclick")===`cancelBooking(${selectedCancellationId})` && !cancellingReservations.size) {
+        const dialog=document.getElementById("customerCancelDialog");
+        if(dialog?.open){
+          const confirm=document.getElementById("confirmCustomerCancellation"),error=document.getElementById("customerCancelError");
+          confirm.disabled=true;error.textContent="The cancellation window has closed. Your reservation has not been cancelled.";error.hidden=false;
+        }
+      }
       button.remove();
     } else next = Math.min(next, deadline);
   }
