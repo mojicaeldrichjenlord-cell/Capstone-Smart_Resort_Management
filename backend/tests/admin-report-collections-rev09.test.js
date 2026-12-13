@@ -36,3 +36,46 @@ test("Admin card reads financial rows independent of filtered bookings and fails
  scope.render([],[{id:1,collection_amount:8000}]);assert.equal(output.totalRevenueAmount,"₱8000.00");
  scope.render([],null);assert.equal(output.totalRevenueAmount,"Unavailable");
 });
+
+
+test("REV-13: pending refunds remain collected and queue includes all dates",async()=>{
+ rows=[{booking_id:1,dated_payment_amount:4000,pending_refund_amount:4000,completed_refund_amount:0}];
+ const out=await run("2026-12-13","2026-12-13");
+ assert.equal(out.payload.collections[0].collection_amount,4000);
+ assert.deepEqual(out.payload.summary,{gross_collections:4000,completed_refunds:0,pending_refunds_all_dates:4000,net_collections:4000});
+ const sql=calls.at(-1).sql;
+ assert.match(sql,/f\.status='pending' THEN f\.amount ELSE 0/);
+ assert.match(sql,/paypal_capture_status='COMPLETED'/);
+});
+test("REV-13: same-period completed refund deducts exactly once",async()=>{
+ rows=[{booking_id:1,dated_payment_amount:4000,completed_refund_amount:4000,pending_refund_amount:0}];
+ const out=await run("2026-12-13","2026-12-13");
+ assert.equal(out.payload.collections[0].gross_collection_amount,4000);
+ assert.equal(out.payload.summary.net_collections,0);
+ assert.equal(out.payload.summary.completed_refunds,4000);
+});
+test("REV-13: cross-month refund alone produces negative net and correct UTC boundaries",async()=>{
+ calls=[];rows=[{booking_id:1,dated_payment_amount:0,completed_refund_amount:4000,pending_refund_amount:0}];
+ const out=await run("2027-01-01","2027-01-31");
+ assert.equal(out.payload.collections[0].collection_amount,-4000);
+ assert.equal(out.payload.summary.net_collections,-4000);
+ assert.deepEqual(calls[0].params,["2026-12-31 16:00:00","2027-01-31 16:00:00"]);
+ assert.match(calls[0].sql,/f\.refunded_at_utc >= b\.start_utc AND f\.refunded_at_utc < b\.end_utc/);
+ assert.match(calls[0].sql,/OR x\.completed_refund_amount > 0 OR x\.pending_refund_amount > 0/);
+});
+test("REV-13: zero payments and refunds return verified zero summary",async()=>{
+ rows=[];const out=await run("2026-12-13","2026-12-13");
+ assert.deepEqual(out.payload.summary,{gross_collections:0,completed_refunds:0,pending_refunds_all_dates:0,net_collections:0});
+});
+test("REV-13: Admin chart supports signed amounts and refund recording requires explicit confirmation",()=>{
+ const source=fs.readFileSync(path.join(__dirname,"../../frontend/adminJS/admin-reports.js"),"utf8");
+ const html=fs.readFileSync(path.join(__dirname,"../../frontend/adminHTML/admin-reports.html"),"utf8");
+ const presenter=fs.readFileSync(path.join(__dirname,"../../frontend/adminJS/admin-reports-presentation.js"),"utf8");
+ const chart=source.slice(source.indexOf("function renderSalesByCategoryChart"),source.indexOf("// SECTION 15:"));
+ assert.match(chart,/type: "bar"/);assert.match(chart,/!== 0/);
+ assert.match(presenter,/row\.value !== 0/);
+ assert.match(html,/id="refundRecordConfirmed" required/);
+ assert.match(source,/confirmed:true/);assert.match(source,/method:method\.value,reference:reference\.value\.trim\(\)/);
+ assert.doesNotMatch(source,/api\.paypal\.com/);
+ assert.match(html,/Pending queue: all dates/);
+});
