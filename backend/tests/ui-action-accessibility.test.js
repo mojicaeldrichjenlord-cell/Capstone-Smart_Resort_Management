@@ -11,7 +11,7 @@ function page(relativePath) {
   return fs.readFileSync(path.join(__dirname, "..", "..", "frontend", relativePath), "utf8");
 }
 
-test("Admin and Customer action buttons declare type=button", () => {
+test("Admin and Customer action buttons declare explicit types; only the refund form submits", () => {
   // Explicit types prevent an accidental form submit if the layout is later refactored.
   const pages = [
     "adminHTML/admin-reports.html",
@@ -24,7 +24,12 @@ test("Admin and Customer action buttons declare type=button", () => {
     const buttons = [...html.matchAll(/<button\b[^>]*>/gi)].map(match => match[0]);
     assert.ok(buttons.length > 0, file + " should contain action buttons");
     for (const button of buttons) {
-      assert.match(button, /\btype="button"/i, file + ": " + button);
+      if(file==="adminHTML/admin-reports.html" && /\bid="refundRecordSubmit"/.test(button)){
+        assert.match(button,/\btype="submit"/);
+        assert.match(html,/<form id="refundRecordForm"[^>]*>[\s\S]*?<button type="submit"[^>]*id="refundRecordSubmit"[\s\S]*?<\/form>/);
+        const js=page("adminJS/admin-reports.js");
+        assert.match(js,/form\.addEventListener\("submit",async event=>\{\s*event\.preventDefault\(\)/);
+      }else assert.match(button, /\btype="button"/i, file + ": " + button);
     }
   }
 });
