@@ -27,7 +27,7 @@ test("REV-18 inline receipt contains actual capture, remaining cash balance, sec
  assert.match(mail.subject,/Booking confirmed/);assert.match(mail.htmlContent,/PHP 2,000.00/);assert.match(mail.htmlContent,/2026-12-18 7:00 AM/);
  assert.match(mail.htmlContent,/Room &amp; Cottage/);assert.match(mail.htmlContent,/&lt;Guest&gt;/);assert.doesNotMatch(mail.htmlContent,/<Guest>/);
  assert.match(mail.htmlContent,/https:\/\/arvicseasideresort\.com\/customerHTML\/booking-receipt\.html\?id=7/);
- assert.match(mail.textContent,/login required/);assert.match(mail.textContent,/cash onsite/);
+ assert.match(mail.textContent,/login required/);assert.match(mail.textContent,/paid in cash at Front Desk/);assert.match(mail.textContent,/Entrance fees and special rates are finalized and settled onsite/);
  const reminder=buildReservationEmail("checkin_reminder",row,items);assert.match(reminder.subject,/Check-in tomorrow/);
  assert.throws(()=>buildReservationEmail("confirmation",{...row,capture_amount:null},items));
 });
