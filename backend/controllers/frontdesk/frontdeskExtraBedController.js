@@ -836,6 +836,13 @@ const collectExtraBedFee = async (
         ),
       );
 
+    const maxExtraBeds=await getExtraBedCapacity(connection,reservationId);
+    if(extraBedCount>maxExtraBeds){
+      await connection.rollback();
+      return res.status(400).json({success:false,code:"EXTRA_BED_LIMIT_EXCEEDED",max_extra_beds:maxExtraBeds,
+        message:"Reduce the legacy extra bed quantity to the allowed maximum before recording additional collection. Previous payments remain recorded."});
+    }
+
     const targetTotal =
       extraBedCount *
       EXTRA_BED_RATE;
