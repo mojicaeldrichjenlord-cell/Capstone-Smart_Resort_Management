@@ -52,7 +52,7 @@ const baseline={
     "scripts": [
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/customer-booking-note-ui90.js?v=20261125-ui90",
-      "../sharedJS/frontdesk-cancellation-rev01.js?v=20261210-rev01",
+      "../sharedJS/frontdesk-cancellation-rev01.js?v=20261213-rev12",
       "../sharedJS/action-confirm.js?v=20261130-ui140b3",
       "../sharedJS/manager-loading-ui134g.js?v=20261130-ui134g",
       "../managerJS/managerReservations.js?v=20261130-ui134g",
