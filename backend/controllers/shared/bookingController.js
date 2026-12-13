@@ -9,7 +9,7 @@ const { hasValidNameParts, NAME_ERROR } = require("../../utils/guestInputValidat
 const db = require("../../config/db");
 const { BOOKING_TERMS_VERSION, hasConsent } = require("../../utils/termsConsent");
 const { cancellationSecondsSql, canCustomerCancel } = require("../../utils/customerCancellationWindow");
-const { createPendingCustomerRefund } = require("../../utils/reservationRefunds");
+const { createPendingCustomerRefund, customerRefundView } = require("../../utils/reservationRefunds");
 const { updateAdminBookingStatus } = require("../admin/adminBookingController");
 const fs = require("fs");
 const { getVerifiedImageMime, MAX_PROOF_BYTES } = require("../../utils/paymentProofAccess");
@@ -1723,16 +1723,28 @@ exports.getUserBookings = async (req, res) => {
         r.reserved_at,
         r.created_at,
         (${cancellationSecondsSql("r")}) AS cancellation_seconds_remaining,
+        DATE_FORMAT(TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,NOW(),UTC_TIMESTAMP()),r.reserved_at),'%Y-%m-%dT%H:%i:%sZ') AS booking_time_iso,
+        CASE WHEN r.reserved_at IS NOT NULL AND r.reserved_at<=NOW() AND
+          NOT EXISTS(SELECT 1 FROM reservation_items ci WHERE ci.reservation_id=r.id AND (ci.check_in_date IS NULL OR ci.check_in_time IS NULL))
+        THEN DATE_FORMAT(LEAST(
+          TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,NOW(),UTC_TIMESTAMP())+86400,r.reserved_at),
+          (SELECT MIN(TIMESTAMP(ci.check_in_date,ci.check_in_time))-INTERVAL 8 HOUR FROM reservation_items ci WHERE ci.reservation_id=r.id)
+        ),'%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS cancellation_deadline_iso,
         rf.status AS refund_status,
         rf.amount AS refund_amount,
         rf.refunded_at_utc,
-        CASE WHEN r.booking_source = 'online' AND r.paid_amount > 0 THEN (
+        CASE WHEN r.booking_source = 'online' THEN (
           SELECT CASE WHEN COUNT(*) = 1 THEN MAX(p.amount) ELSE NULL END
           FROM payment_transactions p WHERE p.reservation_id=r.id AND p.provider='paypal'
             AND p.payment_purpose='reservation_payment' AND p.status='paid' AND p.currency='PHP'
             AND p.paypal_capture_status='COMPLETED' AND NULLIF(TRIM(p.paypal_capture_id),'') IS NOT NULL
             AND p.paid_at IS NOT NULL
         ) ELSE NULL END AS verified_downpayment_amount,
+        (SELECT COUNT(*) FROM payment_transactions p WHERE p.reservation_id=r.id AND p.provider='paypal'
+          AND p.payment_purpose='reservation_payment' AND p.status='paid' AND p.currency='PHP'
+          AND p.paypal_capture_status='COMPLETED' AND NULLIF(TRIM(p.paypal_capture_id),'') IS NOT NULL AND p.paid_at IS NOT NULL) AS verified_payment_count,
+        EXISTS(SELECT 1 FROM payment_transactions p WHERE p.reservation_id=r.id AND p.provider='paypal'
+          AND LOWER(COALESCE(p.paypal_order_status,'')) <> 'voided' AND p.status <> 'paid') AS unresolved_paypal_payment,
 
         first_item.slot_label,
         first_item.check_in_date,
@@ -1785,6 +1797,7 @@ exports.getUserBookings = async (req, res) => {
       check_out_time: row.check_out_time,
       guests: Number(row.actual_guest_count ?? row.guest_count ?? 0),
       can_cancel: canCustomerCancel(row),
+      ...customerRefundView(row,canCustomerCancel(row)),
       cancellation_seconds_remaining: Number(row.cancellation_seconds_remaining || 0),
       booked_guests: Number(row.guest_count || 0),
       actual_guests: Number(row.actual_guest_count ?? row.guest_count ?? 0),
@@ -1925,6 +1938,21 @@ exports.getBookingReceipt = async (req, res) => {
         r.reserved_at,
         r.created_at,
         u.email,
+        rf.status AS refund_status, rf.amount AS refund_amount,
+        DATE_FORMAT(rf.refunded_at_utc,'%Y-%m-%dT%H:%i:%sZ') AS refund_completed_iso,
+        (${cancellationSecondsSql("r")} ) AS cancellation_seconds_remaining,
+        CASE WHEN r.booking_source = 'online' THEN (
+          SELECT CASE WHEN COUNT(*) = 1 THEN MAX(p.amount) ELSE NULL END
+          FROM payment_transactions p WHERE p.reservation_id=r.id AND p.provider='paypal'
+            AND p.payment_purpose='reservation_payment' AND p.status='paid' AND p.currency='PHP'
+            AND p.paypal_capture_status='COMPLETED' AND NULLIF(TRIM(p.paypal_capture_id),'') IS NOT NULL
+            AND p.paid_at IS NOT NULL
+        ) ELSE NULL END AS verified_downpayment_amount,
+        (SELECT COUNT(*) FROM payment_transactions p WHERE p.reservation_id=r.id AND p.provider='paypal'
+          AND p.payment_purpose='reservation_payment' AND p.status='paid' AND p.currency='PHP'
+          AND p.paypal_capture_status='COMPLETED' AND NULLIF(TRIM(p.paypal_capture_id),'') IS NOT NULL AND p.paid_at IS NOT NULL) AS verified_payment_count,
+        EXISTS(SELECT 1 FROM payment_transactions p WHERE p.reservation_id=r.id AND p.provider='paypal'
+          AND LOWER(COALESCE(p.paypal_order_status,'')) <> 'voided' AND p.status <> 'paid') AS unresolved_paypal_payment,
 
         first_item.slot_label,
         first_item.check_in_date,
@@ -1940,6 +1968,7 @@ exports.getBookingReceipt = async (req, res) => {
         acc_list.accommodation_list
       FROM reservations r
       LEFT JOIN users u ON r.user_id = u.id
+      LEFT JOIN reservation_refunds rf ON rf.reservation_id=r.id
       LEFT JOIN (
         SELECT reservation_id, MIN(id) AS first_item_id
         FROM reservation_items
@@ -1988,6 +2017,7 @@ exports.getBookingReceipt = async (req, res) => {
       return res.status(404).json({ message: "Reservation receipt not found." });
     }
 
+    Object.assign(booking,customerRefundView(booking,canCustomerCancel(booking)));
     const items = await getReservationItems(id);
 
     /* ======================================================
