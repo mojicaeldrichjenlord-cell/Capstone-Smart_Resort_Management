@@ -281,8 +281,8 @@ document.addEventListener("DOMContentLoaded", () => {
     for (const task of tasks) {
       const tr = document.createElement("tr");
       cell(tr, task.accommodation, "Accommodation");
-      cell(tr, task.reservation_code, "Reservation");
-      cell(tr, task.task_date, "Checkout Date");
+      cell(tr, task.reservation_code || "Routine cleaning", "Reservation");
+      cell(tr, task.task_date, "Cleaning Date");
       statusBadge(tr, task.status);
       const action = cell(tr, "", "Next Action");
       action.classList.add("hk-task-action-cell");
