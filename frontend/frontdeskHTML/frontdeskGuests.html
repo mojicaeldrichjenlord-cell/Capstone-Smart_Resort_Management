@@ -829,10 +829,13 @@
             type="number"
             id="extraBedCountInput"
             min="0"
+            max="0"
+            aria-describedby="extraBedCapacityText"
             step="1"
             value="0"
           />
 
+          <small id="extraBedCapacityText" aria-live="polite">Checking accommodation limit...</small>
           <small>
             Official resort rate is ₱200 per bed. If the quantity increases
             after an earlier payment, only the new unpaid difference is due.
@@ -1028,7 +1031,7 @@
     <script src="../frontdeskJS/frontdeskAccommodationBalance.js?v=20261130-ui140b3"></script>
     <script src="../frontdeskJS/frontdeskCheckout.js?v=20261130-ui140b2"></script>
     <script src="../frontdeskJS/frontdeskEntranceCollection.js?v=20261130-ui134f"></script>
-    <script src="../frontdeskJS/frontdeskExtraBed.js?v=20261130-ui134f"></script>
+    <script src="../frontdeskJS/frontdeskExtraBed.js?v=20261213-rev16"></script>
     <script src="../frontdeskJS/frontdeskAdditionalCharges.js?v=20261130-ui134f"></script>
     <script src="../frontdeskJS/frontdeskUnpaidCharges.js?v=20261130-ui134f"></script>
     <script src="../frontdeskJS/frontdeskGuestActionsUI.js"></script>
