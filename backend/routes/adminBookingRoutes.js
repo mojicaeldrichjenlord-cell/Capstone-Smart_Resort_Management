@@ -92,8 +92,8 @@ router.put(
   updateAdminBookingStatus,
 );
 
-// Finding #017: never automatic; signed Admin reviews an expired, unchecked
-// reservation and explicitly confirms No-Show after its FINAL checkout.
+// REV-12: legacy alias delegates to unified audited staff cancellation.
+// Admin must explicitly confirm non-arrival after scheduled check-in starts.
 router.put(
   "/:id/no-show",
   requireAdminAuth,
