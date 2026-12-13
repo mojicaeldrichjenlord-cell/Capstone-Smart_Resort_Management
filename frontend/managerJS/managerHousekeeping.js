@@ -7,6 +7,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const dayInput = document.getElementById("hkManagerDate");
   const eligible = document.getElementById("hkEligibleItem");
   const staffSelect = document.getElementById("hkAssignee");
+  const categoryFilter=document.getElementById("hkAccommodationCategory");
+  let accommodationOptions=[];
   const tbody = document.getElementById("hkManagerRows");
   const filter = document.getElementById("hkManagerFilter");
   const createForm = document.getElementById("hkCreateForm");
@@ -30,7 +32,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(next===busy)return;
     busy=next;
     if(next){
-      releaseBusy=window.ArvicManagerLoading.begin("housekeeping",{button:filter.querySelector('button[type="submit"]'),status:message,controls:[dayInput,eligible,staffSelect,statusFilter,createForm.querySelector('button[type="submit"]'),document.getElementById("hkProofClose"),document.getElementById("hkProofCancelBtn")],region:tbody,label});
+      releaseBusy=window.ArvicManagerLoading.begin("housekeeping",{button:filter.querySelector('button[type="submit"]'),status:message,controls:[dayInput,eligible,staffSelect,categoryFilter,statusFilter,createForm.querySelector('button[type="submit"]'),document.getElementById("hkProofClose"),document.getElementById("hkProofCancelBtn")],region:tbody,label});
     }else{
       releaseBusy?.();releaseBusy=null;
     }
@@ -97,6 +99,17 @@ document.addEventListener("DOMContentLoaded", () => {
     el.textContent = text; el.value = String(value);
     return el;
   }
+  function drawAccommodationOptions(){
+    const before=eligible.value,category=categoryFilter.value;
+    eligible.replaceChildren(option("Select a room or cottage",""));
+    for(const item of accommodationOptions){
+      const group=/room/i.test(item.category)?"room":"cottage";
+      if(category!=="all"&&group!==category)continue;
+      eligible.appendChild(option(item.category+" — "+item.accommodation+(item.occupied?" (Occupied — coordinate with guest)":"")+(item.listing_status==="unavailable"?" (Not listed)":""),item.accommodation_id));
+    }
+    if([...eligible.options].some(o=>o.value===before))eligible.value=before;
+  }
+  categoryFilter.addEventListener("change",drawAccommodationOptions);
   // Reassignment is allowed only while the task is Needs Cleaning.
   function staffDropdown(selected) {
     const dropdown = document.createElement("select");
@@ -301,11 +314,7 @@ document.addEventListener("DOMContentLoaded", () => {
       staff = response[0].staff || [];
       staffSelect.replaceChildren(option("Select an active staff member", ""));
       for (const person of staff) staffSelect.appendChild(option(person.fullname, person.id));
-      eligible.replaceChildren(option("Select a room or cottage", ""));
-      for (const item of response[1].items || []) {
-        eligible.appendChild(option(
-          item.category + " — " + item.accommodation + (item.occupied ? " (Occupied — coordinate with guest)" : "") + (item.listing_status==="unavailable"?" (Not listed)":""), item.accommodation_id));
-      }
+      accommodationOptions=response[1].items||[];drawAccommodationOptions();
       const tasks = response[2].tasks || [];
       taskRows = tasks;
       proofSetupRequired = Boolean(response[2].proof_setup_required);
@@ -367,9 +376,10 @@ document.addEventListener("DOMContentLoaded", () => {
     event.preventDefault();
     if (busy || !createForm.reportValidity()) return;
     const body = {accommodation_id: Number(eligible.value), assigned_to: Number(staffSelect.value), task_date: dayInput.value};
+    const chosen=accommodationOptions.find(x=>x.accommodation_id===body.accommodation_id);if(!chosen)return;
     await window.ArvicConfirm.run({
       title: "Assign cleaning task?",
-      message: "Assign cleaning for the selected accommodation and date. If occupied, coordinate with the guest before entry. Booking availability will not change.",
+      message: "Assign cleaning for "+chosen.accommodation+" on "+body.task_date+". If occupied, coordinate with the guest before entry. Booking availability will not change.",
       confirmLabel: "Assign Cleaning",
       action: async () => {
         if (busy) throw new Error("Tasks are refreshing. Review the current selection before retrying.");
