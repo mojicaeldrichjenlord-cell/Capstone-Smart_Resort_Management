@@ -921,6 +921,11 @@ async function finalizeSuccessfulPayPalCapture({
     capture,
   });
 
+  // Use the provider's completed-capture clock when available. This keeps
+  // delayed recovery in the original financial reporting period.
+  const captureTime=String(capture?.update_time||capture?.create_time||"");
+  const captureDate=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i.test(captureTime)?new Date(captureTime):null;
+  const captureUtc=captureDate&&Number.isFinite(captureDate.getTime())?captureDate.toISOString().slice(0,19).replace("T"," "):null;
   const captureId = String(capture?.id || "").trim();
 
   if (!captureId) {
@@ -981,7 +986,7 @@ async function finalizeSuccessfulPayPalCapture({
             currency = ?,
             payment_method = 'paypal',
             status = 'paid',
-            paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP),
+            paid_at = COALESCE(paid_at, TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),NOW()),CAST(? AS DATETIME)), CURRENT_TIMESTAMP),
             updated_at = CURRENT_TIMESTAMP
           WHERE id = ?
         `,
@@ -992,6 +997,7 @@ async function finalizeSuccessfulPayPalCapture({
           capture.status || "COMPLETED",
           expectedAmount,
           PAYPAL_CURRENCY,
+          captureUtc,
           transaction.id,
         ],
       );
