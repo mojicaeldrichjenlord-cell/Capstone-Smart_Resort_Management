@@ -4,18 +4,18 @@ const read=p=>fs.readFileSync(path.resolve(__dirname,"../../frontend",p),"utf8")
 const js=read("adminJS/admin-reports.js"),html=read("adminHTML/admin-reports.html");
 const ids=["bookingStatusChart","bookingSourceChart","salesByCategoryChart","slotUsageChart","monthlyCancellationChart"];
 function extract(name){const i=js.indexOf("function "+name+"("),j=js.indexOf("// SECTION",i);assert.ok(i>=0&&j>i);return js.slice(i,j);}
-test("UI-145 report categorical charts use real existing counts and collection estimates, trends stay bar/line",()=>{
- const ctx={document:{getElementById:()=>({})},Chart:class{constructor(c,config){ctx.last=config;}destroy(){}},getDoughnutChartOptions:kind=>({kind}),reportDonutCenter:{},REPORT_COLORS:{blue:"b",green:"g",gray:"s",purple:"p",tealSoft:"t"},STATUS_COLORS:{approved:"g",completed:"b",cancelled:"s",no_show:"p"},MINIMAL_PALETTE:["a","b","c","d"],getAccommodationCategory:b=>b.category,calculateCollectedRevenueForReport:b=>b.amount};
+test("UI-145 report categorical counts stay donuts; net collections support signed bars and trends stay bar/line",()=>{
+ const ctx={document:{getElementById:()=>({})},Chart:class{constructor(c,config){ctx.last=config;}destroy(){}},getDoughnutChartOptions:kind=>({kind}),getMoneyBarChartOptions:()=>({kind:"money"}),reportDonutCenter:{},REPORT_COLORS:{blue:"b",green:"g",gray:"s",purple:"p",tealSoft:"t"},STATUS_COLORS:{approved:"g",completed:"b",cancelled:"s",no_show:"p"},MINIMAL_PALETTE:["a","b","c","d"],getAccommodationCategory:b=>b.category,calculateCollectedRevenueForReport:b=>b.amount};
  for(const id of ids)ctx[id]=null;
  vm.createContext(ctx);
  const cases=[
  ["renderBookingStatusChart",[{status:"approved"},{status:"completed"},{status:"cancelled"},{status:"no_show"},{status:"pending"}],[1,1,1,1],"count"],
  ["renderBookingSourceChart",[{booking_source:"online"},{booking_source:"manual"},{booking_source:"manual"}],[1,2],"count"],
- ["renderSalesByCategoryChart",[{category:"Rooms",amount:1200},{category:"Rooms",amount:300},{category:"Cottages",amount:500}],[1500,500],"money"],
+ ["renderSalesByCategoryChart",[{category:"Rooms",amount:1200},{category:"Rooms",amount:300},{category:"Cottages",amount:-500}],[1500,-500],"money"],
  ["renderSlotUsageChart",[{slot_type:"day"},{slot_type:"night"},{slot_type:"extended"},{slot_type:"other"}],[1,1,1,1],"count"],
  ["renderMonthlyCancellationChart",[{status:"approved"},{status:"completed"},{status:"cancelled"},{status:"no_show"},{status:"pending"}],[2,1,1],"count"]
  ];
- for(const [name,input,values,kind] of cases){vm.runInContext(extract(name),ctx);ctx[name](input);assert.equal(ctx.last.type,"doughnut");assert.deepEqual(Array.from(ctx.last.data.datasets[0].data),values);assert.equal(ctx.last.options.kind,kind);assert.equal(ctx.last.plugins[0],ctx.reportDonutCenter);}
+ for(const [name,input,values,kind] of cases){vm.runInContext(extract(name),ctx);ctx[name](input);assert.equal(ctx.last.type,kind==="money"?"bar":"doughnut");assert.deepEqual(Array.from(ctx.last.data.datasets[0].data),values);assert.equal(ctx.last.options.kind,kind);if(kind!=="money")assert.equal(ctx.last.plugins[0],ctx.reportDonutCenter);}
  for(const name of ["renderPopularRoomsChart","renderGuestsPerRoomChart","renderPeakReservationDaysChart"])assert.match(extract(name),/type: "bar"/);
  assert.match(extract("renderGuestVolumeTrendChart"),/type: "line"/);
 });
