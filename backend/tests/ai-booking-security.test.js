@@ -1782,7 +1782,7 @@ const policyAccuracyCases = [
   {
     name: "Refund policy avoids promising any refund",
     question: "What is the refund policy?",
-    topic: "refund", response: /not processed automatically/i,
+    topic: "refund", response: /not transferred automatically/i,
     verify: /resort management/i,
   },
   {
@@ -1841,6 +1841,7 @@ for (const testCase of policyAccuracyCases) {
     assert.equal(result.body.policy_topic, testCase.topic);
     assert.match(result.body.reply, testCase.response);
     assert.match(result.body.reply, testCase.verify);
+    if(testCase.topic==="refund"){assert.match(result.body.reply,/Pending Refund record/);assert.match(result.body.reply,/non-refundable/);assert.match(result.body.reply,/manually/);}
     assert.equal(result.body.booking_preview, null);
     assert.deepEqual(result.body.catalog_recommendations, []);
     assert.equal(queries.length, 0);
