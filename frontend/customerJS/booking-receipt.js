@@ -25,9 +25,10 @@ const RESORT_INFO = {
 document.addEventListener("DOMContentLoaded", () => {
   const user = JSON.parse(localStorage.getItem("user"));
 
-  if (!user) {
-    alert("Please login first.");
-    window.location.href = "../authHTML/login.html";
+  if (!user || !sessionStorage.getItem("customerToken")) {
+    const id=Number(new URLSearchParams(window.location.search).get("id"));
+    const query=Number.isSafeInteger(id)&&id>0?"?receipt_id="+id:"";
+    window.location.href = "../authHTML/login.html"+query;
     return;
   }
 
@@ -37,6 +38,9 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   setupLogout();
+  document.getElementById("printReceiptBtn")?.addEventListener("click",()=>{
+    if(!receiptLoading&&document.querySelector("#receiptBox .minimal-receipt"))window.print();
+  });
   loadReceipt();
 });
 
@@ -80,6 +84,7 @@ async function loadReceipt() {
   const bookingId = params.get("id");
 
   if (!receiptBox || receiptLoading) return;
+  const printButton=document.getElementById("printReceiptBtn");if(printButton)printButton.disabled=true;
 
   if (!bookingId) {
     receiptBox.innerHTML = renderReceiptError("Booking ID is missing.");
@@ -98,6 +103,7 @@ async function loadReceipt() {
       headers: { Authorization: "Bearer " + receiptToken },
     });
 
+    if(response.status===401){window.location.replace("../authHTML/login.html?receipt_id="+encodeURIComponent(bookingId));return;}
     if (!response.ok) {
       throw new Error(data.message || "Failed to load receipt.");
     }
@@ -359,6 +365,7 @@ async function loadReceipt() {
         </div>
       </article>
     `;
+    if(printButton)printButton.disabled=false;
   } catch (error) {
     console.error("loadReceipt error:", error);
     receiptBox.innerHTML = renderReceiptError(
