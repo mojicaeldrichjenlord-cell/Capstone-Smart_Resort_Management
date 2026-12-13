@@ -273,3 +273,5 @@ test("Customer can list their own bookings", async () => {
 
 test("Failed refund insert leaves reservation unchanged",async()=>{refundFailure=true;const result=await cancel();assert.equal(result.status,503);assert.equal(reservation.reservation_status,"pending");assert.equal(writes.length,0);assert.equal(commits,0);});
 test("Cutoff race rolls back pending refund",async()=>{expireDuringUpdate=true;assert.equal((await cancel()).status,409);assert.equal(refunds.length,0);assert.equal(commits,0);});
+
+test("REV-19 owned booking cannot bypass no-rescheduling policy through legacy API",async()=>{for(const status of ["pending","approved"]){reservation.reservation_status=status;const before={...reservation};const out=await modify(validCustomer,101,{requested_check_in_date:"2099-04-01",requested_guest_count:999});assert.equal(out.status,409);assert.equal(out.data.code,"RESCHEDULING_NOT_ALLOWED");assert.deepEqual(reservation,before);assert.equal(writes.length,0);assert.equal(commits,0);}});
