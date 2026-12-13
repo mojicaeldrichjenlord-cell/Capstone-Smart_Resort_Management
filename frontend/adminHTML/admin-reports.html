@@ -20,7 +20,7 @@
     <script src="../sharedJS/admin-theme-ui153.js?v=20261205-ui153"></script>
     <link rel="stylesheet" href="../sharedCSS/global.css" />
     <link rel="stylesheet" href="../css/style.css" />
-    <link rel="stylesheet" href="../adminCSS/admin-reports.css" />
+    <link rel="stylesheet" href="../adminCSS/admin-reports.css?v=20261213-rev13" />
 
     <!-- ======================================================
        CHART.JS
@@ -144,7 +144,7 @@
         </div>
         <div class="stat-card">
           <h3>Bookings Collected</h3>
-          <small>Includes legacy estimates</small>
+          <small>Net of completed booking refunds; includes legacy estimates</small>
           <p id="totalRevenueAmount">₱0.00</p>
         </div>
         <div class="stat-card report-breakdown-card" aria-label="Paid charge reconciliation">
@@ -155,14 +155,43 @@
         </div>
       </section>
 
-      <!-- UI-34: Admin chose a simpler report. Keep a truthful accounting
-           disclaimer even though refund and correction cards are hidden. -->
+      <section class="reports-panel refund-summary" aria-labelledby="refundSummaryTitle">
+        <div><h2 id="refundSummaryTitle">Cancellation &amp; Refunds</h2><small>Reservation outcomes in selected report scope; refunds by completion date. Pending queue: all dates.</small></div>
+        <div class="refund-summary-values">
+          <div>Cancelled <strong id="reportCancelledCount">—</strong></div>
+          <div>No-Show <strong id="reportNoShowCount">—</strong></div>
+          <div>Pending Refunds <strong id="reportPendingRefundAmount">Loading…</strong></div>
+          <div>Total Refunded <strong id="reportCompletedRefundAmount">Loading…</strong></div>
+        </div>
+        <button id="viewRefundRecordsBtn" class="btn-primary refund-screen-only" type="button">View Refund Records</button>
+      </section>
+      <dialog id="refundRecordsDialog" class="refund-record-dialog" aria-labelledby="refundRecordsTitle">
+        <header><h2 id="refundRecordsTitle">Refund Records</h2><button type="button" id="refundRecordsClose" class="btn-secondary">Close</button></header>
+        <p>All dates · Return the money manually before recording a completed refund. No automatic transfer.</p>
+        <label for="refundRecordFilter">Status</label>
+        <select id="refundRecordFilter"><option value="pending">Pending Refund</option><option value="refunded">Refunded</option></select>
+        <p id="refundRecordsNotice" role="status" aria-live="polite"></p>
+        <form id="refundRecordForm" hidden>
+          <h3>Confirm manual refund</h3><p id="refundRecordSelection"></p>
+          <label for="refundRecordMethod">Refund method</label>
+          <select id="refundRecordMethod" required><option value="">Select method</option><option value="paypal">PayPal</option><option value="cash">Cash</option><option value="other">Other</option></select>
+          <label for="refundRecordReference">Unique transaction reference</label>
+          <input id="refundRecordReference" type="text" maxlength="120" required>
+          <label class="refund-confirm-check"><input type="checkbox" id="refundRecordConfirmed" required> I confirm the money has already been returned manually.</label>
+          <button type="button" class="btn-secondary" id="refundRecordBack">Back</button>
+          <button type="submit" class="btn-primary" id="refundRecordSubmit">Record Completed Refund</button>
+        </form>
+        <p id="refundRecordsStatus" role="status"></p>
+        <div id="refundRecordsList"></div>
+        <button type="button" class="btn-secondary" id="refundRecordsMore" hidden>Load More</button>
+      </dialog>
+      <!-- Refund completion is dated separately from original collection. -->
       <div class="report-notes-control"><button type="button" id="reportNotesToggle" aria-expanded="false" aria-controls="reportAccountingNote">Financial reporting notes <span aria-hidden="true">▾</span></button><span>Estimates, not audited net revenue.</span></div>
       <p class="revenue-report-disclaimer" role="note" id="reportAccountingNote">
         Collections include dated paid accommodation transactions regardless of reservation status or checkout.
         Legacy manual initial receipts, entrance fees and extra beds include <strong>estimates from reservation payment snapshots</strong>,
         not audited net revenue. Undated online payments are not assumed collected in the selected period. Paid additional charges and possible duplicate extra-bed
-        amounts appear above. Refunds, payment corrections, and differences between
+        amounts appear above. Completed booking refunds are deducted on their actual completion dates; pending refunds are not deducted. Entrance refunds, payment corrections, and differences between
         reservation and payment dates for legacy snapshot-only amounts are <strong>not included in these displayed totals</strong>.
         Check final receipts and dated payment records for accurate reconciliation.
       </p>
@@ -185,7 +214,7 @@
           <div class="chart-header">
             <h2>Reservation Outcome Summary</h2>
             <p>
-              Shows approved, completed, cancelled and no-show reservations in the selected period. Pending, rejected and other statuses are excluded.
+              Shows current outcomes of reservations in the selected report scope (created, checked in, extra-bed payment, or scheduled stay overlapping the dates). Pending, rejected and other statuses are excluded.
             </p>
           </div>
 
@@ -243,10 +272,9 @@
 
         <div class="chart-box">
           <div class="chart-header">
-            <h2>Estimated Collections by Accommodation Category</h2>
+            <h2>Estimated Collections by Accommodation Category (Net)</h2>
             <p>
-              Compares estimated booking collections by category. Excludes
-              separately recorded paid booking charges and refunds.
+              Compares estimated net booking collections by category using payment and completed booking refund dates. Excludes separately recorded paid booking charges.
             </p>
           </div>
 
@@ -274,7 +302,7 @@
           <div class="chart-header">
             <h2>Monthly Cancellation Summary</h2>
             <p>
-              Compares approved/completed, cancelled and no-show reservations. Other statuses are excluded.
+              Compares current approved/completed, cancelled and no-show outcomes within the selected reservation scope, not cancellation event dates. Other statuses are excluded.
             </p>
           </div>
 
@@ -334,8 +362,8 @@
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../js/active-nav.js"></script>
     <script src="../sharedJS/admin-action-loading-ui134e.js?v=20261130-ui134e"></script>
-    <script src="../adminJS/admin-reports.js?v=20261130-ui134e"></script>
-    <script src="../adminJS/admin-reports-presentation.js?v=20261130-ui145"></script>
+    <script src="../adminJS/admin-reports.js?v=20261213-rev13"></script>
+    <script src="../adminJS/admin-reports-presentation.js?v=20261213-rev13"></script>
     <script src="../adminJS/admin-reports-final.js?v=20261207-reports-final"></script>
     <script src="../adminJS/admin-mobile-nav.js"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
