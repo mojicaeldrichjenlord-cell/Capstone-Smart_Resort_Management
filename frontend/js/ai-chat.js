@@ -2097,20 +2097,22 @@ function getOfflineVerifiedResortReply(message, language, context) {
 // It must not claim that cash checkout or an automatic booking is available.
 // Offline cancellation guidance mirrors the server's actual eligibility window.
 function offlineCancellationReply(text, merged, locale) {
-  if (!/\b(?:cancel|cancellation|cancelled|canceled|cancelling|cancelar)\b|kansela|取消|退订/i.test(text)) return null;
+  if (!/\b(?:cancel|cancellation|cancelled|canceled|cancelling|cancelar|no[ -]?show|refunds?|refundable|reimbursement|money back)\b|kansela|marefund|ma-refund|ibalik.*(?:bayad|pera)|balik.*(?:bayad|pera)|取消|退订|退款/i.test(text)) return null;
   const guidance = {"english":"You can cancel an eligible pending or approved booking in My Bookings within 24 hours of making the booking and before scheduled check-in begins, provided you have not checked in. Cancellation does not automatically refund a payment.","tagalog":"Maaari po ninyong i-cancel sa My Bookings ang eligible na pending o approved reservation sa loob ng 24 oras mula nang mag-book at bago magsimula ang nakatakdang check-in, basta hindi pa naka-check-in. Hindi po automatic ang refund.","taglish":"Puwede po mag-cancel sa My Bookings ng eligible pending or approved booking within 24 hours of booking at bago magsimula ang scheduled check-in, basta hindi pa naka-check-in. Hindi automatic ang refund."};
   const notices = {
     english:"AI is temporarily unavailable. Offline assistant mode is active.",
     tagalog:"Pansamantalang hindi available ang AI. Naka-offline assistant mode muna.",
     taglish:"Temporarily unavailable ang AI. Naka-offline assistant mode muna tayo."
   };
-  let reply = guidance[locale];
-  if (/refund|reimbursement|money back|return.*payment|marefund|ma-refund|ibalik.*(?:bayad|pera)|balik.*(?:bayad|pera)/i.test(text)) {
+  const policyUpdate = {"english":"After the cancellation window closes, the downpayment is non-refundable. Guest no-shows are non-refundable. An eligible paid customer cancellation creates a Pending Refund record for the verified payment; the resort returns the money manually. Unpaid reservations have no refund due. Check My Bookings for your actual refund status; I cannot verify a personal refund here.","tagalog":"Kapag lumampas na sa cancellation window, hindi na refundable ang downpayment. Hindi rin refundable ang no-show. Kung eligible ang cancellation at verified ang bayad, may Pending Refund record; manual po ang pagbabalik ng pera ng resort. Kung walang bayad, walang refund. Tingnan po ang My Bookings para sa aktuwal na status.","taglish":"After the cancellation window, non-refundable na po ang downpayment. Non-refundable din ang guest no-show. Eligible paid cancellations create a Pending Refund record based on verified payment, pero manual po ang pagbalik ng pera ng resort. Kung walang bayad, walang refund due. Check po ang My Bookings para sa actual refund status."};
+  let reply = guidance[locale] + " " + policyUpdate[locale];
+  if (/refund|no[ -]?show|reimbursement|money back|return.*payment|marefund|ma-refund|ibalik.*(?:bayad|pera)|balik.*(?:bayad|pera)/i.test(text)) {
     reply += (locale === "english"
       ? " Refund requests are reviewed manually. Contact the resort: "
       : " Manual po ang refund review. Contact the resort: ") + OFFICIAL_RESORT_FACEBOOK_URL +
       "\n\nFront Desk: " + OFFICIAL_RESORT_PHONE_PRIMARY + "\nAlternative: " + OFFICIAL_RESORT_PHONE_ALTERNATIVE;
   }
+  reply += locale==="english" ? "\n\nWould you like help finding My Bookings?" : "\n\nGusto niyo po bang malaman kung paano makita ang My Bookings?";
   return {modeNotice:notices[locale],reply,context:merged};
 }
 
