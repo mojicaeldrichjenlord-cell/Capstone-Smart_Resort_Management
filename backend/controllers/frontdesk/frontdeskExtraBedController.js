@@ -18,6 +18,31 @@ const EXTRA_BED_RATE = 200;
 const STRUCTURED_CHARGE_NAME = "Extra Bed Charge";
 const MONEY_EPSILON = 0.005;
 
+// REV-16: each distinct reserved room contributes its physical bed limit once.
+// Unknown/non-room accommodations contribute zero. Never derive capacity from guest count.
+function extraBedLimitForName(name) {
+  const n=String(name||"").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  if (/^single room(?: (?:pool|cottage)(?: side| area)?)?$/.test(n)||/^(?:pool|cottage)(?: side| area)? single room$/.test(n)) return 2;
+  if (/^double room(?: [a-z0-9]+)?$/.test(n)) return 4;
+  if (/^family room a$/.test(n)) return 6;
+  if (/^family room b$/.test(n)) return 8;
+  return 0;
+}
+async function getExtraBedCapacity(connection,reservationId) {
+  const [rows]=await connection.query(
+    "SELECT DISTINCT a.id AS accommodation_id, a.name FROM reservation_items ri JOIN accommodations a ON a.id=ri.accommodation_id WHERE ri.reservation_id=?",
+    [reservationId]);
+  const seen=new Set();
+  let limit=0;
+  for(const row of rows){
+    const id=Number(row.accommodation_id);
+    if(!Number.isSafeInteger(id)||id<=0||seen.has(id))continue;
+    seen.add(id);limit+=extraBedLimitForName(row.name);
+  }
+  return limit;
+}
+
+
 function normalizeValue(value) {
   return String(value || "")
     .trim()
@@ -380,6 +405,7 @@ function validateOperationalReservation(
       "cancelled",
       "rejected",
       "completed",
+      "no_show",
     ].includes(status)
   ) {
     return (
@@ -456,6 +482,7 @@ const getExtraBedSummary = async (
         reservationId,
       reservation_code:
         reservation.reservation_code,
+      max_extra_beds: await getExtraBedCapacity(connection,reservationId),
       ...summarizeChargeRows(
         reservation,
         chargeRows,
@@ -561,6 +588,13 @@ const updateExtraBed = async (
         message:
           validationMessage,
       });
+    }
+
+    const maxExtraBeds=await getExtraBedCapacity(connection,reservationId);
+    if(extraBedCount>maxExtraBeds){
+      await connection.rollback();
+      return res.status(400).json({success:false,code:"EXTRA_BED_LIMIT_EXCEEDED",max_extra_beds:maxExtraBeds,
+        message:"Maximum extra beds for this reservation: "+maxExtraBeds+". Reduce the quantity before applying."});
     }
 
     let chargeRows =
@@ -687,6 +721,7 @@ const updateExtraBed = async (
         EXTRA_BED_RATE,
       extra_bed_count:
         extraBedCount,
+      max_extra_beds: maxExtraBeds,
       target_extra_bed_total:
         targetTotal,
       paid_extra_bed_total:
