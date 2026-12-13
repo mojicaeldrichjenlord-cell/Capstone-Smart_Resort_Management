@@ -141,8 +141,8 @@ const baseline={
   "managerHTML/managerHousekeeping.html": {
     "role": "manager",
     "ids": [
-      "hkAssignSection",
       "hkAccommodationCategory",
+      "hkAssignSection",
       "hkAssignee",
       "hkCountNeeds",
       "hkCountProgress",
