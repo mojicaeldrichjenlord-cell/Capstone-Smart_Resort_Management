@@ -257,6 +257,8 @@ function showMessage(message, type = "success") {
 // No arbitrary return URL, payment amount or reservation creation.
 function aiBookingDestination(fallback) {
   const source=new URLSearchParams(window.location.search);
+  const receiptId=Number(source.get("receipt_id"));
+  if(Number.isSafeInteger(receiptId)&&receiptId>0)return "../customerHTML/booking-receipt.html?id="+receiptId;
   const id=Number(source.get("room_id"));
   if(!Number.isSafeInteger(id)||id<=0)return fallback;
   const params=new URLSearchParams({room_id:String(id)});
