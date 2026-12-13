@@ -1,5 +1,4 @@
 ﻿const db = require("../../config/db");
-const { getManilaDateTimeKey } = require("../../utils/checkInWindow");
 
 const VALID_BOOKING_STATUSES = [
   "pending",
@@ -189,6 +188,15 @@ exports.updateAdminBookingStatus = async (req, res) => {
       });
     }
 
+    // REV-12: legacy status setters cannot bypass the audited staff workflow.
+    if (status === "cancelled") {
+      return res.status(409).json({
+        success: false,
+        code: "USE_STAFF_CANCELLATION",
+        message: "Use Cancel Booking with an operational reason and explicit confirmation.",
+      });
+    }
+
     const [existingRows] = await db.promise().query(
       `SELECT id, reservation_status, COALESCE(is_checked_in, 0) AS is_checked_in,
               checked_in_at
@@ -221,43 +229,6 @@ exports.updateAdminBookingStatus = async (req, res) => {
         code: "RESERVATION_STATUS_LOCKED",
         message: "A completed, cancelled, rejected, or No-Show reservation cannot be changed here.",
       });
-    }
-
-    // UX/QA: Cancel Reservation is an administrative correction BEFORE the
-    // earliest scheduled check-in, never a substitute for No-Show or checkout.
-    // The server enforces this even if someone bypasses the hidden UI button.
-    if (status === "cancelled") {
-      if (!["pending", "approved"].includes(currentStatus)) {
-        return res.status(409).json({
-          success: false,
-          message: "Only future Pending or Approved reservations may be cancelled.",
-        });
-      }
-
-      const [windows] = await db.promise().query(
-        `SELECT COUNT(*) AS item_count,
-                SUM(CASE WHEN check_in_date IS NULL OR check_in_time IS NULL THEN 1 ELSE 0 END)
-                  AS invalid_items,
-                DATE_FORMAT(MIN(TIMESTAMP(check_in_date, check_in_time)),
-                            '%Y-%m-%d %H:%i:%s') AS earliest_checkin
-         FROM reservation_items WHERE reservation_id = ?`,
-        [reservationId],
-      );
-      const window = windows[0] || {};
-      const start = String(window.earliest_checkin || "");
-      if (Number(window.item_count) < 1 || Number(window.invalid_items) > 0 ||
-          !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(start)) {
-        return res.status(409).json({
-          success: false,
-          message: "Reservation schedule is incomplete. Review before cancelling.",
-        });
-      }
-      if (start <= getManilaDateTimeKey()) {
-        return res.status(409).json({
-          success: false,
-          message: "Cancellation is no longer available because the scheduled check-in has started or passed. Use Front Desk review or Admin No-Show after the final checkout.",
-        });
-      }
     }
 
     if (status !== currentStatus) {
