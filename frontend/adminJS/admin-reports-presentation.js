@@ -7,7 +7,7 @@
     ["bookingStatusChart", "Reservation Outcomes", "count"],
     ["bookingSourceChart", "Booking Channels", "count"],
     ["popularRoomsChart", "Most Booked Accommodations", "count"],
-    ["salesByCategoryChart", "Estimated Collections by Category", "money"],
+    ["salesByCategoryChart", "Estimated Net Collections by Category", "money"],
     ["guestsPerRoomChart", "Estimated Guests per Accommodation", "count"],
     ["slotUsageChart", "Time Slot Usage", "count"],
     ["peakReservationDaysChart", "Peak Reservation Days", "count"],
@@ -103,6 +103,7 @@
     const legend=document.getElementById(id+"Legend");
     if(!legend)return;
     legend.replaceChildren();
+    if(id==="salesByCategoryChart"){legend.hidden=true;return;}
     const total=rows.reduce((sum,row)=>sum+Math.max(0,row.value),0);
     legend.hidden=!total;
     if(!total)return;
@@ -126,7 +127,7 @@
     if (!grid || !print || !emptyOverall) return;
 
     const anyReservations = (Array.isArray(bookings) && bookings.length > 0) ||
-      getChartRows(chartInstances?.salesByCategoryChart).some(row => row.value > 0);
+      getChartRows(chartInstances?.salesByCategoryChart).some(row => row.value !== 0);
     grid.classList.toggle("has-no-bookings", !anyReservations);
     emptyOverall.hidden = anyReservations;
     emptyOverall.textContent = anyReservations ? "" :
@@ -148,7 +149,7 @@
         const chart = chartInstances?.[id];
         const rows = getChartRows(chart);
         updateDonutLegend(id,chart,rows,format);
-        const meaningful = rows.some(row => row.value > 0);
+        const meaningful = rows.some(row => row.value !== 0);
         const box = document.getElementById(id)?.closest(".chart-box");
         if (box) {
           const wasEmpty = box.classList.contains("is-empty");
