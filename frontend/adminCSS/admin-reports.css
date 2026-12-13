@@ -511,7 +511,7 @@
 .refund-summary-values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;flex:1 1 420px}
 .refund-summary-values div{font-size:.8rem;min-width:0}
 .refund-summary-values strong{display:block;font-size:1.05rem;overflow-wrap:anywhere}
-.refund-record-dialog{box-sizing:border-box;width:min(720px,94vw);max-height:85vh;overflow:auto;border:1px solid #cbd5e1;border-radius:16px;padding:20px;background:#fff;color:#14283a}
+.refund-record-dialog{position:fixed;inset:0;margin:auto;box-sizing:border-box;width:min(720px,94vw);max-height:85vh;overflow:auto;border:1px solid #cbd5e1;border-radius:16px;padding:20px;background:#fff;color:#14283a}
 .refund-record-dialog::backdrop{background:rgba(15,23,42,.55)}
 .refund-record-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px;position:static}
 .refund-record-dialog h2,.refund-record-dialog h3{margin:0}
