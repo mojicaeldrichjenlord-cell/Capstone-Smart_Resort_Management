@@ -125,7 +125,8 @@
     const emptyOverall = document.getElementById("reportEmptyOverview");
     if (!grid || !print || !emptyOverall) return;
 
-    const anyReservations = Array.isArray(bookings) && bookings.length > 0;
+    const anyReservations = (Array.isArray(bookings) && bookings.length > 0) ||
+      getChartRows(chartInstances?.salesByCategoryChart).some(row => row.value > 0);
     grid.classList.toggle("has-no-bookings", !anyReservations);
     emptyOverall.hidden = anyReservations;
     emptyOverall.textContent = anyReservations ? "" :

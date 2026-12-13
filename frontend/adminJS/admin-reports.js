@@ -10,6 +10,7 @@
 // ============================================================
 
 let allBookings = [];
+let collectionRows = null; // null means the independent finance read failed
 // Paid charge aggregates are read independently of reservation creation dates.
 let paidChargeRows = [];
 let paidChargesLoaded = false;
@@ -258,6 +259,18 @@ async function fetchReports(url) {
     allBookings = Array.isArray(data) ? data : data.bookings || [];
     paidChargeRows = [];
     paidChargesLoaded = false;
+    collectionRows = null;
+    try {
+      const query = new URLSearchParams({ from: activeStartDate, to: activeEndDate });
+      const financeResponse = await fetch(`${API_BASE}/bookings/admin-report/collections?${query}`, {
+        headers: { Authorization: "Bearer " + adminToken }, cache: "no-store",
+      });
+      const finance = await financeResponse.json();
+      if (!financeResponse.ok || !finance.success || !Array.isArray(finance.collections)) throw new Error("Booking collections unavailable.");
+      collectionRows = finance.collections;
+    } catch (financeError) {
+      showReportError("Booking collections could not be verified. " + financeError.message);
+    }
     try {
       const chargeQuery = new URLSearchParams({ from: activeStartDate, to: activeEndDate });
       const chargeResponse = await fetch(
@@ -278,7 +291,7 @@ async function fetchReports(url) {
       showReportError("Reservation statistics loaded, but paid charges are unavailable: " +
         chargeError.message);
     }
-    renderReports(allBookings);
+    renderReports(allBookings, collectionRows);
     updatePrintReportMeta();
   } catch (error) {
     console.error("fetchReports error:", error);
@@ -287,7 +300,8 @@ async function fetchReports(url) {
     allBookings = [];
     paidChargeRows = [];
     paidChargesLoaded = false;
-    renderReports([]);
+    collectionRows = null;
+    renderReports([], null);
     updatePrintReportMeta();
   } finally {release();}
 }
@@ -335,12 +349,12 @@ function applyReportFilters() {
 // ============================================================
 
 // Refresh the summary cards and each report chart using the same filtered booking list.
-function renderReports(bookings) {
-  updateStats(bookings);
+function renderReports(bookings, collections) {
+  updateStats(bookings, collections);
   renderBookingStatusChart(bookings);
   renderBookingSourceChart(bookings);
   renderPopularRoomsChart(bookings);
-  renderSalesByCategoryChart(bookings);
+  renderSalesByCategoryChart(collections || []);
   renderGuestsPerRoomChart(bookings);
   renderSlotUsageChart(bookings);
   renderPeakReservationDaysChart(bookings);
@@ -367,7 +381,7 @@ function renderReports(bookings) {
 // Counts reservations, guests, source, status, and collected money.
 // ============================================================
 
-function updateStats(bookings) {
+function updateStats(bookings, collections = bookings) {
   const totalBookings = bookings.length;
 
   const totalGuests = bookings.reduce((sum, booking) => {
@@ -392,7 +406,7 @@ function updateStats(bookings) {
     return status === "completed";
   }).length;
 
-  const moneyCollected = bookings.reduce((sum, booking) => {
+  const moneyCollected = (collections || []).reduce((sum, booking) => {
     return sum + calculateCollectedRevenueForReport(booking);
   }, 0);
 
@@ -402,12 +416,12 @@ function updateStats(bookings) {
   setText("manualBookingsCount", manualBookings);
   setText("approvedBookingsCount", approvedBookings);
   setText("completedBookingsCount", completedBookings);
-  setText("totalRevenueAmount", `₱${formatMoney(moneyCollected)}`);
+  setText("totalRevenueAmount", collections === null ? "Unavailable" : `₱${formatMoney(moneyCollected)}`);
 
   if (paidChargesLoaded) {
-    const summary = summarizePaidAdditionalCharges(bookings, paidChargeRows);
+    const summary = summarizePaidAdditionalCharges(collections || [], paidChargeRows);
     setText("paidBookingChargesAmount", `₱${formatMoney(summary.totalPaid)}`);
-    setText("paidBedOverlapAmount", `₱${formatMoney(summary.alreadyCountedBed)}`);
+    setText("paidBedOverlapAmount", collections === null ? "Unavailable" : `₱${formatMoney(summary.alreadyCountedBed)}`);
   } else {
     // Do not display a combined estimate without the verified charge read.
     setText("paidBookingChargesAmount", "Unavailable");
@@ -1328,6 +1342,10 @@ function isExtraBedPaid(booking) {
 // Estimate revenue contribution for the active report range using stored booking snapshots and payment dates.
 // Treat this UI-derived estimate separately from audited net payment reports.
 function calculateCollectedRevenueForReport(booking) {
+  if (Object.prototype.hasOwnProperty.call(booking, "collection_amount")) {
+    return Number(booking.collection_amount || 0);
+  }
+  // Legacy snapshot helper retained for historical estimate reconciliation only.
   const createdInRange = isDateWithinActiveRange(booking.created_at);
   const checkedInInRange = isDateWithinActiveRange(booking.checked_in_at);
   const extraBedPaidInRange = isDateWithinActiveRange(booking.extra_bed_paid_at);
@@ -1370,9 +1388,11 @@ function summarizePaidAdditionalCharges(bookings, rows) {
   let alreadyCountedBed = 0;
   for (const [id, amount] of bedsById) {
     const booking = byId.get(id);
-    if (!booking || !isExtraBedPaid(booking) ||
-        !isDateWithinActiveRange(booking.extra_bed_paid_at)) continue;
-    alreadyCountedBed += Math.min(amount, Math.max(0, Number(booking.extra_bed_fee || 0)));
+    if (!booking) continue;
+    const bed = Object.prototype.hasOwnProperty.call(booking, "legacy_bed_amount")
+      ? Number(booking.legacy_bed_amount || 0)
+      : (isExtraBedPaid(booking) && isDateWithinActiveRange(booking.extra_bed_paid_at) ? Number(booking.extra_bed_fee || 0) : 0);
+    alreadyCountedBed += Math.min(amount, Math.max(0, bed));
   }
   return { totalPaid, alreadyCountedBed };
 }

@@ -61,6 +61,6 @@ test("Manager still uses role-guarded routes; admin revenue views remain distinc
   const adminReports = read("frontend/adminHTML/admin-reports.html");
   assert.match(routes, /router\.use\(requireManagerAuth\)/);
   assert.match(routes, /router\.get\("\/reports", getManagerReports\)/);
-  assert.match(adminReports, /Booking Collections Estimate/);
+  assert.match(adminReports, /Bookings Collected/);
   assert.doesNotMatch(routes, /requireAdminAuth/);
 });

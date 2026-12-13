@@ -96,7 +96,7 @@ test("Paid charges may occur even when booking is outside reservation list", () 
   assert.equal(adj.alreadyCountedBed,0);
 });
 test("The report makes all financial sources visible as estimates", () => {
-  assert.match(html,/Booking Collections Estimate/);
+  assert.match(html,/Bookings Collected/);
   assert.match(html,/Paid additional charges/i);
   assert.match(html,/Extra bed already counted/i);
   assert.match(html,/Refunds, payment corrections,[\s\S]*?not included in these displayed totals/);
@@ -125,7 +125,7 @@ test("Dated entrance refunds and corrections are returned without guest details"
 
 test("Separate displayed estimates preserve base and paid-charge overlap; dated refunds reconcile independently", () => {
   const output = {};
-  const statsStart = script.indexOf("function updateStats(bookings) {");
+  const statsStart = script.indexOf("function updateStats(bookings, collections = bookings) {");
   const statsEnd = script.indexOf("// ============================================================", statsStart);
   assert.ok(statsStart >= 0 && statsEnd > statsStart);
   const view = {

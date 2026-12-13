@@ -26,7 +26,7 @@ function evaluate(booking) {
 }
 
 test("Report makes estimated collection semantics explicit on screen and print", () => {
-  assert.match(html, /Booking Collections Estimate/);
+  assert.match(html, /Bookings Collected/);
   assert.match(html, /estimates from reservation payment snapshots/);
   // UI-34 intentionally hides adjusted net cards, not their accounting caveat.
   assert.match(html, /Refunds, payment corrections, and differences between[\s\S]*?not included in these displayed totals/);
