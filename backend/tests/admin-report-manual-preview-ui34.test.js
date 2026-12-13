@@ -61,11 +61,12 @@ function manualPreviewHarness() {
   const sandbox = { document: {
     addEventListener() {},
     getElementById: element,
+    querySelectorAll: () => [{querySelector: () => ({value: "15"})}],
   }};
   vm.createContext(sandbox);
   vm.runInContext(manualJs, sandbox, {filename:"admin-walkin.js"});
   sandbox.collectBookingItems = () => [{accommodation_id: 15, slot_type: "day"}];
-  sandbox.getAccommodationById = () => ({id:15, name:"Single Room E"});
+  sandbox.getAccommodationById = () => ({id:15, name:"Single Room E", max_capacity:4});
   sandbox.getSlotOptions = () => [{value:"day", price:3000}];
   sandbox.getStayDuration = () => 1;
   sandbox.getEstimatedEntranceFee = () => 750;

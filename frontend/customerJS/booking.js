@@ -323,6 +323,11 @@ function setupBookingForm(user) {
       return;
     }
 
+    if (items.length && (!Number.isSafeInteger(guest_count) || guest_count < 1 || guest_count > getSelectedGuestCapacity())) {
+      showMessage("Guest count must be within the selected accommodation capacity.", "error");
+      return;
+    }
+
     if (!items.length) {
       showMessage("Please add at least one accommodation item.", "error");
       return;
@@ -346,7 +351,7 @@ function setupBookingForm(user) {
     // Stage 95-J: block the payment page until every selected accommodation
     // has been rechecked with the real backend (no mock availability).
     if (customerBookingSubmissionChecking) return;
-    const finish = window.ArvicLoading.begin(bookingForm, document.getElementById("nextToPaymentBtn"), "Checking availability...");
+    const finish = window.ArvicLoading.begin(bookingForm, document.getElementById("nextToPaymentBtn"), "Proceeding to Payment...");
     if (!finish) return;
     customerBookingSubmissionChecking = true;
     const release = () => {
@@ -829,7 +834,6 @@ function restoreDraftIfAny() {
     if (draft.middle_name) document.getElementById("middleName").value = draft.middle_name;
     if (draft.last_name) document.getElementById("lastName").value = draft.last_name;
     if (draft.contact_no) document.getElementById("contactNo").value = draft.contact_no;
-    if (draft.guest_count) document.getElementById("guestCount").value = draft.guest_count;
     if (draft.entrance_type) document.getElementById("entranceType").value = draft.entrance_type;
     if (draft.note) document.getElementById("customerNote").value = draft.note;
 
@@ -867,6 +871,7 @@ function restoreDraftIfAny() {
       });
     }
 
+    if (draft.guest_count) document.getElementById("guestCount").value = draft.guest_count;
     updateSummary();
     scheduleAllCustomerAvailabilityChecks();
   } catch (error) {
@@ -1705,7 +1710,35 @@ function getEstimatedEntranceFee() {
 
 // Recalculates the visible accommodation total, estimated entrance fee and 50% deposit.
 // These are draft estimates, not the final authoritative values saved by the server.
+// REV-05: count each selected physical accommodation once, regardless of stay duration.
+function getSelectedGuestCapacity() {
+  const ids = new Set(Array.from(document.querySelectorAll(".booking-item-card"), card => Number(card.querySelector(".accommodation-value")?.value)).filter(id => Number.isSafeInteger(id) && id > 0));
+  let capacity = 0;
+  for (const id of ids) {
+    const max = Number(getAccommodationById(id)?.max_capacity);
+    if (!Number.isSafeInteger(max) || max <= 0) return 0;
+    capacity += max;
+  }
+  return capacity;
+}
+
+function syncGuestCapacityLimit() {
+  const field = document.getElementById("guestCount");
+  const capacity = getSelectedGuestCapacity();
+  if (!field) return capacity;
+  if (capacity > 0) {
+    field.max = String(capacity);
+    if (field.value !== "" && Number.isFinite(Number(field.value))) {
+      field.value = String(Math.min(capacity, Math.max(1, Math.trunc(Number(field.value)))));
+    }
+  } else {
+    field.removeAttribute("max");
+  }
+  return capacity;
+}
+
 function updateSummary() {
+  syncGuestCapacityLimit();
   const items = collectBookingItems();
 
   let accommodationTotal = 0;

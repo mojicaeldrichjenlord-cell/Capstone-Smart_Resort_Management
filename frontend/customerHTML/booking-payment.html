@@ -483,7 +483,11 @@
 
       if (confirmCancelTransactionBtn) {
         confirmCancelTransactionBtn.addEventListener("click", () => {
-          sessionStorage.removeItem("smartresort_booking_draft_v2");
+          // Returning to edit the reservation is not abandoning its draft.
+          // Keep the existing confirmation and PayPal recovery safeguards.
+          if (pendingExitUrl !== "booking.html") {
+            sessionStorage.removeItem("smartresort_booking_draft_v2");
+          }
 
           if (pendingExitUrl) {
             window.location.href = pendingExitUrl;

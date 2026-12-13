@@ -500,3 +500,29 @@ html[data-customer-theme="dark"] .customer-payment-page .booking-summary-details
     overscroll-behavior-y: auto;
   }
 }
+
+/* QA: keep every currency amount together at all checkout widths. */
+.customer-payment-page :is(.payment-row,.paypal-amount-row) {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.customer-payment-page :is(.payment-row,.paypal-amount-row) > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.customer-payment-page :is(.payment-row,.paypal-amount-row) > strong {
+  flex: 0 0 auto;
+  min-width: max-content;
+  max-width: none;
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+  .customer-payment-page .payment-row:nth-child(2) strong { font-size: 1.05rem; }
+}

@@ -256,3 +256,50 @@
     body.customer-manager-tone[data-customer-compact="booking"] .booking-add-item-btn { width: 100%; }
   }
 }
+
+/* Booking-only visual refinement: entrance reminders and compact item fields. */
+@media screen {
+  body.customer-manager-tone[data-customer-compact="booking"] .reservation-preview-row--entrance {
+    background: #fff3d6 !important;
+    color: #854d0e !important;
+  }
+  body.customer-manager-tone[data-customer-compact="booking"] .reservation-preview-row--entrance > :is(span,strong) {
+    color: #854d0e !important;
+  }
+  body.customer-manager-tone[data-customer-compact="booking"] .reservation-preview-note--entrance {
+    background: #fff3d6 !important;
+    color: #854d0e !important;
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: .83rem;
+    margin-top: 9px;
+  }
+  html[data-customer-theme="dark"] body.customer-manager-tone[data-customer-compact="booking"] :is(.reservation-preview-row--entrance,.reservation-preview-note--entrance) {
+    background: #382e1c !important;
+    color: #fcd683 !important;
+  }
+  html[data-customer-theme="dark"] body.customer-manager-tone[data-customer-compact="booking"] .reservation-preview-row--entrance > :is(span,strong) {
+    color: #fcd683 !important;
+  }
+  /* Avoid a three-column row followed by a single isolated capacity field.
+     Four fields share one row on wide screens; two-by-two on medium widths. */
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-item-card > .booking-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 12px;
+  }
+  @media (min-width: 1200px) {
+    body.customer-manager-tone[data-customer-compact="booking"] .booking-item-card > .booking-form-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    body.customer-manager-tone[data-customer-compact="booking"] .booking-item-card > .booking-form-grid > .booking-form-group:not(.full-width) > label {
+      min-height: 2.7em;
+      display: flex;
+      align-items: flex-end;
+    }
+  }
+  @media (max-width: 480px) {
+    body.customer-manager-tone[data-customer-compact="booking"] .booking-item-card > .booking-form-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

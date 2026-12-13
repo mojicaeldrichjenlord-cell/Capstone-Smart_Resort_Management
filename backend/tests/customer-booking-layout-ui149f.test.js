@@ -55,3 +55,13 @@ test("UI-149F.3 hides the entire add footer only on the current first booking it
  assert.match(js,/bookingItemsWrap\.appendChild\(card\)/);
  assert.match(js,/card\.remove\(\)/);
 });
+
+test("Booking entrance highlights preserve existing amount and note, and compact layout is responsive",()=>{
+ assert.match(html,/reservation-preview-row--entrance[\s\S]{0,150}id="estimatedEntranceFee"/);
+ assert.match(html,/reservation-preview-note--entrance">Entrance fee is estimated and finalized at the front desk\./);
+ assert.match(css,/\.reservation-preview-row--entrance\s*\{[\s\S]*?background: #fff3d6/);
+ assert.match(css,/html\[data-customer-theme="dark"\][^\n]+reservation-preview-note--entrance/);
+ assert.match(css,/\.booking-item-card > \.booking-form-grid\s*\{\s*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/);
+ assert.match(css,/\.booking-item-card > \.booking-form-grid\s*\{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+ assert.match(css,/\.booking-item-card > \.booking-form-grid\s*\{\s*grid-template-columns: minmax\(0, 1fr\)/);
+});

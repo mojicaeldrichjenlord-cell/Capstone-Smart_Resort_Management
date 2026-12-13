@@ -23,12 +23,12 @@ test("UI-76 both booking forms contain one breakdown and no duplicate amount nod
 });
 test("UI-76 online totals preserve multi-item and multi-day calculations", () => {
   const ids = new Map(canonical.map(id=>[id,{textContent:""}]));
-  const doc = {getElementById:id=>ids.get(id)||null,addEventListener(){}};
+  const doc = {getElementById:id=>ids.get(id)||null,querySelectorAll:()=>[1,2].map(id=>({querySelector:()=>({value:String(id)})})),addEventListener(){}};
   const context = {document:doc, URLSearchParams, window:{location:{search:""}}};
   vm.createContext(context);
   vm.runInContext(onlineJs,context);
   context.collectBookingItems=()=>[{accommodation_id:1,slot_type:"day",stay_duration:2},{accommodation_id:2,slot_type:"day",stay_duration:1}];
-  context.getAccommodationById=id=>({id});
+  context.getAccommodationById=id=>({id,max_capacity:7});
   context.getSlotOptions=room=>[{value:"day",price:room.id===1?3000:1000}];
   context.getStayDuration=item=>item.stay_duration;
   context.getEstimatedEntranceFee=()=>750;
@@ -45,11 +45,11 @@ test("UI-76 online totals preserve multi-item and multi-day calculations", () =>
 });
 test("UI-76 manual toggles full payment vs minimum deposit without duplicate writes", () => {
   const ids = new Map([...canonical,"manualReservationType","requiredPaymentLabel","previewAccommodationRow","previewBalanceRow","previewOtherNote"].map(id=>[id,{textContent:"",hidden:false,value:"walkin"}]));
-  const context = {document:{getElementById:id=>ids.get(id)||null,addEventListener(){}}};
+  const context = {document:{getElementById:id=>ids.get(id)||null,querySelectorAll:()=>[{querySelector:()=>({value:"1"})}],addEventListener(){}}};
   vm.createContext(context);
   vm.runInContext(manualJs,context);
   context.collectBookingItems=()=>[{accommodation_id:1,slot_type:"day"}];
-  context.getAccommodationById=id=>({id});
+  context.getAccommodationById=id=>({id,max_capacity:7});
   context.getSlotOptions=()=>[{value:"day",price:4000}];
   context.getStayDuration=()=>1;
   context.getEstimatedEntranceFee=()=>1000;

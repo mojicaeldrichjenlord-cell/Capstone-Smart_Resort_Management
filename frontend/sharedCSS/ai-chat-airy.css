@@ -826,3 +826,19 @@ html[data-customer-theme="dark"] .ai-chat-window .ai-type-pages button:not([aria
   .ai-chat-window .ai-compact-previews:not(.ai-comparison-preview) .ai-recommendations-grid {grid-auto-columns:minmax(128px,calc((100% - 8px)/2));}
   .ai-chat-window .ai-comparison-preview .ai-comparison-field {font-size:.70rem;}
 }
+
+
+/* QA: center the pricing guide even when a customer page resets dialog margins.
+   Keep native modal/backdrop, zoom, internal scroll and close behavior. */
+dialog#aiPricingGuideDialog.ai-pricing-guide-dialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  transform: none;
+  box-sizing: border-box;
+  width: min(900px, calc(100% - 24px));
+  max-width: calc(100% - 24px);
+  height: fit-content;
+  max-height: min(90dvh, calc(100% - 24px));
+  overflow: auto;
+}

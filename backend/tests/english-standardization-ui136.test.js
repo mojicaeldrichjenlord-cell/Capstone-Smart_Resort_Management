@@ -29,10 +29,9 @@ test("UI-136 landing and customer starter questions display and submit English t
   const start = chat.indexOf("function appendAiStarterSuggestions(");
   const end = chat.indexOf("function appendAiConciergeActions(", start);
   assert.ok(start >= 0 && end > start);
-  for (const [landing, expected] of [
-    [true, ["How much are the rooms and cottages?", "How do I book and pay online?", "What are your entrance fee and corkage policies?", "What is your exact location?"]],
-    [false, ["Do you offer free parking?", "How many cottages do you have?", "Which room do you recommend for 10 guests?"]]
-  ]) {
+  const expected = ["How much are the rooms and cottages?", "How do I book and pay online?", "What are your entrance fee and corkage policies?", "What is your exact location?"];
+  const expectedLabels = ["Room & cottage rates", "Book & pay online", "Entrance & corkage", "Exact location"];
+  for (const landing of [true, false]) {
     const buttons = [], sent = [], input = {value: ""};
     let busy = true, removed = false;
     const make = tag => ({
@@ -46,6 +45,7 @@ test("UI-136 landing and customer starter questions display and submit English t
       get aiMessageInFlight() {return busy;}, sendAiMessage() {sent.push(input.value);}};
     const render = vm.runInNewContext(chat.slice(start, end) + "\nappendAiStarterSuggestions;", context);
     render(make("div"));
+    assert.deepEqual(buttons.map(b => b.textContent), expectedLabels);
     assert.deepEqual(buttons.map(b => b.title), expected);
     assert.deepEqual(buttons.map(b => b["aria-label"]), expected.map(q => "Ask: " + q));
     buttons[0].click();
