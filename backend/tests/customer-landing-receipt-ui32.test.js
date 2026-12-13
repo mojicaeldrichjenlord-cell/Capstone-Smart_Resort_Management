@@ -59,7 +59,7 @@ test("UI-32 mobile receipt title does not use a 340px vertical flex basis", () =
   const code = mobileBlock.match(/\.receipt-code-box\s*\{([^}]*)\}/)?.[1] || "";
   assert.match(code, /align-self:\s*stretch/);
   assert.match(code, /width:\s*100%/);
-  assert.match(receiptHtml, /booking-receipt\.css\?v=20261120-ui32/);
+  assert.match(receiptHtml, /booking-receipt\.css\?v=20261213-rev18/);
 });
 
 test("UI-32 receipt changes remain presentation-only and preserve amount breakdown", () => {
