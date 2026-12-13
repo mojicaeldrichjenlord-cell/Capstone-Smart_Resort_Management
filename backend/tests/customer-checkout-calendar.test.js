@@ -15,5 +15,5 @@ test("Payment checkout uses resort calendar dates across browser timezones",()=>
 test("Payment summary displays end time and cache refresh",()=>{
  assert.ok(source.includes("Check-out Date: ${formatDateDisplay(checkOutDate)} · ${formatTimeDisplay(slot?.end)}"));
  const html=fs.readFileSync(path.join(__dirname,"../../frontend/customerHTML/booking-payment.html"),"utf8");
- assert.match(html,/booking-payment\.js\?v=20261213-rev14/);
+ assert.match(html,/booking-payment\.js\?v=20261213-rev19/);
 });
