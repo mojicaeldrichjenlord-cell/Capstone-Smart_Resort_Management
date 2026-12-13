@@ -115,15 +115,15 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!visible.length) {
       const tr = document.createElement("tr");
       td(tr, rows.length ? "No tasks match the selected status." :
-        "No cleaning tasks for this checkout date.").colSpan = 6;
+        "No cleaning tasks for this date.").colSpan = 6;
       tbody.appendChild(tr);
     }
     for (const task of visible) {
       const tr = document.createElement("tr");
       tr.dataset.status = task.status;
       td(tr, task.accommodation, "Accommodation");
-      td(tr, task.reservation_code, "Reservation");
-      td(tr, task.task_date, "Checkout Date");
+      td(tr, task.reservation_code || "Routine cleaning", "Reservation");
+      td(tr, task.task_date, "Cleaning Date");
       const assigned = td(tr, task.assigned_name, "Assigned Staff");
       const status = td(tr, "", "Cleaning Status");
       const badge = document.createElement("span");
@@ -301,10 +301,10 @@ document.addEventListener("DOMContentLoaded", () => {
       staff = response[0].staff || [];
       staffSelect.replaceChildren(option("Select an active staff member", ""));
       for (const person of staff) staffSelect.appendChild(option(person.fullname, person.id));
-      eligible.replaceChildren(option("Select a completed checkout", ""));
+      eligible.replaceChildren(option("Select a room or cottage", ""));
       for (const item of response[1].items || []) {
         eligible.appendChild(option(
-          item.reservation_code + " — " + item.accommodation, item.reservation_item_id));
+          item.category + " — " + item.accommodation + (item.occupied ? " (Occupied — coordinate with guest)" : "") + (item.listing_status==="unavailable"?" (Not listed)":""), item.accommodation_id));
       }
       const tasks = response[2].tasks || [];
       taskRows = tasks;
@@ -321,7 +321,7 @@ document.addEventListener("DOMContentLoaded", () => {
       drawTasks(tasks);
       message.textContent = (feedback ? feedback + " " : "") +
         "Showing " + tasks.length + " task(s) on " + date +
-        ". Eligible completed checkout items: " + (response[1].items || []).length + "." +
+        ". Available for task assignment: " + (response[1].items || []).length + "." +
         (proofSetupRequired
           ? " Photo proof review is paused until the approved cleaning-proof database migration is applied."
           : "");
@@ -366,15 +366,15 @@ document.addEventListener("DOMContentLoaded", () => {
   createForm.addEventListener("submit", async event => {
     event.preventDefault();
     if (busy || !createForm.reportValidity()) return;
-    const body = {reservation_item_id: Number(eligible.value), assigned_to: Number(staffSelect.value)};
+    const body = {accommodation_id: Number(eligible.value), assigned_to: Number(staffSelect.value), task_date: dayInput.value};
     await window.ArvicConfirm.run({
       title: "Assign cleaning task?",
-      message: "Assign cleaning for this completed checkout to the selected staff member. Booking availability will not change.",
+      message: "Assign cleaning for the selected accommodation and date. If occupied, coordinate with the guest before entry. Booking availability will not change.",
       confirmLabel: "Assign Cleaning",
       action: async () => {
         if (busy) throw new Error("Tasks are refreshing. Review the current selection before retrying.");
         setBusy(true,"Creating Task...");
-        message.textContent = "Creating turnover task…";
+        message.textContent = "Creating cleaning task…";
         let feedback = "";
         try {
           const result = await request("tasks", {
