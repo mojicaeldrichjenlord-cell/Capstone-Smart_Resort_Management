@@ -10,7 +10,7 @@ document.addEventListener("DOMContentLoaded",()=>{
  const base=API_BASE+"/paypal/reservations/"+id;
  function sync(){
   check.disabled=busy;finalize.disabled=busy;
-  finalize.hidden=state!=="approved";pay.hidden=state!=="ready"||!session||busy;
+  finalize.hidden=state!=="approved";pay.hidden=state!=="ready"||!session;pay.setAttribute("aria-disabled",String(busy));
   status.setAttribute("aria-busy",String(busy));
  }
  async function call(path,body){
