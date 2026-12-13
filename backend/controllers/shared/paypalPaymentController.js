@@ -1268,6 +1268,8 @@ async function captureExistingOrder(req, reservation, connection) {
     let paypalOrder = await getPayPalOrder(orderId);
     assertPayPalOrder(paypalChargeAmount, paypalOrder, orderId);
     let capture = getCompletedCaptureFromOrder(paypalOrder);
+    if(req.body?.eventType==="PAYMENT.CAPTURE.COMPLETED" && normalizeStatus(paypalOrder?.status)!=="completed")
+      return reply(409,{success:false,message:"Completed webhook has not yet been confirmed by PayPal."});
 
     if (
       normalizeStatus(paypalOrder?.status) === "completed"
