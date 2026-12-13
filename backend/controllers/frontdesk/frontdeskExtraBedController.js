@@ -22,8 +22,8 @@ const MONEY_EPSILON = 0.005;
 // Unknown/non-room accommodations contribute zero. Never derive capacity from guest count.
 function extraBedLimitForName(name) {
   const n=String(name||"").normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
-  if (/^single room(?: (?:pool|cottage)(?: side| area)?)?$/.test(n)||/^(?:pool|cottage)(?: side| area)? single room$/.test(n)) return 2;
-  if (/^double room(?: [a-z0-9]+)?$/.test(n)) return 4;
+  if (/^single room(?: (?:pool|cottage)(?: side|side area| area)?)?(?: \d+[a-z]?)?$/.test(n)||/^(?:pool|cottage)(?: side| area)? single room(?: \d+[a-z]?)?$/.test(n)) return 2;
+  if (/^double room(?: \d+[a-z]?)?$/.test(n)) return 4;
   if (/^family room a$/.test(n)) return 6;
   if (/^family room b$/.test(n)) return 8;
   return 0;
