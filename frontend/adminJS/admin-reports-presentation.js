@@ -103,7 +103,17 @@
     const legend=document.getElementById(id+"Legend");
     if(!legend)return;
     legend.replaceChildren();
-    if(id==="salesByCategoryChart"){legend.hidden=true;return;}
+    if(id==="salesByCategoryChart"){
+      legend.hidden=!rows.some(row=>row.value!==0);
+      if(legend.hidden)return;
+      for(const row of rows){
+        const line=document.createElement("div");line.className="report-donut-row";
+        appendText(line,"span",row.label,"report-donut-label");
+        appendText(line,"strong",formatValue(row.value,"money"),"report-donut-value");
+        legend.appendChild(line);
+      }
+      return;
+    }
     const total=rows.reduce((sum,row)=>sum+Math.max(0,row.value),0);
     legend.hidden=!total;
     if(!total)return;
