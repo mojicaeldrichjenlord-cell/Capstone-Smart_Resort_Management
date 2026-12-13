@@ -151,6 +151,7 @@ function renderBookingCard(booking) {
   );
 
   const canCancelReservation = isCancellationAllowed(booking);
+  const recoverable = booking.booking_source === "online" && paymentMethod === "paypal" && ["pending","approved"].includes(status) && ["pending","unpaid"].includes(paymentStatus) && Number(booking.paid_amount||0)===0 && !Number(booking.is_checked_in) && !booking.checked_in_at && Number.isSafeInteger(Number(booking.id));
 
   return `
     <div class="customer-booking-history-card" style="
@@ -277,6 +278,10 @@ function renderBookingCard(booking) {
               : ""
           }
         </div>
+        ${recoverable ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+          <a class="btn-primary" style="flex:1;text-align:center;" href="resume-payment.html?id=${Number(booking.id)}">Continue Payment</a>
+          <button type="button" class="btn-secondary" style="flex:1;" onclick="checkExistingPayment(${Number(booking.id)},this)">Check Payment Status</button>
+        </div><p class="customer-cancellation-note" style="margin:8px 0;font-size:.82rem;">Already approved or charged by PayPal? Check the existing payment first. Do not pay twice.</p>` : ""}
         ${["pending", "approved"].includes(status) && !Number(booking.is_checked_in) && !booking.checked_in_at ? `<p class="customer-cancellation-note" style="margin:10px 0 0;font-size:.82rem;line-height:1.5;">${canCancelReservation ? "Cancel before "+escapeHtml(policyDate(booking.cancellation_deadline_iso))+" (PH time). Eligible refunds are processed manually." : "Online cancellation is no longer available. Downpayments are non-refundable after the cancellation window."}</p>` : ""}
         ${renderRefundStatus(booking)}
       </div>
@@ -726,4 +731,21 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
+// REV-15: reconcile the existing signed reservation without creating a new order.
+async function checkExistingPayment(id,button){
+  if(!Number.isSafeInteger(id)||id<=0||button.disabled)return;
+  const token=sessionStorage.getItem("customerToken");
+  if(!token){alert("Please log in again.");return;}
+  const original=button.textContent;
+  button.disabled=true;button.textContent="Checking payment…";button.setAttribute("aria-busy","true");
+  try{
+    const response=await fetch(API_BASE+"/paypal/reservations/"+id+"/recover",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({action:"status"})});
+    const data=await response.json();
+    if(!response.ok||!data.success)throw Error(data.message||"Payment could not be verified. Do not pay again.");
+    if(typeof showToast==="function")showToast(data.message,data.state==="confirmed"?"success":"info");else alert(data.message);
+    if(data.state==="confirmed")await loadMyBookings(currentUser.id);
+  }catch(error){
+    if(typeof showToast==="function")showToast(error.message||"Payment status is unresolved. Do not pay again.","error");else alert(error.message);
+  }finally{button.disabled=false;button.textContent=original;button.removeAttribute("aria-busy");}
 }
