@@ -37,11 +37,11 @@ const POLICY_FACTS = Object.freeze({
 const ANSWERS = Object.freeze({
   cancellation: CANCELLATION_GUIDANCE,
   refund: {
-    english: "Refunds are not processed automatically by this booking system. Resort management reviews refund requests and disputes manually, based on the resort's policies and verified payments. Cancellation alone does not guarantee a refund. Please contact resort management for your specific case.",
-    tagalog: "Hindi po automatic ang refund sa booking system. Sinusuri nang manual ng resort management ang refund requests at disputes batay sa policies at verified payments. Hindi po garantisadong may refund kapag nag-cancel. Puwede po kayong makipag-usap sa management tungkol sa request ninyo.",
-    taglish: "Hindi po automatic ang refund sa system. Manual na nire-review ng resort management ang requests base sa policies at verified payment. Hindi guaranteed ang refund dahil lang sa cancellation. Puwede po kayong makipag-usap sa management tungkol sa refund request ninyo.",
-    spanish: "El sistema no procesa reembolsos automáticamente. La administración del resort revisa cada solicitud según sus políticas y los pagos verificados. Cancelar no garantiza un reembolso. Consulte con la administración.",
-    mandarin: "本系统不会自动退款。度假村管理人员会根据政策和已核实的付款记录人工审核退款或争议。取消预订不保证退款，请联系管理人员。",
+    english: "Refund money is not transferred automatically. The resort handles the actual return manually and reviews any unresolved payment or dispute.",
+    tagalog: "Hindi po automatic ang pagbalik ng pera. Manual po itong ginagawa ng resort; nire-review muna ang unresolved payment o dispute.",
+    taglish: "Hindi po automatic ang pag-transfer ng refund. Manual po ang pagbalik ng pera ng resort; nire-review ang unresolved payments o disputes.",
+    spanish: "El dinero no se devuelve automáticamente. El resort realiza la devolución manualmente y revisa los pagos sin resolver.",
+    mandarin: "系统不会自动转账退款。度假村人工退还款项，并审核未解决的付款或争议。",
   },
   cancellationRefund: CANCELLATION_REFUND_GUIDANCE,
   entrance: {
