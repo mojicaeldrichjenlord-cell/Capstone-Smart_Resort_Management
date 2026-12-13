@@ -12,7 +12,7 @@ function mount(options={}){
  const amount=Number(existing.amount);
  function order(id,status="APPROVED",value=amount,currency="PHP"){
   const unit={amount:{value:String(value),currency_code:currency}};
-  if(status==="COMPLETED")unit.payments={captures:[{id:"CAP-"+id,status:"COMPLETED",amount:{value:String(value),currency_code:currency}}]};
+  if(status==="COMPLETED")unit.payments={captures:[{id:"CAP-"+id,status:"COMPLETED",amount:{value:String(value),currency_code:currency},create_time:options.captureTime||"2026-12-01T00:00:01Z"}]};
   return {id,status,purchase_units:[unit]};
  }
  for(const x of state.transactions)orders.set(x.paypal_order_id,order(x.paypal_order_id,options.providerStatus||"APPROVED"));
@@ -41,7 +41,7 @@ function mount(options={}){
      tx.transactions.find(x=>x.id===p[1]).paypal_order_status=p[0];return [{affectedRows:1}];
     }
     if(/^UPDATE payment_transactions SET paypal_capture_id/.test(sql)){
-     Object.assign(tx.transactions.find(x=>x.id===p[6]),{paypal_capture_id:p[0],paypal_order_status:p[2],paypal_capture_status:p[3],amount:p[4],currency:p[5],status:"paid"});events.push("record-capture");return [{affectedRows:1}];
+     Object.assign(tx.transactions.find(x=>x.id===p[7]),{paid_at_utc:p[6],paypal_capture_id:p[0],paypal_order_status:p[2],paypal_capture_status:p[3],amount:p[4],currency:p[5],status:"paid"});events.push("record-capture");return [{affectedRows:1}];
     }
     if(/^UPDATE reservations SET required_downpayment = \?, paid_amount/.test(sql)){
      if(failWrite){failWrite=false;throw Error("synthetic reservation write failure");}
@@ -178,4 +178,9 @@ test("REV-15 completed webhook cannot initiate a capture on an uncompleted order
 });
 test("REV-15 unknown order and expired approval never charge",async()=>{
  const h=mount({expired:true});assert.equal((await h.webhook("CHECKOUT.ORDER.APPROVED","UNKNOWN")).code,409);assert.equal((await h.webhook()).code,409);assert.equal(h.remote.capture,0);
+});
+
+test("REV-15 delayed capture recovery preserves the provider reporting timestamp",async()=>{
+ const h=mount({providerStatus:"COMPLETED",captureTime:"2026-11-30T15:59:59Z"});
+ assert.equal((await h.recover()).body.state,"confirmed");assert.equal(h.state.transactions[0].paid_at_utc,"2026-11-30 15:59:59");assert.equal(h.remote.capture,0);
 });
