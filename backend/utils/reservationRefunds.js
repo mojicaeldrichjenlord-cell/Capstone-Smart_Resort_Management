@@ -63,11 +63,12 @@ function customerRefundView(row,eligible=false) {
   if(status==="cancelled")return {refund_display_status:hasEvidence?"requires_review":"no_refund_due",refundable_amount:hasEvidence?null:0};
   if(!["pending","approved"].includes(status)||Number(row.is_checked_in)||row.checked_in_at)
     return {refund_display_status:null,refundable_amount:null};
-  if(!eligible)return {refund_display_status:hasEvidence?"non_refundable":"no_refund_due",refundable_amount:0};
   if(!hasEvidence)return {refund_display_status:"no_refund_due",refundable_amount:0};
   try {
     if(row.booking_source!=="online"||actual==null)throw Error("Unverified payment");
-    return {refund_display_status:null,refundable_amount:verifiedRefundAmount(row,[{amount:actual}])};
+    const amount=verifiedRefundAmount(row,[{amount:actual}]);
+    return eligible ? {refund_display_status:null,refundable_amount:amount}
+      : {refund_display_status:"non_refundable",refundable_amount:0};
   }catch(_){return {refund_display_status:"requires_review",refundable_amount:null};}
 }
 module.exports={createPendingCustomerRefund,cents,customerRefundView};
