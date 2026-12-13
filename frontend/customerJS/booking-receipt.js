@@ -341,6 +341,11 @@ async function loadReceipt() {
           }
 
           <section class="receipt-reminder">
+            <strong>Cancellation &amp; Refund Policy:</strong><br>
+            Cancellation is allowed within 24 hours of booking and before scheduled check-in begins, provided you have not checked in. After the window closes, the downpayment is non-refundable. Eligible verified payments are recorded as pending refunds and returned manually. Guest no-shows are non-refundable.
+            ${renderReceiptRefund(booking)}
+          </section>
+          <section class="receipt-reminder">
             <strong>Reminder:</strong>
             ${
               shouldShowFinalDetails
@@ -792,4 +797,13 @@ function escapeAttribute(value) {
   return String(value || "")
     .replace(/[^a-zA-Z0-9_-]/g, "")
     .toLowerCase();
+}
+
+function renderReceiptRefund(booking){
+  const labels={pending:"Pending Refund",refunded:"Refunded",non_refundable:"Non-refundable",no_refund_due:"No refund due",requires_review:"Requires review"};
+  const key=booking.refund_display_status;
+  if(!Object.prototype.hasOwnProperty.call(labels,key))return "";
+  const amount=booking.refund_amount;
+  const amountText=["pending","refunded"].includes(key)&&amount!=null&&Number.isFinite(Number(amount))?" · ₱"+Number(amount).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2}):"";
+  return "<br><strong>Refund status: "+escapeHtml(labels[key]+amountText)+"</strong><br>Original payment history is retained; refund records are tracked separately.";
 }
