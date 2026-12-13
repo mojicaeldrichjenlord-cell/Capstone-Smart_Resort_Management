@@ -18,6 +18,8 @@ const {
   getPayPalClientConfig,
   createOrderForReservation,
   captureOrderForReservation,
+  recoverPayment,
+  handlePayPalWebhook,
 } = require("../controllers/shared/paypalPaymentController");
 
 // Public configuration needed by the PayPal JavaScript SDK.
@@ -40,4 +42,8 @@ router.post(
   captureOrderForReservation,
 );
 
+// Customer-owned recovery does not create a new reservation or accept an amount.
+router.post("/reservations/:reservationId/recover",requireInitialPayPalAuthorization,recoverPayment);
+// Provider callback has independent signature verification, not a browser token.
+router.post("/webhook",handlePayPalWebhook);
 module.exports = router;
