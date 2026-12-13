@@ -40,7 +40,7 @@ test("UI-81 reports retain both paid-charge figures in one card, not the three r
 test("UI-34 reports retain paid charges, accurate caveat and balanced print layout", () => {
   assert.match(reportsJs, /admin-report\/paid-charges/);
   assert.match(reportsJs, /paidChargeRows = chargeData\.charges/);
-  assert.match(reportsJs, /summarizePaidAdditionalCharges\(bookings, paidChargeRows\)/);
+  assert.match(reportsJs, /summarizePaidAdditionalCharges\(collections \|\| \[\], paidChargeRows\)/);
   assert.match(reportsJs, /setText\("paidBookingChargesAmount"/);
   assert.match(reportsJs, /setText\("paidBedOverlapAmount"/);
   assert.doesNotMatch(reportsJs, /entranceReconciliationTotals/);

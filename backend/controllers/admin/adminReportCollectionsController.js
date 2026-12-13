@@ -35,7 +35,7 @@ exports.getAdminReportCollections = async (req, res) => {
       ), amounts AS (
         SELECT r.id AS booking_id,
           COALESCE(l.dated_paid,0) AS dated_payment_amount,
-          CASE WHEN r.booking_source = 'manual' AND LOWER(COALESCE(r.payment_method,'')) IN ('cash','gcash','maya')
+          CASE WHEN r.booking_source = 'manual' AND LOWER(COALESCE(r.payment_method,'')) IN ('cash','gcash','maya','paymaya','walk_in')
             AND r.created_at >= b.start_at AND r.created_at < b.end_at
             AND r.payment_status IN ('paid','partially_paid')
             THEN GREATEST(COALESCE(r.paid_amount,0)-COALESCE(l.lifetime_paid,0),0)
