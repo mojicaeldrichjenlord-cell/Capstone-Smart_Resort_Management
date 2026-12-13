@@ -1397,6 +1397,7 @@ const recoveryOperation=lockedPaymentOperation(async(req,reservation,connection)
   }
   if(!checkoutOpen)return reply(200,{...base,state:"closed",message:"Scheduled check-in has begun. Contact Front Desk before paying again."});
   if(state==="approved")return reply(200,{...base,state:"approved",message:"PayPal approval exists. Continue to finalize this same payment, not a new order."});
+  if(state==="voided")await connection.query("UPDATE payment_transactions SET paypal_order_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",[order.status,latest.id]);
   if(["created","payer_action_required","voided"].includes(state))return reply(200,{...base,state:"ready",message:state==="voided"?"Previous order was voided. Continue checkout using the same reservation.":"Previous order is unpaid. Continue checkout using the same reservation."});
   throw paymentConflict("PayPal status is unresolved. Do not pay again until it is verified.");
 });
@@ -1407,10 +1408,8 @@ exports.recoverPayment = recoveryOperation;
 const reconcileWebhookOrder=lockedPaymentOperation(async(req,reservation,connection)=>{
   if(!reservation || normalizeStatus(reservation.booking_source)!=="online")return reply(404,{success:false,message:"Online checkout not found."});
   const orderId=req.body.orderId;
-  // Never capture an approved order after check-in starts. Completed money
-  // can still be reconciled, but only through the normal verified capture path.
-  if(req.body.eventType==="CHECKOUT.ORDER.APPROVED" && !await canContinueOnlineCheckout(Number(reservation.id),connection))
-    return reply(409,{success:false,message:"Expired checkout requires manual review."});
+  // Shared capture path checks the cutoff before a new charge, but permits
+  // verified completed-payment reconciliation and duplicate event replay.
   return captureExistingOrder(req,reservation,connection);
 });
 exports.handlePayPalWebhook=async(req,res)=>{
