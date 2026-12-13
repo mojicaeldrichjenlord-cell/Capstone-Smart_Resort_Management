@@ -309,6 +309,7 @@ const baseline={
     "ids": [
       "menuToggle",
       "mobileNav",
+      "printReceiptBtn",
       "receiptBox"
     ],
     "scripts": [
@@ -316,7 +317,7 @@ const baseline={
       "../sharedJS/toast.js",
       "../sharedJS/api-config.js",
       "../sharedJS/action-loading.js?v=20261130-ui134c",
-      "../customerJS/booking-receipt.js?v=20261213-rev14",
+      "../customerJS/booking-receipt.js?v=20261213-rev18",
       "../sharedJS/customer-scroll-nav.js?v=20261120-ui30",
       "../sharedJS/logout-confirm.js"
     ],
@@ -324,7 +325,7 @@ const baseline={
       "../sharedCSS/global.css",
       "../sharedCSS/action-loading.css?v=20261130-ui134c",
       "../css/style.css",
-      "../customerCSS/booking-receipt.css?v=20261120-ui32",
+      "../customerCSS/booking-receipt.css?v=20261213-rev18",
       "../sharedCSS/customer-navbar.css?v=20261120-ui30",
       "../sharedCSS/logout-confirm.css",
       "../customerCSS/customer-manager-tone.css?v=20261119-ui22",
