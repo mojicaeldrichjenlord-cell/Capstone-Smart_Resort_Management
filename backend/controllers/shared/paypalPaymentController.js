@@ -25,6 +25,7 @@ const {
   createPayPalOrder,
   capturePayPalOrder,
   getPayPalOrder,
+  verifyPayPalWebhookSignature,
 } = require("../../services/paypalService");
 
 const PAYPAL_CURRENCY = "PHP";
@@ -585,6 +586,8 @@ exports.createOrderForReservation = lockedPaymentOperation(async (req, reservati
     const paymentPlan =
       validateReservationForPayPalOrder(reservation);
 
+    if(normalizeStatus(reservation.booking_source)==="online" && !await canContinueOnlineCheckout(reservationId,connection))
+      throw paymentConflict("Scheduled check-in has begun. Contact Front Desk before paying again.");
     const officialPaymentAmount =
       toMoney(paymentPlan.amount);
 
@@ -1128,7 +1131,7 @@ async function finalizeSuccessfulPayPalCapture({
 // ============================================================
 // Validates the requested PayPal order and captures it through the backend.
 // A successful capture must be verified before the reservation payment status is finalized.
-exports.captureOrderForReservation = lockedPaymentOperation(async (req, reservation, connection) => {
+async function captureExistingOrder(req, reservation, connection) {
   try {
     const reservationId = Number(req.params.reservationId);
     const orderId = String(req.body?.orderId || "").trim();
@@ -1288,6 +1291,8 @@ exports.captureOrderForReservation = lockedPaymentOperation(async (req, reservat
         });
       }
 
+      if(normalizeStatus(reservation.booking_source)==="online" && !await canContinueOnlineCheckout(reservationId,connection))
+        throw paymentConflict("Scheduled check-in has begun. Contact Front Desk before paying again.");
       const requestId = buildCaptureRequestId(
         reservationId,
         transaction.id,
@@ -1340,4 +1345,91 @@ exports.captureOrderForReservation = lockedPaymentOperation(async (req, reservat
   } catch (error) {
     throw error;
   }
+}
+
+// REV-15: all recovery/capture paths use the same reservation lock and verified
+// provider order, never a client-supplied amount or a fresh booking.
+exports.captureOrderForReservation = lockedPaymentOperation(captureExistingOrder);
+async function canContinueOnlineCheckout(reservationId,connection) {
+  const [[row]]=await connection.query(
+    "SELECT COUNT(*) AS item_count, SUM(CASE WHEN check_in_date IS NULL OR check_in_time IS NULL OR TIMESTAMP(check_in_date,check_in_time)<=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR) THEN 1 ELSE 0 END) AS expired_items FROM reservation_items WHERE reservation_id=?",
+    [reservationId]);
+  return Number(row?.item_count)>0 && Number(row?.expired_items)===0;
+}
+function validOrderId(value){return typeof value==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(value);}
+const recoveryOperation=lockedPaymentOperation(async(req,reservation,connection)=>{
+  if(!reservation || normalizeStatus(reservation.booking_source)!=="online" || normalizeStatus(reservation.payment_method)!=="paypal")
+    return reply(404,{success:false,message:"Online PayPal reservation not found."});
+  if(req.receiptViewer?.role!=="customer"||Number(reservation.user_id)!==Number(req.receiptViewer.id))
+    return reply(404,{success:false,message:"Reservation not found."});
+  const action=req.body?.action;
+  if(!["status","continue"].includes(action))return reply(400,{success:false,message:"Invalid recovery action."});
+  const id=Number(reservation.id), base={success:true,reservationId:id,reservationCode:reservation.reservation_code,amount:calculateRequiredDownpayment(reservation).toFixed(2),currency:PAYPAL_CURRENCY};
+  if(!["pending","approved"].includes(normalizeStatus(reservation.reservation_status))||Number(reservation.is_checked_in)||reservation.checked_in_at)
+    return reply(200,{...base,state:"closed",message:"This reservation is no longer eligible for online payment. Contact Front Desk for assistance."});
+  const latest=await findLatestPayPalTransaction(id,connection);
+  if(latest)await assertNoUnresolvedOlderOrders(id,latest.id,connection);
+  if(latest && normalizeStatus(latest.paypal_capture_status)==="completed" && latest.paypal_capture_id){
+    if(normalizeStatus(latest.status)!=="paid"||toMoney(reservation.paid_amount)<=0||!["paid","partially_paid"].includes(normalizeStatus(reservation.payment_status)))
+      throw paymentConflict("Recorded capture needs reconciliation. Do not pay again.");
+    return reply(200,{...base,state:"confirmed",message:"Your downpayment has already been recorded. Do not pay again."});
+  }
+  if(await findRecordedPayPalCapture(id,connection))throw paymentConflict("An existing capture needs review. Do not pay again.");
+  validateReservationForPayPalOrder(reservation);
+  const checkoutOpen=await canContinueOnlineCheckout(id,connection);
+  if(!latest){
+    if(!checkoutOpen)return reply(200,{...base,state:"closed",message:"Scheduled check-in has begun. Contact Front Desk."});
+    return reply(200,{...base,state:"ready",message:"No previous PayPal order is recorded. Continue only if you have not already paid."});
+  }
+  if(!validOrderId(latest.paypal_order_id))throw paymentConflict("Previous payment order is unresolved. Do not pay again.");
+  const order=await getPayPalOrder(latest.paypal_order_id);
+  const expected=getPayPalChargeAmount(buildPayPalPaymentPlan(reservation),reservation);
+  assertPayPalOrder(expected,order,latest.paypal_order_id);
+  if(Math.abs(Number(latest.amount)-expected)>0.009||String(latest.currency||"").toUpperCase()!==PAYPAL_CURRENCY)
+    throw paymentConflict("Stored checkout amount or currency needs review.");
+  const state=normalizeStatus(order.status);
+  if(state==="completed" || (state==="approved" && action==="continue" && checkoutOpen)){
+    const result=await captureExistingOrder({...req,body:{orderId:order.id}},reservation,connection);
+    if(result.status>=400)return result;
+    return reply(200,{...base,state:"confirmed",message:result.body.message||"Payment confirmed."});
+  }
+  if(!checkoutOpen)return reply(200,{...base,state:"closed",message:"Scheduled check-in has begun. Contact Front Desk before paying again."});
+  if(state==="approved")return reply(200,{...base,state:"approved",message:"PayPal approval exists. Continue to finalize this same payment, not a new order."});
+  if(["created","payer_action_required","voided"].includes(state))return reply(200,{...base,state:"ready",message:state==="voided"?"Previous order was voided. Continue checkout using the same reservation.":"Previous order is unpaid. Continue checkout using the same reservation."});
+  throw paymentConflict("PayPal status is unresolved. Do not pay again until it is verified.");
 });
+exports.recoverPayment = recoveryOperation;
+
+// Webhooks are untrusted until PayPal verifies the signature for this app's
+// webhook ID. Only a locally mapped order can enter the shared locked capture.
+const reconcileWebhookOrder=lockedPaymentOperation(async(req,reservation,connection)=>{
+  if(!reservation || normalizeStatus(reservation.booking_source)!=="online")return reply(404,{success:false,message:"Online checkout not found."});
+  const orderId=req.body.orderId;
+  // Never capture an approved order after check-in starts. Completed money
+  // can still be reconciled, but only through the normal verified capture path.
+  if(req.body.eventType==="CHECKOUT.ORDER.APPROVED" && !await canContinueOnlineCheckout(Number(reservation.id),connection))
+    return reply(409,{success:false,message:"Expired checkout requires manual review."});
+  return captureExistingOrder(req,reservation,connection);
+});
+exports.handlePayPalWebhook=async(req,res)=>{
+  try{
+    if(!process.env.PAYPAL_WEBHOOK_ID)return res.status(503).json({success:false,message:"Webhook verification is not configured."});
+    const event=req.body;
+    if(!event||typeof event!=="object"||Array.isArray(event)||JSON.stringify(event).length>100000)
+      return res.status(400).json({success:false,message:"Invalid webhook payload."});
+    if(!await verifyPayPalWebhookSignature(req.headers,event))return res.status(401).json({success:false,message:"Invalid webhook signature."});
+    const eventType=event.event_type;
+    if(!["CHECKOUT.ORDER.APPROVED","PAYMENT.CAPTURE.COMPLETED"].includes(eventType))
+      return res.status(200).json({success:true,ignored:true});
+    const orderId=eventType==="CHECKOUT.ORDER.APPROVED"?event.resource?.id:event.resource?.supplementary_data?.related_ids?.order_id;
+    if(!validOrderId(orderId))return res.status(400).json({success:false,message:"Missing webhook order identity."});
+    const [rows]=await db.promise().query("SELECT DISTINCT p.reservation_id FROM payment_transactions p JOIN reservations r ON r.id=p.reservation_id WHERE p.provider='paypal' AND p.paypal_order_id=? AND r.booking_source='online' LIMIT 2",[orderId]);
+    // Unknown events (other integration/app) cannot update any reservation.
+    // Retry unknown mapped checkout failures rather than creating a booking.
+    if(rows.length!==1)return res.status(409).json({success:false,message:"Webhook order mapping requires review."});
+    return reconcileWebhookOrder({params:{reservationId:Number(rows[0].reservation_id)},body:{orderId,eventType}},res);
+  }catch(error){
+    console.error("PayPal webhook verification/reconciliation failed:",error.code||error.name);
+    return res.status(503).json({success:false,message:"Payment webhook could not be verified; retry required."});
+  }
+};
