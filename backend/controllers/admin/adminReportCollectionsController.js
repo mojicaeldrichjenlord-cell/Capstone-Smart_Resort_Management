@@ -35,6 +35,9 @@ exports.getAdminReportCollections = async (req, res) => {
         FROM payment_transactions p CROSS JOIN bounds b
         WHERE p.status = 'paid' AND p.currency = 'PHP' AND p.amount > 0
           AND p.payment_purpose IN ('reservation_payment','accommodation_balance')
+          AND (COALESCE(LOWER(p.provider),'') <> 'paypal' OR (
+            p.paypal_capture_status='COMPLETED' AND NULLIF(TRIM(p.paypal_capture_id),'') IS NOT NULL
+            AND p.paid_at IS NOT NULL))
         GROUP BY p.reservation_id
       ), refunds AS (
         SELECT f.reservation_id,
