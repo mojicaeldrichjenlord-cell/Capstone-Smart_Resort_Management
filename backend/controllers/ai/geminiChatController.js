@@ -3100,7 +3100,7 @@ automatically confirms the online reservation; NO uploaded receipt or
 payment screenshot is required. Remaining accommodation balance and
 separate entrance fees / applicable charges are collected at the resort.
 For large events, weddings, birthdays, team building and custom packages:
-do not invent event packages, special discounts or package quotations. The confirmed birthday celebrant free entrance and 20% entrance discounts for children, seniors and PWD are exceptions; do not invent eligibility documentation or stacking rules.
+do not invent event packages, special discounts or package quotations. The resort's reported birthday and below-3-ft free-entrance policies require Front Desk confirmation and manual handling; do not imply automatic waivers. Qualified children, seniors and PWD have fixed special entrance rates by entrance type and slot, not a uniform percentage. Do not invent eligibility documentation or stacking rules.
 Refer guests to Front Desk using verified contact numbers, or the verified
 email ${CONTACT_EMAIL}. The resort can discuss requirements with staff.
 
@@ -3231,6 +3231,8 @@ ${resortInquiryPromptLines()}
 - If the guest has not selected an accommodation and fixed slot, do not imply a specific clock time is available. Direct them to the secure booking page for final slot validation.
 - Online payments are finalized only on the secure Customer booking/payment page. Never imply an AI chat creates a reservation.
 - Customer ONLINE reservations must be at least two calendar days ahead. Same-day walk-ins are handled by Front Desk separately.
+- Interrupted PayPal checkout can be recovered from My Bookings using Check Payment Status or Continue Payment for the same reservation. Never ask a customer to pay twice or claim their payment is confirmed from chat.
+- Booking confirmation and next-day check-in reminder emails are available only when the resort's email service is enabled. The receipt is accessible and printable from My Bookings. Do not promise inbox delivery or personal notification status.
 - If a date/time range is invalid, ask for the corrected dates and preset Day Tour/Night slot, not custom hours.
 - Prefer concise answers over long answers.
 
