@@ -52,23 +52,23 @@
 </div>
 <!-- Select a checkout date; this only filters and reads task records. -->
 <section class="manager-activity" id="hkDateSection">
-<h2>Filter by checkout date</h2>
+<h2>Filter by cleaning date</h2>
 <form id="hkManagerFilter" class="manager-filters">
-<label for="hkManagerDate">Completed stay checkout date
+<label for="hkManagerDate">Cleaning task date
 <input type="date" id="hkManagerDate" required /></label>
 <button type="submit">Refresh Tasks</button>
 </form>
 <p id="hkManagerMessage" role="status" aria-live="polite" class="manager-status">Verifying Manager account…</p>
-<p class="manager-list-note">Only completed reservation items can produce a turnover task. A Manager must assign an active, verified Housekeeping staff account. One task per reservation item, even if multiple stays share a room on the same day.</p>
+<p class="manager-list-note">Select any room or cottage, without waiting for checkout. Only one active cleaning task per accommodation; verified tasks remain in history.</p>
 </section>
 <!-- Create a task for a COMPLETED reservation item; assign verified staff. -->
 <section class="manager-activity" id="hkAssignSection">
 <details class="hk-manager-assign-details">
-<summary>Create & Assign Turnover Task</summary>
-<p class="manager-list-note">Assign an active Housekeeping staff member to a completed checkout.</p>
+<summary>Create & Assign Cleaning Task</summary>
+<p class="manager-list-note">Assign an active, verified Housekeeping staff member. Coordinate with guests before entering occupied accommodations.</p>
 <form id="hkCreateForm" class="manager-filters">
-<label for="hkEligibleItem">Completed reservation item
-<select id="hkEligibleItem" required><option value="">Select a completed checkout</option></select></label>
+<label for="hkEligibleItem">Accommodation
+<select id="hkEligibleItem" required><option value="">Select a room or cottage</option></select></label>
 <label for="hkAssignee">Housekeeping staff
 <select id="hkAssignee" required><option value="">Select an active staff member</option></select></label>
 <button type="submit">Create Cleaning Task</button>
@@ -95,7 +95,7 @@
 <div class="activity-scroll" role="region" aria-label="Scrollable Housekeeping task list" tabindex="0">
 <!-- Task status rows and buttons are built safely by managerHousekeeping.js. -->
 <table aria-label="Housekeeping tasks" class="manager-task-table">
-<thead><tr><th>Accommodation</th><th>Reservation</th><th>Checkout Date</th><th>Assigned Staff</th><th>Cleaning Status</th><th>Actions</th></tr></thead>
+<thead><tr><th>Accommodation</th><th>Reservation</th><th>Cleaning Date</th><th>Assigned Staff</th><th>Cleaning Status</th><th>Actions</th></tr></thead>
 <tbody id="hkManagerRows"><tr><td colspan="6">Loading tasks…</td></tr></tbody>
 </table>
 </div>
@@ -119,6 +119,6 @@
 <!-- The script calls only signed Manager housekeeping endpoints. -->
 <script src="../sharedJS/action-confirm.js?v=20261130-ui140b3"></script>
     <script src="../sharedJS/manager-loading-ui134g.js?v=20261130-ui134g"></script>
-  <script src="../managerJS/managerHousekeeping.js?v=20261130-ui134g"></script>
+  <script src="../managerJS/managerHousekeeping.js?v=20261213-rev17"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body></html>
