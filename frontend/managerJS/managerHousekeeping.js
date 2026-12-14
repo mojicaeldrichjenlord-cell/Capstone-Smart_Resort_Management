@@ -27,6 +27,8 @@ document.addEventListener("DOMContentLoaded", () => {
   let proofBlobUrl = null;
   let busy = false;
   let mode="today";
+  let dailyFocus="";
+  const statActions=[...document.querySelectorAll("[data-hk-stat]")];
   const todayTab=document.getElementById("hkTodayTab"),historyTab=document.getElementById("hkHistoryTab");
   const stats=document.getElementById("hkDailyStats"),dateLabel=document.getElementById("hkTodayLabel"),historyDateWrap=document.getElementById("hkHistoryDateWrap"),assignSection=document.getElementById("hkAssignSection");
 
@@ -37,7 +39,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(next===busy)return;
     busy=next;
     if(next){
-      releaseBusy=window.ArvicManagerLoading.begin("housekeeping",{button:filter.querySelector('button[type="submit"]'),status:message,controls:[todayTab,historyTab,dayInput,eligible,staffSelect,categoryFilter,statusFilter,createForm.querySelector('button[type="submit"]'),document.getElementById("hkProofClose"),document.getElementById("hkProofCancelBtn")],region:tbody,label});
+      releaseBusy=window.ArvicManagerLoading.begin("housekeeping",{button:filter.querySelector('button[type="submit"]'),status:message,controls:[todayTab,historyTab,...statActions,dayInput,eligible,staffSelect,categoryFilter,statusFilter,createForm.querySelector('button[type="submit"]'),document.getElementById("hkProofClose"),document.getElementById("hkProofCancelBtn")],region:tbody,label});
     }else{
       releaseBusy?.();releaseBusy=null;syncAssignmentDate();if(mode==="today")drawCheckoutQueue();
     }
@@ -111,7 +113,11 @@ document.addEventListener("DOMContentLoaded", () => {
     dateLabel.textContent="Today: "+today+" (Philippine time)";
     const verifiedOption=statusFilter.querySelector('option[value="verified_ready"]');verifiedOption.hidden=daily;verifiedOption.disabled=daily;
     if(daily&&statusFilter.value==="verified_ready")statusFilter.value="all";
+    syncStatActions();
     syncAssignmentDate();
+  }
+  function syncStatActions(){
+    for(const button of statActions)button.setAttribute("aria-pressed",String(mode==="today"&&dailyFocus===button.dataset.hkStat));
   }
   function priorityItems(){
     return accommodationOptions.filter(x=>x.awaiting_assignment).sort((a,b)=>String(b.checkout_manila||"").localeCompare(String(a.checkout_manila||""))||a.accommodation.localeCompare(b.accommodation));
@@ -167,11 +173,12 @@ document.addEventListener("DOMContentLoaded", () => {
   function drawTasks(rows) {
     const chosen = statusFilter.value;
     const activeRows=mode==="today"?rows.filter(task=>task.status!=="verified_ready"):rows;
-    const visible = chosen === "all" ? activeRows : activeRows.filter(task => task.status === chosen);
+    const viewRows=mode==="today"&&dailyFocus==="verified_ready"?rows.filter(task=>task.status==="verified_ready"):activeRows;
+    const visible = dailyFocus==="verified_ready"&&mode==="today"?viewRows:chosen === "all" ? viewRows : viewRows.filter(task => task.status === chosen);
     tbody.replaceChildren();
     if (!visible.length) {
       const tr = document.createElement("tr");
-      td(tr, activeRows.length ? "No tasks match the selected status." :
+      td(tr, mode==="today"&&dailyFocus==="verified_ready"?"No tasks verified today.":activeRows.length ? "No tasks match the selected status." :
         mode==="today"?"No current or outstanding cleaning tasks.":"No cleaning tasks for this date.").colSpan = 6;
       tbody.appendChild(tr);
     }
@@ -411,8 +418,17 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
   }
-  statusFilter.addEventListener("change", () => drawTasks(taskRows));
-  function switchMode(next){if(busy||proofDialog.open||mode===next)return;mode=next;statusFilter.value="all";taskRows=[];drawTasks([]);syncMode();refresh();}
+  statusFilter.addEventListener("change", () => {dailyFocus=mode==="today"&&statusFilter.value!=="all"?statusFilter.value:"";syncStatActions();drawTasks(taskRows);});
+  for(const button of statActions)button.addEventListener("click",()=>{
+    if(busy||mode!=="today"||proofDialog.open)return;
+    const key=button.dataset.hkStat;
+    dailyFocus=dailyFocus===key?"":key;
+    statusFilter.value=["needs_cleaning","in_progress","cleaned"].includes(dailyFocus)?dailyFocus:"all";
+    syncStatActions();drawTasks(taskRows);
+    if(dailyFocus==="priority")priorityPanel.scrollIntoView({block:"nearest"});
+    else if(dailyFocus)document.getElementById("hkTasksSection").scrollIntoView({block:"nearest"});
+  });
+  function switchMode(next){if(busy||proofDialog.open||mode===next)return;mode=next;dailyFocus="";statusFilter.value="all";taskRows=[];drawTasks([]);syncMode();refresh();}
   todayTab.addEventListener("click",()=>switchMode("today"));
   historyTab.addEventListener("click",()=>switchMode("history"));
   syncMode();
@@ -439,7 +455,7 @@ document.addEventListener("DOMContentLoaded", () => {
             method: "POST",
             body: JSON.stringify(body),
           });
-          feedback = result.message;
+          feedback = result.message;dailyFocus="";statusFilter.value="all";syncStatActions();
         } catch (error) {
           feedback = error.message;
           throw error;
