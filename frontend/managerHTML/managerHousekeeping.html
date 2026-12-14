@@ -52,7 +52,7 @@
 </div>
 <!-- Select a checkout date; this only filters and reads task records. -->
 <section class="manager-activity" id="hkDateSection">
-<h2>Filter by cleaning date</h2>
+<h2>Cleaning tasks &amp; history</h2>
 <form id="hkManagerFilter" class="manager-filters">
 <label for="hkManagerDate">Cleaning task date
 <input type="date" id="hkManagerDate" required /></label>
@@ -61,10 +61,11 @@
 <p id="hkManagerMessage" role="status" aria-live="polite" class="manager-status">Verifying Manager account…</p>
 <p class="manager-list-note">Select any room or cottage, without waiting for checkout. Only one active cleaning task per accommodation; verified tasks remain in history.</p>
 </section>
-<!-- Create a task for a COMPLETED reservation item; assign verified staff. -->
+<!-- Create today-only routine tasks; assign verified staff. -->
 <section class="manager-activity" id="hkAssignSection">
 <details class="hk-manager-assign-details">
 <summary>Create & Assign Cleaning Task</summary>
+<p id="hkAssignmentDateNote" class="manager-list-note">New assignments are for today only (Philippine time).</p>
 <p class="manager-list-note">Assign an active, verified Housekeeping staff member. Coordinate with guests before entering occupied accommodations.</p>
 <form id="hkCreateForm" class="manager-filters">
 <label for="hkAccommodationCategory">Category
@@ -121,6 +122,6 @@
 <!-- The script calls only signed Manager housekeeping endpoints. -->
 <script src="../sharedJS/action-confirm.js?v=20261130-ui140b3"></script>
     <script src="../sharedJS/manager-loading-ui134g.js?v=20261130-ui134g"></script>
-  <script src="../managerJS/managerHousekeeping.js?v=20261213-rev17"></script>
+  <script src="../managerJS/managerHousekeeping.js?v=20261214-hkfix"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body></html>
