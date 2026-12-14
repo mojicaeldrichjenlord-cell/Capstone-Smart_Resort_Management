@@ -14,7 +14,7 @@ function harness(){
 test("FIX-16 cards keep approved actions and verified states without synthesizing payment success",()=>{
  const {ctx}=harness();
  const pending=ctx.renderBookingCard(base);
- assert.match(pending,/mb-btn mb-red[^>]+>Cancel Reservation/);assert.match(pending,/mb-btn mb-orange[^>]+>Check Payment Status/);
+ assert.match(pending,/mb-btn mb-red[^>]+>Cancel Reservation/);assert.match(pending,/mb-btn mb-green mb-continue[^>]+>Continue Payment/);assert.doesNotMatch(pending,/Check Payment Status/);
  assert.match(pending,/Pending verification/);assert.match(pending,/Requires review/);assert.doesNotMatch(pending,/Do not pay twice/);
  const confirmed=ctx.renderBookingCard({...base,status:"approved",payment_status:"partially_paid",paid_amount:4000,remaining_balance:4000,refund_display_status:null,refundable_amount:4000});
  assert.match(confirmed,/Reservation Confirmed/);assert.match(confirmed,/Partially Paid/);assert.doesNotMatch(confirmed,/Continue Payment|Check Payment Status/);assert.match(confirmed,/Recorded Paid Amount/);assert.match(confirmed,/Remaining Balance/);
@@ -27,7 +27,11 @@ test("FIX-16 action dialogs do not make requests until explicit confirmation; pa
  await elements["[data-mb-confirm]"].handlers.click();assert.equal(ctx.window.location.href,"");
  dialog.querySelector("[data-mb-ack]").checked=true;
  await elements["[data-mb-confirm]"].handlers.click();assert.equal(ctx.window.location.href,"resume-payment.html?id=12");assert.equal(h.requests,0);
- dialog.close();ctx.openBookingAction("check",12);assert.equal(h.requests,0);
+ dialog.close();ctx.openBookingAction("continue",12);assert.equal(h.requests,0);
+ assert.equal(elements["[data-mb-secondary]"].textContent,"Check Payment First");assert.equal(elements["[data-mb-secondary]"].hidden,false);
+ elements["[data-mb-secondary]"].handlers.click();assert.equal(dialog.dataset.action,"check");assert.equal(h.requests,0);assert.equal(elements["[data-mb-secondary]"].textContent,"Back to Payment");
+ elements["[data-mb-secondary]"].handlers.click();assert.equal(dialog.dataset.action,"continue");assert.equal(h.requests,0);assert.equal(elements["[data-mb-confirm]"].disabled,true);
+ elements["[data-mb-secondary]"].handlers.click();assert.equal(dialog.dataset.action,"check");
  await elements["[data-mb-confirm]"].handlers.click();assert.equal(h.requests,1);assert.match(elements["[data-mb-feedback]"].textContent,/Still pending/);
  dialog.close();ctx.openBookingAction("receipt",12);assert.match(elements["[data-mb-content]"].innerHTML,/Refund status: Requires review/);
  await elements["[data-mb-confirm]"].handlers.click();assert.equal(ctx.window.location.href,"booking-receipt.html?id=12");assert.equal(h.requests,1);
@@ -36,5 +40,5 @@ test("FIX-16 retains existing cancellation safeguards and scoped responsive styl
  assert.match(js,/booking\.refundable_amount==null\|\|Boolean\(ack\)/);assert.match(js,/Date\.now\(\) >= Number\(source\.dataset\.cancelUntil\)/);
  assert.match(html,/data-mb-cancel-ack/);assert.match(html,/Refunds are not processed automatically/);assert.match(html,/id="customerBookingActionDialog"/);
  assert.match(css,/\.mb-btn\.mb-red\{background:#b91c1c/);assert.match(css,/\.mb-btn\.mb-orange\{background:#c2410c/);
- assert.match(css,/align-items:start/);assert.match(css,/min-height:44px/);
+ assert.match(css,/\.mb-actions \.mb-continue[^\n]+grid-column:1\/-1/);assert.match(css,/align-items:start/);assert.match(css,/min-height:44px/);
 });
