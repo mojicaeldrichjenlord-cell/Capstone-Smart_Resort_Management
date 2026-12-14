@@ -81,7 +81,7 @@ test("HK-46 JS files parse and all exact versioned frontend resources exist",()=
   assert.doesNotThrow(()=>new vm.Script(hkJS));
   assert.match(mgrHtml,/managerHousekeeping\.js\?v=20261214-hkpolish/);
   assert.match(hkHtml,/housekeepingTasks\.js\?v=20261213-rev17/);
-  assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261214-hkalign/);
+  assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261214-hkcenter/);
   assert.match(hkHtml,/housekeepingProof\.css\?v=20261130-ui147/);
 });
 
@@ -136,5 +136,6 @@ test("FIX-14 highlights sections and supports keyboard-operable stat filters wit
 test("FIX-15 priority panel shares the standard section borders and centers the Action header and Assign cells",()=>{
  assert.doesNotMatch(mgrCSS,/\.hk-priority-panel\s*\{[^}]*border-inline-start/);
  assert.doesNotMatch(mgrCSS,/\.hk-priority-panel\s*>\s*\.hk-section-head\s*\{[^}]*border-bottom/);
- assert.match(mgrCSS,/body\.hk-manager-layout\[data-ops-ui143d="manager"\] \.hk-priority-table :is\(th,td\):last-child\{text-align:center\}/);
+ assert.match(mgrCSS,/body\.hk-manager-layout\[data-ops-ui143d="manager"\] #hkCheckoutList \.hk-priority-table :is\(th,td\):last-child\{text-align:center;vertical-align:middle\}/);
+ assert.doesNotMatch(mgrCSS,/\.hk-priority-(?:table th|row td):last-child\{[^}]*text-align:right/);
 });
