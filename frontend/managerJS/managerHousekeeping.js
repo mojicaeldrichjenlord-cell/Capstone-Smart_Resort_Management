@@ -9,6 +9,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const staffSelect = document.getElementById("hkAssignee");
   const categoryFilter=document.getElementById("hkAccommodationCategory");
   let accommodationOptions=[];
+  const checkoutList=document.getElementById("hkCheckoutList");
   const tbody = document.getElementById("hkManagerRows");
   const filter = document.getElementById("hkManagerFilter");
   const createForm = document.getElementById("hkCreateForm");
@@ -105,6 +106,14 @@ document.addEventListener("DOMContentLoaded", () => {
     createForm.querySelector('button[type="submit"]').disabled=busy||!isToday;
     document.getElementById("hkAssignmentDateNote").textContent=isToday?"New assignments are for today only (Philippine time).":"History view only. Select today to create a task.";
   }
+  function drawCheckoutQueue(){
+    const isToday=dayInput.value===today;
+    const awaiting=isToday?accommodationOptions.filter(x=>x.awaiting_assignment):[];
+    document.getElementById("hkCountCheckout").textContent=isToday?String(awaiting.length):"—";
+    checkoutList.replaceChildren();
+    const note=document.createElement("span");note.textContent=!isToday?"Select today to view recent checkouts.":!awaiting.length?"No checked-out accommodations awaiting assignment today.":awaiting.map(x=>x.accommodation).join(" • ");
+    checkoutList.appendChild(note);
+  }
   function drawAccommodationOptions(){
     const before=eligible.value,category=categoryFilter.value;
     eligible.replaceChildren(option("Select a room or cottage",""));
@@ -114,7 +123,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const opt=option(item.category+" — "+item.accommodation+(item.occupied?" (Occupied — coordinate with guest)":"")+(item.listing_status==="unavailable"?" (Not listed)":"")+(item.active_task_id?" (Active task — "+(item.active_task_date||"assigned")+")":""),item.accommodation_id);
       opt.disabled=Boolean(item.active_task_id);eligible.appendChild(opt);
     }
-    if([...eligible.options].some(o=>o.value===before&&!o.disabled))eligible.value=before;syncAssignmentDate();
+    if([...eligible.options].some(o=>o.value===before&&!o.disabled))eligible.value=before;syncAssignmentDate();drawCheckoutQueue();
   }
   categoryFilter.addEventListener("change",drawAccommodationOptions);
   // Reassignment is allowed only while the task is Needs Cleaning.
@@ -320,8 +329,10 @@ document.addEventListener("DOMContentLoaded", () => {
       ]);
       today=response[1].assignment_date||manilaToday();dayInput.max=today;
       staff = response[0].staff || [];
+      const previousStaff=staffSelect.value;
       staffSelect.replaceChildren(option("Select an active staff member", ""));
       for (const person of staff) staffSelect.appendChild(option(person.fullname, person.id));
+      if([...staffSelect.options].some(o=>o.value===previousStaff))staffSelect.value=previousStaff;
       accommodationOptions=response[1].items||[];drawAccommodationOptions();
       const tasks = response[2].tasks || [];
       taskRows = tasks;
@@ -376,7 +387,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
   statusFilter.addEventListener("change", () => drawTasks(taskRows));
-  dayInput.addEventListener("change",syncAssignmentDate);
+  dayInput.addEventListener("change",()=>{syncAssignmentDate();drawCheckoutQueue();});
   filter.addEventListener("submit", event => {
     event.preventDefault(); refresh();
   });
@@ -426,6 +437,10 @@ document.addEventListener("DOMContentLoaded", () => {
         message.textContent = "Could not verify Manager account."; return;
       }
       await refresh();
+      // Refresh real checkout events when returning to this tab; avoid interrupting proof review or form selection.
+      const refreshIfIdle=()=>{if(!busy&&!proofDialog.open&&!createForm.contains(document.activeElement)&&!filter.contains(document.activeElement)&&document.visibilityState==="visible"&&dayInput.value===today)refresh();};
+      window.addEventListener("focus",refreshIfIdle);
+      window.setInterval(refreshIfIdle,30000);
     } catch (error) {
       message.textContent = error.message || "Could not load Housekeeping tasks.";
     }
