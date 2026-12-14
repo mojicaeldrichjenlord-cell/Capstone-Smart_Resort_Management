@@ -114,18 +114,21 @@ async function queryTaskList(suffix, params) {
   }
 }
 
-// MANAGER: view task progress for one checkout date; no database changes.
+// Manager daily operations: include every open older assignment, plus tasks
+// verified on the current Philippine calendar day. History stays date-specific.
 exports.listManagerHousekeepingTasks = async (req, res) => {
-  const day = getDay(req, res);
-  if (!day) return;
-  try {
-    const { rows, proof_setup_required } = await queryTaskList(
-      "WHERE ht.task_date = ? " +
+  const mode=req.query.mode||"history";
+  if(!["today","history"].includes(mode))return res.status(400).json({success:false,code:"INVALID_TASK_VIEW",message:"Invalid cleaning task view."});
+  const day=mode==="today"?manilaToday():(req.query.date??manilaToday());
+  if(typeof day!=="string"||!dayPattern.test(day)||!Number.isFinite(new Date(day+"T00:00:00Z").getTime())||new Date(day+"T00:00:00Z").toISOString().slice(0,10)!==day||day>manilaToday())return res.status(400).json({success:false,code:"INVALID_TASK_DATE",message:"Select a valid cleaning history date, not a future date."});
+  try{
+    const todayWhere="WHERE ((ht.task_date <= ? AND ht.status <> 'verified_ready') OR (ht.status='verified_ready' AND DATE(TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,NOW(),UTC_TIMESTAMP())+28800,ht.verified_at)) = ?)) ";
+    const {rows,proof_setup_required}=await queryTaskList(
+      (mode==="today"?todayWhere:"WHERE ht.task_date = ? ")+
       "ORDER BY FIELD(ht.status,'needs_cleaning','in_progress','cleaned','verified_ready'), ht.id DESC LIMIT 200",
-      [day]);
-    return res.json({ success: true, date: day, tasks: rows.map(slim), limit: 200,
-      proof_setup_required });
-  } catch (error) { return sendError(res, error, "manager task list"); }
+      mode==="today"?[day,day]:[day]);
+    return res.json({success:true,date:day,mode,tasks:rows.map(slim),limit:200,proof_setup_required});
+  }catch(error){return sendError(res,error,"manager task list");}
 };
 
 // HOUSEKEEPING: only own assignments, plus unfinished tasks from prior dates.
