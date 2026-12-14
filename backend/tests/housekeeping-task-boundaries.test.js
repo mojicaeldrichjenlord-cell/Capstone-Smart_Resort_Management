@@ -9,7 +9,7 @@ const express = require("express");
 process.env.FRONTDESK_TOKEN_SECRET = randomBytes(48).toString("base64url");
 // Consistent synthetic bcrypt hash for signed staff tokens in mock DB users.
 const STAFF_TEST_HASH = require("./helpers/staffPasswordFixture");
-let accounts, task, proof, queries, missingTable, missingProofTable, occupied, completed, reservationItem, flexibleSchema, lastCheckout, lastVerifiedCleaning;
+let accounts, task, proof, queries, missingTable, missingProofTable, occupied, completed, reservationItem, flexibleSchema, lastCheckout, lastVerifiedCleaning, secondRoom;
 const currentDay = (() => {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit",
@@ -47,7 +47,7 @@ const fakeDb = {
         }
         if (/FROM information_schema.COLUMNS/.test(sql))return [flexibleSchema?[{COLUMN_NAME:"active_accommodation_id"}]:[]];
         if (/SELECT a.id AS accommodation_id,a.name AS accommodation/.test(sql)) {
-          return [[{accommodation_id:66,accommodation:"Test Room A",category:"Rooms",listing_status:"available",occupied:occupied?1:0,active_task_id:task&&task.status!=="verified_ready"?task.id:null,active_task_date:task?.task_date,last_checkout_utc:lastCheckout,last_verified_cleaning_utc:lastVerifiedCleaning}]];
+          return [[{accommodation_id:66,accommodation:"Test Room A",category:"Rooms",listing_status:"available",occupied:occupied?1:0,active_task_id:task&&task.status!=="verified_ready"?task.id:null,active_task_date:task?.task_date,last_checkout_utc:lastCheckout,last_verified_cleaning_utc:lastVerifiedCleaning,checkout_reservation_code:lastCheckout?"DEC-14-002":null,checkout_manila:lastCheckout?"2026-12-14 14:30:00":null},...(secondRoom?[secondRoom]:[])]];
         }
         if (/INSERT INTO housekeeping_tasks/i.test(sql)) {
           const [day,managerId,staffId,accommodationId] = params;
@@ -216,7 +216,7 @@ beforeEach(() => {
     [3, { id:3, password: STAFF_TEST_HASH, fullname:"Other Housekeeper", role:"housekeeping", account_status:"active", is_verified:1 }],
   ]);
   task = null; proof = null; queries = []; missingTable = false; missingProofTable = false; occupied = false;
-  completed = true; reservationItem = 41; flexibleSchema=true;lastCheckout=null;lastVerifiedCleaning=null;
+  completed = true; reservationItem = 41; flexibleSchema=true;lastCheckout=null;lastVerifiedCleaning=null;secondRoom=null;
 });
 // Exercise routes via HTTP on a disposable local Express listener.
 async function call(route, { token = managerToken, method = "GET", body } = {}) {
@@ -716,4 +716,19 @@ test("FIX-10 invalid mode and future history dates are rejected",async()=>{
  const future=new Date(currentDay+"T00:00:00Z");future.setUTCDate(future.getUTCDate()+1);
  assert.equal((await call(mgr+"/tasks?mode=invalid")).code,400);
  assert.equal((await call(mgr+"/tasks?mode=history&date="+future.toISOString().slice(0,10))).code,400);
+});
+
+test("FIX-11 priority rows carry the actual reservation reference and compare checkout/cleaning UTC without browser-local parsing",async()=>{
+ lastCheckout="2026-12-14 06:30:00.123456";lastVerifiedCleaning="2026-12-14 06:30:00";
+ secondRoom={accommodation_id:67,accommodation:"Test Room B",category:"Rooms",occupied:0,last_checkout_utc:"2026-12-14 05:00:00.000000",last_verified_cleaning_utc:"2026-12-14 05:01:00"};
+ const result=await call(mgr+"/eligible-items");
+ assert.equal(result.code,200);
+ assert.equal(result.data.items[0].awaiting_assignment,true);
+ assert.equal(result.data.items[0].checkout_reservation_code,"DEC-14-002");
+ assert.equal(result.data.items[0].checkout_manila,"2026-12-14 14:30:00");
+ assert.equal(result.data.items[1].awaiting_assignment,false);
+ const sql=queries.find(x=>x.sql.includes("latest_checkout.checked_out_at_utc")).sql;
+ assert.match(sql,/latest_checkout.reservation_code AS checkout_reservation_code/);
+ assert.match(sql,/ri.accommodation_id=a.id/);
+ assert.match(sql,/ORDER BY r.checked_out_at_utc DESC,r.id DESC LIMIT 1/);
 });
