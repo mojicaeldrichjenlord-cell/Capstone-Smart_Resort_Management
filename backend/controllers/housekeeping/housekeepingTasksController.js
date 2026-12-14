@@ -159,18 +159,20 @@ exports.listHousekeepingStaff = async (_req, res) => {
 // REV-17: cleaning is independent from checkout and booking availability.
 const roomCategorySql = "(LOWER(c.name) LIKE '%room%' OR LOWER(c.name) LIKE '%cottage%' OR LOWER(c.name) LIKE '%hut%' OR LOWER(c.name) LIKE '%shade%')";
 const occupiedSql = "EXISTS (SELECT 1 FROM reservation_items ri JOIN reservations r ON r.id=ri.reservation_id WHERE ri.accommodation_id=a.id AND r.reservation_status='approved' AND r.is_checked_in=1)";
-exports.listEligibleHousekeepingItems = async (req, res) => {
-  const day = getDay(req, res);
-  if (!day) return;
-  try {
-    const [rows] = await db.promise().query(
+exports.listEligibleHousekeepingItems = async (req,res)=>{
+  const day=getDay(req,res);if(!day)return;
+  try{
+    const [rows]=await db.promise().query(
       "SELECT a.id AS accommodation_id,a.name AS accommodation,c.name AS category,a.status AS listing_status,"+
-      occupiedSql+" AS occupied FROM accommodations a JOIN accommodation_categories c ON c.id=a.category_id "+
-      "WHERE "+roomCategorySql+" AND NOT EXISTS (SELECT 1 FROM housekeeping_tasks ht WHERE ht.accommodation_id=a.id AND ht.status<>'verified_ready') "+
-      "ORDER BY c.name,a.name,a.id LIMIT 300");
-    return res.json({success:true,date:day,items:rows.map(x=>({
+      occupiedSql+" AS occupied, "+
+      "(SELECT ht.id FROM housekeeping_tasks ht WHERE ht.accommodation_id=a.id AND ht.status<>'verified_ready' ORDER BY ht.id DESC LIMIT 1) AS active_task_id, "+
+      "(SELECT DATE_FORMAT(ht.task_date,'%Y-%m-%d') FROM housekeeping_tasks ht WHERE ht.accommodation_id=a.id AND ht.status<>'verified_ready' ORDER BY ht.id DESC LIMIT 1) AS active_task_date "+
+      "FROM accommodations a JOIN accommodation_categories c ON c.id=a.category_id WHERE "+roomCategorySql+
+      " ORDER BY c.name,a.name,a.id");
+    return res.json({success:true,date:day,assignment_date:manilaToday(),items:rows.map(x=>({
       accommodation_id:Number(x.accommodation_id),accommodation:String(x.accommodation||""),
-      category:String(x.category||""),listing_status:String(x.listing_status||""),occupied:Number(x.occupied)===1
+      category:String(x.category||""),listing_status:String(x.listing_status||""),occupied:Number(x.occupied)===1,
+      active_task_id:x.active_task_id==null?null:Number(x.active_task_id),active_task_date:x.active_task_date||null
     }))});
   }catch(error){return sendError(res,error,"eligible accommodations");}
 };
@@ -181,6 +183,7 @@ exports.createHousekeepingTask = async (req,res)=>{
   const body=req.body, accommodation=positiveId(body?.accommodation_id), assignee=positiveId(body?.assigned_to), day=body?.task_date;
   if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).length!==3||!accommodation||!assignee||!dayValid(day))
     return res.status(400).json({success:false,message:"Select one room or cottage, task date, and active Housekeeping staff."});
+  if(day!==manilaToday())return res.status(400).json({success:false,code:"SAME_DAY_TASK_ONLY",message:"New cleaning tasks can only be assigned for today (Philippine time)."});
   try{
     // Fail closed if REV-17 migration has not been applied.
     const [schema]=await db.promise().query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='housekeeping_tasks' AND COLUMN_NAME='active_accommodation_id'");
@@ -188,8 +191,8 @@ exports.createHousekeepingTask = async (req,res)=>{
     const [result]=await db.promise().query(
       "INSERT INTO housekeeping_tasks (reservation_item_id,accommodation_id,task_date,assigned_to,created_by) "+
       "SELECT NULL,a.id,?,u.id,? FROM accommodations a JOIN accommodation_categories c ON c.id=a.category_id JOIN users u ON u.id=? "+
-      "WHERE a.id=? AND "+roomCategorySql+" AND LOWER(u.role)='housekeeping' AND u.account_status='active' AND u.is_verified=1",
-      [day,req.managerUser.id,assignee,accommodation]);
+      "WHERE a.id=? AND "+roomCategorySql+" AND LOWER(u.role)='housekeeping' AND u.account_status='active' AND u.is_verified=1 AND ?=DATE(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR))",
+      [day,req.managerUser.id,assignee,accommodation,day]);
     if(Number(result.affectedRows)!==1)return res.status(409).json({success:false,code:"TASK_INELIGIBLE",message:"Room, staff, or active cleaning task changed. Refresh and select again."});
     return res.status(201).json({success:true,id:Number(result.insertId),message:"Cleaning task assigned. Booking availability is unchanged."});
   }catch(error){
