@@ -45,11 +45,13 @@
 <span>Monitor assigned cleaning, review staff photo proofs, and verify completed work. Cleaning status never changes booking availability.</span>
 </section>
 <div class="hk-manager-stats" aria-label="Cleaning task totals">
+<div><span>Checked out — awaiting assignment</span><strong id="hkCountCheckout">0</strong></div>
 <div><span>Needs cleaning</span><strong id="hkCountNeeds">0</strong></div>
 <div><span>In progress</span><strong id="hkCountProgress">0</strong></div>
 <div><span>Awaiting Manager review</span><strong id="hkCountReview">0</strong></div>
 <div><span>Verified ready</span><strong id="hkCountVerified">0</strong></div>
 </div>
+<p id="hkCheckoutList" class="manager-list-note" role="status" aria-live="polite">Checking today’s checkout records…</p>
 <!-- Select a checkout date; this only filters and reads task records. -->
 <section class="manager-activity" id="hkDateSection">
 <h2>Cleaning tasks &amp; history</h2>
@@ -59,7 +61,7 @@
 <button type="submit">Refresh Tasks</button>
 </form>
 <p id="hkManagerMessage" role="status" aria-live="polite" class="manager-status">Verifying Manager account…</p>
-<p class="manager-list-note">Select any room or cottage, without waiting for checkout. Only one active cleaning task per accommodation; verified tasks remain in history.</p>
+<p class="manager-list-note">New checkouts appear above until assigned or cleaned. Select any room or cottage, without waiting for checkout. Only one active cleaning task per accommodation; verified tasks remain in history.</p>
 </section>
 <!-- Create today-only routine tasks; assign verified staff. -->
 <section class="manager-activity" id="hkAssignSection">
