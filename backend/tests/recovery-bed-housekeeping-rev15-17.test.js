@@ -27,7 +27,7 @@ function mount(rooms){
 }
 test("REV-16 catalog names and numbered units enforce approved extra bed limits",()=>{
  const limit=mount([]).controller._limit;
- for(const [name,max] of [["Single Room (Pool side)",2],["Single Room Cottage 1",2],["Single Room Pool",2],["Double Room 2",4],["Family Room A",6],["Family Room B",8],["Nipa Hut",0],["Pavilion",0]])assert.equal(limit(name),max,name);
+ for(const [name,max] of [["Single Room (Pool side)",2],["Single Room (Pool Side) A",2],["Single Room (Pool side) F",2],["Single Room Cottage 1",2],["Single Room Pool",2],["Double Room 2",4],["Family Room A",6],["Family Room B",8],["Nipa Hut",0],["Pavilion",0]])assert.equal(limit(name),max,name);
 });
 test("REV-16 distinct rooms combine limits without counting repeat slots twice",async()=>{
  const h=mount([{accommodation_id:1,name:"Family Room A"},{accommodation_id:2,name:"Double Room 1"},{accommodation_id:1,name:"Family Room A"},{accommodation_id:3,name:"Nipa Hut"}]);
@@ -49,4 +49,13 @@ test("REV-15/16/17 UI scripts parse and new actions remain scoped",()=>{
  assert.match(read("frontend/frontdeskJS/frontdeskExtraBed.js"),/input.max=/);
  const sql=read("database/migrations/2026-12-13_flexible_housekeeping.sql");
  assert.match(sql,/MODIFY COLUMN reservation_item_id INT NULL/);assert.match(sql,/UNIQUE KEY uq_housekeeping_active_accommodation/);assert.doesNotMatch(sql,/DELETE|DROP TABLE/i);
+});
+
+test("FIX-08 records actual checkout UTC atomically and does not invent historical checkout dates",()=>{
+ const checkout=read("backend/controllers/frontdesk/frontdeskCheckoutController.js");
+ assert.match(checkout,/reservation_status = 'completed',\s*is_checked_in = 0,\s*checked_out_at_utc = UTC_TIMESTAMP\(6\)/);
+ assert.ok(checkout.indexOf("checked_out_at_utc = UTC_TIMESTAMP(6)")<checkout.lastIndexOf("await connection.commit()"));
+ const migration=read("backend/scripts/migrate-checkout-timestamp.js");
+ assert.match(migration,/ADD COLUMN checked_out_at_utc DATETIME\(6\) NULL DEFAULT NULL/);
+ assert.doesNotMatch(migration,/UPDATE reservations/);
 });
