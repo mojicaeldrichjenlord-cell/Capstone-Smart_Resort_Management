@@ -214,3 +214,56 @@ body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-actions butt
 .hk-manager-layout .hk-priority-row .hk-proof-view:disabled {
   opacity: .55; cursor: not-allowed;
 }
+
+/* FIX-13: align daily cleaning operations with the Manager inventory layout. */
+body.hk-manager-layout[data-ops-ui143d="manager"] .manager-page{max-width:1360px}
+.hk-manager-layout .hk-priority-panel{border-inline-start:3px solid #0f766e}
+.hk-manager-layout .hk-manager-stats > div{min-height:70px;gap:4px}
+.hk-manager-layout .hk-manager-stats > div:first-child{border-color:#8acac4;background:#f0fdfa}
+.hk-manager-layout .hk-priority-scroll{max-height:220px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;border:1px solid #d9e4ea;border-radius:9px}
+.hk-manager-layout .hk-priority-scroll:focus-visible{outline:2px solid #0f766e;outline-offset:2px}
+.hk-manager-layout .hk-priority-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-priority-table th{position:sticky;top:0;z-index:1;background:#eff4f8;font-size:.78rem;font-weight:750;padding:8px 10px;text-align:left}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-priority-table td{padding:8px 10px;vertical-align:middle;overflow-wrap:anywhere}
+.hk-manager-layout .hk-priority-table th:nth-child(1){width:35%}
+.hk-manager-layout .hk-priority-table th:nth-child(2){width:23%}
+.hk-manager-layout .hk-priority-table th:nth-child(3){width:27%}
+.hk-manager-layout .hk-priority-table th:last-child{width:15%;text-align:right}
+.hk-manager-layout .hk-priority-row{display:table-row;border:0}
+.hk-manager-layout .hk-priority-row td:last-child{text-align:right}
+.hk-manager-layout .hk-priority-room{font-size:.9rem;font-weight:750}
+.hk-manager-layout .hk-priority-ref,.hk-manager-layout .hk-priority-time{font-size:.83rem;color:#334155;font-variant-numeric:tabular-nums}
+.hk-manager-layout .hk-priority-room small{color:#92400e;font-weight:500;font-size:.75rem}
+.hk-manager-layout .hk-priority-scroll .hk-priority-empty{padding:13px;margin:0;text-align:center;color:#64748b}
+body.hk-manager-layout[data-ops-ui143d="manager"] #hkManagerFilter{align-items:center;justify-content:space-between;margin:5px 0}
+.hk-manager-layout #hkTodayLabel{display:inline-flex;align-items:center;border:1px solid #d9e4ea;background:#f1f5f9;color:#334155;border-radius:8px;padding:7px 10px;font-size:.85rem;font-weight:650}
+.hk-manager-layout #hkDateSection .manager-status{margin:6px 0 0;font-size:.84rem}
+.hk-manager-layout .hk-manager-assign-details summary{font-size:1.1rem}
+.hk-manager-layout #hkAssignSection .manager-list-note{margin:6px 0;font-size:.8rem}
+body.hk-manager-layout[data-ops-ui143d="manager"] #hkCreateForm{margin:8px 0 0;align-items:flex-end}
+body.hk-manager-layout[data-ops-ui143d="manager"] #hkCreateForm label{flex:1 1 180px;max-width:none}
+.hk-manager-layout #hkTasksSection .activity-scroll{border:1px solid #d9e4ea;border-radius:9px;max-height:min(48vh,420px);overflow:auto}
+body.hk-manager-layout[data-ops-ui143d="manager"] #hkTasksSection thead th{position:sticky;top:0;z-index:1}
+html[data-ops-theme="dark"] body.hk-manager-layout .hk-priority-scroll,
+html[data-ops-theme="dark"] body.hk-manager-layout #hkTasksSection .activity-scroll{border-color:#526779}
+html[data-ops-theme="dark"] body.hk-manager-layout .hk-manager-stats > div:first-child{background:#1c393d;border-color:#527e7d}
+html[data-ops-theme="dark"] body.hk-manager-layout[data-ops-ui143d="manager"] .hk-priority-table th{background:#1b2d3f}
+html[data-ops-theme="dark"] body.hk-manager-layout .hk-priority-ref,
+html[data-ops-theme="dark"] body.hk-manager-layout .hk-priority-time{color:#c5d2df}
+html[data-ops-theme="dark"] body.hk-manager-layout .hk-priority-room small{color:#fcd34d}
+html[data-ops-theme="dark"] body.hk-manager-layout #hkTodayLabel{background:#1b2d3f;color:#e7eef6;border-color:#526779}
+@media (max-width:760px){
+ .hk-manager-layout .hk-priority-scroll{max-height:240px;scrollbar-gutter:auto}
+ .hk-manager-layout .hk-priority-table{display:block}
+ .hk-manager-layout .hk-priority-table thead{display:none}
+ .hk-manager-layout .hk-priority-table tbody{display:grid;gap:0}
+ .hk-manager-layout .hk-priority-row{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:8px 10px;gap:3px 8px;border-bottom:1px solid #78909c55}
+ body.hk-manager-layout[data-ops-ui143d="manager"] .hk-priority-table td{display:block;padding:0;border:0}
+ .hk-manager-layout .hk-priority-row td:nth-child(1){grid-column:1;grid-row:1}
+ .hk-manager-layout .hk-priority-row td:nth-child(2){grid-column:1;grid-row:2}
+ .hk-manager-layout .hk-priority-row td:nth-child(3){grid-column:1;grid-row:3}
+ .hk-manager-layout .hk-priority-row td:last-child{grid-column:2;grid-row:1 / span 3;align-self:center}
+ .hk-manager-layout .hk-priority-row .hk-proof-view{min-height:44px}
+ body.hk-manager-layout[data-ops-ui143d="manager"] #hkCreateForm label{flex:1 1 100%}
+ .hk-manager-layout #hkTasksSection .activity-scroll{max-height:420px}
+}
