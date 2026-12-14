@@ -10,6 +10,7 @@ document.addEventListener("DOMContentLoaded", () => {
   const categoryFilter=document.getElementById("hkAccommodationCategory");
   let accommodationOptions=[];
   const checkoutList=document.getElementById("hkCheckoutList");
+  const priorityPanel=document.getElementById("hkPriorityPanel");
   const tbody = document.getElementById("hkManagerRows");
   const filter = document.getElementById("hkManagerFilter");
   const createForm = document.getElementById("hkCreateForm");
@@ -38,7 +39,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(next){
       releaseBusy=window.ArvicManagerLoading.begin("housekeeping",{button:filter.querySelector('button[type="submit"]'),status:message,controls:[todayTab,historyTab,dayInput,eligible,staffSelect,categoryFilter,statusFilter,createForm.querySelector('button[type="submit"]'),document.getElementById("hkProofClose"),document.getElementById("hkProofCancelBtn")],region:tbody,label});
     }else{
-      releaseBusy?.();releaseBusy=null;syncAssignmentDate();
+      releaseBusy?.();releaseBusy=null;syncAssignmentDate();if(mode==="today")drawCheckoutQueue();
     }
     verifyProof.disabled=next||proofImage.hidden||!selectedTask||mode!=="today"||selectedTask.status!=="cleaned";
   }
@@ -106,25 +107,38 @@ document.addEventListener("DOMContentLoaded", () => {
   function syncMode(){
     const daily=mode==="today";
     todayTab.setAttribute("aria-pressed",String(daily));historyTab.setAttribute("aria-pressed",String(!daily));
-    stats.hidden=!daily;checkoutList.hidden=!daily;assignSection.hidden=!daily;historyDateWrap.hidden=daily;dateLabel.hidden=!daily;dayInput.required=!daily;
+    stats.hidden=!daily;priorityPanel.hidden=!daily;assignSection.hidden=!daily;historyDateWrap.hidden=daily;dateLabel.hidden=!daily;dayInput.required=!daily;
     dateLabel.textContent="Today: "+today+" (Philippine time)";
+    const verifiedOption=statusFilter.querySelector('option[value="verified_ready"]');verifiedOption.hidden=daily;verifiedOption.disabled=daily;
+    if(daily&&statusFilter.value==="verified_ready")statusFilter.value="all";
     syncAssignmentDate();
   }
+  function priorityItems(){
+    return accommodationOptions.filter(x=>x.awaiting_assignment).sort((a,b)=>String(b.checkout_manila||"").localeCompare(String(a.checkout_manila||""))||a.accommodation.localeCompare(b.accommodation));
+  }
   function drawCheckoutQueue(){
-    const isToday=mode==="today";
-    const awaiting=isToday?accommodationOptions.filter(x=>x.awaiting_assignment):[];
+    const isToday=mode==="today",awaiting=isToday?priorityItems():[];
     document.getElementById("hkCountCheckout").textContent=isToday?String(awaiting.length):"—";
     checkoutList.replaceChildren();
-    const note=document.createElement("span");note.textContent=!isToday?"Select today to view recent checkouts.":!awaiting.length?"No checked-out accommodations awaiting assignment today.":awaiting.map(x=>x.accommodation).join(" • ");
-    checkoutList.appendChild(note);
+    if(!awaiting.length){const note=document.createElement("p");note.className="manager-list-note";note.textContent="No checked-out accommodations awaiting assignment today.";checkoutList.appendChild(note);return;}
+    for(const item of awaiting){
+      const line=document.createElement("div");line.className="hk-priority-row";
+      const details=document.createElement("div");const name=document.createElement("strong");name.textContent=item.accommodation;details.appendChild(name);
+      const meta=document.createElement("small");meta.textContent=[item.checkout_reservation_code,item.checkout_manila?"Checked out "+item.checkout_manila+" (PH time)":"Recently checked out",item.occupied?"Occupied — coordinate with guest":null].filter(Boolean).join(" · ");details.appendChild(meta);
+      const assign=document.createElement("button");assign.type="button";assign.className="hk-proof-view";assign.textContent="Assign";assign.disabled=busy;
+      assign.setAttribute("aria-label","Assign priority cleaning for "+item.accommodation);
+      assign.addEventListener("click",()=>{if(busy||mode!=="today")return;categoryFilter.value=/room/i.test(item.category)?"room":"cottage";drawAccommodationOptions();eligible.value=String(item.accommodation_id);assignSection.querySelector("details").open=true;staffSelect.focus();});
+      line.append(details,assign);checkoutList.appendChild(line);
+    }
   }
   function drawAccommodationOptions(){
     const before=eligible.value,category=categoryFilter.value;
     eligible.replaceChildren(option("Select a room or cottage",""));
-    for(const item of accommodationOptions){
+    const priority=priorityItems();const priorityIds=new Set(priority.map(x=>x.accommodation_id));
+    for(const item of [...priority,...accommodationOptions.filter(x=>!priorityIds.has(x.accommodation_id))]){
       const group=/room/i.test(item.category)?"room":"cottage";
       if(category!=="all"&&group!==category)continue;
-      const opt=option(item.category+" — "+item.accommodation+(item.occupied?" (Occupied — coordinate with guest)":"")+(item.listing_status==="unavailable"?" (Not listed)":"")+(item.active_task_id?" (Active task — "+(item.active_task_date||"assigned")+")":""),item.accommodation_id);
+      const opt=option((item.awaiting_assignment?"PRIORITY — ":"")+item.category+" — "+item.accommodation+(item.occupied?" (Occupied — coordinate with guest)":"")+(item.listing_status==="unavailable"?" (Not listed)":"")+(item.active_task_id?" (Active task — "+(item.active_task_date||"assigned")+")":""),item.accommodation_id);
       opt.disabled=Boolean(item.active_task_id);eligible.appendChild(opt);
     }
     if([...eligible.options].some(o=>o.value===before&&!o.disabled))eligible.value=before;syncAssignmentDate();drawCheckoutQueue();
@@ -143,11 +157,12 @@ document.addEventListener("DOMContentLoaded", () => {
   // Different statuses show different actions: Reassign, Verify, or read-only.
   function drawTasks(rows) {
     const chosen = statusFilter.value;
-    const visible = chosen === "all" ? rows : rows.filter(task => task.status === chosen);
+    const activeRows=mode==="today"?rows.filter(task=>task.status!=="verified_ready"):rows;
+    const visible = chosen === "all" ? activeRows : activeRows.filter(task => task.status === chosen);
     tbody.replaceChildren();
     if (!visible.length) {
       const tr = document.createElement("tr");
-      td(tr, rows.length ? "No tasks match the selected status." :
+      td(tr, activeRows.length ? "No tasks match the selected status." :
         mode==="today"?"No current or outstanding cleaning tasks.":"No cleaning tasks for this date.").colSpan = 6;
       tbody.appendChild(tr);
     }
@@ -352,7 +367,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
       syncMode();drawTasks(tasks);
-      message.textContent=(feedback?feedback+" ":"")+(daily?"Showing "+tasks.length+" current and outstanding task(s). Available for assignment: "+accommodationOptions.filter(item=>!item.active_task_id).length+".":"Showing "+tasks.length+" record(s) assigned on "+date+".")+
+      message.textContent=(feedback?feedback+" ":"")+(daily?"Showing "+tasks.filter(item=>item.status!=="verified_ready").length+" current and outstanding task(s). Available for assignment: "+accommodationOptions.filter(item=>!item.active_task_id).length+".":"Showing "+tasks.length+" record(s) assigned on "+date+".")+
         (tasks.length>=200?" Showing first 200 records.":"")+(proofSetupRequired?" Photo proof review is paused until the approved database migration is applied.":"");
     } catch (error) {
       message.textContent = (feedback ? feedback + " " : "") +
@@ -442,7 +457,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       await refresh();
       // Refresh real checkout events when returning to this tab; avoid interrupting proof review or form selection.
-      const refreshIfIdle=()=>{if(!busy&&!proofDialog.open&&!createForm.contains(document.activeElement)&&!filter.contains(document.activeElement)&&document.visibilityState==="visible"&&mode==="today")refresh();};
+      const refreshIfIdle=()=>{if(!busy&&!proofDialog.open&&!createForm.contains(document.activeElement)&&!filter.contains(document.activeElement)&&document.visibilityState==="visible"&&mode==="today"&&!priorityPanel.contains(document.activeElement)&&!tbody.contains(document.activeElement))refresh();};
       window.addEventListener("focus",refreshIfIdle);
       window.setInterval(refreshIfIdle,30000);
     } catch (error) {
