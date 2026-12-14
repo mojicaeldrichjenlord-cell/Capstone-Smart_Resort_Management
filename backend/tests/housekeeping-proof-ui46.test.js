@@ -79,8 +79,18 @@ test("HK-46 task state updates require proof and Manager review without changing
 test("HK-46 JS files parse and all exact versioned frontend resources exist",()=>{
   assert.doesNotThrow(()=>new vm.Script(mgrJS));
   assert.doesNotThrow(()=>new vm.Script(hkJS));
-  assert.match(mgrHtml,/managerHousekeeping\.js\?v=20261214-hkfix/);
+  assert.match(mgrHtml,/managerHousekeeping\.js\?v=20261214-hktabs/);
   assert.match(hkHtml,/housekeepingTasks\.js\?v=20261213-rev17/);
-  assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261214-hkfix/);
+  assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261214-hktabs/);
   assert.match(hkHtml,/housekeepingProof\.css\?v=20261130-ui147/);
+});
+
+test("FIX-10 separate daily and history views preserve read-only historical proofs and same-day assignment",()=>{
+ for(const id of ["hkTodayTab","hkHistoryTab","hkDailyStats","hkHistoryDateWrap","hkTodayLabel"])assert.match(mgrHtml,new RegExp('id="'+id+'"'));
+ assert.match(mgrJS,/request\("tasks\?mode=today"\)/);
+ assert.match(mgrJS,/request\("tasks\?mode=history&date="/);
+ assert.match(mgrJS,/task_date: today/);
+ assert.match(mgrJS,/assignSection.hidden=!daily/);
+ assert.match(mgrJS,/verifyProof.hidden=mode!=="today"\|\|task.status!=="cleaned"/);
+ assert.match(mgrJS,/Outstanding/);
 });
