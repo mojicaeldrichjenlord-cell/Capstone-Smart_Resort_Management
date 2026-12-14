@@ -19,7 +19,7 @@ body[data-customer-compact="my-bookings"] .mb-payment dl{margin:0;display:grid;g
 body[data-customer-compact="my-bookings"] .mb-payment dt{color:var(--customer-text-secondary)}
 body[data-customer-compact="my-bookings"] .mb-payment dd{margin:0;text-align:right;font-weight:650;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 body[data-customer-compact="my-bookings"] .mb-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-body[data-customer-compact="my-bookings"] .mb-actions button:only-child,body[data-customer-compact="my-bookings"] .mb-actions button:last-child:nth-child(odd){grid-column:1/-1}
+body[data-customer-compact="my-bookings"] .mb-actions .mb-continue,body[data-customer-compact="my-bookings"] .mb-actions-single button,body[data-customer-compact="my-bookings"] .mb-actions button:only-child,body[data-customer-compact="my-bookings"] .mb-actions button:last-child:nth-child(odd){grid-column:1/-1}
 body[data-customer-compact="my-bookings"] .mb-btn{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-width:0;width:auto;min-height:36px;padding:7px 8px;border:1px solid transparent;border-radius:8px;font:inherit;font-size:.78rem;font-weight:700;line-height:1.3;white-space:normal;overflow-wrap:anywhere;cursor:pointer;box-shadow:none;transform:none;text-decoration:none}
 body[data-customer-compact="my-bookings"] .mb-btn.mb-green{background:#0f766e;color:#fff;border-color:#0f766e}
 body[data-customer-compact="my-bookings"] .mb-btn.mb-red{background:#b91c1c;color:#fff;border-color:#b91c1c}
