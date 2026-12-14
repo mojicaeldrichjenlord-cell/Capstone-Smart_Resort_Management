@@ -34,7 +34,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(next){
       releaseBusy=window.ArvicManagerLoading.begin("housekeeping",{button:filter.querySelector('button[type="submit"]'),status:message,controls:[dayInput,eligible,staffSelect,categoryFilter,statusFilter,createForm.querySelector('button[type="submit"]'),document.getElementById("hkProofClose"),document.getElementById("hkProofCancelBtn")],region:tbody,label});
     }else{
-      releaseBusy?.();releaseBusy=null;
+      releaseBusy?.();releaseBusy=null;syncAssignmentDate();
     }
     verifyProof.disabled=next||proofImage.hidden||!selectedTask;
   }
@@ -56,12 +56,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }).formatToParts(new Date()).map(x => [x.type, x.value]));
     return p.year + "-" + p.month + "-" + p.day;
   }
-  const today = manilaToday();
+  let today = manilaToday();
   dayInput.value = today;
   const current = new Date(today + "T00:00:00Z");
   const from = new Date(current), through = new Date(current);
   from.setUTCDate(from.getUTCDate() - 366);
-  through.setUTCDate(through.getUTCDate() + 366);
+  // History can be viewed; new assignments are today only.
+  through.setUTCDate(through.getUTCDate());
   dayInput.min = from.toISOString().slice(0,10);
   dayInput.max = through.toISOString().slice(0,10);
 
@@ -99,15 +100,21 @@ document.addEventListener("DOMContentLoaded", () => {
     el.textContent = text; el.value = String(value);
     return el;
   }
+  function syncAssignmentDate(){
+    const isToday=dayInput.value===today;
+    createForm.querySelector('button[type="submit"]').disabled=busy||!isToday;
+    document.getElementById("hkAssignmentDateNote").textContent=isToday?"New assignments are for today only (Philippine time).":"History view only. Select today to create a task.";
+  }
   function drawAccommodationOptions(){
     const before=eligible.value,category=categoryFilter.value;
     eligible.replaceChildren(option("Select a room or cottage",""));
     for(const item of accommodationOptions){
       const group=/room/i.test(item.category)?"room":"cottage";
       if(category!=="all"&&group!==category)continue;
-      eligible.appendChild(option(item.category+" — "+item.accommodation+(item.occupied?" (Occupied — coordinate with guest)":"")+(item.listing_status==="unavailable"?" (Not listed)":""),item.accommodation_id));
+      const opt=option(item.category+" — "+item.accommodation+(item.occupied?" (Occupied — coordinate with guest)":"")+(item.listing_status==="unavailable"?" (Not listed)":"")+(item.active_task_id?" (Active task — "+(item.active_task_date||"assigned")+")":""),item.accommodation_id);
+      opt.disabled=Boolean(item.active_task_id);eligible.appendChild(opt);
     }
-    if([...eligible.options].some(o=>o.value===before))eligible.value=before;
+    if([...eligible.options].some(o=>o.value===before&&!o.disabled))eligible.value=before;syncAssignmentDate();
   }
   categoryFilter.addEventListener("change",drawAccommodationOptions);
   // Reassignment is allowed only while the task is Needs Cleaning.
@@ -311,6 +318,7 @@ document.addEventListener("DOMContentLoaded", () => {
         request("eligible-items?date=" + encodeURIComponent(date)),
         request("tasks?date=" + encodeURIComponent(date)),
       ]);
+      today=response[1].assignment_date||manilaToday();dayInput.max=today;
       staff = response[0].staff || [];
       staffSelect.replaceChildren(option("Select an active staff member", ""));
       for (const person of staff) staffSelect.appendChild(option(person.fullname, person.id));
@@ -330,7 +338,7 @@ document.addEventListener("DOMContentLoaded", () => {
       drawTasks(tasks);
       message.textContent = (feedback ? feedback + " " : "") +
         "Showing " + tasks.length + " task(s) on " + date +
-        ". Available for task assignment: " + (response[1].items || []).length + "." +
+        ". Available for task assignment: " + (response[1].items || []).filter(item=>!item.active_task_id).length + "." +
         (proofSetupRequired
           ? " Photo proof review is paused until the approved cleaning-proof database migration is applied."
           : "");
@@ -368,15 +376,16 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
   statusFilter.addEventListener("change", () => drawTasks(taskRows));
+  dayInput.addEventListener("change",syncAssignmentDate);
   filter.addEventListener("submit", event => {
     event.preventDefault(); refresh();
   });
   // Task creation never edits the reservation or accommodation booking status.
   createForm.addEventListener("submit", async event => {
     event.preventDefault();
-    if (busy || !createForm.reportValidity()) return;
+    if (busy || dayInput.value!==today || !createForm.reportValidity()) return;
     const body = {accommodation_id: Number(eligible.value), assigned_to: Number(staffSelect.value), task_date: dayInput.value};
-    const chosen=accommodationOptions.find(x=>x.accommodation_id===body.accommodation_id);if(!chosen)return;
+    const chosen=accommodationOptions.find(x=>x.accommodation_id===body.accommodation_id);if(!chosen||chosen.active_task_id)return;
     await window.ArvicConfirm.run({
       title: "Assign cleaning task?",
       message: "Assign cleaning for "+chosen.accommodation+" on "+body.task_date+". If occupied, coordinate with the guest before entry. Booking availability will not change.",
