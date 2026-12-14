@@ -81,7 +81,7 @@ test("HK-46 JS files parse and all exact versioned frontend resources exist",()=
   assert.doesNotThrow(()=>new vm.Script(hkJS));
   assert.match(mgrHtml,/managerHousekeeping\.js\?v=20261214-hkpriority/);
   assert.match(hkHtml,/housekeepingTasks\.js\?v=20261213-rev17/);
-  assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261214-hkpriority/);
+  assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261214-hkassign/);
   assert.match(hkHtml,/housekeepingProof\.css\?v=20261130-ui147/);
 });
 
@@ -103,4 +103,13 @@ test("FIX-11 priority assignments and verified-only history preserve the daily t
  assert.match(mgrJS,/mode==="today"\?rows.filter\(task=>task.status!=="verified_ready"\):rows/);
  assert.match(mgrJS,/\["hkCountVerified","verified_ready"\]/);
  assert.match(mgrJS,/tasks.filter\(item=>item.status===field\)/);
+});
+
+test("FIX-12 compact priority Assign button uses the existing green action theme",()=>{
+ const selector=".hk-manager-layout .hk-priority-row .hk-proof-view {";
+ const start=mgrCSS.indexOf(selector);assert.ok(start>=0);
+ const rule=mgrCSS.slice(start,mgrCSS.indexOf("}",start));
+ assert.match(rule,/background: #0f766e/);assert.match(rule,/color: #fff/);
+ assert.match(rule,/width: auto/);assert.match(rule,/min-height: 34px/);
+ assert.match(mgrCSS,/\.hk-priority-row \.hk-proof-view:disabled/);
 });
