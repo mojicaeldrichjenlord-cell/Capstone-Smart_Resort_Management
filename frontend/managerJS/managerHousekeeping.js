@@ -111,8 +111,9 @@ document.addEventListener("DOMContentLoaded", () => {
     todayTab.setAttribute("aria-pressed",String(daily));historyTab.setAttribute("aria-pressed",String(!daily));
     stats.hidden=!daily;priorityPanel.hidden=!daily;assignSection.hidden=!daily;historyDateWrap.hidden=daily;dateLabel.hidden=!daily;dayInput.required=!daily;
     dateLabel.textContent="Today: "+today+" (Philippine time)";
-    const verifiedOption=statusFilter.querySelector('option[value="verified_ready"]');verifiedOption.hidden=daily;verifiedOption.disabled=daily;
-    if(daily&&statusFilter.value==="verified_ready")statusFilter.value="all";
+    const verifiedOption=statusFilter.querySelector('option[value="verified_ready"]');verifiedOption.hidden=false;verifiedOption.disabled=false;verifiedOption.textContent=daily?"Verified today":"Verified";
+    document.querySelector("#hkDateSection .hk-section-copy h2").textContent=daily?"Daily Cleaning Tasks":"Cleaning History";
+    document.querySelector("#hkDateSection .hk-section-copy p").textContent=daily?"Today’s operations and refresh controls.":"Filter records by their original cleaning date.";
     syncStatActions();
     syncAssignmentDate();
   }
@@ -423,7 +424,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(busy||mode!=="today"||proofDialog.open)return;
     const key=button.dataset.hkStat;
     dailyFocus=dailyFocus===key?"":key;
-    statusFilter.value=["needs_cleaning","in_progress","cleaned"].includes(dailyFocus)?dailyFocus:"all";
+    statusFilter.value=["needs_cleaning","in_progress","cleaned","verified_ready"].includes(dailyFocus)?dailyFocus:"all";
     syncStatActions();drawTasks(taskRows);
     if(dailyFocus==="priority")priorityPanel.scrollIntoView({block:"nearest"});
     else if(dailyFocus)document.getElementById("hkTasksSection").scrollIntoView({block:"nearest"});
