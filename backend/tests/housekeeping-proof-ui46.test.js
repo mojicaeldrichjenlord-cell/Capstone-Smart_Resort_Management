@@ -79,9 +79,9 @@ test("HK-46 task state updates require proof and Manager review without changing
 test("HK-46 JS files parse and all exact versioned frontend resources exist",()=>{
   assert.doesNotThrow(()=>new vm.Script(mgrJS));
   assert.doesNotThrow(()=>new vm.Script(hkJS));
-  assert.match(mgrHtml,/managerHousekeeping\.js\?v=20261214-hktabs/);
+  assert.match(mgrHtml,/managerHousekeeping\.js\?v=20261214-hkpriority/);
   assert.match(hkHtml,/housekeepingTasks\.js\?v=20261213-rev17/);
-  assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261214-hktabs/);
+  assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261214-hkpriority/);
   assert.match(hkHtml,/housekeepingProof\.css\?v=20261130-ui147/);
 });
 
@@ -93,4 +93,14 @@ test("FIX-10 separate daily and history views preserve read-only historical proo
  assert.match(mgrJS,/assignSection.hidden=!daily/);
  assert.match(mgrJS,/verifyProof.hidden=mode!=="today"\|\|task.status!=="cleaned"/);
  assert.match(mgrJS,/Outstanding/);
+});
+
+test("FIX-11 priority assignments and verified-only history preserve the daily totals",()=>{
+ assert.match(mgrHtml,/id="hkPriorityPanel"/);
+ assert.match(mgrJS,/item.checkout_reservation_code/);
+ assert.match(mgrJS,/PRIORITY — /);
+ assert.match(mgrJS,/eligible.value=String\(item.accommodation_id\)/);
+ assert.match(mgrJS,/mode==="today"\?rows.filter\(task=>task.status!=="verified_ready"\):rows/);
+ assert.match(mgrJS,/\["hkCountVerified","verified_ready"\]/);
+ assert.match(mgrJS,/tasks.filter\(item=>item.status===field\)/);
 });
