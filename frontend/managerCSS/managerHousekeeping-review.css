@@ -227,9 +227,9 @@ body.hk-manager-layout[data-ops-ui143d="manager"] .hk-priority-table td{padding:
 .hk-manager-layout .hk-priority-table th:nth-child(1){width:35%}
 .hk-manager-layout .hk-priority-table th:nth-child(2){width:23%}
 .hk-manager-layout .hk-priority-table th:nth-child(3){width:27%}
-.hk-manager-layout .hk-priority-table th:last-child{width:15%;text-align:right}
+.hk-manager-layout .hk-priority-table th:last-child{width:15%}
 .hk-manager-layout .hk-priority-row{display:table-row;border:0}
-.hk-manager-layout .hk-priority-row td:last-child{text-align:right}
+body.hk-manager-layout[data-ops-ui143d="manager"] #hkCheckoutList .hk-priority-table :is(th,td):last-child{text-align:center;vertical-align:middle}
 .hk-manager-layout .hk-priority-room{font-size:.9rem;font-weight:750}
 .hk-manager-layout .hk-priority-ref,.hk-manager-layout .hk-priority-time{font-size:.83rem;color:#334155;font-variant-numeric:tabular-nums}
 .hk-manager-layout .hk-priority-room small{color:#92400e;font-weight:500;font-size:.75rem}
