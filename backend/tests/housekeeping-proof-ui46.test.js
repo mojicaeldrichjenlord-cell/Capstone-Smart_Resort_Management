@@ -79,9 +79,9 @@ test("HK-46 task state updates require proof and Manager review without changing
 test("HK-46 JS files parse and all exact versioned frontend resources exist",()=>{
   assert.doesNotThrow(()=>new vm.Script(mgrJS));
   assert.doesNotThrow(()=>new vm.Script(hkJS));
-  assert.match(mgrHtml,/managerHousekeeping\.js\?v=20261214-hkpriority/);
+  assert.match(mgrHtml,/managerHousekeeping\.js\?v=20261214-hkcompact/);
   assert.match(hkHtml,/housekeepingTasks\.js\?v=20261213-rev17/);
-  assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261214-hkassign/);
+  assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261214-hkcompact/);
   assert.match(hkHtml,/housekeepingProof\.css\?v=20261130-ui147/);
 });
 
@@ -112,4 +112,14 @@ test("FIX-12 compact priority Assign button uses the existing green action theme
  assert.match(rule,/background: #0f766e/);assert.match(rule,/color: #fff/);
  assert.match(rule,/width: auto/);assert.match(rule,/min-height: 34px/);
  assert.match(mgrCSS,/\.hk-priority-row \.hk-proof-view:disabled/);
+});
+
+test("FIX-13 priority list is a bounded scrollable inventory-style table with responsive rows",()=>{
+ assert.match(mgrHtml,/id="hkCheckoutList" class="hk-priority-scroll" role="region"[^>]+tabindex="0"/);
+ assert.match(mgrJS,/table.className="hk-priority-table"/);assert.match(mgrJS,/Actual checkout \(PH time\)/);
+ assert.match(mgrJS,/checkoutList.scrollTop=previousScroll/);
+ assert.match(mgrCSS,/\.hk-priority-scroll\{max-height:220px;overflow:auto/);
+ assert.match(mgrCSS,/\.hk-priority-table th\{position:sticky/);
+ assert.match(mgrCSS,/data-ops-theme="dark"[^\n]+\.hk-priority-table th/);
+ assert.match(mgrCSS,/\.hk-priority-scroll\{max-height:240px/);
 });
