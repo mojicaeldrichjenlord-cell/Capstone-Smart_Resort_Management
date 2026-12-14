@@ -194,6 +194,8 @@ function bookingPaymentSummary(booking){
     <dt>Payment Status</dt><dd>${escapeHtml(label)}</dd>
     <dt>Accommodation Total</dt><dd>₱${formatMoney(booking.accommodation_total)}</dd>
     <dt>Required Down Payment</dt><dd>₱${formatMoney(booking.required_downpayment)}</dd>
+    ${booking.paid_amount!=null&&Number.isFinite(Number(booking.paid_amount))?`<dt>Recorded Paid Amount</dt><dd>${policyMoney(booking.paid_amount)}</dd>`:""}
+    ${booking.remaining_balance!=null&&Number.isFinite(Number(booking.remaining_balance))?`<dt>Remaining Balance</dt><dd>${policyMoney(booking.remaining_balance)}</dd>`:""}
   </dl></div>`;
 }
 function bookingCancellationNote(booking){
@@ -208,6 +210,7 @@ function setupBookingActionDialog(){
   if(!dialog)return;
   dialog.addEventListener("cancel",e=>{if(bookingActionBusy)e.preventDefault();});
   dialog.addEventListener("close",()=>{activeBookingAction=null;});
+  dialog.addEventListener("change",e=>{if(e.target.matches("[data-mb-ack]")&&activeBookingAction?.type==="continue")dialog.querySelector("[data-mb-confirm]").disabled=!e.target.checked;});
   dialog.querySelector("[data-mb-close]").addEventListener("click",()=>{if(!bookingActionBusy)dialog.close();});
   dialog.querySelector("[data-mb-secondary]").addEventListener("click",()=>{if(!bookingActionBusy&&activeBookingAction)showBookingAction("check",activeBookingAction.id);});
   dialog.querySelector("[data-mb-confirm]").addEventListener("click",async()=>{
@@ -216,11 +219,16 @@ function setupBookingActionDialog(){
     if(!booking)return;
     if(type==="receipt"){window.location.href="booking-receipt.html?id="+id;return;}
     if(!canRecoverPayment(booking)){dialog.querySelector("[data-mb-feedback]").textContent="Payment is no longer eligible for recovery. Refresh My Bookings.";return;}
-    if(type==="continue"){window.location.href="resume-payment.html?id="+id;return;}
+    if(type==="continue"){if(!dialog.querySelector("[data-mb-ack]")?.checked)return;window.location.href="resume-payment.html?id="+id;return;}
     const button=dialog.querySelector("[data-mb-confirm]"),close=dialog.querySelector("[data-mb-close]"),secondary=dialog.querySelector("[data-mb-secondary]");
     bookingActionBusy=true;close.disabled=secondary.disabled=true;
     try{const result=await checkExistingPayment(id,button,dialog.querySelector("[data-mb-feedback]"));
-      if(result?.state==="confirmed"){button.disabled=true;dialog.querySelector("[data-mb-feedback]").textContent=result.message||"Payment verified. Your reservation has been updated.";}
+      if(result?.state==="confirmed"){
+        button.disabled=true;
+        const fresh=cancellationBookingRecords.get(id);
+        if(fresh&&!canRecoverPayment(fresh))dialog.querySelector("[data-mb-content]").innerHTML=bookingPaymentSummary(fresh)+renderRefundStatus(fresh);
+        dialog.querySelector("[data-mb-feedback]").textContent=result.message||"Payment verified. Check the updated reservation status.";
+      }
     }finally{bookingActionBusy=false;close.disabled=secondary.disabled=false;}
   });
 }
@@ -240,10 +248,10 @@ function showBookingAction(type,id){
   ref.textContent=(booking.reservation_code||"#"+id)+" · "+(booking.room_name||"Accommodation");
   const reminder='<div class="mb-modal-note mb-warning"><strong>Payment reminder</strong><p>Already approved or charged by PayPal? Check the existing payment first. Do not pay twice.</p></div>';
   const note=bookingCancellationNote(booking);
-  content.innerHTML=bookingPaymentSummary(booking)+(type==="receipt"?`<div class="mb-modal-note"><strong>Receipt information</strong><p>Booking status: ${escapeHtml(formatReservationStatus(booking.status))}. Open the printable receipt for the complete reservation and recorded payment details.</p></div>${note?`<div class="mb-modal-note"><strong>Cancellation policy</strong><p>${escapeHtml(note)}</p></div>`:""}${renderRefundStatus(booking)}`:reminder+(type==="continue"?'<div class="mb-modal-note"><strong>Payment details</strong><p>Pay the 50% accommodation downpayment through PayPal using this existing reservation. The remaining accommodation balance is payable in cash at the Front Desk. Entrance fees are settled onsite.</p></div>':'<div class="mb-modal-note"><strong>Payment verification</strong><p>Check the existing PayPal transaction. The reservation is confirmed only after verified payment.</p></div>')+renderRefundStatus(booking));
+  content.innerHTML=bookingPaymentSummary(booking)+(type==="receipt"?`<div class="mb-modal-note"><strong>Receipt information</strong><p>Booking status: ${escapeHtml(formatReservationStatus(booking.status))}. Open the printable receipt for the complete reservation and recorded payment details.</p></div>${note?`<div class="mb-modal-note"><strong>Cancellation policy</strong><p>${escapeHtml(note)}</p></div>`:""}${renderRefundStatus(booking)}`:reminder+(type==="continue"?'<div class="mb-modal-note"><strong>Payment details</strong><p>Pay the 50% accommodation downpayment through PayPal using this existing reservation. The remaining accommodation balance is payable in cash at the Front Desk. Entrance fees are settled onsite.</p></div><label class="mb-ack"><input type="checkbox" data-mb-ack> I understand the payment instructions and will check existing payments first.</label>':'<div class="mb-modal-note"><strong>Payment verification</strong><p>Check the existing PayPal transaction. The reservation is confirmed only after verified payment.</p></div>')+renderRefundStatus(booking));
   dialog.querySelector("[data-mb-feedback]").textContent="";
   confirm.textContent=type==="receipt"?"Open Printable Receipt":type==="continue"?"Proceed to Payment":"Check Status";
-  confirm.className="mb-btn "+(type==="check"?"mb-orange":"mb-green");confirm.disabled=false;
+  confirm.className="mb-btn "+(type==="check"?"mb-orange":"mb-green");confirm.disabled=type==="continue";
   secondary.hidden=type!=="continue";secondary.disabled=false;
   if(!dialog.open)dialog.showModal();dialog.querySelector("[data-mb-close]").focus();
 }
@@ -279,6 +287,8 @@ function setupCancellationDialog() {
   const dialog = document.getElementById("customerCancelDialog");
   const keep = document.getElementById("keepCustomerBooking");
   const confirm = document.getElementById("confirmCustomerCancellation");
+  const ack=dialog.querySelector?.("[data-mb-cancel-ack]");
+  if(ack)ack.addEventListener("change",()=>{const booking=cancellationBookingRecords.get(selectedCancellationId);confirm.disabled=!ack.checked||!booking||!isCancellationAllowed(booking)||booking.refundable_amount==null||cancellingReservations.size>0;});
   keep.addEventListener("click", () => { if (!cancellingReservations.size) dialog.close(); });
   dialog.addEventListener("cancel", event => { if (cancellingReservations.size) event.preventDefault(); });
   dialog.addEventListener("close", () => { selectedCancellationId = null; });
@@ -300,7 +310,8 @@ function cancelBooking(bookingId) {
   set("customerCancelDeadline",policyDate(booking.cancellation_deadline_iso));
   set("customerCancelPaid",booking.verified_downpayment_amount==null&&booking.refundable_amount===0?"₱0.00":policyMoney(booking.verified_downpayment_amount));
   set("customerCancelRefundable",policyMoney(booking.refundable_amount));
-  document.getElementById("confirmCustomerCancellation").disabled=booking.refundable_amount==null;
+  const ack=dialog.querySelector?.("[data-mb-cancel-ack]");if(ack)ack.checked=false;
+  document.getElementById("confirmCustomerCancellation").disabled=booking.refundable_amount==null||Boolean(ack);
   const error = document.getElementById("customerCancelError");
   error.hidden = true;
   error.textContent = "";
@@ -316,7 +327,7 @@ async function submitCustomerCancellation() {
   const keep = document.getElementById("keepCustomerBooking");
   const error = document.getElementById("customerCancelError");
   const source = document.querySelector(`button[onclick="cancelBooking(${bookingId})"]`);
-  if (!dialog.open || !Number.isSafeInteger(bookingId) || cancellingReservations.size || confirm.disabled) return;
+  if (!dialog.open || !Number.isSafeInteger(bookingId) || cancellingReservations.size || confirm.disabled || dialog.querySelector?.("[data-mb-cancel-ack]")?.checked===false) return;
   const customerToken = sessionStorage.getItem("customerToken");
   if (!currentUser || !customerToken) {
     error.textContent = "Your session has expired. Please log in again.";
