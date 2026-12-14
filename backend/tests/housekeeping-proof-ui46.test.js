@@ -28,7 +28,7 @@ test("HK-46/49 Manager screen has resort logo, filtering and visible task counts
   assert.doesNotMatch(mgrHtml, /href="#hk(?:Tasks|Assign|Date)Section"/);
   assert.doesNotMatch(mgrCSS, /\.hk-manager-jumps/);
   assert.match(mgrHtml, /id="hkDateSection"/);
-  for(const stat of ["hkCountNeeds","hkCountProgress","hkCountReview","hkCountVerified"])
+  for(const stat of ["hkCountCheckout","hkCountNeeds","hkCountProgress","hkCountReview","hkCountVerified"])
     assert.match(mgrHtml,new RegExp('id="'+stat+'"'));
   assert.match(mgrCSS, /@media \(max-width: 760px\)/);
   assert.match(mgrCSS, /manager-task-table td::before/);
@@ -79,8 +79,8 @@ test("HK-46 task state updates require proof and Manager review without changing
 test("HK-46 JS files parse and all exact versioned frontend resources exist",()=>{
   assert.doesNotThrow(()=>new vm.Script(mgrJS));
   assert.doesNotThrow(()=>new vm.Script(hkJS));
-  assert.match(mgrHtml,/managerHousekeeping\.js\?v=20261213-rev17/);
+  assert.match(mgrHtml,/managerHousekeeping\.js\?v=20261214-hkfix/);
   assert.match(hkHtml,/housekeepingTasks\.js\?v=20261213-rev17/);
-  assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261130-managerproof/);
+  assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261214-hkfix/);
   assert.match(hkHtml,/housekeepingProof\.css\?v=20261130-ui147/);
 });
