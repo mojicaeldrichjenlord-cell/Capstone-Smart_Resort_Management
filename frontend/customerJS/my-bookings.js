@@ -41,6 +41,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   setupLogout();
   setupCancellationDialog();
+  setupBookingActionDialog();
   loadMyBookings(currentUser.id);
 });
 
@@ -120,11 +121,7 @@ async function loadMyBookings(userId) {
     }
 
     container.innerHTML = `
-      <div style="
-        display:grid;
-        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-        gap: 20px;
-      ">
+      <div class="mb-card-grid">
         ${bookings.map((booking) => renderBookingCard(booking)).join("")}
       </div>
     `;
@@ -151,142 +148,104 @@ function renderBookingCard(booking) {
   );
 
   const canCancelReservation = isCancellationAllowed(booking);
-  const recoverable = booking.booking_source === "online" && paymentMethod === "paypal" && ["pending","approved"].includes(status) && ["pending","unpaid"].includes(paymentStatus) && Number(booking.paid_amount||0)===0 && !Number(booking.is_checked_in) && !booking.checked_in_at && Number.isSafeInteger(Number(booking.id));
-
+  const recoverable = canRecoverPayment(booking);
+  const id=Number(booking.id);
+  if(!Number.isSafeInteger(id)||id<=0)return "";
+  const cancelNote=bookingCancellationNote(booking);
   return `
-    <div class="customer-booking-history-card" style="
-      background: rgba(255,255,255,0.96);
-      border-radius: 26px;
-      overflow: hidden;
-      box-shadow: 0 16px 36px rgba(15,23,42,0.08);
-      border: 1px solid rgba(219,231,239,0.92);
-    ">
-      <div style="position:relative;">
-        <img
-          src="${coverImage}"
-          alt="${escapeHtml(booking.room_name || "Accommodation")}"
-          style="width:100%;height:200px;object-fit:cover;background:#f1f5f9;"
-          onerror="this.src='../images/no-image.jpg'"
-        />
-
-        <div style="
-          position:absolute;
-          top:14px;
-          left:14px;
-          background: rgba(15, 23, 42, 0.82);
-          color:white;
-          padding:8px 12px;
-          border-radius:999px;
-          font-size:0.82rem;
-          font-weight:700;
-          backdrop-filter: blur(8px);
-        ">
-          ${escapeHtml(booking.reservation_code || `#${booking.id}`)}
-        </div>
+    <div class="customer-booking-history-card mb-card">
+      <div class="mb-photo">
+        <img src="${coverImage}" alt="${escapeHtml(booking.room_name || "Accommodation")}" onerror="this.src='../images/no-image.jpg'" />
+        <span class="mb-reference">${escapeHtml(booking.reservation_code || "#"+id)}</span>
       </div>
-
-      <div style="padding:20px;">
-        <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:10px;">
-          <h3 class="customer-booking-history-title" style="margin:0;color:#0f172a;font-size:1.22rem;">
-            ${escapeHtml(booking.room_name || "Accommodation")}
-          </h3>
-
-          <span class="customer-booking-history-status" data-status="${escapeHtml(status)}" style="
-            white-space:nowrap;
-            padding:8px 12px;
-            border-radius:999px;
-            font-size:0.82rem;
-            font-weight:800;
-            ${getStatusBadgeStyles(status)}
-          ">
-            ${formatReservationStatus(status)}
-          </span>
+      <div class="mb-body">
+        <div class="mb-title-row">
+          <h3 class="customer-booking-history-title">${escapeHtml(booking.room_name || "Accommodation")}</h3>
+          <span class="customer-booking-history-status" data-status="${escapeHtml(status)}" style="${getStatusBadgeStyles(status)}">${escapeHtml(formatReservationStatus(status))}</span>
         </div>
-
-        <div style="
-          display:grid;
-          grid-template-columns: 1fr 1fr;
-          gap:10px;
-          margin:14px 0;
-        ">
-          <div class="customer-booking-detail" style="${detailBoxStyle()}">
-            <strong>Check In</strong><br>
-            ${formatDate(booking.check_in)}<br>
-            ${formatTime(booking.check_in_time)}
-          </div>
-
-          <div class="customer-booking-detail" style="${detailBoxStyle()}">
-            <strong>Check Out</strong><br>
-            ${formatDate(booking.check_out)}<br>
-            ${formatTime(booking.check_out_time)}
-          </div>
-
-          <div class="customer-booking-detail" style="${detailBoxStyle()}">
-            <strong>Guests</strong><br>
-            ${booking.guests || 0}
-          </div>
-
-          <div class="customer-booking-detail" style="${detailBoxStyle()}">
-            <strong>Stay Duration</strong><br>
-            ${formatStayDuration(booking)}
-          </div>
-
-          <div class="customer-booking-detail" style="${detailBoxStyle()}">
-            <strong>Created</strong><br>
-            ${formatDateTime(booking.created_at)}
-          </div>
+        <div class="mb-details">
+          <div class="customer-booking-detail"><strong>Check In</strong><br>${escapeHtml(formatDate(booking.check_in))}<br>${escapeHtml(formatTime(booking.check_in_time))}</div>
+          <div class="customer-booking-detail"><strong>Check Out</strong><br>${escapeHtml(formatDate(booking.check_out))}<br>${escapeHtml(formatTime(booking.check_out_time))}</div>
+          <div class="customer-booking-detail"><strong>Guests</strong><br>${escapeHtml(String(booking.guests || 0))}</div>
+          <div class="customer-booking-detail"><strong>Stay Duration</strong><br>${escapeHtml(formatStayDuration(booking))}</div>
         </div>
-
-        <div class="customer-booking-payment-summary" style="
-          background: linear-gradient(180deg, #fcfeff 0%, #f4fbfc 100%);
-          border: 1px solid #dbe7ef;
-          border-radius: 16px;
-          padding: 14px 16px;
-          margin-bottom: 14px;
-          color: #334155;
-          line-height: 1.6;
-          font-size: 0.93rem;
-        ">
-          <div><strong>Payment Method:</strong> ${formatPaymentMethod(paymentMethod)}</div>
-          <div><strong>Payment Status:</strong> ${formatPaymentStatus(paymentStatus)}</div>
-          <div><strong>Accommodation Total:</strong> ₱${formatMoney(booking.accommodation_total)}</div>
-          <div><strong>Required Down Payment:</strong> ₱${formatMoney(booking.required_downpayment)}</div>
+        <div class="mb-created">Created: ${escapeHtml(formatDateTime(booking.created_at))}</div>
+        ${bookingPaymentSummary(booking)}
+        <div class="mb-actions">
+          <button type="button" class="mb-btn mb-green" onclick="openBookingAction('receipt',${id})">View Receipt</button>
+          ${canCancelReservation?`<button type="button" class="mb-btn mb-red" data-cancel-until="${Number(booking.cancelDeadline)}" onclick="cancelBooking(${id})">Cancel Reservation</button>`:""}
+          ${recoverable?`<button type="button" class="mb-btn mb-green" onclick="openBookingAction('continue',${id})">Continue Payment</button><button type="button" class="mb-btn mb-orange" onclick="openBookingAction('check',${id})">Check Payment Status</button>`:""}
         </div>
-
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <a
-            href="booking-receipt.html?id=${booking.id}"
-            class="btn-primary"
-            style="flex:1;text-align:center;"
-          >
-            View Receipt
-          </a>
-
-          ${
-            canCancelReservation
-              ? `
-                <button
-                  type="button"
-                  class="btn-secondary"
-                  style="flex:1;"
-                  data-cancel-until="${Number(booking.cancelDeadline)}"
-                  onclick="cancelBooking(${booking.id})"
-                >
-                  Cancel Reservation
-                </button>
-              `
-              : ""
-          }
-        </div>
-        ${recoverable ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
-          <a class="btn-primary" style="flex:1;text-align:center;" href="resume-payment.html?id=${Number(booking.id)}">Continue Payment</a>
-          <button type="button" class="btn-secondary" style="flex:1;" onclick="checkExistingPayment(${Number(booking.id)},this)">Check Payment Status</button>
-        </div><p class="customer-cancellation-note" style="margin:8px 0;font-size:.82rem;">Already approved or charged by PayPal? Check the existing payment first. Do not pay twice.</p>` : ""}
-        ${["pending", "approved"].includes(status) && !Number(booking.is_checked_in) && !booking.checked_in_at ? `<p class="customer-cancellation-note customer-cancellation-deadline-note" style="margin:10px 0 0;font-size:.82rem;line-height:1.5;">${canCancelReservation ? "Cancel before "+escapeHtml(policyDate(booking.cancellation_deadline_iso))+" (PH time). Eligible refunds are processed manually." : "Online cancellation is no longer available. Downpayments are non-refundable after the cancellation window."}</p>` : ""}
-        ${renderRefundStatus(booking)}
+        ${cancelNote?`<p class="customer-cancellation-note customer-cancellation-deadline-note mb-deadline">${canCancelReservation?"Cancel before "+escapeHtml(policyDate(booking.cancellation_deadline_iso))+" (PH time).":"Online cancellation unavailable."}</p>`:""}
+        ${renderRefundStatus(booking,true)}
       </div>
-    </div>
-  `;
+    </div>`;
+}
+
+function canRecoverPayment(booking){
+  return booking.booking_source === "online" && String(booking.payment_method||"").toLowerCase()==="paypal" && ["pending","approved"].includes(String(booking.status||"pending").toLowerCase()) && ["pending","unpaid"].includes(String(booking.payment_status||"pending").toLowerCase()) && Number(booking.paid_amount||0)===0 && !Number(booking.is_checked_in) && !booking.checked_in_at && Number.isSafeInteger(Number(booking.id)) && Number(booking.id)>0;
+}
+function bookingPaymentSummary(booking){
+  const paymentMethod=String(booking.payment_method||"gcash").toLowerCase();
+  const paymentStatus=String(booking.payment_status||"pending").toLowerCase();
+  const label=paymentStatus==="pending"&&paymentMethod==="paypal"&&booking.booking_source==="online"?"Pending verification":formatPaymentStatus(paymentStatus);
+  return `<div class="customer-booking-payment-summary mb-payment"><strong class="mb-payment-heading">Payment Summary</strong><dl>
+    <dt>Payment Method</dt><dd>${escapeHtml(formatPaymentMethod(paymentMethod))}</dd>
+    <dt>Payment Status</dt><dd>${escapeHtml(label)}</dd>
+    <dt>Accommodation Total</dt><dd>₱${formatMoney(booking.accommodation_total)}</dd>
+    <dt>Required Down Payment</dt><dd>₱${formatMoney(booking.required_downpayment)}</dd>
+  </dl></div>`;
+}
+function bookingCancellationNote(booking){
+  if(!["pending","approved"].includes(String(booking.status||"pending").toLowerCase())||Number(booking.is_checked_in)||booking.checked_in_at)return "";
+  return isCancellationAllowed(booking)?"Cancel before "+policyDate(booking.cancellation_deadline_iso)+" (PH time). Eligible refunds are processed manually.":"Online cancellation is no longer available. Downpayments are non-refundable after the cancellation window.";
+}
+
+let activeBookingAction=null;
+let bookingActionBusy=false;
+function setupBookingActionDialog(){
+  const dialog=document.getElementById("customerBookingActionDialog");
+  if(!dialog)return;
+  dialog.addEventListener("cancel",e=>{if(bookingActionBusy)e.preventDefault();});
+  dialog.addEventListener("close",()=>{activeBookingAction=null;});
+  dialog.querySelector("[data-mb-close]").addEventListener("click",()=>{if(!bookingActionBusy)dialog.close();});
+  dialog.querySelector("[data-mb-secondary]").addEventListener("click",()=>{if(!bookingActionBusy&&activeBookingAction)showBookingAction("check",activeBookingAction.id);});
+  dialog.querySelector("[data-mb-confirm]").addEventListener("click",async()=>{
+    if(!activeBookingAction||bookingActionBusy)return;
+    const {type,id}=activeBookingAction, booking=cancellationBookingRecords.get(id);
+    if(!booking)return;
+    if(type==="receipt"){window.location.href="booking-receipt.html?id="+id;return;}
+    if(!canRecoverPayment(booking)){dialog.querySelector("[data-mb-feedback]").textContent="Payment is no longer eligible for recovery. Refresh My Bookings.";return;}
+    if(type==="continue"){window.location.href="resume-payment.html?id="+id;return;}
+    const button=dialog.querySelector("[data-mb-confirm]"),close=dialog.querySelector("[data-mb-close]"),secondary=dialog.querySelector("[data-mb-secondary]");
+    bookingActionBusy=true;close.disabled=secondary.disabled=true;
+    try{const result=await checkExistingPayment(id,button,dialog.querySelector("[data-mb-feedback]"));
+      if(result?.state==="confirmed"){button.disabled=true;dialog.querySelector("[data-mb-feedback]").textContent=result.message||"Payment verified. Your reservation has been updated.";}
+    }finally{bookingActionBusy=false;close.disabled=secondary.disabled=false;}
+  });
+}
+function openBookingAction(type,id){
+  const dialog=document.getElementById("customerBookingActionDialog");
+  if(!dialog||dialog.open||bookingActionBusy||document.getElementById("customerCancelDialog")?.open)return;
+  showBookingAction(type,id);
+}
+function showBookingAction(type,id){
+  if(!["receipt","continue","check"].includes(type)||!Number.isSafeInteger(id)||bookingActionBusy)return;
+  const booking=cancellationBookingRecords.get(id);
+  if(!booking||(type!=="receipt"&&!canRecoverPayment(booking)))return;
+  const dialog=document.getElementById("customerBookingActionDialog");
+  const title=dialog.querySelector("h2"),ref=dialog.querySelector("[data-mb-reference]"),content=dialog.querySelector("[data-mb-content]"),confirm=dialog.querySelector("[data-mb-confirm]"),secondary=dialog.querySelector("[data-mb-secondary]");
+  const titles={receipt:"Reservation Receipt",continue:"Continue Payment",check:"Check Payment Status"};
+  activeBookingAction={type,id};dialog.dataset.action=type;title.textContent=titles[type];
+  ref.textContent=(booking.reservation_code||"#"+id)+" · "+(booking.room_name||"Accommodation");
+  const reminder='<div class="mb-modal-note mb-warning"><strong>Payment reminder</strong><p>Already approved or charged by PayPal? Check the existing payment first. Do not pay twice.</p></div>';
+  const note=bookingCancellationNote(booking);
+  content.innerHTML=bookingPaymentSummary(booking)+(type==="receipt"?`<div class="mb-modal-note"><strong>Receipt information</strong><p>Booking status: ${escapeHtml(formatReservationStatus(booking.status))}. Open the printable receipt for the complete reservation and recorded payment details.</p></div>${note?`<div class="mb-modal-note"><strong>Cancellation policy</strong><p>${escapeHtml(note)}</p></div>`:""}${renderRefundStatus(booking)}`:reminder+(type==="continue"?'<div class="mb-modal-note"><strong>Payment details</strong><p>Pay the 50% accommodation downpayment through PayPal using this existing reservation. The remaining accommodation balance is payable in cash at the Front Desk. Entrance fees are settled onsite.</p></div>':'<div class="mb-modal-note"><strong>Payment verification</strong><p>Check the existing PayPal transaction. The reservation is confirmed only after verified payment.</p></div>')+renderRefundStatus(booking));
+  dialog.querySelector("[data-mb-feedback]").textContent="";
+  confirm.textContent=type==="receipt"?"Open Printable Receipt":type==="continue"?"Proceed to Payment":"Check Status";
+  confirm.className="mb-btn "+(type==="check"?"mb-orange":"mb-green");confirm.disabled=false;
+  secondary.hidden=type!=="continue";secondary.disabled=false;
+  if(!dialog.open)dialog.showModal();dialog.querySelector("[data-mb-close]").focus();
 }
 
 // ============================================================
@@ -306,13 +265,14 @@ function policyMoney(value) {
   if (value==null||value===""||!Number.isFinite(Number(value))||Number(value)<0) return "Requires review";
   return "₱"+formatMoney(value);
 }
-function renderRefundStatus(booking) {
+function renderRefundStatus(booking, compact=false) {
   const labels={pending:"Pending Refund",refunded:"Refunded",non_refundable:"Non-refundable",no_refund_due:"No refund due",requires_review:"Requires review"};
   const key=booking.refund_display_status;
   if (!Object.prototype.hasOwnProperty.call(labels,key)) return "";
   const amount=["pending","refunded"].includes(key)?" · "+policyMoney(booking.refund_amount):"";
+  if(compact)return `<div class="mb-refund" data-refund="${escapeHtml(key)}"><strong>Refund status:</strong> ${escapeHtml(labels[key]+amount)}</div>`;
   const advice=key==="pending"?"Money is returned manually by the resort.":key==="requires_review"?"Contact the resort to reconcile the payment.":key==="refunded"?"Refund completion is recorded by the resort.":"";
-  return `<div class="customer-cancellation-note" style="margin:10px 0 0;font-size:.85rem;line-height:1.5;"><strong>Refund status: ${escapeHtml(labels[key]+amount)}</strong>${advice?"<br>"+escapeHtml(advice):""}${["pending","requires_review"].includes(key)?"<br>Contact the official resort Facebook page or 0956-912-5625 / 0967-817-0662.":""}</div>`;
+  return `<div class="customer-cancellation-note mb-modal-note" ><strong>Refund status: ${escapeHtml(labels[key]+amount)}</strong>${advice?"<br>"+escapeHtml(advice):""}${["pending","requires_review"].includes(key)?"<br>Contact the official resort Facebook page or 0956-912-5625 / 0967-817-0662.":""}</div>`;
 }
 
 function setupCancellationDialog() {
@@ -419,7 +379,7 @@ function refreshCancellationButtons() {
     const deadline = Number(button.dataset.cancelUntil);
     if (!Number.isFinite(deadline) || Date.now() >= deadline) {
       const note = button.closest(".customer-booking-history-card")?.querySelector(".customer-cancellation-deadline-note");
-      if (note?.classList.contains("customer-cancellation-note")) note.textContent = "Online cancellation is no longer available. Downpayments are non-refundable after the cancellation window.";
+      if (note?.classList.contains("customer-cancellation-note")) note.textContent = "Online cancellation unavailable.";
       if (selectedCancellationId!=null && button.getAttribute("onclick")===`cancelBooking(${selectedCancellationId})` && !cancellingReservations.size) {
         const dialog=document.getElementById("customerCancelDialog");
         if(dialog?.open){
@@ -733,7 +693,7 @@ function escapeHtml(value) {
     .replace(/'/g, "&#039;");
 }
 // REV-15: reconcile the existing signed reservation without creating a new order.
-async function checkExistingPayment(id,button){
+async function checkExistingPayment(id,button,feedback=null){
   if(!Number.isSafeInteger(id)||id<=0||button.disabled)return;
   const token=sessionStorage.getItem("customerToken");
   if(!token){alert("Please log in again.");return;}
@@ -744,8 +704,11 @@ async function checkExistingPayment(id,button){
     const data=await response.json();
     if(!response.ok||!data.success)throw Error(data.message||"Payment could not be verified. Do not pay again.");
     if(typeof showToast==="function")showToast(data.message,data.state==="confirmed"?"success":"info");else alert(data.message);
+    if(feedback)feedback.textContent=data.message||"Payment verification returned a response.";
     if(data.state==="confirmed")await loadMyBookings(currentUser.id);
+    return data;
   }catch(error){
+    if(feedback)feedback.textContent=error.message||"Payment status is unresolved. Do not pay again.";
     if(typeof showToast==="function")showToast(error.message||"Payment status is unresolved. Do not pay again.","error");else alert(error.message);
   }finally{button.disabled=false;button.textContent=original;button.removeAttribute("aria-busy");}
 }
