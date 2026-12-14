@@ -119,17 +119,26 @@ document.addEventListener("DOMContentLoaded", () => {
   function drawCheckoutQueue(){
     const isToday=mode==="today",awaiting=isToday?priorityItems():[];
     document.getElementById("hkCountCheckout").textContent=isToday?String(awaiting.length):"—";
+    const previousScroll=checkoutList.scrollTop;
     checkoutList.replaceChildren();
-    if(!awaiting.length){const note=document.createElement("p");note.className="manager-list-note";note.textContent="No checked-out accommodations awaiting assignment today.";checkoutList.appendChild(note);return;}
+    if(!awaiting.length){const note=document.createElement("p");note.className="hk-priority-empty";note.textContent="No checked-out accommodations awaiting assignment today.";checkoutList.appendChild(note);return;}
+    const table=document.createElement("table");table.className="hk-priority-table";table.setAttribute("aria-label","Priority cleaning checkout records");
+    const head=document.createElement("thead"),heading=document.createElement("tr");
+    for(const label of ["Accommodation","Reservation","Actual checkout (PH time)","Action"]){const th=document.createElement("th");th.scope="col";th.textContent=label;heading.appendChild(th);}
+    head.appendChild(heading);table.appendChild(head);
+    const rows=document.createElement("tbody");
     for(const item of awaiting){
-      const line=document.createElement("div");line.className="hk-priority-row";
-      const details=document.createElement("div");const name=document.createElement("strong");name.textContent=item.accommodation;details.appendChild(name);
-      const meta=document.createElement("small");meta.textContent=[item.checkout_reservation_code,item.checkout_manila?"Checked out "+item.checkout_manila+" (PH time)":"Recently checked out",item.occupied?"Occupied — coordinate with guest":null].filter(Boolean).join(" · ");details.appendChild(meta);
+      const line=document.createElement("tr");line.className="hk-priority-row";
+      const room=td(line,item.accommodation,"Accommodation");room.className="hk-priority-room";
+      if(item.occupied){const note=document.createElement("small");note.textContent="Occupied — coordinate with guest";room.appendChild(note);}
+      const ref=td(line,item.checkout_reservation_code||"—","Reservation");ref.className="hk-priority-ref";
+      const time=td(line,item.checkout_manila||"Recently checked out","Actual checkout (PH time)");time.className="hk-priority-time";
       const assign=document.createElement("button");assign.type="button";assign.className="hk-proof-view";assign.textContent="Assign";assign.disabled=busy;
       assign.setAttribute("aria-label","Assign priority cleaning for "+item.accommodation);
       assign.addEventListener("click",()=>{if(busy||mode!=="today")return;categoryFilter.value=/room/i.test(item.category)?"room":"cottage";drawAccommodationOptions();eligible.value=String(item.accommodation_id);assignSection.querySelector("details").open=true;staffSelect.focus();});
-      line.append(details,assign);checkoutList.appendChild(line);
+      td(line,"","Action").appendChild(assign);rows.appendChild(line);
     }
+    table.appendChild(rows);checkoutList.appendChild(table);checkoutList.scrollTop=previousScroll;
   }
   function drawAccommodationOptions(){
     const before=eligible.value,category=categoryFilter.value;
