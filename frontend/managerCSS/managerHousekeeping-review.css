@@ -188,3 +188,11 @@ body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-actions butt
     justify-content: flex-start;
   }
 }
+
+/* Daily operations and historical records are separate views. */
+.hk-manager-layout [hidden]{display:none!important}
+.hk-view-tabs{display:flex;gap:8px;margin:12px 0}
+.hk-view-tabs button{font:inherit;font-weight:700;padding:10px 16px;border:1px solid #78909c;border-radius:9px;color:inherit;background:transparent;cursor:pointer}
+.hk-view-tabs button[aria-pressed="true"]{background:#0f766e;color:white;border-color:#0f766e}
+.hk-view-tabs button:disabled{opacity:.6;cursor:wait}
+.hk-backlog-label{display:block;color:inherit;font-size:.75rem;font-weight:700;margin-top:3px}
