@@ -196,3 +196,10 @@ body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-actions butt
 .hk-view-tabs button[aria-pressed="true"]{background:#0f766e;color:white;border-color:#0f766e}
 .hk-view-tabs button:disabled{opacity:.6;cursor:wait}
 .hk-backlog-label{display:block;color:inherit;font-size:.75rem;font-weight:700;margin-top:3px}
+
+/* Compact priority checkout rows, with explicit reservation and arrival-independent actual checkout time. */
+.hk-priority-panel{margin:10px 0}
+.hk-priority-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #78909c55}
+.hk-priority-row strong,.hk-priority-row small{display:block;overflow-wrap:anywhere}
+.hk-priority-row small{margin-top:3px;font-size:.8rem}
+.hk-priority-row button{flex-shrink:0}
