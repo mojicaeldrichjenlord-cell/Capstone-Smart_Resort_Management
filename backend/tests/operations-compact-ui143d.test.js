@@ -181,13 +181,13 @@ const baseline={
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/action-confirm.js?v=20261130-ui140b3",
       "../sharedJS/manager-loading-ui134g.js?v=20261130-ui134g",
-      "../managerJS/managerHousekeeping.js?v=20261214-hkcompact",
+      "../managerJS/managerHousekeeping.js?v=20261214-hkpolish",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ],
     "links": [
       "../sharedCSS/global.css",
       "../managerCSS/managerDashboard.css?v=20261121-mgr47",
-      "../managerCSS/managerHousekeeping-review.css?v=20261214-hkcompact",
+      "../managerCSS/managerHousekeeping-review.css?v=20261214-hkpolish",
       "../sharedCSS/logout-confirm.css",
       "../sharedCSS/action-confirm.css?v=20261130-ui140b3",
       "../sharedCSS/action-loading.css?v=20261130-ui134c"
