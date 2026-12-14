@@ -171,10 +171,10 @@ function renderBookingCard(booking) {
         </div>
         <div class="mb-created">Created: ${escapeHtml(formatDateTime(booking.created_at))}</div>
         ${bookingPaymentSummary(booking)}
-        <div class="mb-actions">
+        <div class="mb-actions${canCancelReservation?"":" mb-actions-single"}">
           <button type="button" class="mb-btn mb-green" onclick="openBookingAction('receipt',${id})">View Receipt</button>
           ${canCancelReservation?`<button type="button" class="mb-btn mb-red" data-cancel-until="${Number(booking.cancelDeadline)}" onclick="cancelBooking(${id})">Cancel Reservation</button>`:""}
-          ${recoverable?`<button type="button" class="mb-btn mb-green" onclick="openBookingAction('continue',${id})">Continue Payment</button><button type="button" class="mb-btn mb-orange" onclick="openBookingAction('check',${id})">Check Payment Status</button>`:""}
+          ${recoverable?`<button type="button" class="mb-btn mb-green mb-continue" onclick="openBookingAction('continue',${id})">Continue Payment</button>`:""}
         </div>
         ${cancelNote?`<p class="customer-cancellation-note customer-cancellation-deadline-note mb-deadline">${canCancelReservation?"Cancel before "+escapeHtml(policyDate(booking.cancellation_deadline_iso))+" (PH time).":"Online cancellation unavailable."}</p>`:""}
         ${renderRefundStatus(booking,true)}
@@ -212,7 +212,7 @@ function setupBookingActionDialog(){
   dialog.addEventListener("close",()=>{activeBookingAction=null;});
   dialog.addEventListener("change",e=>{if(e.target.matches("[data-mb-ack]")&&activeBookingAction?.type==="continue")dialog.querySelector("[data-mb-confirm]").disabled=!e.target.checked;});
   dialog.querySelector("[data-mb-close]").addEventListener("click",()=>{if(!bookingActionBusy)dialog.close();});
-  dialog.querySelector("[data-mb-secondary]").addEventListener("click",()=>{if(!bookingActionBusy&&activeBookingAction)showBookingAction("check",activeBookingAction.id);});
+  dialog.querySelector("[data-mb-secondary]").addEventListener("click",()=>{if(bookingActionBusy||!activeBookingAction)return;const {type,id}=activeBookingAction;if(type==="continue")showBookingAction("check",id);else if(type==="check")showBookingAction("continue",id);});
   dialog.querySelector("[data-mb-confirm]").addEventListener("click",async()=>{
     if(!activeBookingAction||bookingActionBusy)return;
     const {type,id}=activeBookingAction, booking=cancellationBookingRecords.get(id);
@@ -224,7 +224,7 @@ function setupBookingActionDialog(){
     bookingActionBusy=true;close.disabled=secondary.disabled=true;
     try{const result=await checkExistingPayment(id,button,dialog.querySelector("[data-mb-feedback]"));
       if(result?.state==="confirmed"){
-        button.disabled=true;
+        button.disabled=true;secondary.hidden=true;
         const fresh=cancellationBookingRecords.get(id);
         if(fresh&&!canRecoverPayment(fresh))dialog.querySelector("[data-mb-content]").innerHTML=bookingPaymentSummary(fresh)+renderRefundStatus(fresh);
         dialog.querySelector("[data-mb-feedback]").textContent=result.message||"Payment verified. Check the updated reservation status.";
@@ -252,7 +252,9 @@ function showBookingAction(type,id){
   dialog.querySelector("[data-mb-feedback]").textContent="";
   confirm.textContent=type==="receipt"?"Open Printable Receipt":type==="continue"?"Proceed to Payment":"Check Status";
   confirm.className="mb-btn "+(type==="check"?"mb-orange":"mb-green");confirm.disabled=type==="continue";
-  secondary.hidden=type!=="continue";secondary.disabled=false;
+  secondary.hidden=type==="receipt";secondary.disabled=false;
+  secondary.textContent=type==="check"?"Back to Payment":"Check Payment First";
+  secondary.className="mb-btn "+(type==="check"?"mb-neutral":"mb-orange");
   if(!dialog.open)dialog.showModal();dialog.querySelector("[data-mb-close]").focus();
 }
 
