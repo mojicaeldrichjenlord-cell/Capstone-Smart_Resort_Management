@@ -73,9 +73,11 @@ const fakeDb = {
           if (/ht.assigned_to = \?/i.test(sql) && Number(params[0]) !== task.assigned_to) {
             return [[]];
           }
-          if (/ht.task_date = \?/i.test(sql) && params.at(-1) !== currentDay) {
-            return [[]];
-          }
+          if(sql.includes("ht.task_date <= ?")){
+            const day=params[0];if(task.status==="verified_ready"?task.verified_day!==day:task.task_date>day)return [[]];
+          }else if(/ht.assigned_to = \?/i.test(sql)){
+            const day=params[1];if(task.task_date!==day&&!(task.task_date<day&&task.status!=="verified_ready"))return [[]];
+          }else if(/ht.task_date = \?/i.test(sql)&&task.task_date!==params[0])return [[]];
           return [[{ ...task, has_proof: proof ? 1 : null }]];
         }
         if (/UPDATE housekeeping_tasks ht JOIN users u/i.test(sql)) {
@@ -115,7 +117,7 @@ const fakeDb = {
           if (task && task.id === id && task.version === version &&
               task.status === "cleaned" && (!occupied || task.reservation_item_id===null) &&
               proof?.reviewed_by === reviewedBy && reviewedBy === managerId) {
-            task.status = "verified_ready"; task.verified_by = managerId;
+            task.status = "verified_ready"; task.verified_by = managerId;task.verified_day=currentDay;
             task.version++; return [{ affectedRows: 1 }];
           }
           return [{ affectedRows: 0 }];
@@ -693,4 +695,25 @@ test("FIX-08/09 checkout queue is separate from tasks and keeps rooms with activ
  result=await call(mgr+"/eligible-items?date="+currentDay);assert.equal(result.data.items[0].awaiting_assignment,false);
  lastCheckout="2026-12-14T04:00:00Z";
  result=await call(mgr+"/eligible-items?date="+currentDay);assert.equal(result.data.items[0].awaiting_assignment,true);
+});
+
+test("FIX-10 daily Manager view includes older unfinished tasks and historical proof without changing task date",async()=>{
+ await createAndCheck();const older=new Date(currentDay+"T00:00:00Z");older.setUTCDate(older.getUTCDate()-33);task.task_date=older.toISOString().slice(0,10);
+ await start();await cleaned();
+ let result=await call(mgr+"/tasks?mode=today");
+ assert.equal(result.code,200);assert.equal(result.data.date,currentDay);assert.equal(result.data.tasks.length,1);assert.equal(result.data.tasks[0].status,"cleaned");assert.equal(result.data.tasks[0].task_date,task.task_date);
+ const sql=queries.find(x=>x.sql.includes("ht.task_date <= ?")).sql;
+ assert.match(sql,/ht.status <> 'verified_ready'/);assert.match(sql,/ht.verified_at/);
+ assert.equal((await call(mgr+"/tasks?mode=history&date="+currentDay)).data.tasks.length,0);
+ assert.equal((await call(mgr+"/tasks?mode=history&date="+task.task_date)).data.tasks.length,1);
+ assert.equal((await verify()).code,200);
+ result=await call(mgr+"/tasks?mode=today");assert.equal(result.data.tasks[0].status,"verified_ready");assert.equal(result.data.tasks[0].task_date,task.task_date);
+ task.verified_day=task.task_date;
+ assert.equal((await call(mgr+"/tasks?mode=today")).data.tasks.length,0);
+ assert.equal((await call(mgr+"/tasks?mode=history&date="+task.task_date)).data.tasks.length,1);
+});
+test("FIX-10 invalid mode and future history dates are rejected",async()=>{
+ const future=new Date(currentDay+"T00:00:00Z");future.setUTCDate(future.getUTCDate()+1);
+ assert.equal((await call(mgr+"/tasks?mode=invalid")).code,400);
+ assert.equal((await call(mgr+"/tasks?mode=history&date="+future.toISOString().slice(0,10))).code,400);
 });
