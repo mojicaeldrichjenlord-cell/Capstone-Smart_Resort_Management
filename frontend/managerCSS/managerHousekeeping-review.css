@@ -217,7 +217,6 @@ body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-actions butt
 
 /* FIX-13: align daily cleaning operations with the Manager inventory layout. */
 body.hk-manager-layout[data-ops-ui143d="manager"] .manager-page{max-width:1360px}
-.hk-manager-layout .hk-priority-panel{border-inline-start:3px solid #0f766e}
 .hk-manager-layout .hk-manager-stats > div{min-height:70px;gap:4px}
 .hk-manager-layout .hk-manager-stats > div:first-child{border-color:#8acac4;background:#f0fdfa}
 .hk-manager-layout .hk-priority-scroll{max-height:220px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;border:1px solid #d9e4ea;border-radius:9px}
@@ -279,7 +278,6 @@ body.hk-manager-layout[data-ops-ui143d="manager"] .hk-section-head {
  display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;
  border:1px solid var(--hk-head-border);border-radius:9px;background:var(--hk-head-bg);color:var(--hk-head-text);margin:0 0 10px;
 }
-body.hk-manager-layout[data-ops-ui143d="manager"] .hk-priority-panel > .hk-section-head{border-bottom:2px solid #0f766e}
 .hk-manager-layout .hk-section-icon {
  display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex:0 0 32px;
  background:#0f766e;color:#fff;border-radius:8px;
