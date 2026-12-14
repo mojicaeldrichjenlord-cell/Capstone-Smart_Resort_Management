@@ -5,7 +5,7 @@
 <title>Housekeeping Tasks | Resort Manager</title>
 <link rel="stylesheet" href="../sharedCSS/global.css" />
 <link rel="stylesheet" href="../managerCSS/managerDashboard.css?v=20261121-mgr47" />
-<link rel="stylesheet" href="../managerCSS/managerHousekeeping-review.css?v=20261214-hktabs" />
+<link rel="stylesheet" href="../managerCSS/managerHousekeeping-review.css?v=20261214-hkpriority" />
     <!-- Consistent, centered confirmation for accidental logout clicks. -->
     <link rel="stylesheet" href="../sharedCSS/logout-confirm.css" />
     <link rel="stylesheet" href="../sharedCSS/action-confirm.css?v=20261130-ui140b3" />
@@ -52,7 +52,7 @@
 <div><span>Awaiting Manager review</span><strong id="hkCountReview">0</strong></div>
 <div><span>Verified today</span><strong id="hkCountVerified">0</strong></div>
 </div>
-<p id="hkCheckoutList" class="manager-list-note" role="status" aria-live="polite">Checking today’s checkout records…</p>
+<section class="manager-activity hk-priority-panel" id="hkPriorityPanel"><h2>Priority Cleaning</h2><p class="manager-list-note">Recently checked-out accommodations awaiting assignment. Assign these first when possible.</p><div id="hkCheckoutList" aria-live="polite">Checking today’s checkout records…</div></section>
 <!-- Select a checkout date; this only filters and reads task records. -->
 <section class="manager-activity" id="hkDateSection">
 <h2>Cleaning tasks</h2>
@@ -93,7 +93,7 @@
 <option value="cleaned">Awaiting review</option>
 <option value="in_progress">In progress</option>
 <option value="needs_cleaning">Needs cleaning</option>
-<option value="verified_ready">Verified</option>
+<option value="verified_ready" hidden disabled>Verified</option>
 </select>
 </label>
 </div>
@@ -126,6 +126,6 @@
 <!-- The script calls only signed Manager housekeeping endpoints. -->
 <script src="../sharedJS/action-confirm.js?v=20261130-ui140b3"></script>
     <script src="../sharedJS/manager-loading-ui134g.js?v=20261130-ui134g"></script>
-  <script src="../managerJS/managerHousekeeping.js?v=20261214-hktabs"></script>
+  <script src="../managerJS/managerHousekeeping.js?v=20261214-hkpriority"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body></html>
