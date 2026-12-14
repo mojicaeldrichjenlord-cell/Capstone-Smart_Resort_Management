@@ -162,6 +162,8 @@ exports.listHousekeepingStaff = async (_req, res) => {
 // REV-17: cleaning is independent from checkout and booking availability.
 const roomCategorySql = "(LOWER(c.name) LIKE '%room%' OR LOWER(c.name) LIKE '%cottage%' OR LOWER(c.name) LIKE '%hut%' OR LOWER(c.name) LIKE '%shade%')";
 const occupiedSql = "EXISTS (SELECT 1 FROM reservation_items ri JOIN reservations r ON r.id=ri.reservation_id WHERE ri.accommodation_id=a.id AND r.reservation_status='approved' AND r.is_checked_in=1)";
+// mysql2 dateStrings are UTC here; compare without host-local timezone parsing.
+function utcSortKey(value){const s=String(value||"").replace("T"," ").replace(/Z$/,"");const [base,fraction=""]=s.split(".");return base+"."+fraction.padEnd(6,"0");}
 exports.listEligibleHousekeepingItems = async (req,res)=>{
   const day=getDay(req,res);if(!day)return;
   try{
@@ -170,16 +172,19 @@ exports.listEligibleHousekeepingItems = async (req,res)=>{
       occupiedSql+" AS occupied, "+
       "(SELECT ht.id FROM housekeeping_tasks ht WHERE ht.accommodation_id=a.id AND ht.status<>'verified_ready' ORDER BY ht.id DESC LIMIT 1) AS active_task_id, "+
       "(SELECT DATE_FORMAT(ht.task_date,'%Y-%m-%d') FROM housekeeping_tasks ht WHERE ht.accommodation_id=a.id AND ht.status<>'verified_ready' ORDER BY ht.id DESC LIMIT 1) AS active_task_date, "+
-      "(SELECT MAX(r.checked_out_at_utc) FROM reservation_items ri JOIN reservations r ON r.id=ri.reservation_id WHERE ri.accommodation_id=a.id AND r.reservation_status='completed' AND r.checked_out_at_utc >= TIMESTAMP(DATE(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR)))-INTERVAL 8 HOUR AND r.checked_out_at_utc < TIMESTAMP(DATE(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR)))+INTERVAL 16 HOUR) AS last_checkout_utc, "+
+      "latest_checkout.checked_out_at_utc AS last_checkout_utc, latest_checkout.reservation_code AS checkout_reservation_code, "+
+      "DATE_FORMAT(DATE_ADD(latest_checkout.checked_out_at_utc,INTERVAL 8 HOUR),'%Y-%m-%d %H:%i:%s') AS checkout_manila, "+
       "(SELECT MAX(TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,NOW(),UTC_TIMESTAMP()),ht.cleaned_at)) FROM housekeeping_tasks ht WHERE ht.accommodation_id=a.id AND ht.status='verified_ready') AS last_verified_cleaning_utc "+
-      "FROM accommodations a JOIN accommodation_categories c ON c.id=a.category_id WHERE "+roomCategorySql+
+      "FROM accommodations a JOIN accommodation_categories c ON c.id=a.category_id "+
+      "LEFT JOIN reservations latest_checkout ON latest_checkout.id=(SELECT r.id FROM reservation_items ri JOIN reservations r ON r.id=ri.reservation_id WHERE ri.accommodation_id=a.id AND r.reservation_status='completed' AND r.checked_out_at_utc >= TIMESTAMP(DATE(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR)))-INTERVAL 8 HOUR AND r.checked_out_at_utc < TIMESTAMP(DATE(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR)))+INTERVAL 16 HOUR ORDER BY r.checked_out_at_utc DESC,r.id DESC LIMIT 1) WHERE "+roomCategorySql+
       " ORDER BY c.name,a.name,a.id");
     return res.json({success:true,date:day,assignment_date:manilaToday(),items:rows.map(x=>({
       accommodation_id:Number(x.accommodation_id),accommodation:String(x.accommodation||""),
       category:String(x.category||""),listing_status:String(x.listing_status||""),occupied:Number(x.occupied)===1,
       active_task_id:x.active_task_id==null?null:Number(x.active_task_id),active_task_date:x.active_task_date||null,
       checked_out_today:Boolean(x.last_checkout_utc),
-      awaiting_assignment:Boolean(x.last_checkout_utc&&!x.active_task_id&&(!x.last_verified_cleaning_utc||new Date(x.last_verified_cleaning_utc)<new Date(x.last_checkout_utc)))
+      checkout_reservation_code:x.checkout_reservation_code||null,checkout_manila:x.checkout_manila||null,
+      awaiting_assignment:Boolean(x.last_checkout_utc&&!x.active_task_id&&(!x.last_verified_cleaning_utc||utcSortKey(x.last_verified_cleaning_utc)<utcSortKey(x.last_checkout_utc)))
     }))});
   }catch(error){return sendError(res,error,"eligible accommodations");}
 };
