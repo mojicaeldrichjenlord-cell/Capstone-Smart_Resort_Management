@@ -15,8 +15,7 @@ const db = require("../../config/db");
 //   is_checked_in      = 0
 //
 // Existing checked_in_at is preserved as history.
-// The current reservations table has no checked_out_at column,
-// so Step 3F-H intentionally requires no database migration.
+// FIX-08: actual completed checkout time is recorded in UTC; no scheduled-date guessing.
 // ============================================================
 
 const MONEY_EPSILON = 0.005;
@@ -719,7 +718,7 @@ async function buildCheckoutSummary(
       clear_is_checked_in: true,
       auto_collect_money: false,
       payment_amount_from_browser: false,
-      checked_out_at_column_available: false,
+      checked_out_at_column_available: true,
     },
   };
 }
@@ -833,7 +832,8 @@ const completeCheckout = async (req, res) => {
       UPDATE reservations
       SET
         reservation_status = 'completed',
-        is_checked_in = 0
+        is_checked_in = 0,
+        checked_out_at_utc = UTC_TIMESTAMP(6)
       WHERE id = ?
       `,
       [reservationId],
