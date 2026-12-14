@@ -166,13 +166,17 @@ exports.listEligibleHousekeepingItems = async (req,res)=>{
       "SELECT a.id AS accommodation_id,a.name AS accommodation,c.name AS category,a.status AS listing_status,"+
       occupiedSql+" AS occupied, "+
       "(SELECT ht.id FROM housekeeping_tasks ht WHERE ht.accommodation_id=a.id AND ht.status<>'verified_ready' ORDER BY ht.id DESC LIMIT 1) AS active_task_id, "+
-      "(SELECT DATE_FORMAT(ht.task_date,'%Y-%m-%d') FROM housekeeping_tasks ht WHERE ht.accommodation_id=a.id AND ht.status<>'verified_ready' ORDER BY ht.id DESC LIMIT 1) AS active_task_date "+
+      "(SELECT DATE_FORMAT(ht.task_date,'%Y-%m-%d') FROM housekeeping_tasks ht WHERE ht.accommodation_id=a.id AND ht.status<>'verified_ready' ORDER BY ht.id DESC LIMIT 1) AS active_task_date, "+
+      "(SELECT MAX(r.checked_out_at_utc) FROM reservation_items ri JOIN reservations r ON r.id=ri.reservation_id WHERE ri.accommodation_id=a.id AND r.reservation_status='completed' AND r.checked_out_at_utc >= TIMESTAMP(DATE(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR)))-INTERVAL 8 HOUR AND r.checked_out_at_utc < TIMESTAMP(DATE(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR)))+INTERVAL 16 HOUR) AS last_checkout_utc, "+
+      "(SELECT MAX(TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,NOW(),UTC_TIMESTAMP()),ht.cleaned_at)) FROM housekeeping_tasks ht WHERE ht.accommodation_id=a.id AND ht.status='verified_ready') AS last_verified_cleaning_utc "+
       "FROM accommodations a JOIN accommodation_categories c ON c.id=a.category_id WHERE "+roomCategorySql+
       " ORDER BY c.name,a.name,a.id");
     return res.json({success:true,date:day,assignment_date:manilaToday(),items:rows.map(x=>({
       accommodation_id:Number(x.accommodation_id),accommodation:String(x.accommodation||""),
       category:String(x.category||""),listing_status:String(x.listing_status||""),occupied:Number(x.occupied)===1,
-      active_task_id:x.active_task_id==null?null:Number(x.active_task_id),active_task_date:x.active_task_date||null
+      active_task_id:x.active_task_id==null?null:Number(x.active_task_id),active_task_date:x.active_task_date||null,
+      checked_out_today:Boolean(x.last_checkout_utc),
+      awaiting_assignment:Boolean(x.last_checkout_utc&&!x.active_task_id&&(!x.last_verified_cleaning_utc||new Date(x.last_verified_cleaning_utc)<new Date(x.last_checkout_utc)))
     }))});
   }catch(error){return sendError(res,error,"eligible accommodations");}
 };
