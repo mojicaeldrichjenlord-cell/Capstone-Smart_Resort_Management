@@ -9,7 +9,7 @@ const express = require("express");
 process.env.FRONTDESK_TOKEN_SECRET = randomBytes(48).toString("base64url");
 // Consistent synthetic bcrypt hash for signed staff tokens in mock DB users.
 const STAFF_TEST_HASH = require("./helpers/staffPasswordFixture");
-let accounts, task, proof, queries, missingTable, missingProofTable, occupied, completed, reservationItem, flexibleSchema;
+let accounts, task, proof, queries, missingTable, missingProofTable, occupied, completed, reservationItem, flexibleSchema, lastCheckout, lastVerifiedCleaning;
 const currentDay = (() => {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit",
@@ -47,7 +47,7 @@ const fakeDb = {
         }
         if (/FROM information_schema.COLUMNS/.test(sql))return [flexibleSchema?[{COLUMN_NAME:"active_accommodation_id"}]:[]];
         if (/SELECT a.id AS accommodation_id,a.name AS accommodation/.test(sql)) {
-          return [[...(!task||task.status==="verified_ready"?[{accommodation_id:66,accommodation:"Test Room A",category:"Rooms",listing_status:"available",occupied:occupied?1:0}]:[])]];
+          return [[{accommodation_id:66,accommodation:"Test Room A",category:"Rooms",listing_status:"available",occupied:occupied?1:0,active_task_id:task&&task.status!=="verified_ready"?task.id:null,active_task_date:task?.task_date,last_checkout_utc:lastCheckout,last_verified_cleaning_utc:lastVerifiedCleaning}]];
         }
         if (/INSERT INTO housekeeping_tasks/i.test(sql)) {
           const [day,managerId,staffId,accommodationId] = params;
@@ -214,7 +214,7 @@ beforeEach(() => {
     [3, { id:3, password: STAFF_TEST_HASH, fullname:"Other Housekeeper", role:"housekeeping", account_status:"active", is_verified:1 }],
   ]);
   task = null; proof = null; queries = []; missingTable = false; missingProofTable = false; occupied = false;
-  completed = true; reservationItem = 41; flexibleSchema=true;
+  completed = true; reservationItem = 41; flexibleSchema=true;lastCheckout=null;lastVerifiedCleaning=null;
 });
 // Exercise routes via HTTP on a disposable local Express listener.
 async function call(route, { token = managerToken, method = "GET", body } = {}) {
@@ -671,4 +671,26 @@ test("REV-17 routine task proof review is independent of occupancy; later cleani
 test("REV-17 missing flexible schema fails closed and old payload is rejected",async()=>{
  flexibleSchema=false;assert.equal((await create()).code,503);assert.equal(taskWrites().length,0);
  assert.equal((await create({reservation_item_id:41,assigned_to:2})).code,400);
+});
+
+test("FIX-07 past and future assignment rejected without writes",async()=>{
+ for(const offset of [-1,1]){
+  const d=new Date(currentDay+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+offset);
+  const out=await create({accommodation_id:66,assigned_to:2,task_date:d.toISOString().slice(0,10)});
+  assert.equal(out.code,400);assert.equal(out.data.code,"SAME_DAY_TASK_ONLY");assert.equal(taskWrites().length,0);
+ }
+});
+test("FIX-08/09 checkout queue is separate from tasks and keeps rooms with active assignments visible",async()=>{
+ lastCheckout="2026-12-14T02:00:00Z";
+ let result=await call(mgr+"/eligible-items?date="+currentDay);
+ assert.equal(result.data.items[0].checked_out_today,true);
+ assert.equal(result.data.items[0].awaiting_assignment,true);
+ assert.equal(taskWrites().length,0);
+ await createAndCheck();
+ result=await call(mgr+"/eligible-items?date="+currentDay);
+ assert.equal(result.data.items.length,1);assert.equal(result.data.items[0].active_task_id,45);assert.equal(result.data.items[0].awaiting_assignment,false);
+ task.status="verified_ready";lastVerifiedCleaning="2026-12-14T03:00:00Z";
+ result=await call(mgr+"/eligible-items?date="+currentDay);assert.equal(result.data.items[0].awaiting_assignment,false);
+ lastCheckout="2026-12-14T04:00:00Z";
+ result=await call(mgr+"/eligible-items?date="+currentDay);assert.equal(result.data.items[0].awaiting_assignment,true);
 });
