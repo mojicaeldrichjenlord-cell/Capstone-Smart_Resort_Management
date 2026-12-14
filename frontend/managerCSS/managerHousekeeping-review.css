@@ -9,7 +9,7 @@
   outline: 3px solid #14b8a6; outline-offset: 3px;
 }
 .hk-manager-stats {
-  display: grid; grid-template-columns: repeat(4, minmax(0,1fr));
+  display: grid; grid-template-columns: repeat(5, minmax(0,1fr));
   gap: 12px; margin: 20px 0 20px;
 }
 .hk-manager-stats > div {
