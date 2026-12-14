@@ -34,7 +34,7 @@ test("UI-146B Manager protected photo viewer is compact, centered and proportion
  assert.match(image,/object-fit: contain/);assert.match(image,/margin: 8px auto/);
  assert.match(rule(".hk-manager-proof-image[hidden]"),/display: none !important/);
  assert.match(css,/max-height: min\(38dvh, 260px\)/);
- assert.match(css,/min-height: 44px/);assert.match(html,/managerHousekeeping-review\.css\?v=20261214-hkalign/);
+ assert.match(css,/min-height: 44px/);assert.match(html,/managerHousekeeping-review\.css\?v=20261214-hkcenter/);
  assert.doesNotMatch(image,/object-fit: (?:fill|cover)/);
 });
 
