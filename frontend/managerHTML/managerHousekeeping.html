@@ -5,7 +5,7 @@
 <title>Housekeeping Tasks | Resort Manager</title>
 <link rel="stylesheet" href="../sharedCSS/global.css" />
 <link rel="stylesheet" href="../managerCSS/managerDashboard.css?v=20261121-mgr47" />
-<link rel="stylesheet" href="../managerCSS/managerHousekeeping-review.css?v=20261214-hkassign" />
+<link rel="stylesheet" href="../managerCSS/managerHousekeeping-review.css?v=20261214-hkcompact" />
     <!-- Consistent, centered confirmation for accidental logout clicks. -->
     <link rel="stylesheet" href="../sharedCSS/logout-confirm.css" />
     <link rel="stylesheet" href="../sharedCSS/action-confirm.css?v=20261130-ui140b3" />
@@ -52,10 +52,10 @@
 <div><span>Awaiting Manager review</span><strong id="hkCountReview">0</strong></div>
 <div><span>Verified today</span><strong id="hkCountVerified">0</strong></div>
 </div>
-<section class="manager-activity hk-priority-panel" id="hkPriorityPanel"><h2>Priority Cleaning</h2><p class="manager-list-note">Recently checked-out accommodations awaiting assignment. Assign these first when possible.</p><div id="hkCheckoutList" aria-live="polite">Checking today’s checkout records…</div></section>
+<section class="manager-activity hk-priority-panel" id="hkPriorityPanel"><h2>Priority Cleaning</h2><p class="manager-list-note">Recently checked-out accommodations awaiting assignment. Assign these first when possible.</p><div id="hkCheckoutList" class="hk-priority-scroll" role="region" aria-label="Scrollable priority cleaning list" tabindex="0" aria-live="polite">Checking today’s checkout records…</div></section>
 <!-- Select a checkout date; this only filters and reads task records. -->
 <section class="manager-activity" id="hkDateSection">
-<h2>Cleaning tasks</h2>
+<h2>Daily Operations</h2>
 <form id="hkManagerFilter" class="manager-filters">
 <span id="hkTodayLabel">Today (Philippine time)</span>
 <label id="hkHistoryDateWrap" for="hkManagerDate" hidden>Cleaning history date
@@ -63,14 +63,14 @@
 <button type="submit">Refresh Tasks</button>
 </form>
 <p id="hkManagerMessage" role="status" aria-live="polite" class="manager-status">Verifying Manager account…</p>
-<p class="manager-list-note">New checkouts appear above until assigned or cleaned. Select any room or cottage, without waiting for checkout. Only one active cleaning task per accommodation; verified tasks remain in history.</p>
+<p class="manager-list-note">Assign priority checkouts first, or select another accommodation. Verified tasks are saved in Cleaning History.</p>
 </section>
 <!-- Create today-only routine tasks; assign verified staff. -->
 <section class="manager-activity" id="hkAssignSection">
 <details class="hk-manager-assign-details">
 <summary>Create & Assign Cleaning Task</summary>
 <p id="hkAssignmentDateNote" class="manager-list-note">New assignments are for today only (Philippine time).</p>
-<p class="manager-list-note">Assign an active, verified Housekeeping staff member. Coordinate with guests before entering occupied accommodations.</p>
+<p class="manager-list-note">Choose an accommodation and staff member. Coordinate with guests before cleaning occupied accommodations.</p>
 <form id="hkCreateForm" class="manager-filters">
 <label for="hkAccommodationCategory">Category
 <select id="hkAccommodationCategory"><option value="all">All rooms &amp; cottages</option><option value="room">Rooms</option><option value="cottage">Cottages</option></select></label>
@@ -126,6 +126,6 @@
 <!-- The script calls only signed Manager housekeeping endpoints. -->
 <script src="../sharedJS/action-confirm.js?v=20261130-ui140b3"></script>
     <script src="../sharedJS/manager-loading-ui134g.js?v=20261130-ui134g"></script>
-  <script src="../managerJS/managerHousekeeping.js?v=20261214-hkpriority"></script>
+  <script src="../managerJS/managerHousekeeping.js?v=20261214-hkcompact"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body></html>
