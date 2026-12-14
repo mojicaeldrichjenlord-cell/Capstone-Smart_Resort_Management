@@ -81,7 +81,7 @@ test("HK-46 JS files parse and all exact versioned frontend resources exist",()=
   assert.doesNotThrow(()=>new vm.Script(hkJS));
   assert.match(mgrHtml,/managerHousekeeping\.js\?v=20261214-hkpolish/);
   assert.match(hkHtml,/housekeepingTasks\.js\?v=20261213-rev17/);
-  assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261214-hkpolish/);
+  assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261214-hkalign/);
   assert.match(hkHtml,/housekeepingProof\.css\?v=20261130-ui147/);
 });
 
@@ -131,4 +131,10 @@ test("FIX-14 highlights sections and supports keyboard-operable stat filters wit
  assert.match(mgrCSS,/--hk-head-bg:#edf7f6/);assert.match(mgrCSS,/--hk-head-bg:#203e43/);
  assert.match(mgrJS,/dailyFocus==="verified_ready"\?rows.filter\(task=>task.status==="verified_ready"\)/);
  assert.match(mgrJS,/syncStatActions\(\)/);assert.match(mgrJS,/statActions.*addEventListener\("click"/);
+});
+
+test("FIX-15 priority panel shares the standard section borders and centers the Action header and Assign cells",()=>{
+ assert.doesNotMatch(mgrCSS,/\.hk-priority-panel\s*\{[^}]*border-inline-start/);
+ assert.doesNotMatch(mgrCSS,/\.hk-priority-panel\s*>\s*\.hk-section-head\s*\{[^}]*border-bottom/);
+ assert.match(mgrCSS,/body\.hk-manager-layout\[data-ops-ui143d="manager"\] \.hk-priority-table :is\(th,td\):last-child\{text-align:center\}/);
 });
