@@ -40,6 +40,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   setupLogout();
   setupCancellationDialog();
+  setupReleaseReceiptDialog();
   loadMyBookings(currentUser.id);
 });
 
@@ -116,7 +117,7 @@ async function loadMyBookings(userId) {
     }
 
     container.innerHTML = `
-      <div style="
+      <div class="mb-release-grid" style="
         display:grid;
         grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
         gap: 20px;
@@ -156,7 +157,7 @@ function renderBookingCard(booking) {
       box-shadow: 0 16px 36px rgba(15,23,42,0.08);
       border: 1px solid rgba(219,231,239,0.92);
     ">
-      <div style="position:relative;">
+      <div class="mb-release-photo" style="position:relative;">
         <img
           src="${coverImage}"
           alt="${escapeHtml(booking.room_name || "Accommodation")}"
@@ -180,8 +181,8 @@ function renderBookingCard(booking) {
         </div>
       </div>
 
-      <div style="padding:20px;">
-        <div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:10px;">
+      <div class="mb-release-body" style="padding:20px;">
+        <div class="mb-release-title" style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-bottom:10px;">
           <h3 class="customer-booking-history-title" style="margin:0;color:#0f172a;font-size:1.22rem;">
             ${escapeHtml(booking.room_name || "Accommodation")}
           </h3>
@@ -198,7 +199,7 @@ function renderBookingCard(booking) {
           </span>
         </div>
 
-        <div style="
+        <div class="mb-release-details" style="
           display:grid;
           grid-template-columns: 1fr 1fr;
           gap:10px;
@@ -248,10 +249,10 @@ function renderBookingCard(booking) {
           <div><strong>Required Down Payment:</strong> ₱${formatMoney(booking.required_downpayment)}</div>
         </div>
 
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <div class="mb-release-actions" style="display:flex;gap:10px;flex-wrap:wrap;">
           <a
             href="booking-receipt.html?id=${booking.id}"
-            class="btn-primary"
+            class="btn-primary mb-release-receipt"
             style="flex:1;text-align:center;"
           >
             View Receipt
@@ -261,7 +262,7 @@ function renderBookingCard(booking) {
             canCancelReservation
               ? `
                 <button
-                  class="btn-secondary"
+                  class="btn-secondary mb-release-cancel"
                   style="flex:1;"
                   data-cancel-until="${Number(booking.cancelDeadline)}"
                   onclick="cancelBooking(${booking.id})"
@@ -285,6 +286,26 @@ function renderBookingCard(booking) {
 
 // Ask for confirmation before requesting Customer cancellation of an eligible reservation.
 // The server must check ownership and cancellation timing even if the UI displays a Cancel button.
+// UI-only: open the same authorized receipt route; retain normal link fallback.
+function setupReleaseReceiptDialog() {
+  const dialog=document.getElementById("mbReceiptDialog");
+  const open=document.getElementById("mbReceiptOpen");
+  const close=document.getElementById("mbReceiptClose");
+  const container=document.getElementById("myBookingsContainer");
+  if(!dialog || !open || !close || !container || typeof dialog.showModal!=="function") return;
+  close.addEventListener("click",()=>dialog.close());
+  dialog.addEventListener("close",()=>open.setAttribute("href","my-bookings.html"));
+  container.addEventListener("click",event=>{
+    const link=event.target.closest("a.mb-release-receipt");
+    if(!link || event.defaultPrevented || event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || dialog.open) return;
+    const href=link.getAttribute("href");
+    if(!/^booking-receipt\.html\?id=[1-9]\d*$/.test(href||"")) return;
+    event.preventDefault();
+    open.setAttribute("href",href);
+    dialog.showModal();
+  });
+}
+
 function setupCancellationDialog() {
   const dialog = document.getElementById("customerCancelDialog");
   const keep = document.getElementById("keepCustomerBooking");
