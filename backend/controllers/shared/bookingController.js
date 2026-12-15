@@ -1605,6 +1605,7 @@ exports.createBooking = async (req, res) => {
       reservationCode: result.reservationCode,
       paymentMethod: result.paymentMethod,
       requiredDownpayment: result.requiredDownpayment,
+      paymentHoldSecondsRemaining: 1800,
       accommodationTotal: result.accommodationTotal,
       estimatedEntranceFee: result.estimatedEntranceFee,
       proofPath: parsedBody.proof_of_payment || null,
