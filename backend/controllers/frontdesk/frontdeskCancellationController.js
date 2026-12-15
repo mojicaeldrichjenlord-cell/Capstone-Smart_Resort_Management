@@ -1,6 +1,6 @@
 "use strict";
 const db=require("../../config/db");
-const REASONS=new Set(["Guest no-show","Emergency","Reservation error","Other"]);
+const REASONS=new Set(["Guest no-show","Emergency","Reservation error","Customer Request","Other"]);
 // One audited operational action, never a customer refund bypass.
 exports.cancelBeforeCheckIn=async(req,res)=>{
  const id=Number(req.params.id),staff=Number(req.frontDeskUser?.id||req.adminUser?.id);
@@ -19,8 +19,16 @@ exports.cancelBeforeCheckIn=async(req,res)=>{
   const previous=String(r.reservation_status).toLowerCase();
   if(!["approved","pending"].includes(previous)||Number(r.is_checked_in)||r.checked_in_at)return await reject(409,"Only active reservations that were never checked in can be cancelled.");
   if(previous==="pending"){
-   const [orders]=await c.query("SELECT id FROM payment_transactions WHERE reservation_id=? AND provider='paypal' AND LOWER(COALESCE(paypal_order_status,'')) <> 'voided' LIMIT 1 FOR UPDATE",[id]);
-   if(orders.length)return await reject(409,"Pending PayPal payment needs reconciliation before cancellation.");
+   const [orders]=await c.query("SELECT id FROM payment_transactions WHERE reservation_id=? AND provider='paypal' AND (LOWER(COALESCE(paypal_order_status,'')) <> 'voided' OR paypal_capture_id IS NOT NULL OR paypal_capture_status IS NOT NULL OR paid_at IS NOT NULL OR LOWER(COALESCE(status,'')) NOT IN ('pending','unpaid','failed','cancelled','rejected') OR COALESCE(paypal_order_id,'')='') LIMIT 1 FOR UPDATE",[id]);
+   if(orders.length){
+    // Same reservation transaction as cancellation. Never initiate a charge.
+    const result=await require("../shared/paypalPaymentController").reconcileForStaffCancellation(id,c);
+    if(result==="confirmed"){
+     await c.commit();
+     return res.status(409).json({code:"PAYPAL_PAYMENT_RECONCILED",message:"PayPal payment was verified and recorded. No cancellation has occurred. Refresh and confirm the cancellation again if needed; any refund is handled separately."});
+    }
+    if(result!=="safe")return await reject(409,"Pending PayPal payment needs reconciliation before cancellation. The accommodation remains reserved for safety. Check the original PayPal order or contact the Administrator; do not accept another payment until resolved.");
+   }
   }
   const [[schedule]]=await c.query("SELECT MIN(DATE_FORMAT(TIMESTAMP(check_in_date,check_in_time),'%Y-%m-%d %H:%i:%s')) AS first_checkin, SUM(CASE WHEN check_in_date IS NULL OR check_in_time IS NULL THEN 1 ELSE 0 END) AS incomplete, DATE_FORMAT(DATE_ADD(UTC_TIMESTAMP(), INTERVAL 8 HOUR),'%Y-%m-%d %H:%i:%s') AS now_ph FROM reservation_items WHERE reservation_id=?",[id]);
   const first=String(schedule?.first_checkin||""),now=String(schedule?.now_ph||"");

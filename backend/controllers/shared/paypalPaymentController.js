@@ -1425,6 +1425,34 @@ const recoveryOperation=lockedPaymentOperation(async(req,reservation,connection)
 });
 exports.recoverPayment = recoveryOperation;
 
+// Staff cancellation already holds the reservation row lock and owns commit/rollback.
+// No create/capture call is permitted here; completed-only path verifies again.
+exports.reconcileForStaffCancellation=async function(id,connection){
+ try{
+  const reservation=await getReservationForPayPal(id,connection);
+  if(!reservation||normalizeStatus(reservation.booking_source)!=="online"||normalizeStatus(reservation.payment_method)!=="paypal"||normalizeStatus(reservation.reservation_status)!=="pending"||!["pending","unpaid"].includes(normalizeStatus(reservation.payment_status))||reservation.paid_amount==null||Number(reservation.paid_amount)!==0||Number(reservation.is_checked_in)||reservation.checked_in_at)return "review";
+  const [transactions]=await connection.query("SELECT id,provider,status,paypal_order_id,paypal_order_status,paypal_capture_id,paypal_capture_status,paid_at,amount,currency FROM payment_transactions WHERE reservation_id=? ORDER BY id ASC FOR UPDATE",[id]);
+  for(const transaction of transactions){
+   if(isSafelyVoidedTransaction(transaction))continue;
+   if(transaction.provider!=="paypal"||!validOrderId(transaction.paypal_order_id)||transaction.paid_at||String(transaction.paypal_capture_id||"").trim()||String(transaction.paypal_capture_status||"").trim()||!["pending","unpaid","failed","cancelled","rejected"].includes(normalizeStatus(transaction.status)))return "review";
+   const order=await getPayPalOrder(transaction.paypal_order_id);
+   const expected=getPayPalChargeAmount(buildPayPalPaymentPlan(reservation),reservation);
+   assertPayPalOrder(expected,order,transaction.paypal_order_id);
+   if(!Number.isFinite(Number(transaction.amount))||Math.abs(Number(transaction.amount)-expected)>0.009||String(transaction.currency||"").toUpperCase()!==PAYPAL_CURRENCY)return "review";
+   if(normalizeStatus(order.status)==="completed"){
+    const result=await captureExistingOrder({params:{reservationId:id},body:{orderId:order.id,eventType:"PAYMENT.CAPTURE.COMPLETED"}},reservation,connection);
+    return result.status<400&&!result.body.alreadyCaptured?"confirmed":"review";
+   }
+   if(normalizeStatus(order.status)!=="voided"||order.purchase_units.some(unit=>unit.payments?.captures?.length||unit.payments?.authorizations?.length))return "review";
+   await connection.query("UPDATE payment_transactions SET paypal_order_status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",[order.status,transaction.id]);
+   transaction.paypal_order_status=order.status;
+  }
+  return transactions.every(isSafelyVoidedTransaction)?"safe":"review";
+ }catch(error){console.warn("Staff cancellation PayPal review:",id,error.code||error.name);return "review";}
+};
+
+
+
 // Webhooks are untrusted until PayPal verifies the signature for this app's
 // webhook ID. Only a locally mapped order can enter the shared locked capture.
 const reconcileWebhookOrder=lockedPaymentOperation(async(req,reservation,connection)=>{

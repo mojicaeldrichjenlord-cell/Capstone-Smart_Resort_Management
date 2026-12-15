@@ -168,6 +168,9 @@ function redirectByRole(role) {
 // ============================================================
 
 function setupGuestEvents() {
+  document.querySelectorAll("[data-record-summary-view]").forEach(button=>button.addEventListener("click",()=>selectSummaryShortcut(button.dataset.recordSummaryView)));
+  document.querySelector("[data-record-summary-reset]")?.addEventListener("click",()=>selectSummaryShortcut("all"));
+  syncSummaryShortcuts();
   document
     .getElementById("logoutBtn")
     ?.addEventListener(
@@ -371,7 +374,7 @@ function setupGuestEvents() {
 
 async function loadGuestBookings() {
   const loading=window.ArvicFDLoading;
-  const release=loading.begin("guest-list",document.getElementById("refreshBtn"),"Refreshing...",loading.ids(["searchInput","arrivalFilter"]));
+  const release=loading.begin("guest-list",document.getElementById("refreshBtn"),"Refreshing...",[...loading.ids(["searchInput","arrivalFilter"]),...document.querySelectorAll("[data-record-summary-view],[data-record-summary-reset]")]);
   if(!release)return;
   setGuestRecords(`
     <div class="guest-state-box action-loading-status" role="status" aria-busy="true">
@@ -744,7 +747,19 @@ function setText(id, value) {
 // SECTION 7: FILTERS
 // ============================================================
 
+function syncSummaryShortcuts() {
+  const view = document.getElementById("arrivalFilter")?.value || "ready";
+  document.querySelectorAll("[data-record-summary-view]").forEach(button => button.setAttribute("aria-pressed",String(button.dataset.recordSummaryView===view)));
+}
+function selectSummaryShortcut(view) {
+  const dropdown=document.getElementById("arrivalFilter");
+  if(!dropdown || window.ArvicFDLoading?.isBusy("guest-list"))return;
+  dropdown.value=dropdown.value===view?"all":view;
+  for(const id of ["searchInput"]) {const field=document.getElementById(id);if(field)field.value="";}
+  applyGuestFilters();
+}
 function applyGuestFilters() {
+  syncSummaryShortcuts();
   const search = String(
     document.getElementById(
       "searchInput",

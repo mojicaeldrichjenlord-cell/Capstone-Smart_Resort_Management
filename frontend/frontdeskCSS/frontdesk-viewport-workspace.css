@@ -34,10 +34,10 @@
   body.fd-viewport-workspace > main > :is(.frontdesk-summary-grid,.payments-summary-grid,.guests-summary-grid) {
     gap: 8px; margin: 0;
   }
-  body.fd-viewport-workspace > main > :is(.frontdesk-summary-grid,.payments-summary-grid,.guests-summary-grid) > article {
+  body.fd-viewport-workspace > main > :is(.frontdesk-summary-grid,.payments-summary-grid,.guests-summary-grid) > :is(article,button[data-record-summary-view]) {
     padding: 8px 12px; gap: 4px; min-height: 0; border-radius: 11px;
   }
-  body.fd-viewport-workspace > main > :is(.frontdesk-summary-grid,.payments-summary-grid,.guests-summary-grid) > article strong {
+  body.fd-viewport-workspace > main > :is(.frontdesk-summary-grid,.payments-summary-grid,.guests-summary-grid) > :is(article,button[data-record-summary-view]) strong {
     font-size: 1.35rem; line-height: 1.2;
   }
   body.fd-viewport-workspace > main > :is(.payment-policy-note,.checkin-rule-note,.next-step-note,.frontdesk-access-note) {
@@ -138,4 +138,14 @@
 @media screen and (max-width: 1050px) {
   /* Preserve accessible natural page scrolling on smaller devices. */
   body.fd-viewport-workspace > main :is(#reservationRecords,#paymentRecords,#guestRecords) { max-height: none; overflow: visible; }
+}
+
+@media screen {
+  button[data-record-summary-view] { font: inherit; text-align:left; cursor:pointer; position:relative; }
+  button[data-record-summary-view]::after {content:"↗";position:absolute;right:10px;top:8px;color:currentColor;font-size:.85rem;}
+  button[data-record-summary-view][aria-pressed="true"] {outline:2px solid #0d9488;outline-offset:-2px;}
+  button[data-record-summary-view][aria-pressed="true"]::after {content:"✓";}
+  button[data-record-summary-view]:focus-visible,.record-summary-reset:focus-visible {outline:3px solid #0d9488;outline-offset:2px;}
+  button[data-record-summary-view]:disabled,.record-summary-reset:disabled {cursor:wait;opacity:.7;}
+  .record-summary-reset {border:0;background:transparent;color:inherit;font:inherit;font-size:.76rem;font-weight:700;padding:3px 0;text-decoration:underline;cursor:pointer;}
 }

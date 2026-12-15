@@ -73,6 +73,9 @@ function redirectByRole(role) {
 // ============================================================
 
 function setupEvents() {
+  document.querySelectorAll("[data-record-summary-view]").forEach(button=>button.addEventListener("click",()=>selectSummaryShortcut(button.dataset.recordSummaryView)));
+  document.querySelector("[data-record-summary-reset]")?.addEventListener("click",()=>selectSummaryShortcut("all"));
+  syncSummaryShortcuts();
   document.getElementById("logoutBtn")?.addEventListener("click", (event) => {
     event.preventDefault();
 
@@ -107,7 +110,7 @@ function setupEvents() {
 // Display a clear loading/error state and do not infer reservation status from cached browser data.
 async function loadReservations() {
   const loading=window.ArvicFDLoading;
-  const release=loading.begin("reservation-list",document.getElementById("refreshBtn"),"Refreshing...",loading.ids(["searchInput","statusFilter","paymentStatusFilter","sourceFilter"]));
+  const release=loading.begin("reservation-list",document.getElementById("refreshBtn"),"Refreshing...",[...loading.ids(["searchInput","statusFilter","paymentStatusFilter","sourceFilter"]),...document.querySelectorAll("[data-record-summary-view],[data-record-summary-reset]")]);
   if(!release)return;
   setRecordsContent(`
     <div class="reservation-state-box action-loading-status" role="status" aria-busy="true">
@@ -179,7 +182,19 @@ function setText(id, value) {
 
 // Filter reservations by search terms and selected status/source options.
 // This read-only filtering never approves, cancels or collects payments.
+function syncSummaryShortcuts() {
+  const view = document.getElementById("statusFilter")?.value || "active";
+  document.querySelectorAll("[data-record-summary-view]").forEach(button => button.setAttribute("aria-pressed",String(button.dataset.recordSummaryView===view)));
+}
+function selectSummaryShortcut(view) {
+  const dropdown=document.getElementById("statusFilter");
+  if(!dropdown || window.ArvicFDLoading?.isBusy("reservation-list"))return;
+  dropdown.value=dropdown.value===view?"all":view;
+  for(const id of ["searchInput","paymentStatusFilter","sourceFilter"]) {const field=document.getElementById(id);if(field)field.value="";}
+  applyFilters();
+}
 function applyFilters() {
+  syncSummaryShortcuts();
   const search = String(document.getElementById("searchInput")?.value || "")
     .trim()
     .toLowerCase();

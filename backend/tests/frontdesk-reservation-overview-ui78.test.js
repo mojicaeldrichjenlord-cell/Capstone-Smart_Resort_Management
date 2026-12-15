@@ -63,6 +63,7 @@ test("UI-78 responsive layout retains two columns and mobile single column",()=>
 });
 
 test("Payment summary uses proof verification predicate rather than all pending payments",()=>{
-  assert.match(paymentsJs,/allFrontDeskPayments\.filter\(\s*needsPaymentVerification/);
+  assert.match(paymentsJs,/case "attention": return needsPaymentVerification\(booking\)/);
+  assert.match(paymentsJs,/setText\("needsVerificationCount", count\("attention"\)\)/);
   assert.doesNotMatch(payments,/id="pendingPaymentCount"/);
 });

@@ -32,7 +32,7 @@
     <link rel="stylesheet" href="../frontdeskCSS/frontdesk-operation-dark-final.css?v=20261207-fd-final" />
   <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
   <link rel="stylesheet" href="../sharedCSS/frontdesk-cancellation-rev01.css?v=20261210-rev01"/>
-  <link rel="stylesheet" href="../frontdeskCSS/frontdesk-viewport-workspace.css?v=20261215-compact" />
+  <link rel="stylesheet" href="../frontdeskCSS/frontdesk-viewport-workspace.css?v=20261215-summary" />
 </head>
 
   <body class="fd-viewport-workspace has-fixed-navbar frontdesk-manager-tone frontdesk-compact-ui143c">
@@ -71,25 +71,25 @@
       </section>
 
       <section class="guests-summary-grid">
-        <article class="guest-summary-card ready">
+        <button type="button" class="guest-summary-card ready" data-record-summary-view="ready" aria-pressed="true">
           <span>Ready Today</span>
           <strong id="readyTodayCount">0</strong>
-        </article>
+        </button>
 
-        <article class="guest-summary-card">
+        <button type="button" class="guest-summary-card" data-record-summary-view="inside" aria-pressed="false">
           <span>Already Inside</span>
           <strong id="insideCount">0</strong>
-        </article>
+        </button>
 
-        <article class="guest-summary-card attention">
+        <button type="button" class="guest-summary-card attention" data-record-summary-view="needs_payment" aria-pressed="false">
           <span>Needs Payment</span>
           <strong id="needsPaymentCount">0</strong>
-        </article>
+        </button>
 
-        <article class="guest-summary-card">
+        <button type="button" class="guest-summary-card" data-record-summary-view="upcoming" aria-pressed="false">
           <span>Upcoming</span>
           <strong id="upcomingCount">0</strong>
-        </article>
+        </button>
       </section>
 
       <section class="checkin-rule-note">
@@ -111,6 +111,7 @@
               The default view shows reservations that are ready for check-in
               today.
             </p>
+            <button type="button" class="record-summary-reset" data-record-summary-reset>Reset filters</button>
           </div>
         </div>
 
@@ -1025,10 +1026,10 @@
     <script src="../sharedJS/toast.js"></script>
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../sharedJS/customer-booking-note-ui90.js?v=20261125-ui90"></script>
-    <script src="../sharedJS/frontdesk-cancellation-rev01.js?v=20261213-rev12"></script>
+    <script src="../sharedJS/frontdesk-cancellation-rev01.js?v=20261215-reconcile"></script>
     <script src="../sharedJS/action-confirm.js?v=20261130-ui140b2"></script>
     <script src="../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f"></script>
-  <script src="../frontdeskJS/frontdeskGuests.js?v=20261215-accommodation-scroll"></script>
+  <script src="../frontdeskJS/frontdeskGuests.js?v=20261215-summary"></script>
     <script src="../frontdeskJS/frontdeskStay.js?v=20261215-fda02"></script>
     <!-- Customer-style availability labels for every Front Desk Add Accommodation slot. -->
     <script src="../frontdeskJS/frontdeskAddSlotAvailability.js"></script>
