@@ -10,6 +10,7 @@ const db = require("../../config/db");
 const { BOOKING_TERMS_VERSION, hasConsent } = require("../../utils/termsConsent");
 const { cancellationSecondsSql, canCustomerCancel } = require("../../utils/customerCancellationWindow");
 const { createPendingCustomerRefund, customerRefundView } = require("../../utils/reservationRefunds");
+const {holdSecondsSql,isExpiredHistory}=require("../../utils/reservationPaymentHold");
 const { updateAdminBookingStatus } = require("../admin/adminBookingController");
 const fs = require("fs");
 const { getVerifiedImageMime, MAX_PROOF_BYTES } = require("../../utils/paymentProofAccess");
@@ -1723,6 +1724,8 @@ exports.getUserBookings = async (req, res) => {
         r.reserved_at,
         r.created_at,
         (${cancellationSecondsSql("r")}) AS cancellation_seconds_remaining,
+        r.booking_terms_version,
+        (${holdSecondsSql("r")}) AS payment_hold_seconds_remaining,
         DATE_FORMAT(TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,NOW(),UTC_TIMESTAMP()),r.reserved_at),'%Y-%m-%dT%H:%i:%sZ') AS booking_time_iso,
         CASE WHEN r.reserved_at IS NOT NULL AND r.reserved_at<=NOW() AND
           NOT EXISTS(SELECT 1 FROM reservation_items ci WHERE ci.reservation_id=r.id AND (ci.check_in_date IS NULL OR ci.check_in_time IS NULL))
@@ -1791,6 +1794,7 @@ exports.getUserBookings = async (req, res) => {
 
     const bookings = rows.map((row) => ({
       ...row,
+      payment_hold_expired: isExpiredHistory(row),
       check_in: row.check_in_date,
       check_out: row.check_out_date,
       check_in_time: row.check_in_time,
