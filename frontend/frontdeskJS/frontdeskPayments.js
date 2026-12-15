@@ -241,7 +241,25 @@ function needsPaymentVerification(booking) {
 
 // Apply text, source, payment-status and payment-method filters to the loaded records.
 // Filtering happens in the browser and does not modify any reservation or payment status.
+function syncReleaseSummaryCards() {
+  const view=document.getElementById("paymentViewFilter")?.value;
+  document.querySelectorAll("[data-record-summary-view]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.recordSummaryView===view)));
+}
+function selectReleaseSummaryView(view, reset=false) {
+  const dropdown=document.getElementById("paymentViewFilter");
+  if (!dropdown || window.ArvicFDLoading?.isBusy("payment-list")) return;
+  dropdown.value=reset || dropdown.value===view ? "all" : view;
+  for(const id of ["searchInput","methodFilter","sourceFilter"]) {const field=document.getElementById(id);if(field)field.value="";}
+  applyFilters();
+}
+document.addEventListener("DOMContentLoaded",()=>{
+  document.querySelectorAll("[data-record-summary-view]").forEach(button=>button.addEventListener("click",()=>selectReleaseSummaryView(button.dataset.recordSummaryView)));
+  document.querySelector("[data-record-summary-reset]")?.addEventListener("click",()=>selectReleaseSummaryView("all",true));
+  syncReleaseSummaryCards();
+});
+
 function applyFilters() {
+  syncReleaseSummaryCards();
   const search = String(document.getElementById("searchInput")?.value || "")
     .trim()
     .toLowerCase();
@@ -276,6 +294,9 @@ function applyFilters() {
     filtered = filtered.filter(
       (booking) => getPaymentStatus(booking) === "partially_paid",
     );
+  } else if (paymentView === "remaining_balance") {
+    // Match the unchanged production summary: non-closed records contributing to the balance.
+    filtered = filtered.filter(booking => !["cancelled","completed","rejected","no_show"].includes(getReservationStatus(booking)) && toMoney(booking.remaining_balance)!==0);
   } else if (paymentView === "paid") {
     filtered = filtered.filter(
       (booking) => getPaymentStatus(booking) === "paid",
@@ -362,7 +383,8 @@ function renderPaymentCard(booking) {
   const method = getPaymentMethod(booking);
 
   const reference = getPaymentReference(booking);
-  const proof = getProofSource(booking);
+  const showProof = method !== "paypal";
+  const proof = showProof ? getProofSource(booking) : "";
 
   const accommodationTotal = toMoney(booking.accommodation_total);
   const requiredDownpayment = toMoney(booking.required_downpayment);
@@ -402,7 +424,8 @@ function renderPaymentCard(booking) {
         </div>
       </div>
 
-      <div class="payment-detail-grid">
+      ${method==="paypal" && ["pending","unpaid"].includes(paymentStatus) && !["cancelled","completed","rejected","no_show"].includes(reservationStatus) ? `<div class="payment-pending-paypal-notice" role="status"><strong>Pending PayPal payment.</strong> Payment has not been verified. No screenshot proof is required.</div>` : ""}
+      <div class="payment-detail-grid${showProof ? "" : " payment-detail-grid-no-proof"}">
         <section class="payment-detail-box">
           <span class="detail-label">Guest</span>
           <strong>${escapeHtml(getGuestName(booking))}</strong>
@@ -459,6 +482,7 @@ function renderPaymentCard(booking) {
           </span>
         </section>
 
+        ${showProof ? `
         <section class="payment-detail-box payment-proof-box">
           <span class="detail-label">Payment Proof</span>
 
@@ -481,6 +505,7 @@ function renderPaymentCard(booking) {
               : `<span class="no-proof-text">No proof available</span>`
           }
         </section>
+        ` : ""}
       </div>
 
       <div class="payment-card-footer">

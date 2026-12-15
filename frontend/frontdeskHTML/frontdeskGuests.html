@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="../frontdeskCSS/frontdeskUnpaidCharges.css" />
     <!-- Loaded last so this page can apply one consistent visual system
          across all Front Desk action buttons without changing JS behavior. -->
-    <link rel="stylesheet" href="../frontdeskCSS/frontdeskGuests.css" />
+    <link rel="stylesheet" href="../frontdeskCSS/frontdeskGuests.css?v=20261215-release-ui" />
     <!-- Accessible, fixed-height operation tabs; last to override modal layouts. -->
     <link rel="stylesheet" href="../frontdeskCSS/frontdeskOperationTabs.css?v=20261206-guest-rate" />
       <!-- Consistent, centered confirmation for accidental logout clicks. -->
@@ -71,25 +71,25 @@
       </section>
 
       <section class="guests-summary-grid">
-        <article class="guest-summary-card ready">
+        <button type="button" class="guest-summary-card ready" data-record-summary-view="ready" aria-pressed="true">
           <span>Ready Today</span>
           <strong id="readyTodayCount">0</strong>
-        </article>
+        </button>
 
-        <article class="guest-summary-card">
+        <button type="button" class="guest-summary-card" data-record-summary-view="inside" aria-pressed="false">
           <span>Already Inside</span>
           <strong id="insideCount">0</strong>
-        </article>
+        </button>
 
-        <article class="guest-summary-card attention">
+        <button type="button" class="guest-summary-card attention" data-record-summary-view="needs_payment" aria-pressed="false">
           <span>Needs Payment</span>
           <strong id="needsPaymentCount">0</strong>
-        </article>
+        </button>
 
-        <article class="guest-summary-card">
+        <button type="button" class="guest-summary-card" data-record-summary-view="upcoming" aria-pressed="false">
           <span>Upcoming</span>
           <strong id="upcomingCount">0</strong>
-        </article>
+        </button>
       </section>
 
       <section class="checkin-rule-note">
@@ -107,6 +107,7 @@
         <div class="panel-heading">
           <div>
             <h2>Search and Filter</h2>
+            <button type="button" class="record-summary-reset" data-record-summary-reset>Reset filters</button>
             <p>
               The default view shows reservations that are ready for check-in
               today.
@@ -1022,7 +1023,7 @@
     <script src="../sharedJS/frontdesk-cancellation-rev01.js?v=20261210-rev01"></script>
     <script src="../sharedJS/action-confirm.js?v=20261130-ui140b2"></script>
     <script src="../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f"></script>
-  <script src="../frontdeskJS/frontdeskGuests.js?v=20261206-guest-rate"></script>
+  <script src="../frontdeskJS/frontdeskGuests.js?v=20261215-release-ui"></script>
     <script src="../frontdeskJS/frontdeskStay.js?v=20261130-ui140b3-qa151a"></script>
     <!-- Customer-style availability labels for every Front Desk Add Accommodation slot. -->
     <script src="../frontdeskJS/frontdeskAddSlotAvailability.js"></script>

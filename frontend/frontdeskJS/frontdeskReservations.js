@@ -179,7 +179,25 @@ function setText(id, value) {
 
 // Filter reservations by search terms and selected status/source options.
 // This read-only filtering never approves, cancels or collects payments.
+function syncReleaseSummaryCards() {
+  const view=document.getElementById("statusFilter")?.value;
+  document.querySelectorAll("[data-record-summary-view]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.recordSummaryView===view)));
+}
+function selectReleaseSummaryView(view, reset=false) {
+  const dropdown=document.getElementById("statusFilter");
+  if (!dropdown || window.ArvicFDLoading?.isBusy("reservation-list")) return;
+  dropdown.value=reset || dropdown.value===view ? "all" : view;
+  for(const id of ["searchInput","paymentStatusFilter","sourceFilter"]) {const field=document.getElementById(id);if(field)field.value="";}
+  applyFilters();
+}
+document.addEventListener("DOMContentLoaded",()=>{
+  document.querySelectorAll("[data-record-summary-view]").forEach(button=>button.addEventListener("click",()=>selectReleaseSummaryView(button.dataset.recordSummaryView)));
+  document.querySelector("[data-record-summary-reset]")?.addEventListener("click",()=>selectReleaseSummaryView("all",true));
+  syncReleaseSummaryCards();
+});
+
 function applyFilters() {
+  syncReleaseSummaryCards();
   const search = String(document.getElementById("searchInput")?.value || "")
     .trim()
     .toLowerCase();
