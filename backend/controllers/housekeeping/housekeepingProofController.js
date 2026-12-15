@@ -66,11 +66,16 @@ exports.readCleaningProofUpload = (req,res,next) => upload(req,res,err => {
 
 exports.uploadCleaningProof = async (req,res) => {
   const taskId = positiveId(req.params.id);
-  const version = Number(req.body?.version);
+  const rawVersion = req.body?.version;
+  const version = typeof rawVersion === "string" && /^(0|[1-9]\d*)$/.test(rawVersion) ? Number(rawVersion) : NaN;
   if (!taskId || !Number.isSafeInteger(version) || version < 0 ||
+      !req.body || Object.keys(req.body).length !== 1 ||
       !req.file || !Buffer.isBuffer(req.file.buffer)) {
     return res.status(400).json({success:false,
       message:"Choose a cleaning photo and refresh the current task version."});
+  }
+  if (req.file.buffer.length > MAX_IMAGE_BYTES) {
+    return res.status(413).json({success:false,code:"PROOF_TOO_LARGE",message:"Photo must be 2 MB or smaller."});
   }
   const actual = sniffMime(req.file.buffer);
   if (!actual || actual !== String(req.file.mimetype).toLowerCase()) {
@@ -140,7 +145,7 @@ exports.getManagerCleaningProof = async (req,res) => {
     const proof = rows[0];
     if (!proof) return res.status(404).json({success:false,message:"No submitted cleaning photo found."});
     if (!imageMimes.has(proof.mime_type) ||
-        !Buffer.isBuffer(proof.image_data) ||
+        !Buffer.isBuffer(proof.image_data) || proof.image_data.length > MAX_IMAGE_BYTES ||
         sniffMime(proof.image_data) !== proof.mime_type) {
       return res.status(422).json({success:false,message:"Cleaning photo could not be opened."});
     }

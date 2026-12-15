@@ -200,6 +200,9 @@ exports.createHousekeepingTask = async (req,res)=>{
     // Fail closed if REV-17 migration has not been applied.
     const [schema]=await db.promise().query("SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='housekeeping_tasks' AND COLUMN_NAME='active_accommodation_id'");
     if(!schema.length)return res.status(503).json({success:false,code:"HOUSEKEEPING_MIGRATION_REQUIRED",message:"Flexible cleaning task migration is required."});
+    // A partial migration must not allow duplicate active assignments.
+    const [indexes]=await db.promise().query("SELECT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='housekeeping_tasks' AND NON_UNIQUE=0 GROUP BY INDEX_NAME HAVING COUNT(*)=1 AND MAX(COLUMN_NAME)='active_accommodation_id'");
+    if(!indexes.length)return res.status(503).json({success:false,code:"HOUSEKEEPING_MIGRATION_REQUIRED",message:"Flexible cleaning task unique index is required."});
     const [result]=await db.promise().query(
       "INSERT INTO housekeeping_tasks (reservation_item_id,accommodation_id,task_date,assigned_to,created_by) "+
       "SELECT NULL,a.id,?,u.id,? FROM accommodations a JOIN accommodation_categories c ON c.id=a.category_id JOIN users u ON u.id=? "+

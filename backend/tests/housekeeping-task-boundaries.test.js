@@ -9,7 +9,7 @@ const express = require("express");
 process.env.FRONTDESK_TOKEN_SECRET = randomBytes(48).toString("base64url");
 // Consistent synthetic bcrypt hash for signed staff tokens in mock DB users.
 const STAFF_TEST_HASH = require("./helpers/staffPasswordFixture");
-let accounts, task, proof, queries, missingTable, missingProofTable, occupied, completed, reservationItem, flexibleSchema, lastCheckout, lastVerifiedCleaning, secondRoom;
+let accounts, task, proof, queries, missingTable, missingProofTable, occupied, completed, reservationItem, flexibleSchema, uniqueActiveIndex, lastCheckout, lastVerifiedCleaning, secondRoom;
 const currentDay = (() => {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit",
@@ -46,6 +46,10 @@ const fakeDb = {
             a.is_verified === 1).map(a => ({ id: a.id, fullname: a.fullname }))];
         }
         if (/FROM information_schema.COLUMNS/.test(sql))return [flexibleSchema?[{COLUMN_NAME:"active_accommodation_id"}]:[]];
+        if (/FROM information_schema.STATISTICS/.test(sql)) {
+          assert.match(sql,/NON_UNIQUE=0 GROUP BY INDEX_NAME HAVING COUNT\(\*\)=1 AND MAX\(COLUMN_NAME\)=\x27active_accommodation_id\x27/);
+          return [uniqueActiveIndex?[{INDEX_NAME:"uq_housekeeping_active_accommodation"}]:[]];
+        }
         if (/SELECT a.id AS accommodation_id,a.name AS accommodation/.test(sql)) {
           return [[{accommodation_id:66,accommodation:"Test Room A",category:"Rooms",listing_status:"available",occupied:occupied?1:0,active_task_id:task&&task.status!=="verified_ready"?task.id:null,active_task_date:task?.task_date,last_checkout_utc:lastCheckout,last_verified_cleaning_utc:lastVerifiedCleaning,checkout_reservation_code:lastCheckout?"DEC-14-002":null,checkout_manila:lastCheckout?"2026-12-14 14:30:00":null},...(secondRoom?[secondRoom]:[])]];
         }
@@ -216,7 +220,7 @@ beforeEach(() => {
     [3, { id:3, password: STAFF_TEST_HASH, fullname:"Other Housekeeper", role:"housekeeping", account_status:"active", is_verified:1 }],
   ]);
   task = null; proof = null; queries = []; missingTable = false; missingProofTable = false; occupied = false;
-  completed = true; reservationItem = 41; flexibleSchema=true;lastCheckout=null;lastVerifiedCleaning=null;secondRoom=null;
+  completed = true; reservationItem = 41; flexibleSchema=true;uniqueActiveIndex=true;lastCheckout=null;lastVerifiedCleaning=null;secondRoom=null;
 });
 // Exercise routes via HTTP on a disposable local Express listener.
 async function call(route, { token = managerToken, method = "GET", body } = {}) {
@@ -307,6 +311,13 @@ test("Duplicate active cleaning task for same accommodation is rejected", async 
   const r = await create();
   assert.equal(r.code,409);
   assert.equal(r.data.code,"TASK_ALREADY_EXISTS");
+});
+test("FDA-07 partial migration without unique active index blocks task creation", async () => {
+  uniqueActiveIndex=false;
+  const r=await create();
+  assert.equal(r.code,503);
+  assert.equal(r.data.code,"HOUSEKEEPING_MIGRATION_REQUIRED");
+  assert.equal(taskWrites().length,0);
 });
 test("Unknown or disabled staff cannot be assigned a new task", async () => {
   accounts.get(2).account_status = "disabled";
@@ -596,6 +607,26 @@ test("HK-46 malformed and non-image files are rejected before any proof DB write
   });
   assert.equal(r2.status,415);
   assert.equal(proof,null);
+});
+test("FDA-07 noncanonical multipart versions cannot write cleaning proof", async () => {
+  await createAndCheck(); await start();
+  for (const version of ["", " 1", "01", "1e0", "1.0", "9007199254740992"]) {
+    const r=await uploadPhoto(staffToken,version);
+    assert.equal(r.code,400,JSON.stringify(version));
+  }
+  assert.equal(proof,null);
+  assert.equal(queries.filter(q=>/INSERT INTO housekeeping_cleaning_proofs/i.test(q.sql)).length,0);
+  assert.equal((await uploadPhoto(staffToken,1)).code,201);
+});
+test("FDA-07 oversized stored proof cannot be served to either role", async () => {
+  await createAndCheck(); await start(); await cleaned();
+  proof.image_data=Buffer.concat([photoBytes,Buffer.alloc(2*1024*1024)]);
+  proof.image_size=proof.image_data.length;
+  for (const [route,token] of [[mgr+"/tasks/45/proof",managerToken],[hk+"/tasks/45/proof",staffToken]]) {
+    const r=await fetch(base+route,{headers:{Authorization:"Bearer "+token}});
+    assert.equal(r.status,422);
+  }
+  assert.equal(task.status,"cleaned");
 });
 test("HK-46 legacy cleaned task without proof can be returned to staff for new photo", async () => {
   await createAndCheck(); await start();
