@@ -1,0 +1,5 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const read=p=>fs.readFileSync(path.join(__dirname,"../../frontend",p),"utf8");
+test("reporting basis is explicit, actual by default, and printed",()=>{const h=read("adminHTML/admin-reports.html"),j=read("adminJS/admin-reports.js");assert.match(h,/value="actual" selected/);assert.match(j,/mode: activeReportingBasis/);assert.match(j,/DEMO \/ SIMULATED — NOT ACTUAL FINANCIAL RECORDS/);assert.doesNotThrow(()=>new vm.Script(j));});
+test("refund confirmation hides list and uses actual amount, not simulated value",()=>{const h=read("adminHTML/admin-reports.html"),j=read("adminJS/admin-reports.js"),css=read("adminCSS/refund-workspace-rev24.css");assert.match(h,/id="refundRecordForm" hidden/);assert.match(j,/listContent.hidden=view!=="list"/);assert.match(j,/Actual refund "\+currency\(row.amount\)/);assert.match(j,/simulated_refund_amount/);assert.match(css,/\[hidden\]\{display:none!important\}/);});

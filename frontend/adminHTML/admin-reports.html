@@ -40,6 +40,7 @@
   <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
   <link rel="stylesheet" href="../adminCSS/admin-dark-ui153.css?v=20261205-ui153" />
   <link rel="stylesheet" href="../adminCSS/admin-reports-final.css?v=20261207-reports-final-hero" />
+  <link rel="stylesheet" href="../adminCSS/refund-workspace-rev24.css?v=20261215" />
 </head>
 
   <body class="has-fixed-navbar reports-minimal-page admin-manager-tone admin-compact-ui143b">
@@ -110,6 +111,7 @@
           </div>
         </div>
 
+        <div class="reporting-basis-picker"><label for="reportingBasis">Financial reporting mode</label><select id="reportingBasis"><option value="actual" selected>Actual Collections</option><option value="demo">Demo / Simulated</option></select></div>
         <div class="report-filter-actions">
           <button id="applyReportFilterBtn" class="btn-primary" type="button">
             View Report
@@ -125,6 +127,7 @@
         </div>
       </section>
 
+      <p id="reportingBasisNotice" class="reporting-basis-notice" data-basis="actual">ACTUAL COLLECTIONS — recorded money received and returned; demo PayPal transactions retain their actual amounts.</p>
       <p id="reportErrorMessage" class="report-error" style="display: none"></p>
 
       <!-- ======================================================
@@ -167,19 +170,19 @@
       </section>
       <dialog id="refundRecordsDialog" class="refund-record-dialog" aria-labelledby="refundRecordsTitle">
         <header><h2 id="refundRecordsTitle">Refund Records</h2><button type="button" id="refundRecordsClose" class="btn-secondary">Close</button></header>
-        <p>All dates · Return the money manually before recording a completed refund. No automatic transfer.</p>
-        <label for="refundRecordFilter">Status</label>
-        <select id="refundRecordFilter"><option value="pending">Pending Refund</option><option value="refunded">Refunded</option><option value="review">Requires Review</option><option value="exceptions">Late Customer Request / Exceptions</option></select>
+        <div data-refund-list-toolbar><p>All dates · Return actual money manually before recording a completed refund.</p>
+        <div class="refund-filter-row"><label for="refundRecordFilter">Status</label>
+        <select id="refundRecordFilter"><option value="pending">Pending Refund</option><option value="refunded">Refunded</option><option value="review">Requires Review</option><option value="exceptions">Late Customer Request / Exceptions</option></select></div></div>
         <p id="refundRecordsNotice" role="status" aria-live="polite"></p>
         <form id="refundRecordForm" hidden>
-          <h3>Confirm manual refund</h3><p id="refundRecordSelection"></p>
+          <h3>Confirm manual refund</h3><p id="refundRecordSelection" class="refund-selected-summary"></p><p class="refund-confirm-note">Record only the actual amount already returned, never the simulated amount. This action does not transfer money.</p>
           <label for="refundRecordMethod">Refund method</label>
           <select id="refundRecordMethod" required><option value="">Select method</option><option value="paypal">PayPal</option><option value="cash">Cash</option><option value="other">Other</option></select>
           <label for="refundRecordReference">Unique transaction reference</label>
           <input id="refundRecordReference" type="text" maxlength="120" required>
           <label class="refund-confirm-check"><input type="checkbox" id="refundRecordConfirmed" required> I confirm the money has already been returned manually.</label>
-          <button type="button" class="btn-secondary" id="refundRecordBack">Back</button>
-          <button type="submit" class="btn-primary" id="refundRecordSubmit">Record Completed Refund</button>
+          <div class="refund-form-actions"><button type="button" class="btn-secondary" id="refundRecordBack">Back</button>
+          <button type="submit" class="btn-primary" id="refundRecordSubmit" disabled>Record Completed Refund</button></div>
         </form>
         <form data-refund-review-form hidden>
           <h3>Review refund eligibility</h3><p data-refund-review-selection></p>
@@ -187,12 +190,12 @@
           <label>Review note <textarea data-refund-review-note required maxlength="300" rows="2" placeholder="Verified payment evidence and reason / owner authorization"></textarea></label>
           <label class="refund-confirm-check" data-refund-owner-label hidden><input type="checkbox" data-refund-owner> I confirm the resort owner authorized this exception.</label>
           <label class="refund-confirm-check"><input type="checkbox" data-refund-review-confirm required> I reviewed the cancellation reason and original payment evidence.</label>
-          <button type="button" class="btn-secondary" data-refund-review-back>Back</button>
-          <button type="submit" data-refund-review-submit class="btn-primary">Record Review Decision</button>
+          <div class="refund-form-actions"><button type="button" class="btn-secondary" data-refund-review-back>Back</button>
+          <button type="submit" data-refund-review-submit class="btn-primary">Record Review Decision</button></div>
         </form>
-        <p id="refundRecordsStatus" role="status"></p>
+        <div data-refund-list-content><p id="refundRecordsStatus" role="status"></p>
         <div id="refundRecordsList"></div>
-        <button type="button" class="btn-secondary" id="refundRecordsMore" hidden>Load More</button>
+        <button type="button" class="btn-secondary" id="refundRecordsMore" hidden>Load More</button></div>
       </dialog>
       <!-- Refund completion is dated separately from original collection. -->
       <div class="report-notes-control"><button type="button" id="reportNotesToggle" aria-expanded="false" aria-controls="reportAccountingNote">Financial reporting notes <span aria-hidden="true">▾</span></button><span>Estimates, not audited net revenue.</span></div>
@@ -371,7 +374,7 @@
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../js/active-nav.js"></script>
     <script src="../sharedJS/admin-action-loading-ui134e.js?v=20261130-ui134e"></script>
-    <script src="../adminJS/admin-reports.js?v=20261215-rev22"></script>
+    <script src="../adminJS/admin-reports.js?v=20261215-rev24"></script>
     <script src="../adminJS/admin-reports-presentation.js?v=20261213-rev13"></script>
     <script src="../adminJS/admin-reports-final.js?v=20261207-reports-final"></script>
     <script src="../adminJS/admin-mobile-nav.js"></script>

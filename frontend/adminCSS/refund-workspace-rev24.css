@@ -1,0 +1,40 @@
+/* REV-24: dedicated list / confirmation views, compact refund cards and explicit demo labels. */
+.reporting-basis-picker{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+.reporting-basis-picker select{padding:7px 10px;border:1px solid #94a3b8;border-radius:8px;background:inherit;color:inherit}
+.reporting-basis-notice{padding:9px 12px;border:1px solid #cbd5e1;border-radius:8px;font-size:.8rem;margin:10px 0;font-weight:600}
+.reporting-basis-notice[data-basis=demo],.refund-demo-note{color:#92400e;background:#fff7ed;border:1px solid #f59e0b;border-radius:8px;padding:8px 10px}
+dialog.refund-record-dialog{width:min(660px,calc(100vw - 28px));max-height:calc(100dvh - 40px);height:fit-content;overflow:auto;padding:20px;box-shadow:0 20px 60px #0003}
+dialog.refund-record-dialog[data-refund-view=complete],dialog.refund-record-dialog[data-refund-view=review]{width:min(490px,calc(100vw - 28px))}
+.refund-record-dialog [hidden]{display:none!important}
+.refund-record-dialog header{padding:0 0 10px;border-bottom:1px solid #94a3b855}
+.refund-record-dialog header h2{font-size:1.2rem}
+.refund-record-dialog :is(button.btn-primary,button.btn-secondary){width:auto;min-height:36px;padding:8px 14px;border-radius:8px;font-size:.82rem;line-height:1.3}
+.refund-record-dialog [data-refund-list-toolbar]>p,.refund-confirm-note{font-size:.83rem;line-height:1.45;margin:10px 0}
+.refund-filter-row{display:flex;gap:10px;align-items:center}
+.refund-filter-row select{flex:1;max-width:280px}
+#refundRecordsList{display:grid;gap:10px}
+.refund-record-dialog .refund-record{margin:0;padding:12px;min-width:0;border-color:#94a3b866}
+.refund-record-heading{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.refund-record-heading h3{font-size:1rem}
+.refund-state-pill{font-size:.72rem;font-weight:700;border-radius:99px;padding:4px 9px;background:#e2e8f0;color:#334155}
+.refund-state-pill[data-state=pending]{background:#fef3c7;color:#92400e}
+.refund-state-pill[data-state=refunded]{background:#dcfce7;color:#166534}
+.refund-amount-panel{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#0f766e10;border-radius:8px;padding:10px;margin:10px 0}
+.refund-amount-panel span{font-size:.8rem}.refund-amount-panel strong{font-size:1.25rem;color:#0f766e}
+.refund-demo-note{font-size:.78rem;line-height:1.4;margin:8px 0}
+.refund-record-dialog .refund-record dl{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 12px;margin:10px 0;font-size:.81rem;line-height:1.4}
+.refund-record-dialog .refund-record dt{opacity:.83}.refund-record-dialog .refund-record dd{font-weight:600}
+.refund-record-dialog form:not([hidden]){display:grid;gap:9px;margin:12px 0 0;padding:0;border:0}
+.refund-record-dialog form>h3{font-size:.95rem}
+.refund-selected-summary{background:#0f766e12;border-radius:8px;padding:10px;margin:0;font-weight:700}
+.refund-confirm-note{margin:0;color:#92400e}
+.refund-record-dialog form label{font-size:.83rem}.refund-record-dialog form :is(select,input:not([type=checkbox]),textarea){width:100%;padding:9px;border:1px solid #94a3b8;border-radius:7px;background:inherit;color:inherit;box-sizing:border-box}
+.refund-record-dialog form label>select,.refund-record-dialog form label>textarea{margin-top:5px}
+.refund-form-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:3px}
+.refund-record-dialog button:disabled{opacity:.5;cursor:not-allowed}
+html[data-admin-theme=dark] :is(.refund-demo-note,.reporting-basis-notice[data-basis=demo]){background:#422b16;color:#fed7aa;border-color:#d97706}
+html[data-admin-theme=dark] .refund-confirm-note{color:#fed7aa}
+html[data-admin-theme=dark] .refund-amount-panel strong{color:#5eead4}
+html[data-admin-theme=dark] .refund-record-dialog select{color-scheme:dark}
+@media(max-width:520px){dialog.refund-record-dialog{padding:14px}.refund-form-actions>*{flex:1 1 auto}.refund-record-dialog .refund-record dl{gap:5px 8px}}
+@media print{.reporting-basis-picker{display:none!important}.reporting-basis-notice{display:block!important;color:#111!important;background:#fff!important;border:1px solid #333!important;break-inside:avoid}.reporting-basis-notice[data-basis=demo]{font-weight:bold!important}}
