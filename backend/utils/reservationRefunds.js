@@ -60,7 +60,10 @@ function customerRefundView(row,eligible=false) {
   const paid=Number(row.paid_amount||0), actual=row.verified_downpayment_amount;
   const hasEvidence=paid>0||Number(row.verified_payment_count||0)>0||Number(row.unresolved_paypal_payment||0)>0;
   if(status==="no_show")return {refund_display_status:hasEvidence?"non_refundable":"no_refund_due",refundable_amount:0};
-  if(status==="cancelled")return {refund_display_status:hasEvidence?"requires_review":"no_refund_due",refundable_amount:hasEvidence?null:0};
+  if(status==="cancelled"){
+    if(["non_refundable","review_denied"].includes(row.staff_refund_decision))return {refund_display_status:"non_refundable",refundable_amount:0};
+    return {refund_display_status:hasEvidence?"requires_review":"no_refund_due",refundable_amount:hasEvidence?null:0};
+  }
   if(!["pending","approved"].includes(status)||Number(row.is_checked_in)||row.checked_in_at)
     return {refund_display_status:null,refundable_amount:null};
   if(!hasEvidence)return {refund_display_status:"no_refund_due",refundable_amount:0};
@@ -71,4 +74,25 @@ function customerRefundView(row,eligible=false) {
       : {refund_display_status:"non_refundable",refundable_amount:0};
   }catch(_){return {refund_display_status:"requires_review",refundable_amount:null};}
 }
-module.exports={createPendingCustomerRefund,cents,customerRefundView};
+// REV-21: decide from locked reservation and database clock, never client amount.
+function staffRefundPolicy(reason,reservation) {
+  const paid=cents(reservation.paid_amount);
+  if(paid===0) return "no_refund_due";
+  if(reason==="Guest no-show") return "non_refundable";
+  if(reason==="Customer Request" && !(Number(reservation.cancellation_seconds_remaining)>0)) return "non_refundable";
+  if(reason==="Other") return "requires_review";
+  if(!["Emergency","Reservation error","Customer Request"].includes(reason)) return "requires_review";
+  return reservation.booking_source==="online" && String(reservation.payment_method).toLowerCase()==="paypal" ? "eligible" : "requires_review";
+}
+async function createStaffRefund(connection,reservation,reason) {
+  const decision=staffRefundPolicy(reason,reservation);
+  // A zero balance summary must not hide a paid PayPal capture.
+  if(decision==="no_refund_due" && reservation.booking_source==="online" && String(reservation.payment_method).toLowerCase()==="paypal"){
+    const refund=await createPendingCustomerRefund(connection,reservation,Number(reservation.user_id));
+    if(refund)throw conflict("Payment summary requires reconciliation.");
+  }
+  if(decision!=="eligible") return {decision,amount:0};
+  const refund=await createPendingCustomerRefund(connection,reservation,Number(reservation.user_id));
+  return refund ? {decision:"pending",amount:refund.amount} : {decision:"no_refund_due",amount:0};
+}
+module.exports={createPendingCustomerRefund,cents,customerRefundView,staffRefundPolicy,createStaffRefund};

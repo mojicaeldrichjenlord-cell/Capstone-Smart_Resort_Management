@@ -1734,6 +1734,7 @@ exports.getUserBookings = async (req, res) => {
           TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,NOW(),UTC_TIMESTAMP())+86400,r.reserved_at),
           (SELECT MIN(TIMESTAMP(ci.check_in_date,ci.check_in_time))-INTERVAL 8 HOUR FROM reservation_items ci WHERE ci.reservation_id=r.id)
         ),'%Y-%m-%dT%H:%i:%sZ') ELSE NULL END AS cancellation_deadline_iso,
+        sca.refund_decision AS staff_refund_decision,
         rf.status AS refund_status,
         rf.amount AS refund_amount,
         rf.refunded_at_utc,
@@ -1765,6 +1766,7 @@ exports.getUserBookings = async (req, res) => {
         acc_list.accommodation_list
       FROM reservations r
       LEFT JOIN reservation_refunds rf ON rf.reservation_id=r.id
+      LEFT JOIN reservation_cancellation_audit sca ON sca.reservation_id=r.id
       LEFT JOIN (
         SELECT
           reservation_id,
@@ -1943,6 +1945,7 @@ exports.getBookingReceipt = async (req, res) => {
         r.reserved_at,
         r.created_at,
         u.email,
+        sca.refund_decision AS staff_refund_decision,
         rf.status AS refund_status, rf.amount AS refund_amount,
         DATE_FORMAT(rf.refunded_at_utc,'%Y-%m-%dT%H:%i:%sZ') AS refund_completed_iso,
         (${cancellationSecondsSql("r")} ) AS cancellation_seconds_remaining,
@@ -1974,6 +1977,7 @@ exports.getBookingReceipt = async (req, res) => {
       FROM reservations r
       LEFT JOIN users u ON r.user_id = u.id
       LEFT JOIN reservation_refunds rf ON rf.reservation_id=r.id
+      LEFT JOIN reservation_cancellation_audit sca ON sca.reservation_id=r.id
       LEFT JOIN (
         SELECT reservation_id, MIN(id) AS first_item_id
         FROM reservation_items
@@ -2459,6 +2463,7 @@ exports.getAllBookings = async (req, res) => {
         r.reserved_at,
         r.created_at,
         u.email,
+        (${cancellationSecondsSql("r")}) AS cancellation_seconds_remaining,
 
         first_item.slot_label,
         first_item.check_in_date,

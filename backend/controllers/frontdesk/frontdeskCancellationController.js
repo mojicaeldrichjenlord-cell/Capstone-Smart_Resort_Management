@@ -1,7 +1,9 @@
 "use strict";
 const db=require("../../config/db");
+const {cancellationSecondsSql}=require("../../utils/customerCancellationWindow");
+const {createStaffRefund}=require("../../utils/reservationRefunds");
 const REASONS=new Set(["Guest no-show","Emergency","Reservation error","Customer Request","Other"]);
-// One audited operational action, never a customer refund bypass.
+// One audited operational action with reason-based refund eligibility.
 exports.cancelBeforeCheckIn=async(req,res)=>{
  const id=Number(req.params.id),staff=Number(req.frontDeskUser?.id||req.adminUser?.id);
  const role=req.adminUser?"admin":"frontdesk";
@@ -12,7 +14,7 @@ exports.cancelBeforeCheckIn=async(req,res)=>{
  let c;
  try{
   c=await db.promise().getConnection();await c.beginTransaction();
-  const [rows]=await c.query("SELECT id,reservation_status,is_checked_in,checked_in_at FROM reservations WHERE id=? FOR UPDATE",[id]);
+  const [rows]=await c.query("SELECT id,reservation_status,is_checked_in,checked_in_at,user_id,booking_source,payment_method,payment_status,paid_amount,required_downpayment,note,("+cancellationSecondsSql("reservations")+") AS cancellation_seconds_remaining FROM reservations WHERE id=? FOR UPDATE",[id]);
   const r=rows[0];
   const reject=async(code,message)=>{await c.rollback();return res.status(code).json({message});};
   if(!r)return await reject(404,"Reservation not found.");
@@ -38,19 +40,20 @@ exports.cancelBeforeCheckIn=async(req,res)=>{
   if(!actor)return await reject(403,"Authorized staff account no longer available.");
   const staffName=String(actor.fullname||"").trim()||"Staff #"+staff;
   const next=reason==="Guest no-show"?"no_show":"cancelled";
+  const refund=await createStaffRefund(c,r,reason);
   const [changed]=await c.query("UPDATE reservations SET reservation_status=? WHERE id=? AND reservation_status=? AND COALESCE(is_checked_in,0)=0 AND checked_in_at IS NULL",[next,id,previous]);
   if(changed.affectedRows!==1)return await reject(409,"Reservation changed. Refresh and try again.");
-  await c.query("INSERT INTO reservation_cancellation_audit (reservation_id,staff_id,staff_name,staff_role,previous_status,reason,detail,cancelled_at) VALUES (?,?,?,?,?,?,?,UTC_TIMESTAMP())",[id,staff,staffName,role,previous,reason,detail||null]);
+  await c.query("INSERT INTO reservation_cancellation_audit (reservation_id,staff_id,staff_name,staff_role,previous_status,reason,detail,cancelled_at,refund_decision) VALUES (?,?,?,?,?,?,?,UTC_TIMESTAMP(),?)",[id,staff,staffName,role,previous,reason,detail||null,refund.decision]);
   await c.commit();
-  return res.json({success:true,status:next,message:next==="no_show"?"Reservation marked No-Show. Accommodation released; payments retained.":"Reservation cancelled. Accommodation released; no automatic refund issued."});
- }catch(e){if(c)await c.rollback().catch(()=>{});console.error("Staff cancellation failed:",e.code||e.name);return res.status(e.code==="ER_NO_SUCH_TABLE"?503:500).json({message:"Unable to cancel safely. No cancellation was committed."});}
+  return res.json({success:true,status:next,refund_decision:refund.decision,refund_amount:refund.amount,message:next==="no_show"?"Reservation marked No-Show. Accommodation released; payments retained.":refund.decision==="pending"?"Reservation cancelled. Pending Refund recorded for Admin processing. No money has been transferred.":refund.decision==="requires_review"?"Reservation cancelled. Refund eligibility requires Admin review. No money has been transferred.":refund.decision==="non_refundable"?"Reservation cancelled. Recorded payment is non-refundable under the cancellation policy.":"Reservation cancelled. No payment received; no refund due."});
+ }catch(e){if(c)await c.rollback().catch(()=>{});if(e.status===409)return res.status(409).json({message:e.message});console.error("Staff cancellation failed:",e.code||e.name);return res.status(e.code==="ER_NO_SUCH_TABLE"?503:500).json({message:"Unable to cancel safely. No cancellation was committed."});}
  finally{c?.release();}
 };
 exports.readCancellation=async(req,res)=>{
  const id=Number(req.params.id);
  if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({message:"Invalid reservation ID."});
  try{
- const [rows]=await db.promise().query("SELECT a.staff_id,a.staff_name,a.staff_role,a.previous_status,a.reason,a.detail,r.reservation_status AS status,DATE_FORMAT(CONVERT_TZ(a.cancelled_at,'+00:00','+08:00'),'%Y-%m-%d %H:%i:%s') AS cancelled_at_ph FROM reservation_cancellation_audit a INNER JOIN reservations r ON r.id=a.reservation_id AND r.reservation_status IN ('cancelled','no_show') WHERE a.reservation_id=? LIMIT 1",[id]);
+ const [rows]=await db.promise().query("SELECT a.staff_id,a.staff_name,a.staff_role,a.previous_status,a.reason,a.detail,a.refund_decision,r.reservation_status AS status,DATE_FORMAT(CONVERT_TZ(a.cancelled_at,'+00:00','+08:00'),'%Y-%m-%d %H:%i:%s') AS cancelled_at_ph FROM reservation_cancellation_audit a INNER JOIN reservations r ON r.id=a.reservation_id AND r.reservation_status IN ('cancelled','no_show') WHERE a.reservation_id=? LIMIT 1",[id]);
  return res.json({success:true,cancellation:rows[0]||null});
  }catch(e){console.error("Cancellation read failed:",e.code||e.name);return res.status(500).json({message:"Cancellation information is unavailable."});}
 };
