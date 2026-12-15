@@ -64,7 +64,7 @@ function mount(options={}){
   async getPayPalOrder(id){remote.get++;events.push("provider-get");if(options.lookupFailure)throw Error("synthetic provider outage");const out=orders.get(id);assert.ok(out);return copy(out);},
   async capturePayPalOrder(id,requestId){remote.capture++;events.push("provider-capture");assert.match(requestId,/^arvic-paypal-capture-17-/);if(pause)await pause;const before=orders.get(id);const out=order(id,"COMPLETED",options.badCaptureAmount??before.purchase_units[0].amount.value,before.purchase_units[0].amount.currency_code);orders.set(id,out);return copy(out);}
  };
- const ctx={exports:{},process:{env:{PAYPAL_WEBHOOK_ID:"MOCK-WEBHOOK"}},console:{error(){}},require(n){if(n==="../../config/db")return db;if(n==="../../services/paypalService")return provider;throw Error("unexpected dependency "+n);}};
+ const ctx={exports:{},process:{env:{PAYPAL_WEBHOOK_ID:"MOCK-WEBHOOK"}},console:{error(){}},require(n){if(n==="../../utils/reservationPaymentHold")return require("../utils/reservationPaymentHold");if(n==="../../config/db")return db;if(n==="../../services/paypalService")return provider;throw Error("unexpected dependency "+n);}};
  vm.runInNewContext(source,ctx);
  async function invoke(kind,id="ORDER-1",action="status",owner=9){
   const res={status(n){this.code=n;return this;},json(body){this.body=body;events.push("response");return this;}};
