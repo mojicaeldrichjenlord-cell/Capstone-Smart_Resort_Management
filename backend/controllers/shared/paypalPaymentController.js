@@ -20,7 +20,7 @@
 // ============================================================
 
 const db = require("../../config/db");
-const {PAYMENT_HOLD_TERMS_VERSION,EXPIRATION_MARKER,holdDueSql,isNewPolicy,isUnpaidHold,isSafelyVoidedTransaction,canReleaseHold}=require("../../utils/reservationPaymentHold");
+const {PAYMENT_HOLD_TERMS_VERSION,EXPIRATION_MARKER,holdDueSql,holdSecondsSql,isNewPolicy,isUnpaidHold,isSafelyVoidedTransaction,canReleaseHold}=require("../../utils/reservationPaymentHold");
 
 const {
   createPayPalOrder,
@@ -118,7 +118,8 @@ async function getReservationForPayPal(reservationId, connection) {
         entrance_fee_collected,
         booking_terms_version, booking_terms_accepted_at,
         (booking_terms_accepted_at IS NOT NULL AND booking_terms_accepted_at<=UTC_TIMESTAMP()) AS hold_start_valid,
-        ${holdDueSql("reservations")} AS payment_hold_due
+        ${holdDueSql("reservations")} AS payment_hold_due,
+        ${holdSecondsSql("reservations")} AS payment_hold_seconds_remaining
       FROM reservations
       WHERE id = ?
       LIMIT 1 FOR UPDATE
@@ -645,6 +646,7 @@ exports.createOrderForReservation = lockedPaymentOperation(async (req, reservati
       return reply(200, {
         success: true,
         reused: true,
+        paymentHoldSecondsRemaining: reservation.payment_hold_seconds_remaining ?? null,
         reservationId,
         reservationCode: reservation.reservation_code,
         transactionId: reusableOrder.transactionId,
@@ -749,6 +751,7 @@ exports.createOrderForReservation = lockedPaymentOperation(async (req, reservati
     return reply(201, {
       success: true,
       reused: false,
+      paymentHoldSecondsRemaining: reservation.payment_hold_seconds_remaining ?? null,
       reservationId,
       reservationCode: reservation.reservation_code,
       transactionId,
@@ -1384,7 +1387,7 @@ const recoveryOperation=lockedPaymentOperation(async(req,reservation,connection)
     return reply(404,{success:false,message:"Reservation not found."});
   const action=req.body?.action;
   if(!["status","continue"].includes(action))return reply(400,{success:false,message:"Invalid recovery action."});
-  const id=Number(reservation.id), base={success:true,reservationId:id,reservationCode:reservation.reservation_code,amount:calculateRequiredDownpayment(reservation).toFixed(2),currency:PAYPAL_CURRENCY};
+  const id=Number(reservation.id), base={success:true,reservationId:id,reservationCode:reservation.reservation_code,amount:calculateRequiredDownpayment(reservation).toFixed(2),currency:PAYPAL_CURRENCY,paymentHoldSecondsRemaining:reservation.payment_hold_seconds_remaining??null};
   if(!["pending","approved"].includes(normalizeStatus(reservation.reservation_status))||Number(reservation.is_checked_in)||reservation.checked_in_at)
     return reply(200,{...base,state:"closed",message:"This reservation is no longer eligible for online payment. Contact Front Desk for assistance."});
   const latest=await findLatestPayPalTransaction(id,connection);
