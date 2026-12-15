@@ -53,146 +53,17 @@ const getBookingCharges = (req, res) => {
   });
 };
 
-/* ======================================================
-   ADD BOOKING / RESERVATION CHARGE
-====================================================== */
-// Legacy helper to insert a named extra charge with a positive amount.
-// For current Front Desk operations, prefer the dedicated validated charge workflows.
-const addBookingCharge = (req, res) => {
-  const bookingId = Number(req.params.id);
-  const chargeName = String(req.body.charge_name || "").trim();
-  const chargeAmount = Number(req.body.charge_amount || 0);
-  const chargeNote = String(req.body.charge_note || "").trim();
-
-  if (!bookingId) {
-    return res.status(400).json({ message: "Invalid booking ID." });
-  }
-
-  if (!chargeName) {
-    return res.status(400).json({ message: "Charge name is required." });
-  }
-
-  if (!chargeAmount || chargeAmount <= 0) {
-    return res.status(400).json({
-      message: "Charge amount must be greater than zero.",
-    });
-  }
-
-  const checkSql = `
-    SELECT id FROM reservations WHERE id = ?
-    LIMIT 1
-  `;
-
-  db.query(checkSql, [bookingId], (checkErr, rows) => {
-    if (checkErr) {
-      console.error("addBookingCharge check error:", checkErr);
-      return res.status(500).json({ message: "Failed to verify booking." });
-    }
-
-    if (!rows.length) {
-      return res.status(404).json({ message: "Reservation not found." });
-    }
-
-    const insertSql = `
-      INSERT INTO booking_charges
-        (booking_id, charge_name, charge_amount, charge_note, is_paid, paid_at)
-      VALUES (?, ?, ?, ?, 0, NULL)
-    `;
-
-    db.query(
-      insertSql,
-      [bookingId, chargeName, chargeAmount, chargeNote || null],
-      (insertErr, result) => {
-        if (insertErr) {
-          console.error("addBookingCharge insert error:", insertErr);
-          return res.status(500).json({
-            message: "Failed to add charge.",
-          });
-        }
-
-        return res.status(201).json({
-          message: "Charge added successfully.",
-          charge: {
-            id: result.insertId,
-            booking_id: bookingId,
-            charge_name: chargeName,
-            charge_amount: chargeAmount,
-            charge_note: chargeNote || null,
-            is_paid: 0,
-            paid_at: null,
-          },
-        });
-      },
-    );
-  });
-};
-
-/* ======================================================
-   MARK ALL BOOKING CHARGES AS PAID
-====================================================== */
-// Legacy helper that flags all currently unpaid charges on a booking as paid.
-// Review route access before reuse; it does not independently verify individual payment collections.
-const markBookingChargesPaid = (req, res) => {
-  const bookingId = Number(req.params.id);
-
-  if (!bookingId) {
-    return res.status(400).json({ message: "Invalid booking ID." });
-  }
-
-  const sql = `
-    UPDATE booking_charges
-    SET
-      is_paid = 1,
-      paid_at = NOW()
-    WHERE booking_id = ?
-      AND COALESCE(is_paid, 0) = 0
-  `;
-
-  db.query(sql, [bookingId], (err, result) => {
-    if (err) {
-      console.error("markBookingChargesPaid error:", err);
-      return res.status(500).json({
-        message: "Failed to mark charges as paid.",
-      });
-    }
-
-    return res.json({
-      message:
-        result.affectedRows > 0
-          ? "Additional charges marked as paid."
-          : "No unpaid additional charges found.",
-      affectedRows: result.affectedRows,
-    });
-  });
-};
-
-/* ======================================================
-   DELETE BOOKING CHARGE
-====================================================== */
-// Legacy delete helper for a charge record.
-// Do not expose this for paid financial records without the newer settlement safeguards.
-const deleteBookingCharge = (req, res) => {
-  const chargeId = Number(req.params.chargeId);
-
-  if (!chargeId) {
-    return res.status(400).json({ message: "Invalid charge ID." });
-  }
-
-  const sql = `DELETE FROM booking_charges WHERE id = ?`;
-
-  db.query(sql, [chargeId], (err, result) => {
-    if (err) {
-      console.error("deleteBookingCharge error:", err);
-      return res.status(500).json({ message: "Failed to delete charge." });
-    }
-
-    if (!result.affectedRows) {
-      return res.status(404).json({ message: "Charge not found." });
-    }
-
-    return res.json({ message: "Charge deleted successfully." });
-  });
-};
+// FDA-03B: The old generic mutation endpoints bypass the dedicated
+// operational checks and can alter financial history. Keep the authenticated
+// route names for stale clients, but reject all legacy writes.
+const rejectLegacyChargeWrite = (_req,res) => res.status(410).json({
+  success:false,
+  code:"LEGACY_CHARGE_WRITE_RETIRED",
+  message:"Use the Front Desk Additional Charges, Guest Adjustment, Extra Bed, or Collect Unpaid Charges module."
+});
+const addBookingCharge = rejectLegacyChargeWrite;
+const markBookingChargesPaid = rejectLegacyChargeWrite;
+const deleteBookingCharge = rejectLegacyChargeWrite;
 
 module.exports = {
   getBookingCharges,

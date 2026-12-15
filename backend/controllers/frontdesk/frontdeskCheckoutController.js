@@ -463,6 +463,7 @@ function calculateBookingChargeSummary(chargeRows) {
     unpaid_charges: unpaidRows,
     category_totals: categoryTotals,
     paid_extra_bed_charges: paidExtraBedCharges,
+    paid_extra_bed_row_count: chargeRows.filter(row=>row.category==="extra_bed" && Number(row.is_paid||0)===1).length,
     settled:
       unpaid <= MONEY_EPSILON &&
       unpaidRows.length === 0,
@@ -471,7 +472,9 @@ function calculateBookingChargeSummary(chargeRows) {
 
 function calculateExtraBedSummary(reservation, chargeSummary) {
   const target = toMoney(reservation.extra_bed_fee);
-  const paidFromCharges = toMoney(chargeSummary.paid_extra_bed_charges);
+  const structuredPaid = toMoney(chargeSummary.paid_extra_bed_charges);
+  const legacyPaid = !chargeSummary.paid_extra_bed_row_count && structuredPaid <= MONEY_EPSILON && Number(reservation.extra_bed_paid || 0) === 1;
+  const paidFromCharges = legacyPaid ? target : structuredPaid;
   const overpaid = Math.max(paidFromCharges - target, 0);
   const remaining = Math.max(target - paidFromCharges, 0);
   const hasExtraBed =
@@ -482,6 +485,7 @@ function calculateExtraBedSummary(reservation, chargeSummary) {
     extra_bed_count: Math.max(0, Number(reservation.extra_bed_count || 0)),
     extra_bed_fee: target,
     paid_extra_bed_charges: paidFromCharges,
+    legacy_paid_amount: legacyPaid ? paidFromCharges : 0,
     extra_bed_remaining: remaining,
     extra_bed_overpaid: overpaid,
     stored_extra_bed_paid: Number(reservation.extra_bed_paid || 0),

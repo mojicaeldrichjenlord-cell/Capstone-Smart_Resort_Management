@@ -239,6 +239,18 @@ function summarizeCharges(rows) {
   };
 }
 
+// A legacy paid summary plus a still-unpaid bed row is ambiguous. Require
+// the dedicated Extra Bed adjustment (which preserves/migrates history) first.
+function hasConflictingLegacyBedCharge(reservation, rows) {
+  return Number(reservation.extra_bed_paid || 0) === 1 &&
+    toMoney(reservation.extra_bed_fee) > MONEY_EPSILON &&
+    !rows.some(row => row.category === "extra_bed" && Number(row.is_paid || 0) === 1) &&
+    rows.some(row => row.category === "extra_bed" && Number(row.is_paid || 0) !== 1);
+}
+function legacyBedReview(res) {
+  return res.status(409).json({success:false,code:"LEGACY_EXTRA_BED_REVIEW",message:"A previously paid Extra Bed amount conflicts with an unpaid bed charge. Review and save the Extra Bed adjustment before collecting onsite charges."});
+}
+
 async function syncExtraBedPaidSummary(
   connection,
   reservation,
@@ -251,6 +263,7 @@ async function syncExtraBedPaidSummary(
     `
     SELECT
       COALESCE(SUM(charge_amount), 0) AS paid_total,
+      COUNT(*) AS paid_row_count,
       MAX(paid_at) AS latest_paid_at
     FROM booking_charges
     WHERE booking_id = ?
@@ -264,9 +277,14 @@ async function syncExtraBedPaidSummary(
     ],
   );
 
-  const paidTotal = toMoney(
-    rows[0]?.paid_total,
-  );
+  const structuredPaid = toMoney(rows[0]?.paid_total);
+  // Legacy reservations can have a paid summary without any structured paid row.
+  // Do not erase that history when collecting unrelated charges.
+  const legacyPaid = Number(rows[0]?.paid_row_count || 0) === 0 && structuredPaid <= MONEY_EPSILON && Number(reservation.extra_bed_paid || 0) === 1;
+  const paidTotal = legacyPaid ? targetTotal : structuredPaid;
+  if (legacyPaid && targetTotal > MONEY_EPSILON) {
+    return {target_extra_bed_total:targetTotal,paid_extra_bed_total:paidTotal,extra_bed_paid:1,legacy_paid_amount:paidTotal};
+  }
 
   const isSettled =
     targetTotal > MONEY_EPSILON &&
@@ -369,6 +387,8 @@ const getUnpaidChargesSummary = async (
         lock: false,
       },
     );
+
+    if (hasConflictingLegacyBedCharge(reservation, rows)) return legacyBedReview(res);
 
     const summary =
       summarizeCharges(rows);
@@ -482,15 +502,12 @@ const collectUnpaidCharges = async (
       });
     }
 
-    const unpaidRows =
-      await getChargeRows(
-        connection,
-        reservationId,
-        {
-          onlyUnpaid: true,
-          lock: true,
-        },
-      );
+    const allRows = await getChargeRows(connection,reservationId,{onlyUnpaid:false,lock:true});
+    if (hasConflictingLegacyBedCharge(reservation, allRows)) {
+      await connection.rollback();
+      return legacyBedReview(res);
+    }
+    const unpaidRows = allRows.filter(row => Number(row.is_paid || 0) !== 1);
 
     const amountToCollect =
       unpaidRows.reduce(
