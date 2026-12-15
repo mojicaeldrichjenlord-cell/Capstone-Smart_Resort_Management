@@ -32,6 +32,6 @@ function isSafelyVoidedTransaction(row){
   String(row.paypal_order_status||"").toLowerCase()==="voided"&&Boolean(String(row.paypal_order_id||"").trim())&&
   !String(row.paypal_capture_id||"").trim()&&!String(row.paypal_capture_status||"").trim()&&!row.paid_at;
 }
-function canReleaseHold(row,transactions){return isUnpaidHold(row)&&Number(row.payment_hold_due)===1&&Array.isArray(transactions)&&transactions.every(isSafelyVoidedTransaction);}
+function canReleaseHold(row,transactions){return isUnpaidHold(row)&&Number(row.payment_hold_due)===1&&Number(row.hold_start_valid)===1&&Array.isArray(transactions)&&transactions.every(isSafelyVoidedTransaction);}
 function isExpiredHistory(row){return isNewPolicy(row)&&String(row.status||row.reservation_status)==="cancelled"&&Number(row.paid_amount)===0&&String(row.note||"").endsWith(EXPIRATION_MARKER);}
 module.exports={PAYMENT_HOLD_TERMS_VERSION,HOLD_MINUTES,EXPIRATION_MARKER,holdDueSql,holdSecondsSql,isNewPolicy,isUnpaidHold,isSafelyVoidedTransaction,canReleaseHold,isExpiredHistory};
