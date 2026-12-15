@@ -1,0 +1,6 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
+const read=p=>fs.readFileSync(path.join(__dirname,"../../frontend",p),"utf8");
+const css=read("customerCSS/customer-viewport-workspace.css");
+test("customer desktop workspace loads after the existing styles on all nine signed-in screens only",()=>{for(const n of ["index","rooms","accommodation-details","booking","booking-payment","booking-receipt","my-bookings","resort-map","profile"])assert.match(read("customerHTML/"+n+".html"),/customer-viewport-workspace\.css\?v=20261215-compact"\s*\/>\s*<\/head>/,n);assert.doesNotMatch(read("customerHTML/landing.html"),/customer-viewport-workspace/);});
+test("workspace uses desktop screen styles with scrollable panels and no clipping or sensitive selectors",()=>{assert.match(css,/@media screen and \(min-width: 1051px\) and \(min-height: 680px\)/);assert.match(css,/height: 100dvh/);assert.match(css,/\.booking-main-column,\.booking-summary-column/);assert.match(css,/\.payment-reservation,\.payment-checkout/);assert.match(css,/#myBookingsContainer/);assert.match(css,/\.receipt-shell/);assert.doesNotMatch(css,/@media print|\.map-marker\b|\.map-image-wrap\b|#paypal|\.ai-chat-|overflow\s*:\s*hidden|display\s*:\s*none|visibility\s*:\s*hidden/);});

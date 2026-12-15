@@ -1,0 +1,112 @@
+/* Desktop customer workspace. Existing mobile layouts, dialog visibility,
+   map geometry, payment logic, and print styles are not changed.
+   Natural page overflow remains available for small or zoomed viewports. */
+@media screen and (min-width: 1051px) and (min-height: 680px) {
+  body.customer-manager-tone[data-customer-compact] {
+    box-sizing: border-box; height: 100vh; height: 100dvh;
+    display: flex; flex-direction: column;
+  }
+  body.customer-manager-tone[data-customer-compact] > .customer-navbar-spacer { flex-shrink: 0; }
+  body.customer-manager-tone[data-customer-compact] > :is(.page-header,.hero-section) { flex-shrink: 0; }
+  body.customer-manager-tone[data-customer-compact] > main {
+    box-sizing: border-box; flex: 1 0 200px; min-height: 200px; min-width: 0;
+    width: min(1440px,calc(100% - 36px)); max-width: 1440px;
+    margin: 8px auto 10px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  body.customer-manager-tone[data-customer-compact] > main > * { flex-shrink: 0; min-width: 0; }
+  body.customer-manager-tone[data-customer-compact] > .page-header {
+    padding: 12px 16px; margin-block: 0; min-height: 0;
+  }
+  body.customer-manager-tone[data-customer-compact] > .page-header h1 { font-size: 1.6rem; line-height: 1.2; margin: 0 0 4px; }
+  body.customer-manager-tone[data-customer-compact] > .page-header p { font-size: .86rem; line-height: 1.4; margin: 0 auto; }
+  body.customer-manager-tone[data-customer-compact] > main > :is(.rooms-top-actions,.top-page-actions,.booking-top-actions,.payment-top-actions,.receipt-top-actions) { margin: 0; gap: 8px; }
+  body.customer-manager-tone[data-customer-compact] > main :is(.section-box,.bookings-shell,.category-filter-panel,.profile-card) { border-radius: 12px; }
+  body.customer-manager-tone[data-customer-compact] > main :is(.section-box h2,.bookings-shell h2,.category-filter-header h2,.profile-card-heading h2) { font-size: 1.1rem; }
+  /* Home: keep the welcome, contact and cancellation policy accessible. */
+  body.customer-manager-tone[data-customer-compact="index"] > .hero-section { padding: 20px 16px; min-height: 0; }
+  body.customer-manager-tone[data-customer-compact="index"] .hero-inner h1 { font-size: clamp(1.65rem,2.8vw,2.5rem); margin: 5px auto; }
+  body.customer-manager-tone[data-customer-compact="index"] .hero-inner p { margin: 0 auto 10px; font-size: .92rem; line-height: 1.4; }
+  body.customer-manager-tone[data-customer-compact="index"] > .home-wrapper { overflow-y: auto; scrollbar-width: thin; padding: 2px 6px 6px; }
+  body.customer-manager-tone[data-customer-compact="index"] .welcome-box { padding: 12px 16px; }
+  body.customer-manager-tone[data-customer-compact="index"] .welcome-box > p { line-height: 1.45; }
+  body.customer-manager-tone[data-customer-compact="index"] .home-grid { gap: 10px; margin-top: 10px !important; }
+  body.customer-manager-tone[data-customer-compact="index"] .home-grid .home-card { padding: 11px; }
+  body.customer-manager-tone[data-customer-compact="index"] .location-map-card { min-height: 190px; }
+  /* Catalog retains photos, filters and all cards, with an internal results area. */
+  body.customer-manager-tone[data-customer-compact="rooms"] .rooms-top-actions .map-cta { margin: 0; padding: 6px 10px; }
+  body.customer-manager-tone[data-customer-compact="rooms"] .category-filter-panel { padding: 10px 14px; margin: 0; }
+  body.customer-manager-tone[data-customer-compact="rooms"] .category-filter-header { margin-bottom: 5px; }
+  body.customer-manager-tone[data-customer-compact="rooms"] .catalog-pax { margin-top: 6px; padding-top: 6px; }
+  body.customer-manager-tone[data-customer-compact="rooms"] .category-filter-buttons { gap: 6px; }
+  body.customer-manager-tone[data-customer-compact="rooms"] #roomsContainer {
+    flex: 1 1 0; min-height: 0; overflow-y: auto; align-content: start;
+    overscroll-behavior-y: contain; scrollbar-width: thin; padding: 4px 7px 6px 4px;
+  }
+  body.customer-manager-tone[data-customer-compact="accommodation-details"] #catalogDetailTitle { margin: 0; font-size: 1.45rem; }
+  body.customer-manager-tone[data-customer-compact="accommodation-details"] #roomsContainer {
+    flex: 1 1 0; min-height: 0; overflow-y: auto; align-content: start; scrollbar-width: thin; padding: 4px 7px 6px 4px;
+  }
+  /* Reservation: independently scroll the form and preview, leave pricing modal
+     and all validation / booking action handlers untouched. */
+  body.customer-manager-tone[data-customer-compact="booking"] { --booking-control-height: 38px; --booking-gap: 8px; }
+  body.customer-manager-tone[data-customer-compact="booking"] > .booking-page-heading { padding: 10px 0 0; width: min(1440px,calc(100% - 36px)); }
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-progress { margin: 0; }
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-card { flex: 1 1 0; min-height: 0; margin: 0; }
+  body.customer-manager-tone[data-customer-compact="booking"] #bookingForm {
+    height: 100%; min-height: 0; align-items: stretch;
+    grid-template-columns: minmax(0,2fr) minmax(0,1fr); grid-template-rows: minmax(0,1fr);
+  }
+  body.customer-manager-tone[data-customer-compact="booking"] :is(.booking-main-column,.booking-summary-column) {
+    position: static; min-height: 0; min-width: 0; overflow-y: auto; align-content: start;
+    overscroll-behavior-y: contain; scrollbar-width: thin; padding: 2px 5px 5px 2px;
+  }
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-page-wrapper .section-box { padding: 10px 12px; }
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-form-grid { gap: 6px 10px; }
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-form-group textarea { min-height: 48px; }
+  body.customer-manager-tone[data-customer-compact="booking"] .reservation-preview-row { padding: 7px 9px; }
+  body.customer-manager-tone[data-customer-compact="booking"] .booking-form-actions { margin-top: 8px; }
+  /* Payment: scroll each content panel, never alter payment SDK controls or
+     consent state. The entire checkout remains reachable by scrolling. */
+  body.customer-manager-tone[data-customer-compact="booking-payment"] .payment-card {
+    flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: 12px; gap: 8px;
+  }
+  body.customer-manager-tone[data-customer-compact="booking-payment"] .payment-title-block { flex-shrink: 0; padding-bottom: 6px; margin: 0; }
+  body.customer-manager-tone[data-customer-compact="booking-payment"] .payment-grid {
+    flex: 1 1 0; min-height: 0; align-items: stretch; grid-template-rows: minmax(0,1fr); gap: 10px;
+  }
+  body.customer-manager-tone[data-customer-compact="booking-payment"] .payment-grid > :is(.payment-reservation,.payment-checkout) {
+    min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 11px; overscroll-behavior-y: contain;
+  }
+  body.customer-manager-tone[data-customer-compact="booking-payment"] :is(.payment-row,.summary-item) { padding-block: 6px; }
+  /* Booking history: list scrolls; action dialogs remain viewport-level. */
+  body.customer-manager-tone[data-customer-compact="my-bookings"] .bookings-shell {
+    flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: 12px;
+  }
+  body.customer-manager-tone[data-customer-compact="my-bookings"] .bookings-shell h2 { margin: 0 0 8px; flex-shrink: 0; }
+  body.customer-manager-tone[data-customer-compact="my-bookings"] #myBookingsContainer {
+    flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 3px 6px 6px 3px;
+  }
+  body.customer-manager-tone[data-customer-compact="my-bookings"] .mb-card-grid { gap: 10px; }
+  /* Receipt viewer scrolls on screen only. Print uses original styles. */
+  body.customer-manager-tone[data-customer-compact="booking-receipt"] > .receipt-page-wrapper { width: min(1000px,calc(100% - 36px)); max-width: 1000px; }
+  body.customer-manager-tone[data-customer-compact="booking-receipt"] .receipt-shell { flex: 1 1 0; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+  /* Map: constrain outer panels, not image or marker coordinates. */
+  body.customer-manager-tone[data-customer-compact="resort-map"] .map-hero { padding: 10px 14px; margin: 0; }
+  body.customer-manager-tone[data-customer-compact="resort-map"] .map-hero h1 { font-size: 1.55rem; margin: 0 0 3px; }
+  body.customer-manager-tone[data-customer-compact="resort-map"] .map-filter-panel { padding: 8px 12px; margin: 0; }
+  body.customer-manager-tone[data-customer-compact="resort-map"] .map-layout { flex: 1 1 0; min-height: 0; grid-template-rows: minmax(0,1fr); align-items: stretch; }
+  body.customer-manager-tone[data-customer-compact="resort-map"] .map-layout > :is(.map-card,.map-info-card) {
+    position: static; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 10px;
+  }
+  body.customer-manager-tone[data-customer-compact="resort-map"] .map-note { margin-top: 8px; padding: 8px 10px; }
+  body.customer-manager-tone[data-customer-compact="resort-map"] .map-info-image { height: 140px; margin-bottom: 8px; }
+  /* Profile: compact cards, retain normal access to expanded password form. */
+  body.customer-manager-tone[data-customer-compact="profile"] > .profile-wrapper {
+    width: min(1000px,calc(100% - 36px)); max-width: 1000px; overflow-y: auto; scrollbar-width: thin; padding: 2px 6px 6px;
+  }
+  body.customer-manager-tone[data-customer-compact="profile"] .profile-intro { margin: 0; }
+  body.customer-manager-tone[data-customer-compact="profile"] .profile-intro h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  body.customer-manager-tone[data-customer-compact="profile"] .profile-card { padding: 12px 16px; margin: 0; }
+  body.customer-manager-tone[data-customer-compact="profile"] .profile-card-heading { margin-bottom: 8px; }
+}
