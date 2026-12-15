@@ -1783,7 +1783,7 @@ function renderGuestCapacity(booking, input) {
   const exceeded=cap!==null && count>cap;
   if(status){
     status.textContent=cap===null?"Capacity not verified. Refresh guest records; the server will validate before saving.":exceeded?
-      "Maximum current capacity: "+cap+" pax. Add at least "+(count-cap)+" pax of available accommodation capacity.":
+      "Maximum capacity exceeded by "+(count-cap)+" pax (limit: "+cap+"). Please add another available accommodation to accommodate the additional guests before applying this adjustment.":
       "Maximum current accommodation capacity: "+cap+" pax.";
     status.style.color=exceeded?"#dc2626":"";
   }
