@@ -53,7 +53,7 @@ exports.readCancellation=async(req,res)=>{
  const id=Number(req.params.id);
  if(!Number.isSafeInteger(id)||id<=0)return res.status(400).json({message:"Invalid reservation ID."});
  try{
- const [rows]=await db.promise().query("SELECT a.staff_id,a.staff_name,a.staff_role,a.previous_status,a.reason,a.detail,a.refund_decision,r.reservation_status AS status,DATE_FORMAT(CONVERT_TZ(a.cancelled_at,'+00:00','+08:00'),'%Y-%m-%d %H:%i:%s') AS cancelled_at_ph FROM reservation_cancellation_audit a INNER JOIN reservations r ON r.id=a.reservation_id AND r.reservation_status IN ('cancelled','no_show') WHERE a.reservation_id=? LIMIT 1",[id]);
+ const [rows]=await db.promise().query("SELECT a.staff_id,a.staff_name,a.staff_role,a.previous_status,a.reason,a.detail,COALESCE(f.status,a.refund_decision) AS refund_decision,r.reservation_status AS status,DATE_FORMAT(CONVERT_TZ(a.cancelled_at,'+00:00','+08:00'),'%Y-%m-%d %H:%i:%s') AS cancelled_at_ph FROM reservation_cancellation_audit a INNER JOIN reservations r ON r.id=a.reservation_id AND r.reservation_status IN ('cancelled','no_show') LEFT JOIN reservation_refunds f ON f.reservation_id=a.reservation_id WHERE a.reservation_id=? LIMIT 1",[id]);
  return res.json({success:true,cancellation:rows[0]||null});
  }catch(e){console.error("Cancellation read failed:",e.code||e.name);return res.status(500).json({message:"Cancellation information is unavailable."});}
 };

@@ -169,7 +169,7 @@
         <header><h2 id="refundRecordsTitle">Refund Records</h2><button type="button" id="refundRecordsClose" class="btn-secondary">Close</button></header>
         <p>All dates · Return the money manually before recording a completed refund. No automatic transfer.</p>
         <label for="refundRecordFilter">Status</label>
-        <select id="refundRecordFilter"><option value="pending">Pending Refund</option><option value="refunded">Refunded</option></select>
+        <select id="refundRecordFilter"><option value="pending">Pending Refund</option><option value="refunded">Refunded</option><option value="review">Requires Review</option><option value="exceptions">Late Customer Request / Exceptions</option></select>
         <p id="refundRecordsNotice" role="status" aria-live="polite"></p>
         <form id="refundRecordForm" hidden>
           <h3>Confirm manual refund</h3><p id="refundRecordSelection"></p>
@@ -180,6 +180,15 @@
           <label class="refund-confirm-check"><input type="checkbox" id="refundRecordConfirmed" required> I confirm the money has already been returned manually.</label>
           <button type="button" class="btn-secondary" id="refundRecordBack">Back</button>
           <button type="submit" class="btn-primary" id="refundRecordSubmit">Record Completed Refund</button>
+        </form>
+        <form data-refund-review-form hidden>
+          <h3>Review refund eligibility</h3><p data-refund-review-selection></p>
+          <label>Decision <select data-refund-review-decision required><option value="">Select decision</option><option value="approve">Approve full verified refund</option><option value="deny">Deny refund</option></select></label>
+          <label>Review note <textarea data-refund-review-note required maxlength="300" rows="2" placeholder="Verified payment evidence and reason / owner authorization"></textarea></label>
+          <label class="refund-confirm-check" data-refund-owner-label hidden><input type="checkbox" data-refund-owner> I confirm the resort owner authorized this exception.</label>
+          <label class="refund-confirm-check"><input type="checkbox" data-refund-review-confirm required> I reviewed the cancellation reason and original payment evidence.</label>
+          <button type="button" class="btn-secondary" data-refund-review-back>Back</button>
+          <button type="submit" class="btn-primary">Record Review Decision</button>
         </form>
         <p id="refundRecordsStatus" role="status"></p>
         <div id="refundRecordsList"></div>
@@ -362,7 +371,7 @@
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../js/active-nav.js"></script>
     <script src="../sharedJS/admin-action-loading-ui134e.js?v=20261130-ui134e"></script>
-    <script src="../adminJS/admin-reports.js?v=20261213-rev13"></script>
+    <script src="../adminJS/admin-reports.js?v=20261215-rev22"></script>
     <script src="../adminJS/admin-reports-presentation.js?v=20261213-rev13"></script>
     <script src="../adminJS/admin-reports-final.js?v=20261207-reports-final"></script>
     <script src="../adminJS/admin-mobile-nav.js"></script>

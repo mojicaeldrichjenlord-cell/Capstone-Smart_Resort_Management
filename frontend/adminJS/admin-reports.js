@@ -1449,6 +1449,9 @@ function setupRefundRecords() {
   const form=el("refundRecordForm"), method=el("refundRecordMethod"), reference=el("refundRecordReference"), confirmed=el("refundRecordConfirmed");
   const submit=el("refundRecordSubmit"), close=el("refundRecordsClose"), filter=el("refundRecordFilter");
   const notice=el("refundRecordsNotice");
+  const review=dialog.querySelector("[data-refund-review-form]");
+  const reviewDecision=review.querySelector("[data-refund-review-decision]"),reviewNote=review.querySelector("[data-refund-review-note]"),reviewConfirm=review.querySelector("[data-refund-review-confirm]"),owner=review.querySelector("[data-refund-owner]"),ownerLabel=review.querySelector("[data-refund-owner-label]");
+  let reviewRow=null;
   let cursor=null, loading=false, saving=false, selected=null;
   const endpoint=API_BASE+"/bookings/admin-report/refunds";
   const currency=value=>value==null?"Requires review":"₱"+Number(value).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -1457,8 +1460,9 @@ function setupRefundRecords() {
     close.disabled=saving;filter.disabled=loading||saving;more.disabled=loading||saving;
     submit.disabled=loading||saving;method.disabled=saving;reference.disabled=saving;confirmed.disabled=saving;
     list.querySelectorAll("button").forEach(b=>b.disabled=loading||saving);
+    review.querySelectorAll("button,select,textarea,input").forEach(b=>b.disabled=loading||saving);
   }
-  function resetForm(){selected=null;form.reset();form.hidden=true;}
+  function resetForm(){selected=null;form.reset();form.hidden=true;reviewRow=null;review.reset();review.hidden=true;ownerLabel.hidden=true;owner.required=false;}
   async function request(url,opts={}){
     const token=sessionStorage.getItem("adminToken");
     if(!token)throw Error("Admin session expired. Please log in again.");
@@ -1471,7 +1475,16 @@ function setupRefundRecords() {
     const article=document.createElement("article");article.className="refund-record";
     const heading=document.createElement("h3");heading.textContent=row.reservation_code||("Reservation #"+row.reservation_id);article.append(heading);
     const dl=document.createElement("dl");
-    for(const [label,value] of [["Original verified downpayment",currency(row.verified_downpayment)],["Refundable amount",currency(row.amount)],["Status",row.status==="refunded"?"Refunded":"Pending Refund"],["Cancellation / request date (PH)",date(row.requested_at_iso)],["Refund method",row.refund_method||"—"],["Transaction reference",row.refund_reference||"—"],["Refunded by",row.refunded_by_admin_name||"—"],["Refunded date (PH)",date(row.refunded_at_iso)]]){
+    if(["review","exceptions"].includes(row.status)){
+      for(const [label,value] of [["Cancellation reason",row.reason],["Details",row.detail||"—"],["Recorded amount (not yet verified)",currency(row.amount)],["Payment method",row.payment_method],["Cancellation date (PH)",date(row.requested_at_iso)]]){
+        const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value;dl.append(dt,dd);
+      }
+      article.append(dl);
+      const button=document.createElement("button");button.type="button";button.className="btn-primary";button.textContent="Review Refund";
+      button.addEventListener("click",()=>{if(saving||loading)return;resetForm();reviewRow=row;review.querySelector("[data-refund-review-selection]").textContent=heading.textContent+" · "+currency(row.amount)+" recorded";review.hidden=false;ownerLabel.hidden=row.status!=="exceptions";reviewDecision.focus();});
+      article.append(button);list.append(article);return;
+    }
+    for(const [label,value] of [["Original verified payment",currency(row.verified_downpayment)],["Refundable amount",currency(row.amount)],["Status",row.status==="refunded"?"Refunded":"Pending Refund"],["Cancellation / request date (PH)",date(row.requested_at_iso)],["Refund method",row.refund_method||"—"],["Transaction reference",row.refund_reference||"—"],["Refunded by",row.refunded_by_admin_name||"—"],["Refunded date (PH)",date(row.refunded_at_iso)]]){
       const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=label;dd.textContent=value;dl.append(dt,dd);
     }
     article.append(dl);
@@ -1502,6 +1515,9 @@ function setupRefundRecords() {
   filter.addEventListener("change",()=>load());
   more.addEventListener("click",()=>load(true));
   el("refundRecordBack").addEventListener("click",()=>{if(!saving)resetForm();});
+  review.querySelector("[data-refund-review-back]").addEventListener("click",()=>{if(!saving)resetForm();});
+  reviewDecision.addEventListener("change",()=>{owner.required=reviewRow?.status==="exceptions"&&reviewDecision.value==="approve";reviewConfirm.checked=false;owner.checked=false;});
+  review.addEventListener("submit",async event=>{event.preventDefault();if(saving||loading||!reviewRow||!review.reportValidity())return;saving=true;controls();try{await request(endpoint+"/"+encodeURIComponent(reviewRow.reservation_id)+"/review",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision:reviewDecision.value,note:reviewNote.value.trim(),confirmed:reviewConfirm.checked,ownerAuthorized:owner.checked})});notice.textContent="Review recorded. No money transfer was performed.";resetForm();}catch(e){notice.textContent=e.message;}finally{saving=false;controls();}await load();if(!window.ArvicAdminLoading.isBusy("report-read")){if(activeReportMode==="today")await loadTodayReports();else await loadFilteredReports(activeStartDate,activeEndDate);}});
   form.addEventListener("submit",async event=>{
     event.preventDefault();
     if(saving||loading||!selected||!confirmed.checked||!method.value||!reference.value.trim())return;
