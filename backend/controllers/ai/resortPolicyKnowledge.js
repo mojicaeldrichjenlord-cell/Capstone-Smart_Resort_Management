@@ -31,10 +31,16 @@ const POLICY_FACTS = Object.freeze({
   entrance: "Entrance fees are separate from the 50% online accommodation downpayment. The booking page may show an estimate; actual entrance fees, guest adjustments and applicable verified discounts are finalized and collected onsite by Front Desk. Do not quote a fixed entrance price.",
   walkin: "Front Desk can create same-day manual walk-in reservations. Full accommodation payment is handled onsite for walk-ins using Cash, GCash or Maya. Actual slots and charges must be checked before confirming. Facebook/Messenger manual reservations accept GCash or Maya with 50% accommodation downpayment or full payment. Manual wallet payments require valid transaction reference and proof. Entrance fees are separate.",
   booking: "Customer online reservations require at least two calendar days ahead in Asia/Manila, fixed slot validation, and a 50% accommodation downpayment through PayPal only. Successful capture confirms the booking. The remaining 50% accommodation balance from website bookings is paid in cash at Front Desk only (not GCash or Maya); separate entrance fees are paid onsite. The AI provides information and preliminary suggestions only; it cannot confirm or pay for bookings.",
+  paymentHold: "New online PayPal reservations have a 30-minute payment hold starting from reservation creation. After the deadline, no new payment can be initiated. An unpaid hold is released only after payment safety checks; unresolved orders remain blocked for reconciliation and a verified completed capture can still confirm the same reservation. Check My Bookings; do not pay twice. Older reservations are not automatically expired by this rule.",
   schedule: "Customer booking uses preset Day Tour and Night slots rather than custom check-in or checkout times. Rooms: Day 7 AM-5 PM, Night 7 PM-5 AM; cottages/huts/shades: Day 6 AM-5 PM, Night 6 PM-5 AM; pavilions/function areas: Day 8 AM-6 PM, Night 8 PM-6 AM. Day/Night 22- or 23-hour extended slots are separate fixed options by category. The secure booking page shows final times and availability.",
 });
 
 const ANSWERS = Object.freeze({
+  paymentHold: {
+    english:"New online reservations have a 30-minute payment hold. After that, new payment attempts are blocked. The accommodation is released only if the payment is safely confirmed unpaid; unresolved PayPal orders remain held until reconciled. Check My Bookings before paying again.",
+    tagalog:"May 30 minutong payment hold po ang bagong online reservation. Pagkatapos nito, hindi na maaaring magsimula ng bagong bayad. Mare-release lang ang accommodation kapag siguradong walang bayad; kung hindi pa malinaw ang PayPal transaction, kailangan muna itong ma-verify. Tingnan po ang My Bookings.",
+    taglish:"May 30-minute payment hold po ang new online reservation. After expiry, blocked na ang new payment. Mare-release lang ang accommodation kapag confirmed na walang bayad; unresolved PayPal orders remain on hold for reconciliation. Check My Bookings po bago magbayad ulit."
+  },
   cancellation: CANCELLATION_GUIDANCE,
   refund: {
     english: "Refund money is not transferred automatically. The resort handles the actual return manually and reviews any unresolved payment or dispute.",
@@ -168,6 +174,7 @@ function getPolicyReply(kind, language) {
 function matchGeneralPolicyQuestion(message) {
   const t = String(message || "").normalize("NFKC").trim().toLowerCase();
   if (!t || t.length > 350) return null;
+  if(!/\b(?:booking code|reference|receipt|already paid|payment status|my booking|my reservation)\b|\d{4,}/i.test(t) && /\b(?:payment hold|reservation hold|hold timer|30[ -]minute|30\s*(?:minutes?|minuto)|payment deadline|unpaid reservation expir)/i.test(t))return "paymentHold";
   // A duration of 24 hours in a generic cancellation FAQ is not a booking ID.
   const scopeText = /cancel|refund|no[ -]?show|kansela|取消|退订|退款/i.test(t)
     ? t.replace(/\b24\s*(?:hours?|hrs?|h|oras|horas)\b|24\s*小时/gi, "") : t;
