@@ -1,0 +1,13 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict"),vm=require("node:vm"),fs=require("node:fs"),path=require("node:path");
+const read=p=>fs.readFileSync(path.join(__dirname,"../..",p),"utf8");
+const js=read("frontend/frontdeskJS/frontdeskGuests.js");
+const start=js.indexOf("function renderGuestAccommodationSection("),end=js.indexOf("function renderGuestCard(",start);
+const context={escapeHtml:v=>String(v??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"),formatDate:v=>v||"-",formatTime:v=>v||"-",normalizeDateKey:v=>String(v||"").slice(0,10),getAccommodationName:b=>b.room_name,getCheckInDateOnly:b=>b.check_in_date,getCheckInTime:b=>b.check_in_time,getCheckOutDate:b=>b.check_out_date,getCheckOutTime:b=>b.check_out_time};
+vm.runInNewContext(js.slice(start,end),context);
+const render=context.renderGuestAccommodationSection;
+const item=(id,name,from,to)=>({accommodation_id:id,accommodation_name:name,max_capacity:4,slot_label:"Day Tour",check_in_date:"2026-12-15",check_in_time:from,check_out_date:"2026-12-15",check_out_time:to});
+test("multiple accommodation schedules are collapsed by default and individually displayed",()=>{const h=render({items:[item(1,"Room A","07:00","17:00"),item(2,"Nipa Hut","06:00","16:00")]});assert.match(h,/<details class="guest-accommodation-details">/);assert.match(h,/View Accommodations \(2\)/);assert.match(h,/Accommodation 1 of 2/);assert.match(h,/Accommodation 2 of 2/);assert.match(h,/Room A[\s\S]*07:00[\s\S]*17:00[\s\S]*Nipa Hut[\s\S]*06:00[\s\S]*16:00/);assert.match(h,/tabindex="0" role="region"/);});
+test("single accommodation stays directly visible; legacy reservation fallback remains",()=>{assert.doesNotMatch(render({items:[item(1,"Room A","07:00","17:00")]}),/<details/);assert.match(render({room_name:"Legacy room"}),/Legacy room/);});
+test("repeat schedule counts distinct accommodation and escapes database text",()=>{const h=render({items:[item(1,"<script>","07:00","17:00"),item(1,"Room A","18:00","05:00")]});assert.match(h,/<strong>1 Accommodation<\/strong>/);assert.match(h,/2 reserved schedules/);assert.doesNotMatch(h,/<script>/);});
+test("scroll viewer has fixed height and one-item minimum, and source parses",()=>{const css=read("frontend/frontdeskCSS/frontdeskGuests.css");assert.match(css,/\.guest-accommodation-scroll\s*\{[^}]*height:[^}]*overflow-y:\s*auto[^}]*scroll-snap-type:/s);assert.match(css,/\.guest-accommodation-scroll > \.guest-accommodation-detail\s*\{[^}]*min-height:\s*100%/s);assert.match(js,/\$\{renderGuestAccommodationSection\(booking\)\}/);assert.doesNotThrow(()=>new vm.Script(js));});

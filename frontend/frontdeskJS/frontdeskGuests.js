@@ -868,6 +868,98 @@ function renderGuestRecords(
   `);
 }
 
+// FDA-04 UI: show each reserved schedule, without changing booking operations.
+function renderGuestAccommodationSection(booking) {
+  const items = Array.isArray(booking.items) ? booking.items.filter(item=>item && typeof item==="object") : [];
+  if (!items.length) return `<section class="guest-info-box">
+          <span class="info-label">
+            Accommodation / Schedule
+          </span>
+
+          <strong>
+            ${escapeHtml(
+              getAccommodationName(
+                booking,
+              ),
+            )}
+          </strong>
+
+          <span>
+            Check-in:
+            ${escapeHtml(
+              formatDate(
+                getCheckInDateOnly(
+                  booking,
+                ),
+              ),
+            )}
+            ${escapeHtml(
+              formatTime(
+                getCheckInTime(
+                  booking,
+                ),
+              ),
+            )}
+          </span>
+
+          <span>
+            Check-out:
+            ${escapeHtml(
+              formatDate(
+                getCheckOutDate(
+                  booking,
+                ),
+              ),
+            )}
+            ${escapeHtml(
+              formatTime(
+                getCheckOutTime(
+                  booking,
+                ),
+              ),
+            )}
+          </span>
+        </section>`;
+  const renderItem = (item, index) => {
+    const capacity = Number(item.max_capacity);
+    const duration = Number(item.stay_duration);
+    const slot = item.slot_label || ({day_tour:"Day Tour",night:"Night",day_extended:"Day Extended",night_extended:"Night Extended"}[item.slot_type]) || "Schedule";
+    const name = item.accommodation_name || item.room_name || item.name || "Accommodation";
+    return `
+      <div class="guest-accommodation-detail">
+        <div class="guest-accommodation-meta">
+          <small>${items.length>1 ? "Accommodation "+(index+1)+" of "+items.length : "Accommodation details"}</small>
+          <small>${Number.isSafeInteger(capacity)&&capacity>0?capacity+" pax":"Capacity not listed"}</small>
+        </div>
+        <strong>${escapeHtml(name)}</strong>
+        <small>${escapeHtml(slot)}${Number.isSafeInteger(duration)&&duration>1?" · "+duration+" "+(["night","night_extended"].includes(item.slot_type)?"nights":"days"):""}</small>
+        <div class="guest-accommodation-schedule"><small>Check-in:</small><span>${escapeHtml(formatDate(normalizeDateKey(item.check_in_date)))} ${escapeHtml(formatTime(item.check_in_time))}</span></div>
+        <div class="guest-accommodation-schedule"><small>Check-out:</small><span>${escapeHtml(formatDate(normalizeDateKey(item.check_out_date)))} ${escapeHtml(formatTime(item.check_out_time))}</span></div>
+      </div>`;
+  };
+  if (items.length === 1) return `
+    <section class="guest-info-box guest-accommodation-box">
+      <span class="info-label">Accommodation / Schedule</span>
+      ${renderItem(items[0],0)}
+    </section>`;
+  const physicalCount = new Set(items.map(item=>String(item.accommodation_id??"").trim()).filter(Boolean)).size;
+  const countLabel = physicalCount>0 && items.every(item=>String(item.accommodation_id??"").trim()) ?
+    physicalCount+" Accommodation"+(physicalCount===1?"":"s") : items.length+" Accommodation Items";
+  return `
+    <section class="guest-info-box guest-accommodation-box">
+      <span class="info-label">Accommodation / Schedule</span>
+      <strong>${escapeHtml(countLabel)}</strong>
+      ${physicalCount>0&&physicalCount!==items.length?`<small>${items.length} reserved schedules</small>`:""}
+      <details class="guest-accommodation-details">
+        <summary><span class="guest-accommodation-view-label">View Accommodations (${items.length})</span><span class="guest-accommodation-hide-label">Hide Accommodations</span></summary>
+        <div class="guest-accommodation-scroll" tabindex="0" role="region" aria-label="Reserved accommodation schedules">
+          ${items.map(renderItem).join("")}
+        </div>
+        <small class="guest-accommodation-hint">Scroll to view other accommodations ↓</small>
+      </details>
+    </section>`;
+}
+
 function renderGuestCard(
   booking,
 ) {
@@ -1026,55 +1118,7 @@ function renderGuestCard(
           }
         </section>
 
-        <section class="guest-info-box">
-          <span class="info-label">
-            Accommodation / Schedule
-          </span>
-
-          <strong>
-            ${escapeHtml(
-              getAccommodationName(
-                booking,
-              ),
-            )}
-          </strong>
-
-          <span>
-            Check-in:
-            ${escapeHtml(
-              formatDate(
-                getCheckInDateOnly(
-                  booking,
-                ),
-              ),
-            )}
-            ${escapeHtml(
-              formatTime(
-                getCheckInTime(
-                  booking,
-                ),
-              ),
-            )}
-          </span>
-
-          <span>
-            Check-out:
-            ${escapeHtml(
-              formatDate(
-                getCheckOutDate(
-                  booking,
-                ),
-              ),
-            )}
-            ${escapeHtml(
-              formatTime(
-                getCheckOutTime(
-                  booking,
-                ),
-              ),
-            )}
-          </span>
-        </section>
+        ${renderGuestAccommodationSection(booking)}
 
         <section class="guest-info-box">
           <span class="info-label">
