@@ -23,7 +23,7 @@ const filename=require.resolve("../config/db"),entry=new Module(filename);entry.
 const {updateAdminBookingStatus}=require("../controllers/admin/adminBookingController");
 const {cancelBeforeCheckIn}=require("../controllers/frontdesk/frontdeskCancellationController");
 function reset(){
- row={id:28,reservation_status:"approved",is_checked_in:0,checked_in_at:null};
+ row={id:28,reservation_status:"approved",is_checked_in:0,checked_in_at:null,paid_amount:0,booking_source:"manual",payment_method:"gcash",cancellation_seconds_remaining:3600};
  schedule={first_checkin:"2026-11-17 07:00:00",incomplete:0,now_ph:"2026-11-16 19:00:00"};
  updates=audits=commits=rollbacks=legacyQueries=0;
 }

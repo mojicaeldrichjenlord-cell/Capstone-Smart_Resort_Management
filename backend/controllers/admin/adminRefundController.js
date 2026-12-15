@@ -98,16 +98,17 @@ exports.completeRefund=async(req,res)=>{
   try{
    c=await db.promise().getConnection();await c.beginTransaction();
    const reject=async(code,message)=>{await c.rollback();return res.status(code).json({message});};
-   const [[booking]]=await c.query("SELECT id,user_id,booking_source,payment_method,payment_status,paid_amount,required_downpayment,note,reservation_status,is_checked_in,checked_in_at,created_by FROM reservations WHERE id=? FOR UPDATE",[id]);
+   const [[booking]]=await c.query("SELECT id,user_id,booking_source,payment_method,payment_status,paid_amount,accommodation_total,required_downpayment,note,reservation_status,is_checked_in,checked_in_at,created_by FROM reservations WHERE id=? FOR UPDATE",[id]);
    const [[audit]]=await c.query("SELECT reason,refund_decision FROM reservation_cancellation_audit WHERE reservation_id=? FOR UPDATE",[id]);
    if(!booking||!audit||booking.reservation_status!=="cancelled"||Number(booking.is_checked_in)||booking.checked_in_at)return await reject(409,"Only an eligible staff-cancelled reservation can be reviewed.");
    const exception=audit.refund_decision==="non_refundable"&&audit.reason==="Customer Request";
    if(audit.refund_decision!=="requires_review"&&!exception)return await reject(409,"Refund has already been decided or is not eligible for review.");
    if(exception&&decision==="approve"&&req.body?.ownerAuthorized!==true)return await reject(400,"Confirm owner authorization for this policy exception.");
+   const reviewNote=exception&&decision==="approve"?"[Owner authorization attested] "+note.slice(0,270):note;
    const [[existing]]=await c.query("SELECT reservation_id FROM reservation_refunds WHERE reservation_id=? FOR UPDATE",[id]);
    if(existing)return await reject(409,"Refund is already recorded.");
    if(decision==="deny"){
-    await c.query("UPDATE reservation_cancellation_audit SET refund_decision='review_denied',refund_reviewed_by=?,refund_review_note=?,refund_reviewed_at=UTC_TIMESTAMP() WHERE reservation_id=?",[adminId,note,id]);
+    await c.query("UPDATE reservation_cancellation_audit SET refund_decision='review_denied',refund_reviewed_by=?,refund_review_note=?,refund_reviewed_at=UTC_TIMESTAMP() WHERE reservation_id=?",[adminId,reviewNote,id]);
     await c.commit();return res.json({success:true,status:"review_denied"});
    }
    let amount;
@@ -115,16 +116,16 @@ exports.completeRefund=async(req,res)=>{
     const refund=await createPendingCustomerRefund(c,booking,Number(booking.user_id));
     if(!refund)return await reject(409,"No verified payment to refund.");
     amount=refund.amount;
-    await c.query("UPDATE reservation_refunds SET approved_by_admin_id=?,approval_note=? WHERE reservation_id=?",[adminId,note,id]);
-   } else if(booking.booking_source==="manual"&&["gcash","maya","paymaya"].includes(String(booking.payment_method).toLowerCase())&&["paid","partially_paid"].includes(booking.payment_status)&&Number(booking.created_by)>0&&cents(booking.paid_amount)>0){
+    await c.query("UPDATE reservation_refunds SET approved_by_admin_id=?,approval_note=? WHERE reservation_id=?",[adminId,reviewNote,id]);
+   } else if(booking.booking_source==="manual"&&["gcash","maya","paymaya"].includes(String(booking.payment_method).toLowerCase())&&["paid","partially_paid"].includes(booking.payment_status)&&Number(booking.created_by)>0&&cents(booking.paid_amount)>0&&cents(booking.paid_amount)<=cents(booking.accommodation_total)){
     const [[proof]]=await c.query("SELECT EXISTS(SELECT 1 FROM reservation_payment_proofs WHERE reservation_id=?) AS has_proof",[id]);
     const [ledger]=await c.query("SELECT id FROM payment_transactions WHERE reservation_id=? FOR UPDATE",[id]);
     if(!Number(proof?.has_proof)||!String(booking.note||"").match(/Reference Number:\s*[^|\s]+/i)||ledger.length)
       return await reject(409,"Manual payment evidence or ledger requires financial reconciliation. Do not record a refund until verified.");
     amount=cents(booking.paid_amount)/100;
-    await c.query("INSERT INTO reservation_refunds (reservation_id,payment_transaction_id,requested_by_customer_id,amount,status,requested_at_utc,refund_basis,approved_by_admin_id,approval_note) VALUES (?,NULL,NULL,?,'pending',UTC_TIMESTAMP(),'manual_verified',?,?)",[id,amount,adminId,note]);
+    await c.query("INSERT INTO reservation_refunds (reservation_id,payment_transaction_id,requested_by_customer_id,amount,status,requested_at_utc,refund_basis,approved_by_admin_id,approval_note) VALUES (?,NULL,NULL,?,'pending',UTC_TIMESTAMP(),'manual_verified',?,?)",[id,amount,adminId,reviewNote]);
    }else return await reject(409,"Original payment requires financial reconciliation. No refund was created.");
-   await c.query("UPDATE reservation_cancellation_audit SET refund_decision='pending',refund_reviewed_by=?,refund_review_note=?,refund_reviewed_at=UTC_TIMESTAMP() WHERE reservation_id=?",[adminId,note,id]);
+   await c.query("UPDATE reservation_cancellation_audit SET refund_decision='pending',refund_reviewed_by=?,refund_review_note=?,refund_reviewed_at=UTC_TIMESTAMP() WHERE reservation_id=?",[adminId,reviewNote,id]);
    await c.commit();return res.json({success:true,status:"pending",amount});
   }catch(e){if(c)await c.rollback().catch(()=>{});console.error("Refund review failed:",e.code||e.name);return res.status(e.status===409||e.code==="ER_DUP_ENTRY"?409:500).json({message:e.status===409?e.message:"Unable to record refund review safely."});}
   finally{c?.release();}

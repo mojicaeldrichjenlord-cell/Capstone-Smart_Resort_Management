@@ -86,7 +86,7 @@ test("No-Show records status and audit, never changes payment fields", async () 
   assert.equal(touched.audits, 1);
   assert.equal(touched.commits, 1);
   assert.equal(touched.rollbacks, 0);
-  assert.deepEqual(audit, [17, 7, "Test Admin", "admin", "approved", "Guest no-show", null]);
+  assert.deepEqual(audit, [17, 7, "Test Admin", "admin", "approved", "Guest no-show", null, "non_refundable"]);
   const updateSql = records.find(v => /^UPDATE reservations SET reservation_status/i.test(v.sql)).sql;
   assert.doesNotMatch(updateSql, /payment_status|paid_amount|remaining_balance|refund/i);
 });
@@ -162,7 +162,7 @@ test("QA-156B active shared booking list returns all-item schedule metadata used
  assert.ok(start>=0&&end>start);
  const calls=[];
  const row={id:7,status:"approved",is_checked_in:0,checked_in_at:null,total_checkout_items:2,incomplete_checkout_items:0,incomplete_checkin_items:0,latest_checkout:"2026-09-24 17:00:00",earliest_checkin:"2026-09-23 07:00:00",paid_amount:0,remaining_balance:3000};
- const ctx={exports:{},extractCustomerNote:()=>"",console,db:{promise:()=>({query:async(sql,params)=>{calls.push({sql,params});return calls.length===1?[[row]]:[[]];}})}};
+ const ctx={exports:{},extractCustomerNote:()=>"",cancellationSecondsSql:require("../utils/customerCancellationWindow").cancellationSecondsSql,console,db:{promise:()=>({query:async(sql,params)=>{calls.push({sql,params});return calls.length===1?[[row]]:[[]];}})}};
  vm.runInNewContext(source.slice(start,end),ctx);
  const response=makeResponse();
  await ctx.exports.getAllBookings({query:{scope:"all"}},response);
