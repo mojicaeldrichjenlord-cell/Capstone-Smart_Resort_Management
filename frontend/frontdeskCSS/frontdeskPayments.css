@@ -662,3 +662,11 @@
     width: 100%;
   }
 }
+
+/* PayPal and other proof-free records use the available width, not an empty box. */
+@media screen and (min-width: 1051px) {
+  .payment-detail-grid.payment-detail-grid-no-proof { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media screen and (min-width: 681px) and (max-width: 1050px) {
+  .payment-detail-grid.payment-detail-grid-no-proof > .payment-detail-box:last-child { grid-column: 1 / -1; }
+}

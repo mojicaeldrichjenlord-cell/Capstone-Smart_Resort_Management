@@ -354,6 +354,15 @@ function renderPayments(bookings) {
   `);
 }
 
+// PayPal capture is verified by the provider; screenshot proof is not required.
+// Retain the wallet proof workflow for historical online and manual payments,
+// including missing proof warnings. Preserve any existing non-PayPal evidence.
+function shouldShowPaymentProof(booking) {
+  const method = getPaymentMethod(booking);
+  if (method === "paypal") return false;
+  return ["gcash", "paymaya", "maya"].includes(method) || Boolean(getProofSource(booking));
+}
+
 function renderPaymentCard(booking) {
   const id = Number(booking.id || 0);
   const source = getBookingSource(booking);
@@ -362,7 +371,8 @@ function renderPaymentCard(booking) {
   const method = getPaymentMethod(booking);
 
   const reference = getPaymentReference(booking);
-  const proof = getProofSource(booking);
+  const showProof = shouldShowPaymentProof(booking);
+  const proof = showProof ? getProofSource(booking) : "";
 
   const accommodationTotal = toMoney(booking.accommodation_total);
   const requiredDownpayment = toMoney(booking.required_downpayment);
@@ -402,7 +412,7 @@ function renderPaymentCard(booking) {
         </div>
       </div>
 
-      <div class="payment-detail-grid">
+      <div class="payment-detail-grid${showProof ? "" : " payment-detail-grid-no-proof"}">
         <section class="payment-detail-box">
           <span class="detail-label">Guest</span>
           <strong>${escapeHtml(getGuestName(booking))}</strong>
@@ -459,6 +469,7 @@ function renderPaymentCard(booking) {
           </span>
         </section>
 
+        ${showProof ? `
         <section class="payment-detail-box payment-proof-box">
           <span class="detail-label">Payment Proof</span>
 
@@ -481,6 +492,7 @@ function renderPaymentCard(booking) {
               : `<span class="no-proof-text">No proof available</span>`
           }
         </section>
+        ` : ""}
       </div>
 
       <div class="payment-card-footer">
@@ -525,6 +537,13 @@ function getPaymentRecordNote(booking) {
 
   if (paymentStatus === "rejected") {
     return "Payment/reservation was rejected.";
+  }
+
+  if (getPaymentMethod(booking) === "paypal") {
+    if (["cancelled", "rejected", "no_show"].includes(getReservationStatus(booking))) {
+      return "Reservation is no longer active. Review its recorded payment status.";
+    }
+    return "PayPal payment has not been verified. No screenshot proof is required.";
   }
 
   if (!getPaymentReference(booking) && !getProofSource(booking)) {

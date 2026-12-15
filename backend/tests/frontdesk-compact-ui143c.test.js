@@ -56,7 +56,7 @@ const baseline = {
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/action-confirm.js?v=20261130-ui140b2",
       "../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f",
-      "../frontdeskJS/frontdeskPayments.js?v=20261130-ui134f",
+      "../frontdeskJS/frontdeskPayments.js?v=20261215-proof",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ]
   },
