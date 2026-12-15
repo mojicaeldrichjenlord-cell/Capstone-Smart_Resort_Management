@@ -29,6 +29,7 @@ body[data-customer-compact="my-bookings"] .mb-btn:hover:not(:disabled){filter:br
 body[data-customer-compact="my-bookings"] .mb-btn:disabled{opacity:.6;cursor:not-allowed}
 body[data-customer-compact="my-bookings"] .mb-btn:focus-visible{outline:2px solid var(--customer-focus);outline-offset:2px}
 body[data-customer-compact="my-bookings"] :is(.mb-deadline,.mb-refund){margin:0;padding:6px 8px;background:var(--customer-card-subtle);border:1px solid var(--customer-border);border-radius:7px;color:var(--customer-text-secondary);font-size:.75rem;line-height:1.4;overflow-wrap:anywhere}
+body[data-customer-compact="my-bookings"] .mb-hold{margin:0;padding:6px 8px;border-radius:7px;background:var(--customer-status-warning-background);color:var(--customer-status-warning-text);font-size:.75rem;line-height:1.4;font-weight:700;overflow-wrap:anywhere}
 body[data-customer-compact="my-bookings"] .mb-refund[data-refund="requires_review"]{background:var(--customer-status-warning-background);color:var(--customer-status-warning-text)}
 body[data-customer-compact="my-bookings"] .mb-refund[data-refund="refunded"]{background:var(--customer-status-success-background);color:var(--customer-status-success-text)}
 body[data-customer-compact="my-bookings"] :is(.mb-action-dialog,.mb-cancel-dialog){position:fixed;inset:0;margin:auto;width:min(460px,calc(100% - 28px));max-height:85dvh;overflow:auto;box-sizing:border-box;padding:16px;border-radius:14px;background:var(--customer-card);color:var(--customer-text-primary);border:1px solid var(--customer-border)}
