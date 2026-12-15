@@ -25,8 +25,17 @@ exports.getAdminReportCollections = async (req, res) => {
   // when writing paid_at and other receipt timestamps.
   const start = new Date(from.getTime()-8*3600000).toISOString().slice(0,19).replace("T"," ");
   const end = new Date(to.getTime()+16*3600000).toISOString().slice(0,19).replace("T"," ");
+  let connection;
   try {
-    const [rows] = await db.promise().query(`
+    // The two demo reads must see the same committed snapshot, even if a
+    // refund completes or a PayPal capture settles while the report loads.
+    if(mode==="demo"){
+      connection=await db.promise().getConnection();
+      await connection.query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
+      await connection.query("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY");
+    }
+    const reader=connection||db.promise();
+    const [rows] = await reader.query(`
       WITH utc_bounds AS (
         SELECT CAST(? AS DATETIME) AS start_utc, CAST(? AS DATETIME) AS end_utc
       ), bounds AS (
@@ -87,7 +96,7 @@ exports.getAdminReportCollections = async (req, res) => {
         collection_amount:(Math.round(gross*100)-Math.round(refunded*100))/100};
     });
     if(mode==="demo"){
-      const [demoRows]=await db.promise().query(`
+      const [demoRows]=await reader.query(`
         WITH bounds AS (SELECT CAST(? AS DATETIME) AS start_utc,CAST(? AS DATETIME) AS end_utc),
         captures AS (
           SELECT reservation_id,COUNT(*) AS capture_count,MAX(id) AS capture_id
@@ -109,6 +118,7 @@ exports.getAdminReportCollections = async (req, res) => {
         WHERE r.booking_source='online' AND r.user_id=? AND r.note LIKE '%[PAYPAL DEMO]%'
       `,[start,end,demoAccountId]);
       applyDemoAdjustments(collections,demoRows,demoAccountId);
+      await connection.commit();
     }
     const sum=key=>collections.reduce((total,row)=>total+Math.round(row[key]*100),0)/100;
     return res.json({success:true,reporting_mode:mode,collections,summary:{
@@ -116,7 +126,8 @@ exports.getAdminReportCollections = async (req, res) => {
       pending_refunds_all_dates:sum("pending_refund_amount"), net_collections:sum("collection_amount")
     }});
   } catch (error) {
+    if(connection)await connection.rollback().catch(()=>{});
     console.error("Admin collection report failed:",error.code||error.name);
     return res.status(error.code==="ER_NO_SUCH_TABLE"?503:500).json({message:"Unable to verify booking collections and refunds."});
-  }
+  } finally { connection?.release(); }
 };

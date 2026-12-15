@@ -198,6 +198,7 @@ function setupReportEvents() {
   if (printBtn) {
     printBtn.addEventListener("click", () => {
       if(window.ArvicAdminLoading.isBusy("report-read"))return;
+      if(collectionRows===null||!paidChargesLoaded){showReportError("Cannot print an incomplete financial report. Reload the report and verify collections and paid charges first.");return;}
       updatePrintReportMeta();
       // Prepare text tables for printing; chart canvases are screen-only.
       window.ArvicReportPresentation?.preparePrint();
@@ -291,7 +292,7 @@ async function fetchReports(url) {
         { headers: { Authorization: "Bearer " + adminToken } },
       );
       const chargeData = await chargeResponse.json();
-      if (!chargeResponse.ok || !Array.isArray(chargeData.charges)) {
+      if (!chargeResponse.ok || !Array.isArray(chargeData.charges) || chargeData.charges.some(row=>typeof row.amount!=="number"||!Number.isFinite(row.amount)||row.amount<0)) {
         throw new Error(chargeData.message || "Paid charges could not be verified.");
       }
       // UI-34: Only these two PAID charge cards remain visible. Keep the
@@ -1204,7 +1205,7 @@ function updatePrintReportMeta() {
   }
 
   if (rangeEl) {
-    rangeEl.textContent = rangeText+" · "+(activeReportingBasis==="demo"?"DEMO / SIMULATED — NOT ACTUAL FINANCIAL RECORDS":"ACTUAL COLLECTIONS");
+    rangeEl.textContent = rangeText+" · "+(activeReportingBasis==="demo"?"DEMO / SIMULATED — NOT ACTUAL FINANCIAL RECORDS":"ACTUAL COLLECTIONS")+(collectionRows===null||!paidChargesLoaded?" · INCOMPLETE FINANCIAL DATA":"");
   }
 }
 

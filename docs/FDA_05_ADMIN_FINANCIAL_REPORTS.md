@@ -1,0 +1,7 @@
+# FDA-05 — Admin financial report audit
+- Dated verified accommodation receipts and completed booking refunds use separate dates; pending refunds remain all-date liabilities. Demo mode substitutes only validated designated-account nominal amounts and does not alter actual receipts/refunds.
+- Paid onsite charges and entrance reconciliation reads now use the same Manila date bounds and session-clock conversion as collections. Invalid paid-charge aggregates fail closed.
+- Demo report's two dependent reads now share a read-only repeatable-read snapshot, preventing a concurrent refund/capture from splitting actual and simulated totals.
+- Print button refuses incomplete financial inputs; print metadata also labels incomplete data if browser print is used directly. Actual/demo identification is preserved.
+- Existing signed net collections bar and print tables retain negative values for refund-only periods. No change to report design or policy.
+- Known limitations retained: legacy initial manual, entrance and extra-bed snapshot amounts are estimates; entrance refund/correction totals are intentionally excluded from displayed booking collections (existing disclaimer). Multi-accommodation revenue assigned to first item category; separate paid-charge report is not audited net revenue. Actual DB integration and browser print need tester verification. No schema migration or live deployment.
