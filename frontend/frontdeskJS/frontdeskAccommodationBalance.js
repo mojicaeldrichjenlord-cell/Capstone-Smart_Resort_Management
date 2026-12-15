@@ -792,6 +792,8 @@
     }
 
     isLoading = true;
+    currentSummary = null;
+    updatePaymentMethodUi();
 
     try {
       const response = await fetch(
@@ -844,6 +846,7 @@
       );
     } finally {
       isLoading = false;
+      updatePaymentMethodUi();
     }
   }
 

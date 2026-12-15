@@ -274,15 +274,9 @@ exports.getAccommodationBalanceSummary = async (req, res) => {
 // PUT /api/admin/bookings/:id/accommodation-balance/collect
 //
 // Manual Front Desk collection only:
-// - Cash
-// - GCash
-// - Maya
-//
-// PayPal is intentionally rejected here and must use the automated
-// PayPal order + capture endpoints below.
+// Cash only; all wallet/PayPal balance methods are retired.
 // ============================================================
-// Record a staff-confirmed accommodation balance payment using Cash, GCash, or Maya.
-// PayPal is handled separately by the server-side order and capture workflow.
+// Record a staff-confirmed cash accommodation balance payment only.
 exports.collectAccommodationBalance = async (req, res) => {
   const reservationId = Number(req.params.id);
   const paymentMethod = normalizeManualPaymentMethod(
