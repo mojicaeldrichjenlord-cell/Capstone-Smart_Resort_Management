@@ -199,7 +199,7 @@ exports.updateAdminBookingStatus = async (req, res) => {
 
     const [existingRows] = await db.promise().query(
       `SELECT id, reservation_status, COALESCE(is_checked_in, 0) AS is_checked_in,
-              checked_in_at
+              checked_in_at, booking_source
        FROM reservations WHERE id = ? LIMIT 1`,
       [reservationId],
     );
@@ -231,6 +231,9 @@ exports.updateAdminBookingStatus = async (req, res) => {
       });
     }
 
+    if (status !== currentStatus && String(reservation.booking_source || "").trim().toLowerCase() === "online") {
+      return res.status(409).json({success:false,code:"ONLINE_RESERVATION_STATUS_LOCKED",message:"Online reservations are confirmed by verified PayPal payment. Use the audited cancellation workflow for operational cancellations."});
+    }
     if (status !== currentStatus) {
       // Recheck check-in and the original status in the UPDATE itself. This
       // prevents a concurrent check-in/status change from being overwritten.
@@ -238,7 +241,8 @@ exports.updateAdminBookingStatus = async (req, res) => {
         `UPDATE reservations SET reservation_status = ?
          WHERE id = ? AND COALESCE(is_checked_in, 0) = 0
            AND checked_in_at IS NULL
-           AND reservation_status = ?`,
+           AND reservation_status = ?
+           AND LOWER(COALESCE(booking_source,'')) <> 'online'`,
         [status, reservationId, reservation.reservation_status],
       );
       if (result.affectedRows !== 1) {
