@@ -20,7 +20,7 @@
 // ============================================================
 
 const db = require("../../config/db");
-const {PAYMENT_HOLD_TERMS_VERSION,EXPIRATION_MARKER,holdDueSql,holdSecondsSql,isNewPolicy,isUnpaidHold,isSafelyVoidedTransaction,canReleaseHold}=require("../../utils/reservationPaymentHold");
+const {PAYMENT_HOLD_TERMS_VERSION,EXPIRATION_MARKER,holdDueSql,holdSecondsSql,isNewPolicy,isUnpaidHold,isSafelyVoidedTransaction,canReleaseHold,isExpiredHistory}=require("../../utils/reservationPaymentHold");
 
 const {
   createPayPalOrder,
@@ -588,6 +588,7 @@ exports.createOrderForReservation = lockedPaymentOperation(async (req, reservati
       });
     }
 
+    if(isExpiredHistory(reservation))return reply(409,{success:false,code:"PAYMENT_HOLD_EXPIRED",message:"Your unpaid reservation hold has been released. Return to My Bookings and make a new reservation if the accommodation is available."});
     const paymentPlan =
       validateReservationForPayPalOrder(reservation);
 
