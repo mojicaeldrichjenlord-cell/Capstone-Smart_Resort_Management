@@ -182,7 +182,7 @@ const baseline = {
       "../frontdeskJS/frontdeskGuests.js?v=20261206-guest-rate",
       "../frontdeskJS/frontdeskStay.js?v=20261130-ui140b3-qa151a",
       "../frontdeskJS/frontdeskAddSlotAvailability.js",
-      "../frontdeskJS/frontdeskAccommodationBalance.js?v=20261130-ui140b3",
+      "../frontdeskJS/frontdeskAccommodationBalance.js?v=20261215-fda01",
       "../frontdeskJS/frontdeskCheckout.js?v=20261130-ui140b2",
       "../frontdeskJS/frontdeskEntranceCollection.js?v=20261130-ui134f",
       "../frontdeskJS/frontdeskExtraBed.js?v=20261213-rev16",
