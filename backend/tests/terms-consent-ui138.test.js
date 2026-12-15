@@ -53,7 +53,8 @@ test("UI-138D cancellation window and manual refund instructions match versioned
 });
 
 test("REV-19 only the current booking consent version is accepted",()=>{
- assert.equal(BOOKING_TERMS_VERSION,"booking-2026-12-13-v4");
+ assert.equal(BOOKING_TERMS_VERSION,"booking-2026-12-15-v5");
+ assert.equal(hasConsent({terms_accepted:true,terms_version:"booking-2026-12-13-v4"},BOOKING_TERMS_VERSION),false);
  assert.equal(hasConsent({terms_accepted:true,terms_version:"booking-2026-12-13-v3"},BOOKING_TERMS_VERSION),false);
  assert.equal(hasConsent({terms_accepted:true,terms_version:BOOKING_TERMS_VERSION},BOOKING_TERMS_VERSION),true);
 });
