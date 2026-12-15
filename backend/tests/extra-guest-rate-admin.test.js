@@ -89,6 +89,9 @@ test("Signed Front Desk guest adjustment accepts a validated per-reservation rat
           entrance_fee_paid: 0, entrance_fee_collected: 0,
         }]];
       }
+      if (sql.includes("SELECT DISTINCT a.id AS accommodation_id")) {
+        return [[{ accommodation_id: 1, max_capacity: 10 }]];
+      }
       if (sql.includes("FROM booking_charges") && sql.includes("FOR UPDATE")) {
         return [[]];
       }
@@ -120,6 +123,7 @@ test("Signed Front Desk guest adjustment accepts a validated per-reservation rat
   };
   await handlerModule.exports.updateGuestAdjustment(req, res);
   assert.equal(code, 200);
+  assert.equal(output.max_capacity, 10);
   assert.equal(output.extra_guest_rate, 277.25);
   assert.equal(output.extra_guest_count, 3);
   assert.equal(output.target_extra_guest_total, 831.75);

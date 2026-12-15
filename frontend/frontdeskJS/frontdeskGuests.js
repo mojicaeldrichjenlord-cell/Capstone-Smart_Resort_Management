@@ -1558,8 +1558,12 @@ async function openGuestAdjustmentModal(
   if (addCapacityButton) addCapacityButton.onclick = () => {
     if (window.ArvicFDLoading.isBusy("guest-adjustment")) return;
     const id = selectedGuestAdjustmentBookingId;
+    if (!id || typeof openAddAccommodationModal !== "function") {
+      showMessage("Unable to open Add Accommodation. Refresh and try again.", "error");
+      return;
+    }
     closeGuestAdjustmentModal();
-    if (id && typeof openAddAccommodationModal === "function") openAddAccommodationModal(id);
+    openAddAccommodationModal(id);
   };
 
   actualInput.value =
@@ -1779,7 +1783,7 @@ function renderGuestCapacity(booking, input) {
   const exceeded=cap!==null && count>cap;
   if(status){
     status.textContent=cap===null?"Capacity not verified. Refresh guest records; the server will validate before saving.":exceeded?
-      "Maximum current capacity: "+cap+" pax. Add at least "+(count-cap)+" pax of available accommodation capacity (for example, a small nipa hut if suitable).":
+      "Maximum current capacity: "+cap+" pax. Add at least "+(count-cap)+" pax of available accommodation capacity.":
       "Maximum current accommodation capacity: "+cap+" pax.";
     status.style.color=exceeded?"#dc2626":"";
   }
