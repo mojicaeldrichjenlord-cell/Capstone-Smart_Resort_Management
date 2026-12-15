@@ -179,14 +179,14 @@ router.get(
   getAccommodationBalanceSummary,
 );
 
-// Manual collection only: Cash / GCash / Maya
+// FDA-FIX-01: onsite accommodation balance collection is cash only.
 router.put(
   "/:id/accommodation-balance/collect",
   requireFrontDeskAuth,
   collectAccommodationBalance,
 );
 
-// Automated PayPal balance orders and captures also require Front Desk.
+// Retired balance PayPal endpoints: return a policy error for stale authenticated clients.
 router.post(
   "/:id/accommodation-balance/paypal/order",
   requireFrontDeskAuth,
