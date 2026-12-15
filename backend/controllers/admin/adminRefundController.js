@@ -1,6 +1,7 @@
 "use strict";
 const db=require("../../config/db");
 const {cents,createPendingCustomerRefund}=require("../../utils/reservationRefunds");
+const {demoNominalAmount}=require("../../utils/demoReporting");
 const validId=n=>Number.isSafeInteger(n)&&n>0;
 const methods=new Set(["paypal","cash","other"]);
 // Pending queue is independent of booking dates. Completed history uses pages.
@@ -25,6 +26,9 @@ exports.listRefunds=async(req,res)=>{
     const [rows]=await db.promise().query(
       `SELECT f.reservation_id,r.reservation_code,f.amount,f.status,f.requested_at_utc,
         f.refunded_at_utc,f.refunded_by_admin_name,f.refund_method,f.refund_reference,f.refund_basis,f.approved_by_admin_id,f.approval_note,
+        r.user_id,r.booking_source,r.note,r.required_downpayment,sca.reason AS cancellation_reason,
+        p.amount AS actual_capture,
+        (SELECT COUNT(*) FROM payment_transactions cp WHERE cp.reservation_id=r.id AND cp.provider='paypal' AND cp.payment_purpose='reservation_payment' AND cp.status='paid' AND cp.currency='PHP' AND cp.paypal_capture_status='COMPLETED' AND NULLIF(TRIM(cp.paypal_capture_id),'') IS NOT NULL AND cp.paid_at IS NOT NULL) AS capture_count,
         CASE WHEN f.refund_basis='manual_verified' AND f.approved_by_admin_id IS NOT NULL AND r.booking_source='manual' AND r.paid_amount=f.amount THEN f.amount WHEN p.status='paid' AND p.provider='paypal' AND p.payment_purpose='reservation_payment'
           AND p.currency='PHP' AND p.paypal_capture_status='COMPLETED'
           AND NULLIF(TRIM(p.paypal_capture_id),'') IS NOT NULL AND p.paid_at IS NOT NULL
@@ -33,9 +37,10 @@ exports.listRefunds=async(req,res)=>{
         DATE_FORMAT(f.refunded_at_utc,'%Y-%m-%dT%H:%i:%sZ') AS refunded_at_iso
        FROM reservation_refunds f JOIN reservations r ON r.id=f.reservation_id
        LEFT JOIN payment_transactions p ON p.id=f.payment_transaction_id AND p.reservation_id=f.reservation_id
+       LEFT JOIN reservation_cancellation_audit sca ON sca.reservation_id=f.reservation_id
        WHERE f.status=? AND (?=0 OR f.reservation_id<?)
        ORDER BY f.reservation_id DESC LIMIT 101`,[status,cursor,cursor]);
-    const page=rows.slice(0,100);
+    const page=rows.slice(0,100).map(row=>{const nominal=Number(row.verified_downpayment)>0&&Number(row.amount)===Number(row.verified_downpayment)?demoNominalAmount(row):null;const {note,user_id,actual_capture,capture_count,required_downpayment,...safe}=row;return {...safe,simulated_refund_amount:nominal};});
     return res.json({success:true,refunds:page,next_before:rows.length>100?page[99].reservation_id:null});
   }catch(e){
     console.error("Refund list failed:",e.code||e.name);

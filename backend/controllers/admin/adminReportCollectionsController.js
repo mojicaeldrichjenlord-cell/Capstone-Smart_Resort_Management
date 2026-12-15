@@ -2,6 +2,7 @@
 // REV-09: read dated collections independently of booking status or stay dates.
 // Manual initial receipts historically live only in the reservation snapshot.
 const db = require("../../config/db");
+const {applyDemoAdjustments}=require("../../utils/demoReporting");
 function parseDay(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const day = new Date(value + "T00:00:00Z");
@@ -14,6 +15,10 @@ function money(value) {
 }
 exports.getAdminReportCollections = async (req, res) => {
   const from = parseDay(req.query.from), to = parseDay(req.query.to);
+  const mode=req.query.mode||"actual";
+  if(!["actual","demo"].includes(mode))return res.status(400).json({message:"Invalid reporting mode."});
+  const demoAccountId=Number(process.env.PAYPAL_DEMO_USER_ID||0);
+  if(mode==="demo"&&(!Number.isSafeInteger(demoAccountId)||demoAccountId<=0))return res.status(400).json({message:"Demo reporting requires the configured testing account."});
   if (!from || !to || from > to || (to-from)/86400000+1 > 366)
     return res.status(400).json({message:"Select a valid report range of 366 days or fewer."});
   // Manila midnight converted to UTC, then to the MySQL session clock used
@@ -81,8 +86,32 @@ exports.getAdminReportCollections = async (req, res) => {
         pending_refund_amount:money(row.pending_refund_amount),
         collection_amount:(Math.round(gross*100)-Math.round(refunded*100))/100};
     });
+    if(mode==="demo"){
+      const [demoRows]=await db.promise().query(`
+        WITH bounds AS (SELECT CAST(? AS DATETIME) AS start_utc,CAST(? AS DATETIME) AS end_utc),
+        captures AS (
+          SELECT reservation_id,COUNT(*) AS capture_count,MAX(id) AS capture_id
+          FROM payment_transactions
+          WHERE provider='paypal' AND payment_purpose='reservation_payment' AND status='paid' AND currency='PHP'
+          AND paypal_capture_status='COMPLETED' AND NULLIF(TRIM(paypal_capture_id),'') IS NOT NULL AND paid_at IS NOT NULL
+          GROUP BY reservation_id HAVING COUNT(*)=1
+        )
+        SELECT r.id AS booking_id,r.user_id,r.booking_source,r.note,r.required_downpayment,k.capture_count,
+          p.amount AS actual_capture,
+          (p.paid_at>=TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),NOW()),b.start_utc)
+           AND p.paid_at<TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),NOW()),b.end_utc)) AS capture_in_range,
+          f.amount AS linked_refund_amount,f.status AS refund_status,
+          (f.status='refunded' AND f.refunded_at_utc>=b.start_utc AND f.refunded_at_utc<b.end_utc) AS refund_in_range
+        FROM reservations r JOIN captures k ON k.reservation_id=r.id
+        JOIN payment_transactions p ON p.id=k.capture_id
+        LEFT JOIN reservation_refunds f ON f.reservation_id=r.id AND f.payment_transaction_id=p.id
+        CROSS JOIN bounds b
+        WHERE r.booking_source='online' AND r.user_id=? AND r.note LIKE '%[PAYPAL DEMO]%'
+      `,[start,end,demoAccountId]);
+      applyDemoAdjustments(collections,demoRows,demoAccountId);
+    }
     const sum=key=>collections.reduce((total,row)=>total+Math.round(row[key]*100),0)/100;
-    return res.json({success:true,collections,summary:{
+    return res.json({success:true,reporting_mode:mode,collections,summary:{
       gross_collections:sum("gross_collection_amount"), completed_refunds:sum("completed_refund_amount"),
       pending_refunds_all_dates:sum("pending_refund_amount"), net_collections:sum("collection_amount")
     }});

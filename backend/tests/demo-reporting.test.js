@@ -1,0 +1,8 @@
+"use strict";
+const test=require("node:test"),assert=require("node:assert/strict");
+const {demoNominalAmount,applyDemoAdjustments}=require("../utils/demoReporting");
+const base={booking_id:23,user_id:42,booking_source:"online",capture_count:1,actual_capture:1,required_downpayment:2000,note:"Booking | [PAYPAL DEMO] Actual PayPal capture: PHP 1.00; workflow credited official reservation payment: PHP 2000.00.",linked_refund_amount:1};
+const actual=(paid,refund,pending)=>({id:23,dated_payment_amount:paid,gross_collection_amount:paid,completed_refund_amount:refund,pending_refund_amount:pending,collection_amount:paid-refund});
+test("demo requires account, verified capture evidence and matching nominal amount",()=>{assert.equal(demoNominalAmount(base,42),2000);for(const row of [{...base,user_id:43},{...base,note:""},{...base,capture_count:2},{...base,actual_capture:2},{...base,required_downpayment:1000}])assert.equal(demoNominalAmount(row,42),null);});
+test("demo pending refund remains a liability and does not reduce nominal collection",()=>{const [r]=applyDemoAdjustments([actual(1,0,1)],[{...base,capture_in_range:1,refund_status:"pending"}],42);assert.equal(r.gross_collection_amount,2000);assert.equal(r.pending_refund_amount,2000);assert.equal(r.collection_amount,2000);});
+test("demo completed refund nets zero same period, and deducts on actual completion date",()=>{const [r]=applyDemoAdjustments([actual(1,1,0)],[{...base,capture_in_range:1,refund_in_range:1,refund_status:"refunded"}],42);assert.equal(r.collection_amount,0);assert.equal(r.completed_refund_amount,2000);const [later]=applyDemoAdjustments([actual(0,1,0)],[{...base,capture_in_range:0,refund_in_range:1,refund_status:"refunded"}],42);assert.equal(later.collection_amount,-2000);});
