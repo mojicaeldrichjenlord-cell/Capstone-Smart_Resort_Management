@@ -79,3 +79,5 @@ html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone .guest-actions > .
     text-align: center;
   }
 }
+
+.rev01-dialog .rev01-content [hidden] { display: none !important; }
