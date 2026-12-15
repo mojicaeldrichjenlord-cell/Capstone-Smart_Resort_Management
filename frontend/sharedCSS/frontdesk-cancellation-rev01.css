@@ -81,3 +81,18 @@ html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone .guest-actions > .
 }
 
 .rev01-dialog .rev01-content [hidden] { display: none !important; }
+
+/* Visible payment safety notice before confirmation and after a blocked request. */
+.rev01-dialog .rev01-payment-alert {
+  padding: 11px 12px; border: 1px solid #f59e0b; border-left: 4px solid #d97706;
+  border-radius: 8px; background: #fff7ed; color: #9a3412;
+  overflow-wrap: anywhere;
+}
+.rev01-dialog .rev01-payment-alert strong { display:block; font-size:.9rem; margin-bottom:4px; color:inherit; }
+.rev01-dialog .rev01-content [role=status][data-feedback="warning"] { color:#9a3412; font-weight:700; }
+.rev01-dialog .rev01-content [role=status][data-feedback="error"] { color:#b91c1c; font-weight:700; }
+.rev01-dialog .rev01-content [role=status][data-feedback="success"] { color:#166534; font-weight:700; }
+html:is([data-frontdesk-theme="dark"],[data-admin-theme="dark"],[data-ops-theme="dark"],[data-theme="dark"],[data-customer-theme="dark"]) .rev01-dialog .rev01-payment-alert, body.dark-mode .rev01-dialog .rev01-payment-alert { background:#422b16; color:#fed7aa; border-color:#f59e0b; }
+html:is([data-frontdesk-theme="dark"],[data-admin-theme="dark"],[data-ops-theme="dark"],[data-theme="dark"],[data-customer-theme="dark"]) .rev01-dialog .rev01-content [role=status][data-feedback="warning"], body.dark-mode .rev01-dialog .rev01-content [role=status][data-feedback="warning"] { color:#fed7aa; }
+html:is([data-frontdesk-theme="dark"],[data-admin-theme="dark"],[data-ops-theme="dark"],[data-theme="dark"],[data-customer-theme="dark"]) .rev01-dialog .rev01-content [role=status][data-feedback="error"], body.dark-mode .rev01-dialog .rev01-content [role=status][data-feedback="error"] { color:#fecaca; }
+html:is([data-frontdesk-theme="dark"],[data-admin-theme="dark"],[data-ops-theme="dark"],[data-theme="dark"],[data-customer-theme="dark"]) .rev01-dialog .rev01-content [role=status][data-feedback="success"], body.dark-mode .rev01-dialog .rev01-content [role=status][data-feedback="success"] { color:#bbf7d0; }
