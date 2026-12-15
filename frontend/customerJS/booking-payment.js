@@ -46,7 +46,21 @@ let paypalSetupPromise = null;
 let paypalButtonBound = false;
 let paypalReady = false;
 let checkoutInitializing = true;
-const BOOKING_TERMS_VERSION = "booking-2026-12-13-v4";
+const BOOKING_TERMS_VERSION = "booking-2026-12-15-v5";
+// Display-only countdown. Backend always rechecks its own clock.
+let paymentHoldDeadline=null,paymentHoldDisplayTimer=null;
+function setPaymentHoldCountdown(seconds,requestStartedAt){
+  if(seconds==null||!Number.isFinite(Number(seconds)))return;
+  paymentHoldDeadline=requestStartedAt+Math.max(0,Number(seconds))*1000;
+  const tick=()=>{
+    const node=document.querySelector("[data-payment-hold-clock]");
+    if(!node)return;
+    const left=Math.max(0,Math.ceil((paymentHoldDeadline-Date.now())/1000));
+    node.textContent=left>0?"Payment hold remaining: "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):"Payment hold ended. Check My Bookings before paying again.";
+    if(!left)clearInterval(paymentHoldDisplayTimer);
+  };
+  clearInterval(paymentHoldDisplayTimer);tick();paymentHoldDisplayTimer=setInterval(tick,1000);
+}
 function bookingTermsAccepted() {
   return document.getElementById("bookingTermsAccepted")?.checked === true;
 }
@@ -952,6 +966,7 @@ async function createPayPalReservationIfNeeded() {
 
   setPayPalStatus("Creating your reservation securely...", "info", true);
 
+  const holdRequestedAt=Date.now();
   const response = await fetch(`${API_BASE}/bookings`, {
     method: "POST",
     headers: {
@@ -968,6 +983,7 @@ async function createPayPalReservationIfNeeded() {
     throw new Error(data?.message || "Failed to create PayPal reservation.");
   }
 
+  setPaymentHoldCountdown(data.paymentHoldSecondsRemaining,holdRequestedAt);
   const bookingId = Number(
     data?.bookingId || data?.reservationId || data?.id || 0,
   );
@@ -1007,6 +1023,7 @@ async function createPayPalOrderForCheckout() {
     true,
   );
 
+  const holdRequestedAt=Date.now();
   const response = await fetch(
     `${API_BASE}/paypal/reservations/${reservation.bookingId}/order`,
     {
@@ -1026,6 +1043,7 @@ async function createPayPalOrderForCheckout() {
     throw new Error(data?.message || "Failed to create PayPal order.");
   }
 
+  setPaymentHoldCountdown(data.paymentHoldSecondsRemaining,holdRequestedAt);
   setPayPalStatus(
     `PayPal order ready for ${data.currency || "PHP"} ${data.amount || formatMoney(currentDownpaymentAmount)}.`,
     "success",
@@ -1133,6 +1151,7 @@ async function preparePayPalCheckout() {
             );
 
             sessionStorage.removeItem(BOOKING_DRAFT_KEY);
+            clearInterval(paymentHoldDisplayTimer);
             clearPendingPayPalReservation();
 
             setTimeout(() => {
