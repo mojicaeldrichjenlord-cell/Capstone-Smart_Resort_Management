@@ -292,6 +292,7 @@
                 </div>
 
                 <div class="payment-note" role="note" style="margin:12px 0;padding:12px;border:1px solid currentColor;border-radius:10px;"><strong>Cancellation &amp; Refund Policy</strong><p style="margin:6px 0 0;">Cancellation is allowed within 24 hours of booking and before scheduled check-in begins, provided you have not checked in. After the cancellation window closes, the downpayment is non-refundable. Eligible verified payments are recorded as pending refunds and returned manually by the resort. Guest no-shows are non-refundable.</p></div>
+                <div class="payment-note" role="note" style="margin:8px 0;padding:10px;border:1px solid currentColor;border-radius:10px;"><strong>30-minute payment hold</strong><p style="margin:4px 0;">The hold starts when your reservation is created. Complete payment before expiry; unresolved PayPal orders must be checked before the accommodation is released.</p><p data-payment-hold-clock style="margin:4px 0;font-weight:700;"></p></div>
                 <div class="consent-row">
                   <input type="checkbox" id="bookingTermsAccepted" autocomplete="off" disabled />
                   <div class="consent-copy">
@@ -325,8 +326,10 @@
 
     <dialog id="bookingTermsDialog" class="consent-dialog resort-policy-reminder payment-policies" aria-labelledby="bookingTermsHeading">
               <h2 id="bookingTermsHeading">Booking Terms and Conditions &amp; Resort Policies</h2>
-              <p>Version: booking-2026-12-13-v4</p>
+              <p>Version: booking-2026-12-15-v5</p>
               <p>Online reservations require at least two calendar days' advance booking. Availability is rechecked before reservation creation. Check the selected accommodation and fixed check-in/check-out schedule. Submitted reservations cannot be rescheduled online.</p>
+              <h3>Payment Hold</h3>
+              <p>New online reservations temporarily hold the selected accommodation and time slot for 30 minutes from reservation creation. Complete the required PayPal downpayment before the deadline. After the deadline, no new payment or capture may be initiated. The system releases unpaid holds only after confirming there is no payment or unresolved transaction. A previously completed PayPal payment may still be verified; unresolved orders remain blocked for reconciliation. Check My Bookings before starting a new reservation.</p>
               <h3>Cancellation Policy</h3>
               <p>Cancellation is allowed within 24 hours of booking and before scheduled check-in begins, provided you have not checked in. After the cancellation window closes, the downpayment is non-refundable. Eligible verified payments are recorded as pending refunds and returned manually by the resort. Guest no-shows are non-refundable.</p>
               <h3>Refund Requests</h3>
@@ -429,7 +432,7 @@
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../sharedJS/consent.js?v=20261130-ui138"></script>
     <script src="../sharedJS/action-loading.js?v=20261130-ui134c"></script>
-  <script src="../customerJS/booking-payment.js?v=20261213-rev19"></script>
+  <script src="../customerJS/booking-payment.js?v=20261213-rev19-rev20"></script>
 
 
 
