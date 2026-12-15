@@ -4,13 +4,17 @@ document.addEventListener("DOMContentLoaded",()=>{
  const token=sessionStorage.getItem("customerToken");
  const status=document.getElementById("recoveryStatus"),reference=document.getElementById("recoveryReference"),amount=document.getElementById("recoveryAmount");
  const check=document.getElementById("recoveryCheck"),finalize=document.getElementById("recoveryFinalize"),pay=document.getElementById("recoveryPayPal");
- let state=null,session=null,setup=null,busy=false;
+ let state=null,session=null,setup=null,busy=false,holdDeadline=null;
+ const holdClock=document.querySelector("[data-payment-hold-clock]");
+ function holdEnded(){return holdDeadline!=null&&Date.now()>=holdDeadline;}
+ function tickHold(){if(holdDeadline==null||!holdClock)return;const left=Math.max(0,Math.ceil((holdDeadline-Date.now())/1000));holdClock.textContent=left?"Payment hold: "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0")+" remaining":"Payment hold ended. Check existing payment before booking again.";if(!left&&!busy)sync();}
+ setInterval(tickHold,1000);
  if(!token||!/^cus1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)){location.replace("../authHTML/login.html");return;}
  if(!Number.isSafeInteger(id)||id<=0){status.textContent="Invalid reservation.";check.disabled=true;return;}
  const base=API_BASE+"/paypal/reservations/"+id;
  function sync(){
   check.disabled=busy;finalize.disabled=busy;
-  finalize.hidden=state!=="approved";pay.hidden=state!=="ready"||!session;pay.setAttribute("aria-disabled",String(busy));
+  finalize.hidden=state!=="approved"||holdEnded();pay.hidden=state!=="ready"||!session||holdEnded();pay.setAttribute("aria-disabled",String(busy));
   status.setAttribute("aria-busy",String(busy));
  }
  async function call(path,body){
@@ -19,7 +23,9 @@ document.addEventListener("DOMContentLoaded",()=>{
   if(!response.ok||!data.success)throw Error(data.message||"Unable to verify payment. Do not pay again.");
   return data;
  }
- function apply(data){
+ function apply(data,requestedAt){
+  holdDeadline=data.paymentHoldSecondsRemaining!=null&&Number.isFinite(Number(data.paymentHoldSecondsRemaining))?requestedAt+Math.max(0,Number(data.paymentHoldSecondsRemaining))*1000:null;
+  if(holdClock){holdClock.textContent="";tickHold();}
   reference.textContent="Reservation "+String(data.reservationCode||"#"+id);
   amount.textContent=Number.isFinite(Number(data.amount))?"₱"+Number(data.amount).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2}):"—";
   state=data.state;
@@ -57,17 +63,18 @@ document.addEventListener("DOMContentLoaded",()=>{
   if(busy)return;
   busy=true;sync();status.textContent="Checking your existing PayPal payment…";
   try{
+   const requestedAt=Date.now();
    const data=await call(base+"/recover",{action});
-   apply(data);
+   apply(data,requestedAt);
    if(state==="ready")await initializeSdk();
   }catch(error){state=null;status.textContent=(error.message||"Payment status unresolved.")+" Do not pay again until verified.";}
   finally{busy=false;sync();}
  }
  check.addEventListener("click",()=>refresh("status"));
- finalize.addEventListener("click",()=>refresh("continue"));
+ finalize.addEventListener("click",()=>holdEnded()?refresh("status"):refresh("continue"));
  pay.addEventListener("click",async(event)=>{
   event.preventDefault();
-  if(busy||state!=="ready"||!session)return;
+  if(busy||state!=="ready"||!session||holdEnded())return;
   // An actual click authorizes starting only the existing reservation checkout.
   busy=true;sync();status.textContent="Opening existing PayPal checkout…";
   try{
