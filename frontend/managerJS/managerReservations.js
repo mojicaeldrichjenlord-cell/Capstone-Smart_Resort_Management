@@ -115,8 +115,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const buttons = document.createElement("div");
         buttons.className = "manager-row-actions";
         action.appendChild(buttons);
-        const pending = String(reservation.status).toLowerCase() === "pending" &&
-          reservation.is_checked_in === false;
+        const pending = reservation.review_allowed === true;
         if (pending) {
           for (const [label, nextStatus] of [
             ["Approve", "approved"], ["Reject", "rejected"],

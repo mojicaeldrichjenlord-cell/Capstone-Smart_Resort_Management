@@ -66,11 +66,11 @@ test("Only paid charges are read, using bounded inclusive date range", async () 
   assert.equal(response.payload.charges.length,3);
   assert.equal(fakeCalls.length,2);
   assert.match(fakeCalls[0].sql,/COALESCE\(is_paid,0\) = 1/);
-  assert.match(fakeCalls[0].sql,/paid_at >= \? AND paid_at < \?/);
-  assert.deepEqual(fakeCalls[0].params,["2026-10-01","2026-10-18"]);
+  assert.match(fakeCalls[0].sql,/paid_at >= TIMESTAMPADD\(SECOND,TIMESTAMPDIFF\(SECOND,UTC_TIMESTAMP\(\),NOW\(\)\),CAST\(\? AS DATETIME\)\) AND paid_at < TIMESTAMPADD/);
+  assert.deepEqual(fakeCalls[0].params,["2026-09-30 16:00:00","2026-10-17 16:00:00"]);
   assert.match(fakeCalls[1].sql,/FROM entrance_fee_reconciliations/);
-  assert.match(fakeCalls[1].sql,/created_at >= \? AND created_at < \?/);
-  assert.deepEqual(fakeCalls[1].params,["2026-10-01","2026-10-18"]);
+  assert.match(fakeCalls[1].sql,/created_at >= TIMESTAMPADD\(SECOND,TIMESTAMPDIFF\(SECOND,UTC_TIMESTAMP\(\),NOW\(\)\),CAST\(\? AS DATETIME\)\) AND created_at < TIMESTAMPADD/);
+  assert.deepEqual(fakeCalls[1].params,["2026-09-30 16:00:00","2026-10-17 16:00:00"]);
   assert.deepEqual(response.payload.entrance_reconciliations,
     { refunds: 0, corrections: 0 });
   assert.doesNotMatch(JSON.stringify(response.payload),/email|guest_name|contact_no/);
