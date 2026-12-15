@@ -2641,7 +2641,8 @@ exports.updatePaymentStatus = async (req, res) => {
         id,
         accommodation_total,
         required_downpayment,
-        reservation_status
+        reservation_status,
+        booking_source
       FROM reservations
       WHERE id = ?
       LIMIT 1
@@ -2656,6 +2657,10 @@ exports.updatePaymentStatus = async (req, res) => {
     }
 
     const reservation = rows[0];
+    // Online payment evidence must originate in the locked PayPal flow, never a manual status override.
+    if (String(reservation.booking_source || "").trim().toLowerCase() === "online") {
+      return res.status(409).json({code:"ONLINE_PAYMENT_VERIFICATION_REQUIRED",message:"Online payments must be verified through PayPal. Use existing payment reconciliation or the authorized onsite balance collection."});
+    }
     // A terminal No-Show cannot be revived through a payment-status route.
     // Reconciliation of recorded payments requires a separate audited process.
     if (["no_show", "completed", "cancelled", "rejected"].includes(
@@ -2703,7 +2708,7 @@ exports.updatePaymentStatus = async (req, res) => {
       }
     }
 
-    await db.promise().query(
+    const [changed] = await db.promise().query(
       `
       UPDATE reservations
       SET
@@ -2711,7 +2716,8 @@ exports.updatePaymentStatus = async (req, res) => {
         paid_amount = ?,
         remaining_balance = ?,
         reservation_status = ?
-      WHERE id = ?
+      WHERE id = ? AND LOWER(COALESCE(booking_source,'')) <> 'online'
+        AND reservation_status = ?
       `,
       [
         normalizedPaymentStatus,
@@ -2719,8 +2725,10 @@ exports.updatePaymentStatus = async (req, res) => {
         remainingBalance,
         nextReservationStatus,
         id,
+        reservation.reservation_status,
       ],
     );
+    if (changed.affectedRows !== 1) return res.status(409).json({message:"Reservation changed. Refresh before verifying payment."});
 
     return res.status(200).json({
       message: "Payment status updated successfully.",
