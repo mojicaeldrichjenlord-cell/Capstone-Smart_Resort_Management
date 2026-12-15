@@ -194,6 +194,32 @@ const updateGuestAdjustment = async (req, res) => {
       });
     }
 
+    // FDA-02: capacity must be physically available now, not a future/expired slot.
+    // The reservation lock also serializes onsite add-ons and guest adjustments.
+    const [capacityRows] = await connection.query(
+      `SELECT DISTINCT a.id AS accommodation_id, a.max_capacity
+       FROM reservation_items ri JOIN accommodations a ON a.id=ri.accommodation_id
+       WHERE ri.reservation_id=?
+         AND TIMESTAMP(ri.check_in_date,ri.check_in_time) <= DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR)
+         AND TIMESTAMP(ri.check_out_date,ri.check_out_time) > DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR)`,
+      [reservationId],
+    );
+    const capacities = new Map();
+    for (const row of capacityRows) {
+      const id = Number(row.accommodation_id), capacity = Number(row.max_capacity);
+      if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(capacity) || capacity <= 0) {
+        await connection.rollback();
+        return res.status(409).json({success:false,code:"CAPACITY_UNAVAILABLE",message:"Accommodation capacity cannot be verified. Ask Front Desk to review the reservation."});
+      }
+      capacities.set(id,capacity);
+    }
+    const combinedCapacity = [...capacities.values()].reduce((sum,n)=>sum+n,0);
+    if (actualGuestCount > combinedCapacity) {
+      await connection.rollback();
+      return res.status(409).json({success:false,code:"GUEST_CAPACITY_EXCEEDED",max_capacity:combinedCapacity,additional_capacity_required:actualGuestCount-combinedCapacity,
+        message:"Current accommodation capacity is "+combinedCapacity+" pax. Add an available accommodation with enough capacity for the current schedule before adjusting guests."});
+    }
+
     const bookedGuestCount =
       Number(
         reservation.guest_count || 0,
@@ -492,6 +518,7 @@ const updateGuestAdjustment = async (req, res) => {
 
       actual_guest_count:
         actualGuestCount,
+      max_capacity: combinedCapacity,
 
       previous_actual_guest_count:
         previousActualGuestCount,
