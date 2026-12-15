@@ -1,0 +1,151 @@
+/* Front Desk single-screen workspace, desktop only. Layout, not business logic.
+   Do not lock body scrolling: short viewports, zoom, or unusually large content
+   may use natural page scrolling rather than clipping controls. */
+@media screen and (min-width: 1051px) and (min-height: 680px) {
+  body.fd-viewport-workspace {
+    --fd-workspace-height: calc(100vh - 122px);
+    --fd-workspace-height: calc(100dvh - 122px);
+  }
+  body.fd-viewport-workspace > main {
+    box-sizing: border-box;
+    width: min(1500px, calc(100% - 36px));
+    max-width: 1500px;
+    height: var(--fd-workspace-height);
+    margin: 0 auto 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+  body.fd-viewport-workspace > main > * { flex-shrink: 0; margin-block: 0; min-width: 0; }
+  body.fd-viewport-workspace > main > .back-btn {
+    align-self: flex-start; min-height: 0; padding: 4px 10px;
+    font-size: .8rem; line-height: 1.35; margin: 0;
+  }
+  body.fd-viewport-workspace > main > :is(.frontdesk-reservations-hero,.payments-hero,.guests-hero,.walkin-hero,.fd-overview-header) {
+    margin: 0; padding: 10px 16px; gap: 12px; border-radius: 15px;
+  }
+  body.fd-viewport-workspace > main > :is(.frontdesk-reservations-hero,.payments-hero,.guests-hero,.walkin-hero,.payment-hero,.fd-overview-header) h1 {
+    font-size: 1.5rem; line-height: 1.2; margin: 2px 0 3px;
+  }
+  body.fd-viewport-workspace > main > :is(.frontdesk-reservations-hero,.payments-hero,.guests-hero,.walkin-hero,.payment-hero,.fd-overview-header) p {
+    font-size: .82rem; line-height: 1.35; margin: 0;
+  }
+  body.fd-viewport-workspace > main > :is(.frontdesk-summary-grid,.payments-summary-grid,.guests-summary-grid) {
+    gap: 8px; margin: 0;
+  }
+  body.fd-viewport-workspace > main > :is(.frontdesk-summary-grid,.payments-summary-grid,.guests-summary-grid) > :is(article,button[data-record-summary-view]) {
+    padding: 8px 12px; gap: 4px; min-height: 0; border-radius: 11px;
+  }
+  body.fd-viewport-workspace > main > :is(.frontdesk-summary-grid,.payments-summary-grid,.guests-summary-grid) > :is(article,button[data-record-summary-view]) strong {
+    font-size: 1.35rem; line-height: 1.2;
+  }
+  body.fd-viewport-workspace > main > :is(.payment-policy-note,.checkin-rule-note,.next-step-note,.frontdesk-access-note) {
+    padding: 6px 10px; margin: 0; border-radius: 9px;
+    font-size: .76rem; line-height: 1.35; gap: 3px 8px;
+    display: flex; flex-direction: row; align-items: baseline;
+  }
+  body.fd-viewport-workspace > main > :is(.payment-policy-note,.checkin-rule-note,.next-step-note,.frontdesk-access-note) > strong { flex-shrink: 0; }
+  body.fd-viewport-workspace > main > :is(.payment-policy-note,.checkin-rule-note,.next-step-note,.frontdesk-access-note) > span { line-height: inherit; }
+  body.fd-viewport-workspace > main > :is(.frontdesk-panel,.payments-panel,.guests-panel) {
+    padding: 9px 12px; margin: 0; border-radius: 12px;
+  }
+  body.fd-viewport-workspace > main > :is(.frontdesk-panel,.payments-panel,.guests-panel) .panel-heading {
+    margin: 0 0 6px; gap: 8px; align-items: center;
+  }
+  body.fd-viewport-workspace > main > :is(.frontdesk-panel,.payments-panel,.guests-panel) .panel-heading h2 {
+    font-size: 1rem; margin: 0 0 2px;
+  }
+  body.fd-viewport-workspace > main > :is(.frontdesk-panel,.payments-panel,.guests-panel) .panel-heading p {
+    font-size: .77rem; line-height: 1.3;
+  }
+  body.fd-viewport-workspace > main > :is(.frontdesk-panel,.payments-panel,.guests-panel):has(> :is(.frontdesk-filter-grid,.payments-filter-grid,.guest-filter-grid)) {
+    display: grid; grid-template-columns: minmax(150px, .85fr) minmax(0, 3.15fr);
+    align-items: center; gap: 10px;
+  }
+  body.fd-viewport-workspace > main > :is(.frontdesk-panel,.payments-panel,.guests-panel):has(> :is(.frontdesk-filter-grid,.payments-filter-grid,.guest-filter-grid)) .panel-heading { margin: 0; }
+  body.fd-viewport-workspace > main :is(.frontdesk-filter-grid,.payments-filter-grid,.guest-filter-grid) {
+    max-width: none; gap: 8px; margin: 0;
+  }
+  body.fd-viewport-workspace > main :is(.frontdesk-filter-grid,.payments-filter-grid,.guest-filter-grid) .filter-group { min-width: 0; gap: 3px; }
+  body.fd-viewport-workspace > main :is(.frontdesk-filter-grid,.payments-filter-grid,.guest-filter-grid) :is(input,select) {
+    min-height: 36px; height: 36px; padding: 5px 8px; font-size: .83rem;
+  }
+  /* Only record panels consume remaining height, retaining accessible overflow. */
+  body.fd-viewport-workspace > main > :is(.frontdesk-panel,.payments-panel,.guests-panel):has(> :is(#reservationRecords,#paymentRecords,#guestRecords)) {
+    flex: 1 0 190px; min-height: 190px; display: flex; flex-direction: column;
+  }
+  body.fd-viewport-workspace > main :is(#reservationRecords,#paymentRecords,#guestRecords) {
+    flex: 1 1 0; min-height: 0; max-height: none; overflow-y: auto;
+    overscroll-behavior-y: contain; scrollbar-width: thin; padding: 4px 7px 4px 4px;
+  }
+  body.fd-viewport-workspace > main :is(.frontdesk-reservation-card,.frontdesk-payment-card,.guest-record-card) { padding: 10px; }
+  body.fd-viewport-workspace > main :is(.reservation-detail-box,.payment-detail-box,.guest-info-box) { padding: 9px; }
+  /* Dashboard: compact hero, charts and upcoming arrivals in the remaining area. */
+  body.fd-viewport-workspace.frontdesk-dashboard-ui142 .fd-overview-header #fdDashboardStatus { margin-top: 4px; }
+  body.fd-viewport-workspace.frontdesk-dashboard-ui142 .fd-overview-header .fd-overview-toolbar { flex-direction: row; align-items: center; max-width: none; gap: 8px; }
+  body.fd-viewport-workspace.frontdesk-dashboard-ui142 .fd-overview-header .fd-overview-account { padding: 5px 9px; gap: 1px; }
+  body.fd-viewport-workspace #fdDashboardData { flex: 1 0 330px; min-height: 330px; display: flex; flex-direction: column; gap: 8px; }
+  body.fd-viewport-workspace #fdDashboardData > * { margin: 0; min-width: 0; }
+  body.fd-viewport-workspace #fdDashboardData > :is(.fd-overview-metrics,.fd-overview-grid) { flex: 0 0 auto; }
+  body.fd-viewport-workspace #fdDashboardData .fd-overview-card { padding: 9px 12px; }
+  body.fd-viewport-workspace #fdDashboardData .fd-overview-card h2 { margin: 0 0 3px; }
+  body.fd-viewport-workspace #fdDashboardData .fd-overview-card p { margin: 2px 0; line-height: 1.3; }
+  body.fd-viewport-workspace #fdDashboardData .fd-source-layout { margin: 5px 0 0; gap: 12px; }
+  body.fd-viewport-workspace #fdDashboardData .fd-donut { width: 108px; height: 108px; }
+  body.fd-viewport-workspace #fdDashboardData .fd-donut-center { width: 76px; height: 76px; }
+  body.fd-viewport-workspace #fdDashboardData .fd-donut-center strong { font-size: 1.3rem; }
+  body.fd-viewport-workspace #fdDashboardData .fd-attention-row { padding: 5px 0; }
+  body.fd-viewport-workspace #fdDashboardData .fd-schedule-card { flex: 1 0 115px; min-height: 115px; display: flex; flex-direction: column; }
+  body.fd-viewport-workspace #fdDashboardData .fd-schedule-heading { margin: 0 0 5px; }
+  body.fd-viewport-workspace #fdDashboardData .fd-schedule-scroll { flex: 1 1 0; min-height: 0; max-height: none; overflow: auto; scrollbar-width: thin; }
+  body.fd-viewport-workspace #fdDashboardData .fd-schedule-scroll :is(th,td) { padding: 6px 8px; }
+  /* Manual Reservation: both columns stay within the workspace, including
+     in-flow accommodation picker, added items, validation errors and actions. */
+  body.fd-viewport-workspace[data-manual-layout="ui149g"] { --manual-control-height: 38px; --manual-gap: 8px; }
+  body.fd-viewport-workspace[data-manual-layout="ui149g"] .manual-booking-progress,
+  body.fd-viewport-workspace[data-manual-layout="ui149g"] .manual-top-actions { margin: 0; }
+  body.fd-viewport-workspace[data-manual-layout="ui149g"] .manual-top-actions .back-btn { min-height: 0; padding: 5px 10px; }
+  body.fd-viewport-workspace[data-manual-layout="ui149g"] .walkin-card { flex: 1 0 240px; min-height: 240px; margin: 0; }
+  body.fd-viewport-workspace[data-manual-layout="ui149g"] #walkInForm { height: 100%; min-height: 0; align-items: stretch; grid-template-rows: minmax(0,1fr); grid-template-columns: minmax(0,2fr) minmax(0,1fr); }
+  body.fd-viewport-workspace[data-manual-layout="ui149g"] :is(.manual-main-column,.manual-summary-column) {
+    position: static; min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin;
+    align-content: start; padding: 2px 5px 5px 2px;
+  }
+  body.fd-viewport-workspace[data-manual-layout="ui149g"] .walkin-wrapper .section-box { padding: 10px 12px; }
+  body.fd-viewport-workspace[data-manual-layout="ui149g"] .walkin-grid { gap: 6px 10px; }
+  body.fd-viewport-workspace[data-manual-layout="ui149g"] .walkin-group textarea { min-height: 48px; }
+  body.fd-viewport-workspace[data-manual-layout="ui149g"] .reservation-preview-row { padding: 8px; }
+  body.fd-viewport-workspace[data-manual-layout="ui149g"] .reservation-preview-due { padding: 9px; }
+  body.fd-viewport-workspace[data-manual-layout="ui149g"] .walkin-actions { margin-top: 8px; }
+  /* Manual Payment: preserve DOM and payment controls. Summary and details
+     occupy the left stack; breakdown occupies the right column. */
+  body.fd-viewport-workspace.manual-payment-page .payment-hero { margin: 0; }
+  body.fd-viewport-workspace.manual-payment-page .payment-card { flex: 1 0 260px; min-height: 260px; margin: 0; }
+  body.fd-viewport-workspace.manual-payment-page .payment-grid {
+    height: 100%; min-height: 0; gap: 8px; align-items: stretch;
+    grid-template-rows: minmax(100px,.65fr) minmax(140px,1fr);
+  }
+  body.fd-viewport-workspace.manual-payment-page .payment-grid > .section-box {
+    min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-width: thin; padding: 12px;
+  }
+  body.fd-viewport-workspace.manual-payment-page .section-box h2 { margin-bottom: 8px; }
+  body.fd-viewport-workspace.manual-payment-page :is(.payment-row,.summary-item) { padding-block: 6px; }
+  body.fd-viewport-workspace.manual-payment-page .payment-note { margin-top: 8px; padding: 8px; font-size: .8rem; }
+  body.fd-viewport-workspace.manual-payment-page .payment-form-grid { gap: 8px; }
+  body.fd-viewport-workspace.manual-payment-page .payment-actions { margin-top: 8px; }
+}
+@media screen and (max-width: 1050px) {
+  /* Preserve accessible natural page scrolling on smaller devices. */
+  body.fd-viewport-workspace > main :is(#reservationRecords,#paymentRecords,#guestRecords) { max-height: none; overflow: visible; }
+}
+
+@media screen {
+  button[data-record-summary-view] { font: inherit; text-align:left; cursor:pointer; position:relative; }
+  button[data-record-summary-view]::after {content:"↗";position:absolute;right:10px;top:8px;color:currentColor;font-size:.85rem;}
+  button[data-record-summary-view][aria-pressed="true"] {outline:2px solid #0d9488;outline-offset:-2px;}
+  button[data-record-summary-view][aria-pressed="true"]::after {content:"✓";}
+  button[data-record-summary-view]:focus-visible,.record-summary-reset:focus-visible {outline:3px solid #0d9488;outline-offset:2px;}
+  button[data-record-summary-view]:disabled,.record-summary-reset:disabled {cursor:wait;opacity:.7;}
+  .record-summary-reset {border:0;background:transparent;color:inherit;font:inherit;font-size:.76rem;font-weight:700;padding:3px 0;text-decoration:underline;cursor:pointer;}
+}

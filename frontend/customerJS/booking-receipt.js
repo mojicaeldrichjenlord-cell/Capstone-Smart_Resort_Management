@@ -37,6 +37,9 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   setupLogout();
+  document.getElementById("printReceiptBtn")?.addEventListener("click",()=>{
+    if (!receiptLoading && sessionStorage.getItem("customerToken") && document.querySelector("#receiptBox .minimal-receipt")) window.print();
+  });
   loadReceipt();
 });
 
@@ -80,6 +83,8 @@ async function loadReceipt() {
   const bookingId = params.get("id");
 
   if (!receiptBox || receiptLoading) return;
+  const printButton = document.getElementById("printReceiptBtn");
+  if (printButton) printButton.disabled = true;
 
   if (!bookingId) {
     receiptBox.innerHTML = renderReceiptError("Booking ID is missing.");
@@ -359,7 +364,10 @@ async function loadReceipt() {
     receiptBox.innerHTML = renderReceiptError(
       escapeHtml(error.message || "Failed to load receipt.")
     );
-  } finally {receiptLoading=false;receiptBox.removeAttribute("aria-busy");}
+  } finally {
+    receiptLoading=false;receiptBox.removeAttribute("aria-busy");
+    if (printButton) printButton.disabled = !sessionStorage.getItem("customerToken") || !receiptBox.querySelector(".minimal-receipt");
+  }
 }
 
 function getEntranceAdjustments(booking) {
