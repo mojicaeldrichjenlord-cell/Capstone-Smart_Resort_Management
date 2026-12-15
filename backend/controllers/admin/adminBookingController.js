@@ -199,7 +199,7 @@ exports.updateAdminBookingStatus = async (req, res) => {
 
     const [existingRows] = await db.promise().query(
       `SELECT id, reservation_status, COALESCE(is_checked_in, 0) AS is_checked_in,
-              checked_in_at, booking_source
+              checked_in_at, booking_source, payment_method
        FROM reservations WHERE id = ? LIMIT 1`,
       [reservationId],
     );
@@ -231,7 +231,7 @@ exports.updateAdminBookingStatus = async (req, res) => {
       });
     }
 
-    if (status !== currentStatus && String(reservation.booking_source || "").trim().toLowerCase() === "online") {
+    if (status !== currentStatus && String(reservation.booking_source || "").trim().toLowerCase() === "online" && String(reservation.payment_method || "").trim().toLowerCase() === "paypal") {
       return res.status(409).json({success:false,code:"ONLINE_RESERVATION_STATUS_LOCKED",message:"Online reservations are confirmed by verified PayPal payment. Use the audited cancellation workflow for operational cancellations."});
     }
     if (status !== currentStatus) {
@@ -242,7 +242,7 @@ exports.updateAdminBookingStatus = async (req, res) => {
          WHERE id = ? AND COALESCE(is_checked_in, 0) = 0
            AND checked_in_at IS NULL
            AND reservation_status = ?
-           AND LOWER(COALESCE(booking_source,'')) <> 'online'`,
+           AND NOT (LOWER(TRIM(COALESCE(booking_source,''))) = 'online' AND LOWER(TRIM(COALESCE(payment_method,''))) = 'paypal')`,
         [status, reservationId, reservation.reservation_status],
       );
       if (result.affectedRows !== 1) {
