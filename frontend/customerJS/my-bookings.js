@@ -12,6 +12,7 @@
 
 let currentUser = null;
 let cancellationTimer = null;
+let paymentHoldTimer = null;
 const cancellingReservations = new Set();
 let selectedCancellationId = null;
 let cancellationBookingRecords = new Map();
@@ -89,6 +90,7 @@ async function loadMyBookings(userId) {
   container.setAttribute("aria-busy","true");
   try {
     clearTimeout(cancellationTimer);
+    clearInterval(paymentHoldTimer);
     container.innerHTML = getLoadingBox();
 
     const customerToken = sessionStorage.getItem("customerToken");
@@ -112,6 +114,7 @@ async function loadMyBookings(userId) {
     for (const booking of bookings) {
       // Use request start as the conservative local timer; the server is authoritative.
       booking.cancelDeadline = requestedAt + Math.max(0, Number(booking.cancellation_seconds_remaining) || 0) * 1000;
+      booking.holdDeadline=booking.payment_hold_seconds_remaining!=null&&Number.isFinite(Number(booking.payment_hold_seconds_remaining))?requestedAt+Math.max(0,Number(booking.payment_hold_seconds_remaining))*1000:null;
       cancellationBookingRecords.set(Number(booking.id),booking);
     }
 
@@ -126,6 +129,8 @@ async function loadMyBookings(userId) {
       </div>
     `;
     refreshCancellationButtons();
+    refreshPaymentHoldTimers();
+    paymentHoldTimer=setInterval(refreshPaymentHoldTimers,1000);
   } catch (error) {
     console.error("loadMyBookings error:", error);
     container.innerHTML = getErrorBox(
@@ -161,7 +166,7 @@ function renderBookingCard(booking) {
       <div class="mb-body">
         <div class="mb-title-row">
           <h3 class="customer-booking-history-title">${escapeHtml(booking.room_name || "Accommodation")}</h3>
-          <span class="customer-booking-history-status" data-status="${escapeHtml(status)}" style="${getStatusBadgeStyles(status)}">${escapeHtml(formatReservationStatus(status))}</span>
+          <span class="customer-booking-history-status" data-status="${escapeHtml(status)}" style="${getStatusBadgeStyles(status)}">${escapeHtml(booking.payment_hold_expired?"Hold Expired":formatReservationStatus(status))}</span>
         </div>
         <div class="mb-details">
           <div class="customer-booking-detail"><strong>Check In</strong><br>${escapeHtml(formatDate(booking.check_in))}<br>${escapeHtml(formatTime(booking.check_in_time))}</div>
@@ -171,10 +176,12 @@ function renderBookingCard(booking) {
         </div>
         <div class="mb-created">Created: ${escapeHtml(formatDateTime(booking.created_at))}</div>
         ${bookingPaymentSummary(booking)}
+        ${booking.holdDeadline!=null?`<p class="mb-hold" data-mb-hold="${id}">${escapeHtml(paymentHoldText(booking))}</p>`:""}
+        ${booking.payment_hold_expired?'<p class="mb-hold">Unpaid hold released. Create a new reservation to book again.</p>':""}
         <div class="mb-actions${canCancelReservation?"":" mb-actions-single"}">
           <button type="button" class="mb-btn mb-green" onclick="openBookingAction('receipt',${id})">View Receipt</button>
           ${canCancelReservation?`<button type="button" class="mb-btn mb-red" data-cancel-until="${Number(booking.cancelDeadline)}" onclick="cancelBooking(${id})">Cancel Reservation</button>`:""}
-          ${recoverable?`<button type="button" class="mb-btn mb-green mb-continue" onclick="openBookingAction('continue',${id})">Continue Payment</button>`:""}
+          ${recoverable?`<button type="button" class="mb-btn mb-green mb-continue" data-mb-hold-action="${id}" onclick="openBookingAction('continue',${id})">${paymentHoldEnded(booking)?"Check Payment":"Continue Payment"}</button>`:""}
         </div>
         ${cancelNote?`<p class="customer-cancellation-note customer-cancellation-deadline-note mb-deadline">${canCancelReservation?"Cancel before "+escapeHtml(policyDate(booking.cancellation_deadline_iso))+" (PH time).":"Online cancellation unavailable."}</p>`:""}
         ${renderRefundStatus(booking,true)}
@@ -182,6 +189,26 @@ function renderBookingCard(booking) {
     </div>`;
 }
 
+function paymentHoldEnded(booking){return booking?.holdDeadline!=null&&Date.now()>=booking.holdDeadline;}
+function paymentHoldText(booking){
+  const left=Math.max(0,Math.ceil((booking.holdDeadline-Date.now())/1000));
+  return left?"Payment hold: "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0")+" remaining":"Payment hold ended. Check existing payment; release requires verification.";
+}
+function refreshPaymentHoldTimers(){
+  if(!document.querySelectorAll)return;
+  for(const el of document.querySelectorAll("[data-mb-hold]")){
+    const b=cancellationBookingRecords.get(Number(el.dataset.mbHold));
+    if(b)el.textContent=paymentHoldText(b);
+  }
+  for(const el of document.querySelectorAll("[data-mb-hold-action]")){
+    const b=cancellationBookingRecords.get(Number(el.dataset.mbHoldAction));
+    if(b&&paymentHoldEnded(b)){el.textContent="Check Payment";el.classList.remove("mb-green");el.classList.add("mb-orange");}
+  }
+  if(activeBookingAction?.type==="continue"&&!bookingActionBusy){
+    const b=cancellationBookingRecords.get(activeBookingAction.id);
+    if(paymentHoldEnded(b))showBookingAction("check",activeBookingAction.id);
+  }
+}
 function canRecoverPayment(booking){
   return booking.booking_source === "online" && String(booking.payment_method||"").toLowerCase()==="paypal" && ["pending","approved"].includes(String(booking.status||"pending").toLowerCase()) && ["pending","unpaid"].includes(String(booking.payment_status||"pending").toLowerCase()) && Number(booking.paid_amount||0)===0 && !Number(booking.is_checked_in) && !booking.checked_in_at && Number.isSafeInteger(Number(booking.id)) && Number(booking.id)>0;
 }
@@ -219,7 +246,7 @@ function setupBookingActionDialog(){
     if(!booking)return;
     if(type==="receipt"){window.location.href="booking-receipt.html?id="+id;return;}
     if(!canRecoverPayment(booking)){dialog.querySelector("[data-mb-feedback]").textContent="Payment is no longer eligible for recovery. Refresh My Bookings.";return;}
-    if(type==="continue"){if(!dialog.querySelector("[data-mb-ack]")?.checked)return;window.location.href="resume-payment.html?id="+id;return;}
+    if(type==="continue"){if(paymentHoldEnded(booking)){showBookingAction("check",id);return;}if(!dialog.querySelector("[data-mb-ack]")?.checked)return;window.location.href="resume-payment.html?id="+id;return;}
     const button=dialog.querySelector("[data-mb-confirm]"),close=dialog.querySelector("[data-mb-close]"),secondary=dialog.querySelector("[data-mb-secondary]");
     bookingActionBusy=true;close.disabled=secondary.disabled=true;
     try{const result=await checkExistingPayment(id,button,dialog.querySelector("[data-mb-feedback]"));
@@ -241,6 +268,7 @@ function showBookingAction(type,id){
   if(!["receipt","continue","check"].includes(type)||!Number.isSafeInteger(id)||bookingActionBusy)return;
   const booking=cancellationBookingRecords.get(id);
   if(!booking||(type!=="receipt"&&!canRecoverPayment(booking)))return;
+  if(type==="continue"&&paymentHoldEnded(booking))type="check";
   const dialog=document.getElementById("customerBookingActionDialog");
   const title=dialog.querySelector("h2"),ref=dialog.querySelector("[data-mb-reference]"),content=dialog.querySelector("[data-mb-content]"),confirm=dialog.querySelector("[data-mb-confirm]"),secondary=dialog.querySelector("[data-mb-secondary]");
   const titles={receipt:"Reservation Receipt",continue:"Continue Payment",check:"Check Payment Status"};
@@ -249,10 +277,11 @@ function showBookingAction(type,id){
   const reminder='<div class="mb-modal-note mb-warning"><strong>Payment reminder</strong><p>Already approved or charged by PayPal? Check the existing payment first. Do not pay twice.</p></div>';
   const note=bookingCancellationNote(booking);
   content.innerHTML=bookingPaymentSummary(booking)+(type==="receipt"?`<div class="mb-modal-note"><strong>Receipt information</strong><p>Booking status: ${escapeHtml(formatReservationStatus(booking.status))}. Open the printable receipt for the complete reservation and recorded payment details.</p></div>${note?`<div class="mb-modal-note"><strong>Cancellation policy</strong><p>${escapeHtml(note)}</p></div>`:""}${renderRefundStatus(booking)}`:reminder+(type==="continue"?'<div class="mb-modal-note"><strong>Payment details</strong><p>Pay the 50% accommodation downpayment through PayPal using this existing reservation. The remaining accommodation balance is payable in cash at the Front Desk. Entrance fees are settled onsite.</p></div><label class="mb-ack"><input type="checkbox" data-mb-ack> I understand the payment instructions and will check existing payments first.</label>':'<div class="mb-modal-note"><strong>Payment verification</strong><p>Check the existing PayPal transaction. The reservation is confirmed only after verified payment.</p></div>')+renderRefundStatus(booking));
+  if(booking.holdDeadline!=null)content.innerHTML+=`<div class="mb-modal-note mb-warning">${escapeHtml(paymentHoldText(booking))}</div>`;
   dialog.querySelector("[data-mb-feedback]").textContent="";
   confirm.textContent=type==="receipt"?"Open Printable Receipt":type==="continue"?"Proceed to Payment":"Check Status";
   confirm.className="mb-btn "+(type==="check"?"mb-orange":"mb-green");confirm.disabled=type==="continue";
-  secondary.hidden=type==="receipt";secondary.disabled=false;
+  secondary.hidden=type==="receipt"||(type==="check"&&paymentHoldEnded(booking));secondary.disabled=false;
   secondary.textContent=type==="check"?"Back to Payment":"Check Payment First";
   secondary.className="mb-btn "+(type==="check"?"mb-neutral":"mb-orange");
   if(!dialog.open)dialog.showModal();dialog.querySelector("[data-mb-close]").focus();
@@ -718,7 +747,7 @@ async function checkExistingPayment(id,button,feedback=null){
     if(!response.ok||!data.success)throw Error(data.message||"Payment could not be verified. Do not pay again.");
     if(typeof showToast==="function")showToast(data.message,data.state==="confirmed"?"success":"info");else alert(data.message);
     if(feedback)feedback.textContent=data.message||"Payment verification returned a response.";
-    if(data.state==="confirmed")await loadMyBookings(currentUser.id);
+    if(data.state==="confirmed"||data.state==="closed")await loadMyBookings(currentUser.id);
     return data;
   }catch(error){
     if(feedback)feedback.textContent=error.message||"Payment status is unresolved. Do not pay again.";
