@@ -133,7 +133,7 @@ async function flush() {
   await new Promise(resolve => setImmediate(resolve));
   await new Promise(resolve => setImmediate(resolve));
 }
-async function createReservationUI(failReview = false) {
+async function createReservationUI(failReview = false, reviewAllowed = true) {
   const nodes = new Map();
   const getNode = id => {
     if (!nodes.has(id)) nodes.set(id, new FakeNode(id));
@@ -146,7 +146,8 @@ async function createReservationUI(failReview = false) {
     check_in_date: "2026-10-20", check_in_time: "07:00:00",
     check_out_date: "2026-10-20", check_out_time: "17:00:00",
     payment_status: "pending", status: "pending", is_checked_in: false,
-    booking_source: "online",
+    booking_source: reviewAllowed ? "facebook" : "online",
+    review_allowed: reviewAllowed,
   }];
   const requests = [];
   let ready;
@@ -179,6 +180,7 @@ async function createReservationUI(failReview = false) {
             json: async () => ({ success: false, message: "Reservation changed during review." }) };
         }
         reservations[0].status = "approved";
+        reservations[0].review_allowed = false;
         return { status: 200, ok: true,
           json: async () => ({ success: true, status: "approved" }) };
       }
@@ -202,7 +204,7 @@ async function createReservationUI(failReview = false) {
     return null;
   };
   const approve = findButton(tbody);
-  assert.ok(approve, "Pending reservation must show Approve");
+  assert.equal(Boolean(approve), reviewAllowed, "Approve requires server review eligibility");
   return { nodes, requests, approve };
 }
 
@@ -224,6 +226,12 @@ test("Manager reservation conflict remains visible after list refresh", async ()
     /Reservation changed during review/);
   assert.match(ui.nodes.get("managerReservationStatus").textContent,
     /reservation\(s\) shown/);
+});
+
+test("Manager pending online reservation without review eligibility has no approval action", async () => {
+  const ui = await createReservationUI(false, false);
+  assert.equal(ui.approve, null);
+  assert.equal(ui.requests.filter(r => r.method === "PUT").length, 0);
 });
 
 test("Manager and Housekeeping task screens disable actions during pending API requests", () => {
