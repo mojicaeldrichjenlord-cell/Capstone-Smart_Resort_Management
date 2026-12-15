@@ -8,7 +8,7 @@
 
     <link rel="stylesheet" href="../sharedCSS/global.css" />
     <link rel="stylesheet" href="../css/style.css" />
-    <link rel="stylesheet" href="../frontdeskCSS/frontdeskPayments.css?v=20261215-proof" />
+    <link rel="stylesheet" href="../frontdeskCSS/frontdeskPayments.css?v=20261215-summary" />
       <!-- Consistent, centered confirmation for accidental logout clicks. -->
     <link rel="stylesheet" href="../sharedCSS/logout-confirm.css" />
     <link rel="stylesheet" href="../sharedCSS/action-confirm.css?v=20261130-ui140b2" />
@@ -70,26 +70,26 @@
       <!-- ====================================================
          SUMMARY CARDS
       ===================================================== -->
-      <section class="payments-summary-grid">
-        <article class="payment-summary-card attention">
+      <section class="payments-summary-grid" aria-label="Payment summary shortcuts">
+        <button type="button" class="payment-summary-card attention" data-payment-summary-view="attention" aria-pressed="true" title="View needs verification records">
           <span>Needs Verification</span>
           <strong id="needsVerificationCount">0</strong>
-        </article>
+        </button>
 
-        <article class="payment-summary-card">
+        <button type="button" class="payment-summary-card" data-payment-summary-view="partially_paid" aria-pressed="false" title="View partially paid records">
           <span>Partially Paid</span>
           <strong id="partiallyPaidCount">0</strong>
-        </article>
+        </button>
 
-        <article class="payment-summary-card">
+        <button type="button" class="payment-summary-card" data-payment-summary-view="paid" aria-pressed="false" title="View fully paid records">
           <span>Fully Paid</span>
           <strong id="paidCount">0</strong>
-        </article>
+        </button>
 
-        <article class="payment-summary-card">
+        <button type="button" class="payment-summary-card" data-payment-summary-view="remaining_balance" aria-pressed="false" title="View remaining balance records">
           <span>Remaining Balance</span>
           <strong id="remainingBalanceTotal">₱0.00</strong>
-        </article>
+        </button>
       </section>
 
       <!-- ====================================================
@@ -115,8 +115,9 @@
           <div>
             <h2>Search and Filter</h2>
             <p>
-              Default view shows records that currently need payment attention.
+              Click a summary card to filter all records, or combine the filters below.
             </p>
+            <button type="button" class="payment-filter-reset" data-payment-filter-reset>Reset filters</button>
           </div>
         </div>
 
@@ -135,10 +136,11 @@
             <label for="paymentViewFilter">Payment View</label>
 
             <select id="paymentViewFilter">
-              <option value="attention" selected>Needs Attention</option>
+              <option value="attention" selected>Needs Verification</option>
               <option value="pending">Pending / Unpaid</option>
-              <option value="partially_paid">Partially Paid</option>
-              <option value="paid">Paid</option>
+              <option value="partially_paid">Partially Paid (Confirmed)</option>
+              <option value="remaining_balance">Remaining Balance (Confirmed)</option>
+              <option value="paid">Fully Paid</option>
               <option value="all">All Payment Records</option>
             </select>
           </div>
@@ -224,7 +226,7 @@
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../sharedJS/action-confirm.js?v=20261130-ui140b2"></script>
     <script src="../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f"></script>
-  <script src="../frontdeskJS/frontdeskPayments.js?v=20261215-proof"></script>
+  <script src="../frontdeskJS/frontdeskPayments.js?v=20261215-summary"></script>
       <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>
 </html>

@@ -99,6 +99,11 @@ function setupEvents() {
     ?.addEventListener("change", applyFilters);
   document.getElementById("methodFilter")?.addEventListener("change", applyFilters);
   document.getElementById("sourceFilter")?.addEventListener("change", applyFilters);
+  document.querySelectorAll("[data-payment-summary-view]").forEach(button => {
+    button.addEventListener("click", () => selectPaymentSummaryView(button.dataset.paymentSummaryView));
+  });
+  document.querySelector("[data-payment-filter-reset]")?.addEventListener("click", () => selectPaymentSummaryView("all"));
+  syncPaymentSummarySelection();
 
   document.querySelectorAll("[data-close-proof]").forEach((element) => {
     element.addEventListener("click", closeProofModal);
@@ -122,7 +127,7 @@ function setupEvents() {
 // Display loading or error feedback instead of treating a failed response as an empty payment list.
 async function loadPayments() {
   const loading=window.ArvicFDLoading;
-  const release=loading.begin("payment-list",document.getElementById("refreshBtn"),"Refreshing...",loading.ids(["searchInput","paymentViewFilter","methodFilter","sourceFilter"]));
+  const release=loading.begin("payment-list",document.getElementById("refreshBtn"),"Refreshing...",[...loading.ids(["searchInput","paymentViewFilter","methodFilter","sourceFilter"]), ...document.querySelectorAll("[data-payment-summary-view],[data-payment-filter-reset]")]);
   if(!release)return;
   setRecordsContent(`
     <div class="payment-state-box action-loading-status" role="status" aria-busy="true">
@@ -170,33 +175,51 @@ async function loadPayments() {
 // SECTION 5: Summary
 // ============================================================
 
+// Use the same predicates for summary counts and the corresponding record views.
+function isActiveConfirmedPayment(booking) {
+  return getReservationStatus(booking) === "approved";
+}
+
+function matchesPaymentView(booking, view) {
+  const paymentStatus = getPaymentStatus(booking);
+  switch (view) {
+    case "attention": return needsPaymentVerification(booking);
+    case "pending": return ["pending", "unpaid"].includes(paymentStatus);
+    case "partially_paid": return isActiveConfirmedPayment(booking) && paymentStatus === "partially_paid";
+    case "paid": return paymentStatus === "paid";
+    case "remaining_balance": return isActiveConfirmedPayment(booking) && toMoney(booking.remaining_balance) > 0;
+    default: return true;
+  }
+}
+
 function updateSummary() {
-  const needsVerification = allFrontDeskPayments.filter(
-    needsPaymentVerification,
-  ).length;
+  const count = view => allFrontDeskPayments.filter(booking => matchesPaymentView(booking,view)).length;
+  const remainingCents = allFrontDeskPayments.filter(booking => matchesPaymentView(booking,"remaining_balance"))
+    .reduce((sum, booking) => sum + Math.round(toMoney(booking.remaining_balance) * 100), 0);
+  setText("needsVerificationCount", count("attention"));
+  setText("partiallyPaidCount", count("partially_paid"));
+  setText("paidCount", count("paid"));
+  setText("remainingBalanceTotal", `₱${formatMoney(remainingCents / 100)}`);
+}
 
-  const partiallyPaid = allFrontDeskPayments.filter(
-    (booking) => getPaymentStatus(booking) === "partially_paid",
-  ).length;
+// Cards are global shortcuts: clear the other filters so their displayed
+// totals match the results. Dropdown and search changes can still be combined.
+function selectPaymentSummaryView(view) {
+  const dropdown = document.getElementById("paymentViewFilter");
+  if (!dropdown || window.ArvicFDLoading?.isBusy("payment-list")) return;
+  dropdown.value = dropdown.value === view ? "all" : view;
+  for (const id of ["searchInput","methodFilter","sourceFilter"]) {
+    const field = document.getElementById(id);
+    if (field) field.value = "";
+  }
+  applyFilters();
+}
 
-  const paid = allFrontDeskPayments.filter(
-    (booking) => getPaymentStatus(booking) === "paid",
-  ).length;
-
-  const remaining = allFrontDeskPayments.reduce((sum, booking) => {
-    const status = getReservationStatus(booking);
-
-    if (["cancelled", "completed", "rejected", "no_show"].includes(status)) {
-      return sum;
-    }
-
-    return sum + toMoney(booking.remaining_balance);
-  }, 0);
-
-  setText("needsVerificationCount", needsVerification);
-  setText("partiallyPaidCount", partiallyPaid);
-  setText("paidCount", paid);
-  setText("remainingBalanceTotal", `₱${formatMoney(remaining)}`);
+function syncPaymentSummarySelection() {
+  const view = document.getElementById("paymentViewFilter")?.value || "attention";
+  document.querySelectorAll("[data-payment-summary-view]").forEach(button => {
+    button.setAttribute("aria-pressed", String(button.dataset.paymentSummaryView === view));
+  });
 }
 
 function setText(id, value) {
@@ -264,23 +287,8 @@ function applyFilters() {
     .trim()
     .toLowerCase();
 
-  let filtered = [...allFrontDeskPayments];
-
-  if (paymentView === "attention") {
-    filtered = filtered.filter(needsPaymentVerification);
-  } else if (paymentView === "pending") {
-    filtered = filtered.filter((booking) =>
-      ["pending", "unpaid"].includes(getPaymentStatus(booking)),
-    );
-  } else if (paymentView === "partially_paid") {
-    filtered = filtered.filter(
-      (booking) => getPaymentStatus(booking) === "partially_paid",
-    );
-  } else if (paymentView === "paid") {
-    filtered = filtered.filter(
-      (booking) => getPaymentStatus(booking) === "paid",
-    );
-  }
+  syncPaymentSummarySelection();
+  let filtered = allFrontDeskPayments.filter(booking => matchesPaymentView(booking,paymentView));
 
   if (method) {
     filtered = filtered.filter((booking) => {
