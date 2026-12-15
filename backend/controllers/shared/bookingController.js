@@ -2642,7 +2642,8 @@ exports.updatePaymentStatus = async (req, res) => {
         accommodation_total,
         required_downpayment,
         reservation_status,
-        booking_source
+        booking_source,
+        payment_method
       FROM reservations
       WHERE id = ?
       LIMIT 1
@@ -2658,7 +2659,7 @@ exports.updatePaymentStatus = async (req, res) => {
 
     const reservation = rows[0];
     // Online payment evidence must originate in the locked PayPal flow, never a manual status override.
-    if (String(reservation.booking_source || "").trim().toLowerCase() === "online") {
+    if (String(reservation.booking_source || "").trim().toLowerCase() === "online" && String(reservation.payment_method || "").trim().toLowerCase() === "paypal") {
       return res.status(409).json({code:"ONLINE_PAYMENT_VERIFICATION_REQUIRED",message:"Online payments must be verified through PayPal. Use existing payment reconciliation or the authorized onsite balance collection."});
     }
     // A terminal No-Show cannot be revived through a payment-status route.
@@ -2716,7 +2717,7 @@ exports.updatePaymentStatus = async (req, res) => {
         paid_amount = ?,
         remaining_balance = ?,
         reservation_status = ?
-      WHERE id = ? AND LOWER(COALESCE(booking_source,'')) <> 'online'
+      WHERE id = ? AND NOT (LOWER(TRIM(COALESCE(booking_source,''))) = 'online' AND LOWER(TRIM(COALESCE(payment_method,''))) = 'paypal')
         AND reservation_status = ?
       `,
       [
