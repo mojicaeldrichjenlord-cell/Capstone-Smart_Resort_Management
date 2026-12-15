@@ -55,7 +55,7 @@ const baseline={
       "../sharedJS/frontdesk-cancellation-rev01.js?v=20261213-rev12",
       "../sharedJS/action-confirm.js?v=20261130-ui140b3",
       "../sharedJS/manager-loading-ui134g.js?v=20261130-ui134g",
-      "../managerJS/managerReservations.js?v=20261130-ui134g",
+      "../managerJS/managerReservations.js?v=20261215-fda06",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ],
     "links": [
