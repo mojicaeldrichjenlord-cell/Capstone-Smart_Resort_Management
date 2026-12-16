@@ -72,4 +72,12 @@ const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`Server running on http://127.0.0.1:${PORT}`);
   require("./controllers/shared/paypalPaymentController").startPaymentHoldWorker();
+  // Optional, independently configured notifications. Never block checkout or startup.
+  if (process.env.BOOKING_EMAIL_ENABLED === "true") {
+    try {
+      require("./services/reservationEmailService").startBookingEmailWorker();
+    } catch (_) {
+      console.error("Booking email worker could not start. Booking and OTP remain available.");
+    }
+  }
 });
