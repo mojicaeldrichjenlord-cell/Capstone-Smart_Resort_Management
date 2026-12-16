@@ -2522,6 +2522,10 @@ exports.getAllBookings = async (req, res) => {
           ri.check_out_time,
           ri.item_price,
           a.name AS accommodation_name,
+          a.max_capacity,
+          CASE WHEN TIMESTAMP(ri.check_in_date,ri.check_in_time) <= DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR)
+            AND TIMESTAMP(ri.check_out_date,ri.check_out_time) > DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR)
+            THEN 1 ELSE 0 END AS capacity_active_now,
           c.name AS category_name
         FROM reservation_items ri
         INNER JOIN accommodations a ON ri.accommodation_id = a.id

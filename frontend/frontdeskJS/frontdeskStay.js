@@ -424,7 +424,7 @@ async function openAddAccommodationModal(bookingId) {
             <option value="${Number(accommodation.id)}">
               ${escapeHtml(accommodation.name)} - ${escapeHtml(
                 accommodation.category_name || "Accommodation",
-              )}
+              )}${Number(accommodation.max_capacity)>0?` · ${Number(accommodation.max_capacity)} pax`:""}
             </option>
           `,
         ),
@@ -571,6 +571,7 @@ function updateAddAccommodationPreview() {
       duration === 1 ? "day" : "days"
     }</span>
     <span>Selected date: ${escapeHtml(formatDate(checkInDate))}</span>
+    <span>Accommodation capacity: ${Number(accommodation.max_capacity)>0?Number(accommodation.max_capacity)+" pax":"Verify capacity with resort"}</span>
     <span>
       Accommodation balance to add:
       <b>₱${formatMoney(amount)}</b>

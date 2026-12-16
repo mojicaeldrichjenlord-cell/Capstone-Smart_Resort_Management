@@ -257,6 +257,8 @@
 
     getQuantityInput().value =
       "0";
+    getQuantityInput().max="0";
+    setText("extraBedCapacityText","Checking accommodation limit...");
 
     setText(
       "extraBedRateText",
@@ -341,6 +343,9 @@
 
     const input =
       getQuantityInput();
+    const limit=Number(summary.max_extra_beds);
+    if(input) input.max=Number.isSafeInteger(limit)&&limit>=0?String(limit):"0";
+    setText("extraBedCapacityText",Number.isSafeInteger(limit)&&limit>=0?`Maximum: ${limit} extra bed(s)`:"Capacity unavailable. Refresh before adjusting.");
 
     if (
       input &&
@@ -452,7 +457,9 @@
           MONEY_EPSILON,
       );
 
-    if (quantityDirty) {
+    if (currentSummary && (!Number.isSafeInteger(Number(currentSummary.max_extra_beds)) || count>Number(currentSummary.max_extra_beds))) {
+      setStatus("Quantity exceeds the accommodation limit. Reduce the quantity to apply changes. Existing payment history is retained.",true);
+    } else if (quantityDirty) {
       setStatus(
         "Quantity changed. Apply the Extra Bed quantity first so the backend recalculates the exact unpaid difference before collection.",
         true,
@@ -507,6 +514,8 @@
       );
 
     const quantity=getQuantityInput();if(quantity)quantity.disabled=isSaving||isCollecting||isLoadingSummary||!currentSummary;
+    const max=Number(currentSummary?.max_extra_beds), requested=Number(quantity?.value);
+    const validQuantity=Number.isSafeInteger(max)&&max>=0&&quantity?.value!==""&&Number.isSafeInteger(requested)&&requested>=0&&requested<=max;
     for(const id of ["closeExtraBedBtn","cancelExtraBedBtn"]){const el=document.getElementById(id);if(el)el.disabled=isSaving||isCollecting||isLoadingSummary;}
     if(collectButton)collectButton.setAttribute("aria-busy",String(isCollecting||isLoadingSummary));
     if (saveButton) {
@@ -515,7 +524,7 @@
         isLoadingSummary || !currentSummary ||
         isSaving ||
         isCollecting ||
-        !activeReservationId;
+        !activeReservationId || !validQuantity;
 
       saveButton.textContent =
         isSaving
@@ -698,7 +707,10 @@
         -1,
       );
 
-    if (count < 0) {
+    if (count > Number(currentSummary.max_extra_beds) || !Number.isSafeInteger(Number(currentSummary.max_extra_beds))) {
+      showExtraBedMessage("Extra bed quantity exceeds the accommodation limit.","error");return;
+    }
+    if (count < 0 || getQuantityInput()?.value === "") {
       showExtraBedMessage(
         "Extra Bed quantity must be a whole number and cannot be negative.",
         "error",

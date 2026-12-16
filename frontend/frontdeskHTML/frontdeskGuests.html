@@ -223,6 +223,9 @@
             Enter the verified number of guests currently inside under this
             reservation.
           </small>
+          <small> If the actual guest count exceeds the combined capacity, please add another available accommodation before applying the adjustment.</small>
+          <small data-guest-capacity-status role="status" aria-live="polite"></small>
+          <button type="button" class="guest-adjustment-cancel-btn" data-guest-capacity-add hidden>Add Accommodation</button>
         </div>
 
         <div class="guest-adjustment-form-group">
@@ -831,10 +834,13 @@
             type="number"
             id="extraBedCountInput"
             min="0"
+            max="0"
+            aria-describedby="extraBedCapacityText"
             step="1"
             value="0"
           />
 
+          <small id="extraBedCapacityText" aria-live="polite">Checking accommodation limit...</small>
           <small>
             Official resort rate is ₱200 per bed. If the quantity increases
             after an earlier payment, only the new unpaid difference is due.
@@ -1023,14 +1029,14 @@
     <script src="../sharedJS/frontdesk-cancellation-rev01.js?v=20261210-rev01"></script>
     <script src="../sharedJS/action-confirm.js?v=20261130-ui140b2"></script>
     <script src="../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f"></script>
-  <script src="../frontdeskJS/frontdeskGuests.js?v=20261215-release-ui"></script>
-    <script src="../frontdeskJS/frontdeskStay.js?v=20261130-ui140b3-qa151a"></script>
+  <script src="../frontdeskJS/frontdeskGuests.js?v=20261216-batch-d"></script>
+    <script src="../frontdeskJS/frontdeskStay.js?v=20261216-batch-d"></script>
     <!-- Customer-style availability labels for every Front Desk Add Accommodation slot. -->
     <script src="../frontdeskJS/frontdeskAddSlotAvailability.js"></script>
-    <script src="../frontdeskJS/frontdeskAccommodationBalance.js?v=20261130-ui140b3"></script>
+    <script src="../frontdeskJS/frontdeskAccommodationBalance.js?v=20261216-batch-d"></script>
     <script src="../frontdeskJS/frontdeskCheckout.js?v=20261130-ui140b2"></script>
     <script src="../frontdeskJS/frontdeskEntranceCollection.js?v=20261130-ui134f"></script>
-    <script src="../frontdeskJS/frontdeskExtraBed.js?v=20261130-ui134f"></script>
+    <script src="../frontdeskJS/frontdeskExtraBed.js?v=20261216-batch-d"></script>
     <script src="../frontdeskJS/frontdeskAdditionalCharges.js?v=20261130-ui134f"></script>
     <script src="../frontdeskJS/frontdeskUnpaidCharges.js?v=20261130-ui134f"></script>
     <script src="../frontdeskJS/frontdeskGuestActionsUI.js"></script>

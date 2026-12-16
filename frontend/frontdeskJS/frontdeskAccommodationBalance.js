@@ -6,14 +6,9 @@
    Backend:
    GET  /api/admin/bookings/:id/accommodation-balance
    PUT  /api/admin/bookings/:id/accommodation-balance/collect
-   POST /api/admin/bookings/:id/accommodation-balance/paypal/order
-   POST /api/admin/bookings/:id/accommodation-balance/paypal/capture
 
    Payment methods:
-   - Cash
-   - GCash
-   - Maya / PayMaya
-   - PayPal Sandbox
+   - Cash only (FDA-FIX-01)
 
    Scope:
    - Accommodation balance only
@@ -25,14 +20,6 @@
 ============================================================ */
 
 (() => {
-  const PAYPAL_SDK_SCRIPT_ID =
-    "paypal-web-sdk-v6-accommodation-balance";
-
-  // Keep the same Sandbox SDK path already proven by the project's
-  // customer and manual-reservation PayPal flows.
-  const PAYPAL_SDK_URL =
-    "https://www.sandbox.paypal.com/web-sdk/v6/core";
-
   let activeReservationId = null;
   let activeReservationCode = "";
   let currentSummary = null;
@@ -40,11 +27,6 @@
   let isLoading = false;
   let isCollecting = false;
   let isPayPalBusy = false;
-
-  let paypalSdkInstance = null;
-  let paypalPaymentSession = null;
-  let paypalSetupPromise = null;
-  let paypalButtonBound = false;
 
   // ============================================================
   // BASIC HELPERS
@@ -137,11 +119,7 @@
   }
 
   function getSelectedPaymentMethod() {
-    return normalizeLower(
-      document.getElementById(
-        "accommodationBalancePaymentMethod",
-      )?.value,
-    );
+    return "cash";
   }
 
   function getReferenceNumber() {
@@ -453,85 +431,18 @@
                   Payment Method
                 </label>
 
-                <select id="accommodationBalancePaymentMethod">
-                  <option value="cash">Cash</option>
-                  <option value="gcash">GCash</option>
-                  <option value="paymaya">Maya / PayMaya</option>
-                  <option value="paypal">PayPal</option>
-                </select>
+                <input id="accommodationBalancePaymentMethod" value="Cash" readonly aria-readonly="true" />
               </div>
 
-              <div
-                class="accommodation-balance-payment-field"
-                id="accommodationBalanceReferenceGroup"
-                hidden
-              >
-                <label for="accommodationBalanceReference">
-                  Reference Number
-                  <span style="font-weight:500;">(Optional)</span>
-                </label>
-
-                <input
-                  type="text"
-                  id="accommodationBalanceReference"
-                  maxlength="120"
-                  placeholder="Enter GCash / Maya reference"
-                  autocomplete="off"
-                />
-              </div>
             </div>
 
             <p
               class="accommodation-balance-payment-help"
               id="accommodationBalancePaymentHelp"
             >
-              Cash is recorded manually after Front Desk confirms receipt.
+              The remaining accommodation balance is cash only. Record payment only after receiving the actual cash.
             </p>
 
-            <div
-              class="accommodation-balance-paypal-section"
-              id="accommodationBalancePayPalSection"
-            >
-              <div class="accommodation-balance-paypal-header">
-                <div>
-                  <p class="accommodation-balance-paypal-eyebrow">
-                    AUTOMATED PAYPAL PAYMENT
-                  </p>
-
-                  <h3>Remaining Accommodation Balance</h3>
-                </div>
-
-                <span class="accommodation-balance-paypal-badge">
-                  Sandbox
-                </span>
-              </div>
-
-              <div class="accommodation-balance-paypal-amount">
-                <span>PayPal Amount to Pay</span>
-                <strong id="accommodationBalancePayPalAmount">
-                  ₱0.00
-                </strong>
-              </div>
-
-              <div
-                class="accommodation-balance-paypal-status info"
-                id="accommodationBalancePayPalStatus"
-              >
-                Preparing PayPal Sandbox...
-              </div>
-
-              <paypal-button
-                id="accommodationBalancePayPalButton"
-                type="pay"
-                hidden
-              ></paypal-button>
-
-              <p class="accommodation-balance-paypal-help">
-                PayPal will collect only the current accommodation balance
-                calculated by the backend. Entrance Fee and other onsite
-                charges remain separate.
-              </p>
-            </div>
           </div>
 
           <div class="accommodation-balance-actions">
@@ -687,7 +598,7 @@
       );
 
     if (paymentMethod) {
-      paymentMethod.value = "cash";
+      paymentMethod.value = "Cash";
       paymentMethod.disabled = false;
     }
 
@@ -848,10 +759,7 @@
         );
 
         statusNote.textContent =
-          `Stored remaining balance differs from the recalculated balance. ` +
-          `The backend will use ₱${formatPeso(
-            due,
-          )} as the authoritative amount.`;
+          "Stored balance differs from the calculated balance. Review payment records before collecting cash.";
       } else if (settled) {
         statusNote.classList.add(
           "settled",
@@ -865,7 +773,7 @@
         statusNote.textContent =
           `Outstanding accommodation balance: ₱${formatPeso(
             due,
-          )}. Choose how Front Desk will collect it.`;
+          )}. Collect in cash at the Front Desk.`;
       }
     }
 
@@ -881,6 +789,8 @@
     }
 
     isLoading = true;
+    currentSummary = null;
+    updatePaymentMethodUi();
 
     try {
       const response = await fetch(
@@ -933,6 +843,7 @@
       );
     } finally {
       isLoading = false;
+      updatePaymentMethodUi();
     }
   }
 
@@ -941,178 +852,23 @@
   // ============================================================
 
   function updatePaymentMethodUi() {
-    const method =
-      getSelectedPaymentMethod();
-
-    const due = Math.max(
-      toNumber(
-        currentSummary?.remaining_balance,
-      ),
-      0,
-    );
-
-    const settled =
-      Boolean(currentSummary?.settled) ||
-      due <= 0.005;
-
-    const overpaid =
-      toNumber(
-        currentSummary?.overpaid_amount,
-      ) > 0.005;
-
-    const referenceGroup =
-      document.getElementById(
-        "accommodationBalanceReferenceGroup",
-      );
-
-    const reference =
-      document.getElementById(
-        "accommodationBalanceReference",
-      );
-
-    const paymentHelp =
-      document.getElementById(
-        "accommodationBalancePaymentHelp",
-      );
-
-    const paypalSection =
-      document.getElementById(
-        "accommodationBalancePayPalSection",
-      );
-
-    const collectButton =
-      document.getElementById(
-        "collectAccommodationBalanceBtn",
-      );
-
-    const isWallet =
-      ["gcash", "paymaya"].includes(
-        method,
-      );
-
-    const isPayPal =
-      method === "paypal";
-
-    if (referenceGroup) {
-      referenceGroup.hidden =
-        !isWallet;
-
-      // Explicit display toggle because this project's author CSS
-      // uses display:flex on payment fields and can visually override
-      // the native hidden attribute in some browsers.
-      referenceGroup.style.display =
-        isWallet ? "flex" : "none";
-    }
-
-    if (reference) {
-      reference.disabled =
-        !isWallet ||
-        settled ||
-        overpaid ||
-        isCollecting ||
-        isPayPalBusy;
-    }
-
-    if (paypalSection) {
-      paypalSection.classList.toggle(
-        "show",
-        isPayPal && !settled && !overpaid,
-      );
-    }
-
-    if (paymentHelp) {
-      if (method === "cash") {
-        paymentHelp.textContent =
-          "Cash is recorded manually after Front Desk confirms the full accommodation balance was received.";
-      } else if (method === "gcash") {
-        paymentHelp.textContent =
-          "GCash is staff-confirmed. A reference number may be recorded for audit, but the backend still calculates the amount.";
-      } else if (method === "paymaya") {
-        paymentHelp.textContent =
-          "Maya / PayMaya is staff-confirmed. A reference number may be recorded for audit, but the backend still calculates the amount.";
-      } else {
-        paymentHelp.textContent =
-          "PayPal is automated. The reservation is marked fully paid only after PayPal reports a successful capture.";
-      }
-    }
-
-    if (collectButton) {
-      if (
-        settled ||
-        overpaid
-      ) {
-        collectButton.disabled = true;
-        collectButton.style.display = "";
-
-        collectButton.textContent =
-          settled
-            ? "Accommodation Settled"
-            : "Review Overpayment";
-      } else if (isPayPal) {
-        collectButton.disabled = true;
-        collectButton.style.display =
-          "none";
-      } else {
-        collectButton.style.display = "";
-        collectButton.disabled =
-          isCollecting || isPayPalBusy;
-
-        collectButton.textContent =
-          `Collect ₱${formatPeso(
-            due,
-          )} via ${
-            method === "paymaya"
-              ? "Maya"
-              : method === "gcash"
-                ? "GCash"
-                : "Cash"
-          }`;
-      }
-    }
-
-    const paymentMethod =
-      document.getElementById(
-        "accommodationBalancePaymentMethod",
-      );
-
-    if (paymentMethod) {
-      paymentMethod.disabled =
-        settled ||
-        overpaid ||
-        isCollecting ||
-        isPayPalBusy;
-    }
-
-    if (
-      isPayPal &&
-      !settled &&
-      !overpaid
-    ) {
-      preparePayPalCheckout().catch(
-        (error) => {
-          console.error(
-            "prepareAccommodationBalancePayPal error:",
-            error,
-          );
-
-          setStatus(
-            error.message ||
-              "Unable to prepare PayPal Sandbox.",
-            "error",
-          );
-        },
-      );
-    }
+    const due = Math.max(toNumber(currentSummary?.remaining_balance), 0);
+    const overpaid = toNumber(currentSummary?.overpaid_amount) > 0.005;
+    const mismatch = Boolean(currentSummary?.balance_mismatch);
+    const settled = Boolean(currentSummary?.settled) || due <= 0.005;
+    const help = document.getElementById("accommodationBalancePaymentHelp");
+    if (help) help.textContent = "Cash only. Confirm only after receiving the actual cash payment. Entrance fees and onsite charges remain separate.";
+    const collectButton = document.getElementById("collectAccommodationBalanceBtn");
+    if (!collectButton) return;
+    collectButton.style.display = "";
+    collectButton.disabled = !currentSummary || isLoading || isCollecting || settled || overpaid || mismatch;
+    collectButton.textContent = !currentSummary ? "Loading Balance..." : overpaid ? "Review Overpayment" : mismatch ? "Review Balance" : settled ? "Accommodation Settled" : "Collect ₱" + formatPeso(due) + " via Cash";
   }
-
-  // ============================================================
-  // MANUAL COLLECTION: CASH / GCASH / MAYA
-  // ============================================================
 
   async function collectBalanceManually() {
     if (
       !activeReservationId ||
-      !currentSummary ||
+      !currentSummary || currentSummary.balance_mismatch ||
       isCollecting ||
       isPayPalBusy
     ) {
@@ -1122,19 +878,7 @@
     const method =
       getSelectedPaymentMethod();
 
-    if (method === "paypal") {
-      notify(
-        "Use the PayPal button for automated PayPal collection.",
-        "error",
-      );
-      return;
-    }
-
-    if (
-      !["cash", "gcash", "paymaya"].includes(
-        method,
-      )
-    ) {
+    if (method !== "cash") {
       notify(
         "Please select a valid payment method.",
         "error",
@@ -1157,12 +901,7 @@
       return;
     }
 
-    const methodLabel =
-      method === "paymaya"
-        ? "Maya / PayMaya"
-        : method === "gcash"
-          ? "GCash"
-          : "Cash";
+    const methodLabel = "Cash";
 
     await window.ArvicConfirm.run({
       title: "Confirm accommodation payment?",
@@ -1198,9 +937,8 @@
                 Authorization: `Bearer ${requireFrontDeskSessionToken()}`,
               },
               body: JSON.stringify({
-                payment_method: method,
-                reference_number:
-                  getReferenceNumber() || null,
+                payment_method: "cash",
+                confirmed: true,
               }),
             },
           );
@@ -1246,485 +984,6 @@
 
   // ============================================================
   // PAYPAL SDK / CONFIG
-  // ============================================================
-
-  function loadPayPalSdk() {
-    if (
-      window.paypal?.createInstance
-    ) {
-      return Promise.resolve();
-    }
-
-    const existingScript =
-      document.getElementById(
-        PAYPAL_SDK_SCRIPT_ID,
-      );
-
-    if (existingScript) {
-      return new Promise(
-        (resolve, reject) => {
-          if (
-            window.paypal?.createInstance
-          ) {
-            resolve();
-            return;
-          }
-
-          existingScript.addEventListener(
-            "load",
-            () => resolve(),
-            { once: true },
-          );
-
-          existingScript.addEventListener(
-            "error",
-            () =>
-              reject(
-                new Error(
-                  "Failed to load PayPal Sandbox SDK.",
-                ),
-              ),
-            { once: true },
-          );
-        },
-      );
-    }
-
-    return new Promise(
-      (resolve, reject) => {
-        const script =
-          document.createElement(
-            "script",
-          );
-
-        script.id =
-          PAYPAL_SDK_SCRIPT_ID;
-        script.src =
-          PAYPAL_SDK_URL;
-        script.async = true;
-
-        script.onload = () => {
-          if (
-            window.paypal?.createInstance
-          ) {
-            resolve();
-          } else {
-            reject(
-              new Error(
-                "PayPal SDK loaded but createInstance is unavailable.",
-              ),
-            );
-          }
-        };
-
-        script.onerror = () => {
-          reject(
-            new Error(
-              "Failed to load PayPal Sandbox SDK.",
-            ),
-          );
-        };
-
-        document.head.appendChild(
-          script,
-        );
-      },
-    );
-  }
-
-  async function fetchPayPalConfig() {
-    const response = await fetch(
-      `${API_BASE}/paypal/config`,
-      {
-        headers: {
-          Accept: "application/json",
-        },
-      },
-    );
-
-    const data =
-      await readJsonSafely(response);
-
-    if (
-      !response.ok ||
-      !data?.success ||
-      !data?.clientId
-    ) {
-      throw new Error(
-        data?.message ||
-          "PayPal configuration is unavailable.",
-      );
-    }
-
-    if (
-      String(
-        data.environment || "",
-      ).toLowerCase() !== "sandbox"
-    ) {
-      throw new Error(
-        "PayPal is not currently configured for Sandbox mode.",
-      );
-    }
-
-    return data;
-  }
-
-  // ============================================================
-  // PAYPAL ORDER / CAPTURE
-  // ============================================================
-
-  async function createPayPalBalanceOrder() {
-    if (
-      !activeReservationId ||
-      !currentSummary
-    ) {
-      throw new Error(
-        "Accommodation balance reservation is not loaded.",
-      );
-    }
-
-    setStatus(
-      "Creating PayPal Sandbox order for the current accommodation balance...",
-      "info",
-    );
-
-    const response = await fetch(
-      `${API_BASE}/admin/bookings/${activeReservationId}/accommodation-balance/paypal/order`,
-      {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          "Content-Type":
-            "application/json",
-          Authorization: `Bearer ${requireFrontDeskSessionToken()}`,
-        },
-        body: JSON.stringify({}),
-      },
-    );
-
-    const data =
-      await readJsonSafely(response);
-
-    if (
-      !response.ok ||
-      !data?.success ||
-      !data?.orderId
-    ) {
-      throw new Error(
-        data?.message ||
-          "Failed to create PayPal accommodation balance order.",
-      );
-    }
-
-    setStatus(
-      `PayPal balance order ready: ${
-        data.currency || "PHP"
-      } ${
-        data.amount ||
-        formatPeso(
-          currentSummary.remaining_balance,
-        )
-      }.`,
-      "success",
-    );
-
-    return {
-      orderId: data.orderId,
-    };
-  }
-
-  async function capturePayPalBalanceOrder(
-    orderId,
-  ) {
-    if (!activeReservationId) {
-      throw new Error(
-        "Reservation information is missing.",
-      );
-    }
-
-    setStatus(
-      "PayPal approved. Capturing remaining accommodation balance...",
-      "info",
-    );
-
-    const response = await fetch(
-      `${API_BASE}/admin/bookings/${activeReservationId}/accommodation-balance/paypal/capture`,
-      {
-        method: "POST",
-        headers: {
-          Accept: "application/json",
-          "Content-Type":
-            "application/json",
-          Authorization: `Bearer ${requireFrontDeskSessionToken()}`,
-        },
-        body: JSON.stringify({
-          orderId,
-        }),
-      },
-    );
-
-    const data =
-      await readJsonSafely(response);
-
-    if (
-      !response.ok ||
-      !data?.success
-    ) {
-      const error =
-        new Error(
-          data?.message ||
-            "PayPal accommodation balance capture failed.",
-        );
-
-      error.data = data;
-      throw error;
-    }
-
-    return data;
-  }
-
-  async function preparePayPalCheckout() {
-    ensureModal();
-
-    if (
-      paypalPaymentSession &&
-      paypalSdkInstance
-    ) {
-      const button =
-        document.getElementById(
-          "accommodationBalancePayPalButton",
-        );
-
-      button?.removeAttribute(
-        "hidden",
-      );
-
-      setStatus(
-        "PayPal Sandbox is ready. Click the PayPal button to continue.",
-        "success",
-      );
-
-      return;
-    }
-
-    if (paypalSetupPromise) {
-      return paypalSetupPromise;
-    }
-
-    paypalSetupPromise = (async () => {
-      setStatus(
-        "Loading PayPal Sandbox...",
-        "info",
-      );
-
-      const [config] =
-        await Promise.all([
-          fetchPayPalConfig(),
-          loadPayPalSdk(),
-        ]);
-
-      paypalSdkInstance =
-        await window.paypal.createInstance(
-          {
-            clientId:
-              config.clientId,
-            components: [
-              "paypal-payments",
-            ],
-            pageType: "checkout",
-          },
-        );
-
-      const paymentMethods =
-        await paypalSdkInstance
-          .findEligibleMethods({
-            currencyCode:
-              config.currency ||
-              "PHP",
-          });
-
-      if (
-        !paymentMethods?.isEligible?.(
-          "paypal",
-        )
-      ) {
-        throw new Error(
-          "PayPal checkout is not eligible in this Sandbox session.",
-        );
-      }
-
-      paypalPaymentSession =
-        paypalSdkInstance
-          .createPayPalOneTimePaymentSession(
-            {
-              async onApprove(data) {
-                try {
-                  isPayPalBusy = true;
-                  updatePaymentMethodUi();
-
-                  const result =
-                    await capturePayPalBalanceOrder(
-                      data.orderId,
-                    );
-
-                  setStatus(
-                    "PayPal accommodation balance captured successfully.",
-                    "success",
-                  );
-
-                  notify(
-                    result.message ||
-                      "PayPal accommodation balance captured successfully.",
-                    "success",
-                  );
-
-                  await refreshAfterSuccessfulCollection();
-                } catch (error) {
-                  console.error(
-                    "Accommodation balance PayPal capture error:",
-                    error,
-                  );
-
-                  setStatus(
-                    error.message ||
-                      "PayPal approved the checkout, but the backend could not finalize the balance.",
-                    "error",
-                  );
-
-                  notify(
-                    error.message ||
-                      "Unable to finalize PayPal accommodation balance.",
-                    "error",
-                  );
-                } finally {
-                  isPayPalBusy = false;
-                  updatePaymentMethodUi();
-                }
-              },
-
-              onCancel() {
-                isPayPalBusy = false;
-
-                setStatus(
-                  "PayPal checkout was cancelled. You can retry the same accommodation balance checkout.",
-                  "info",
-                );
-
-                updatePaymentMethodUi();
-              },
-
-              onError(error) {
-                isPayPalBusy = false;
-
-                console.error(
-                  "Accommodation balance PayPal session error:",
-                  error,
-                );
-
-                setStatus(
-                  "PayPal encountered an error. Please try again.",
-                  "error",
-                );
-
-                updatePaymentMethodUi();
-              },
-            },
-          );
-
-      const paypalButton =
-        document.getElementById(
-          "accommodationBalancePayPalButton",
-        );
-
-      if (!paypalButton) {
-        throw new Error(
-          "Accommodation balance PayPal button is missing.",
-        );
-      }
-
-      paypalButton.removeAttribute(
-        "hidden",
-      );
-
-      if (!paypalButtonBound) {
-        paypalButton.addEventListener(
-          "click",
-          async (event) => {
-            event.preventDefault();
-
-            if (
-              isPayPalBusy ||
-              isCollecting
-            ) {
-              return;
-            }
-
-            if (
-              getSelectedPaymentMethod() !==
-              "paypal"
-            ) {
-              return;
-            }
-
-            try {
-              isPayPalBusy = true;
-              updatePaymentMethodUi();
-
-              setStatus(
-                "Preparing PayPal Sandbox checkout...",
-                "info",
-              );
-
-              await paypalPaymentSession.start(
-                {
-                  presentationMode:
-                    "auto",
-                },
-                createPayPalBalanceOrder(),
-              );
-            } catch (error) {
-              console.error(
-                "Accommodation balance PayPal start error:",
-                error,
-              );
-
-              setStatus(
-                error.message ||
-                  "Unable to start PayPal accommodation balance checkout.",
-                "error",
-              );
-
-              notify(
-                error.message ||
-                  "Unable to start PayPal checkout.",
-                "error",
-              );
-            } finally {
-              isPayPalBusy = false;
-              updatePaymentMethodUi();
-            }
-          },
-        );
-
-        paypalButtonBound = true;
-      }
-
-      setStatus(
-        "PayPal Sandbox is ready. Click the PayPal button to continue.",
-        "success",
-      );
-    })();
-
-    try {
-      await paypalSetupPromise;
-    } catch (error) {
-      paypalSetupPromise = null;
-      throw error;
-    }
-  }
-
-  // ============================================================
-  // POST-COLLECTION REFRESH
   // ============================================================
 
   async function refreshAfterSuccessfulCollection() {

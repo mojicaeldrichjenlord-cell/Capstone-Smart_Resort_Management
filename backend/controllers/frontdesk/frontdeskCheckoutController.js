@@ -286,7 +286,8 @@ function calculateAccommodationSummary(reservation) {
       Math.abs(storedRemaining - recalculatedRemaining) > MONEY_EPSILON,
     settled:
       recalculatedRemaining <= MONEY_EPSILON &&
-      overpaid <= MONEY_EPSILON,
+      overpaid <= MONEY_EPSILON &&
+      Math.abs(storedRemaining - recalculatedRemaining) <= MONEY_EPSILON,
   };
 }
 
@@ -303,7 +304,9 @@ function calculateEntranceSummary(
   const bookedGuestCount = Math.max(0, toNumber(reservation.guest_count, 0));
   const hasVerifiedActualGuestCount =
     reservation.actual_guest_count !== null &&
-    reservation.actual_guest_count !== undefined;
+    reservation.actual_guest_count !== undefined &&
+    Number.isSafeInteger(Number(reservation.actual_guest_count)) &&
+    Number(reservation.actual_guest_count) > 0;
 
   const actualGuestCount = Math.max(
     1,
@@ -464,6 +467,7 @@ function calculateBookingChargeSummary(chargeRows) {
     unpaid_charges: unpaidRows,
     category_totals: categoryTotals,
     paid_extra_bed_charges: paidExtraBedCharges,
+    paid_extra_bed_row_count: chargeRows.filter(row=>row.category==="extra_bed" && Number(row.is_paid||0)===1).length,
     settled:
       unpaid <= MONEY_EPSILON &&
       unpaidRows.length === 0,
@@ -472,7 +476,9 @@ function calculateBookingChargeSummary(chargeRows) {
 
 function calculateExtraBedSummary(reservation, chargeSummary) {
   const target = toMoney(reservation.extra_bed_fee);
-  const paidFromCharges = toMoney(chargeSummary.paid_extra_bed_charges);
+  const structuredPaid = toMoney(chargeSummary.paid_extra_bed_charges);
+  const legacyPaid = !chargeSummary.paid_extra_bed_row_count && structuredPaid <= MONEY_EPSILON && Number(reservation.extra_bed_paid || 0) === 1;
+  const paidFromCharges = legacyPaid ? target : structuredPaid;
   const overpaid = Math.max(paidFromCharges - target, 0);
   const remaining = Math.max(target - paidFromCharges, 0);
   const hasExtraBed =
@@ -483,6 +489,7 @@ function calculateExtraBedSummary(reservation, chargeSummary) {
     extra_bed_count: Math.max(0, Number(reservation.extra_bed_count || 0)),
     extra_bed_fee: target,
     paid_extra_bed_charges: paidFromCharges,
+    legacy_paid_amount: legacyPaid ? paidFromCharges : 0,
     extra_bed_remaining: remaining,
     extra_bed_overpaid: overpaid,
     stored_extra_bed_paid: Number(reservation.extra_bed_paid || 0),
@@ -536,6 +543,17 @@ function buildBlockers({
       amount: 0,
       message:
         "Verify the actual guest count in Guest Adjustment before checkout.",
+    });
+  }
+
+  // Do not silently normalize an inconsistent stored balance at checkout.
+  if (accommodation.balance_mismatch) {
+    blockers.push({
+      code: "accommodation_balance_mismatch",
+      label: "Accommodation Balance Review",
+      amount: 0,
+      message:
+        "Stored accommodation balance does not match the calculated balance. Review Accommodation Balance before checkout. Do not collect the same payment twice.",
     });
   }
 
@@ -689,10 +707,19 @@ async function buildCheckoutSummary(
     extraBed,
   });
 
-  const outstandingBalance =
+  // Extra bed can exist only in a legacy summary, or be partly represented
+  // by unpaid charge rows. Count the uncovered amount once, not twice.
+  const uncoveredExtraBed = Math.max(
+    extraBed.extra_bed_remaining -
+      toMoney(bookingCharges.category_totals.extra_bed),
+    0,
+  );
+  const outstandingBalance = Math.round((
     accommodation.accommodation_remaining +
     entrance.entrance_fee_remaining +
-    bookingCharges.unpaid_booking_charges;
+    bookingCharges.unpaid_booking_charges +
+    uncoveredExtraBed
+  ) * 100) / 100;
 
   return {
     success: true,
@@ -710,6 +737,7 @@ async function buildCheckoutSummary(
     blocker_count: blockers.length,
     blockers,
     outstanding_balance: outstandingBalance,
+    uncovered_extra_bed_balance: uncoveredExtraBed,
     accommodation,
     entrance,
     booking_charges: bookingCharges,

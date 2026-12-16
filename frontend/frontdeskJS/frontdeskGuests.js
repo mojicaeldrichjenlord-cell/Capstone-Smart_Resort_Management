@@ -1614,6 +1614,18 @@ async function openGuestAdjustmentModal(
   selectedGuestAdjustmentBookingId =
     Number(bookingId);
 
+  const addCapacityButton = modal.querySelector("[data-guest-capacity-add]");
+  if (addCapacityButton) addCapacityButton.onclick = () => {
+    if (window.ArvicFDLoading.isBusy("guest-adjustment")) return;
+    const id = selectedGuestAdjustmentBookingId;
+    if (!id || typeof openAddAccommodationModal !== "function") {
+      showMessage("Unable to open Add Accommodation. Refresh and try again.", "error");
+      return;
+    }
+    closeGuestAdjustmentModal();
+    openAddAccommodationModal(id);
+  };
+
   actualInput.value =
     getActualGuestCount(
       booking,
@@ -1808,6 +1820,37 @@ function parseGuestAdjustmentRate(value) {
   return Number.isFinite(number) && number >= 0 && number <= 100000 ? number : null;
 }
 
+// FDA-02: count each physical accommodation only once, using server-supplied active flags.
+function getCurrentGuestCapacity(booking) {
+  if (!Array.isArray(booking?.items) || !booking.items.length) return null;
+  const byId = new Map();
+  for (const item of booking.items) {
+    if (item.capacity_active_now == null) return null;
+    if (Number(item.capacity_active_now) !== 1) continue;
+    const id=Number(item.accommodation_id), capacity=Number(item.max_capacity);
+    if (!Number.isSafeInteger(id)||id<=0||!Number.isSafeInteger(capacity)||capacity<=0) return null;
+    byId.set(id,capacity);
+  }
+  return [...byId.values()].reduce((sum,n)=>sum+n,0);
+}
+
+function renderGuestCapacity(booking, input) {
+  const cap=getCurrentGuestCapacity(booking);
+  const count=Number(input?.value);
+  const status=document.querySelector("#guestAdjustmentModal [data-guest-capacity-status]");
+  const add=document.querySelector("#guestAdjustmentModal [data-guest-capacity-add]");
+  if(input){if(cap!==null)input.max=String(cap);else input.removeAttribute("max");}
+  const exceeded=cap!==null && count>cap;
+  if(status){
+    status.textContent=cap===null?"Capacity not verified. Refresh guest records; the server will validate before saving.":exceeded?
+      "Maximum capacity exceeded by "+(count-cap)+" pax (limit: "+cap+"). Please add another available accommodation to accommodate the additional guests before applying this adjustment.":
+      "Maximum current accommodation capacity: "+cap+" pax.";
+    status.style.color=exceeded?"#dc2626":"";
+  }
+  if(add){add.hidden=!exceeded;add.style.display=exceeded?"":"none";}
+  return cap;
+}
+
 function updateGuestAdjustmentPreview() {
   const booking =
     findGuestBookingById(
@@ -1863,6 +1906,7 @@ function updateGuestAdjustmentPreview() {
       ),
     );
 
+  renderGuestCapacity(booking,actualInput);
   const parsedRate = parseGuestAdjustmentRate(rateInput?.value);
   const extraGuestRate = parsedRate ?? 0;
 
@@ -2038,7 +2082,7 @@ async function saveGuestAdjustmentRequest() {
   const extraGuestRate = parseGuestAdjustmentRate(rateInput?.value);
 
   if (
-    !Number.isInteger(
+    !Number.isSafeInteger(
       actualGuestCount,
     ) ||
     actualGuestCount < 1
@@ -2047,6 +2091,13 @@ async function saveGuestAdjustmentRequest() {
       "Actual guest count must be a whole number and at least 1.",
       "error",
     );
+    return;
+  }
+
+  const currentCapacity = getCurrentGuestCapacity(booking);
+  if (currentCapacity !== null && actualGuestCount > currentCapacity) {
+    renderGuestCapacity(booking,actualInput);
+    showMessage("Guest count exceeds current accommodation capacity. Add an available accommodation first.","error");
     return;
   }
 
@@ -2107,10 +2158,15 @@ async function saveGuestAdjustmentRequest() {
       );
 
     if (!response.ok) {
-      throw new Error(
-        data.message ||
-          "Failed to apply guest adjustment.",
-      );
+      if(data.code==="GUEST_CAPACITY_EXCEEDED"){
+        const status=document.querySelector("#guestAdjustmentModal [data-guest-capacity-status]");
+        const add=document.querySelector("#guestAdjustmentModal [data-guest-capacity-add]");
+        if(status)status.textContent=data.message;
+        if(add){add.hidden=false;add.style.display="";}
+        showMessage(data.message,"error");
+        return;
+      }
+      throw new Error(data.message || "Failed to apply guest adjustment.");
     }
 
     await finishGuestAdjustmentSuccess(

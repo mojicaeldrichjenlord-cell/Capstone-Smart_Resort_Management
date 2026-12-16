@@ -1,19 +1,13 @@
 const db = require("../../config/db");
 
-const {
-  createPayPalOrder,
-  capturePayPalOrder,
-  getPayPalOrder,
-} = require("../../services/paypalService");
-
 // ============================================================
 // PHASE 2 - STEP 2.11B
 // FRONT DESK — ACCOMMODATION BALANCE COLLECTION
 //
 // Scope:
 // - Accommodation balance only.
-// - Cash / GCash / Maya are staff-confirmed manual collections.
-// - PayPal is created/captured through PayPal Sandbox automation.
+// - FDA-FIX-01: all onsite accommodation balances are cash only.
+// - Historical wallet/PayPal transactions are retained; no new wallet balance collection.
 // - Browser never sends the amount to collect.
 // - Backend recalculates accommodation_total - paid_amount.
 // - required_downpayment remains historical.
@@ -133,7 +127,7 @@ function buildBalanceSummary(reservation) {
     settled:
       calculatedRemainingBalance <= MONEY_EPSILON &&
       overpaidAmount <= MONEY_EPSILON,
-    payment_methods: ["cash", "gcash", "paymaya", "paypal"],
+    payment_methods: ["cash"],
     collection_scope: {
       accommodation_balance_only: true,
       entrance_fee_included: false,
@@ -166,9 +160,10 @@ function validateBalanceCanBeCollected(summary) {
 }
 
 function normalizeManualPaymentMethod(value) {
+  if (typeof value !== "string") return "";
   const method = normalizeLower(value);
 
-  if (["cash", "gcash", "paymaya"].includes(method)) {
+  if (method === "cash") {
     return method;
   }
 
@@ -224,7 +219,7 @@ async function insertManualBalanceTransaction(
 exports.getAccommodationBalanceSummary = async (req, res) => {
   const reservationId = Number(req.params.id);
 
-  if (!Number.isInteger(reservationId) || reservationId <= 0) {
+  if (!Number.isSafeInteger(reservationId) || reservationId <= 0) {
     return res.status(400).json({
       success: false,
       message: "A valid reservation ID is required.",
@@ -277,25 +272,18 @@ exports.getAccommodationBalanceSummary = async (req, res) => {
 // PUT /api/admin/bookings/:id/accommodation-balance/collect
 //
 // Manual Front Desk collection only:
-// - Cash
-// - GCash
-// - Maya
-//
-// PayPal is intentionally rejected here and must use the automated
-// PayPal order + capture endpoints below.
+// Cash only; all wallet/PayPal balance methods are retired.
 // ============================================================
-// Record a staff-confirmed accommodation balance payment using Cash, GCash, or Maya.
-// PayPal is handled separately by the server-side order and capture workflow.
+// Record a staff-confirmed cash accommodation balance payment only.
 exports.collectAccommodationBalance = async (req, res) => {
   const reservationId = Number(req.params.id);
   const paymentMethod = normalizeManualPaymentMethod(
     req.body?.payment_method,
   );
-  const referenceNumber = normalizeReferenceNumber(
-    req.body?.reference_number || req.body?.proof_reference,
-  );
+  const referenceNumber = null;
+  const staffId = Number(req.frontDeskUser?.id);
 
-  if (!Number.isInteger(reservationId) || reservationId <= 0) {
+  if (!Number.isSafeInteger(reservationId) || reservationId <= 0) {
     return res.status(400).json({
       success: false,
       message: "A valid reservation ID is required.",
@@ -306,8 +294,15 @@ exports.collectAccommodationBalance = async (req, res) => {
     return res.status(400).json({
       success: false,
       message:
-        "Manual accommodation balance collection requires Cash, GCash, or Maya. Use the PayPal flow for PayPal.",
+        "Remaining accommodation balances must be paid in cash at the Front Desk.",
     });
+  }
+
+  if (!Number.isSafeInteger(staffId) || staffId <= 0) {
+    return res.status(401).json({success:false,message:"A verified Front Desk session is required."});
+  }
+  if (req.body?.confirmed !== true) {
+    return res.status(400).json({success:false,message:"Confirm that the actual cash payment was received."});
   }
 
   const connection = await db.promise().getConnection();
@@ -354,20 +349,31 @@ exports.collectAccommodationBalance = async (req, res) => {
       });
     }
 
+    if (before.balance_mismatch) {
+      await connection.rollback();
+      return res.status(409).json({ ...before, success:false,
+        code:"ACCOMMODATION_BALANCE_REVIEW",
+        message:"Stored balance does not match the calculated balance. Review payment records before collecting cash."
+      });
+    }
+
+    // Check for unresolved legacy PayPal balance transactions before any collection/settlement write.
+    const [legacyOrders] = await connection.query(
+      "SELECT id FROM payment_transactions WHERE reservation_id = ? AND payment_purpose = 'accommodation_balance' AND provider = 'paypal' AND COALESCE(status, '') <> 'paid' AND NOT (LOWER(COALESCE(paypal_order_status, '')) = 'voided' AND NULLIF(TRIM(paypal_order_id), '') IS NOT NULL AND NULLIF(TRIM(paypal_capture_id), '') IS NULL AND NULLIF(TRIM(paypal_capture_status), '') IS NULL AND paid_at IS NULL) LIMIT 1 FOR UPDATE",
+      [reservationId],
+    );
+    if (legacyOrders.length) {
+      await connection.rollback();
+      return res.status(409).json({success:false,code:"LEGACY_BALANCE_PAYMENT_REVIEW",message:"A previous PayPal balance attempt requires reconciliation before collecting cash. Ask the Admin to review the transaction."});
+    }
+
     // Duplicate-safe: do not create a second transaction if already settled.
     if (before.remaining_balance <= MONEY_EPSILON) {
-      await connection.query(
-        `
-        UPDATE reservations
-        SET
-          paid_amount = accommodation_total,
-          remaining_balance = 0,
-          payment_status = 'paid'
-        WHERE id = ?
-        `,
-        [reservationId],
-      );
-
+      if (normalizeLower(reservation.payment_status) !== "paid") {
+        await connection.rollback();
+        return res.status(409).json({ ...before, success:false, code:"ACCOMMODATION_BALANCE_REVIEW",
+          message:"Balance is zero but payment status is not Paid. Review payment records first." });
+      }
       await connection.commit();
 
       return res.status(200).json({
@@ -447,859 +453,10 @@ exports.collectAccommodationBalance = async (req, res) => {
   }
 };
 
-// ============================================================
-// PAYPAL HELPERS — accommodation_balance purpose only
-// ============================================================
-
-function buildCreateRequestId(reservationId, attemptNumber) {
-  return `arvic-bal-create-${reservationId}-${attemptNumber}`;
+// FDA-FIX-01: Keep old endpoint names so stale clients receive an explicit policy error.
+// Never create or capture a new onsite PayPal payment. Existing transactions are unchanged.
+function rejectNonCashBalance(req,res) {
+  return res.status(410).json({success:false,code:"ACCOMMODATION_BALANCE_CASH_ONLY",message:"Remaining accommodation balances must be paid in cash at the Front Desk."});
 }
-
-function buildCaptureRequestId(reservationId, transactionId) {
-  return `arvic-bal-capture-${reservationId}-${transactionId}`;
-}
-
-async function findLatestBalancePayPalTransaction(reservationId) {
-  const [rows] = await db.promise().query(
-    `
-    SELECT
-      id,
-      reservation_id,
-      provider,
-      paypal_order_id,
-      paypal_order_status,
-      paypal_capture_id,
-      paypal_capture_status,
-      paypal_payer_id,
-      amount,
-      currency,
-      payment_method,
-      payment_purpose,
-      status,
-      paid_at,
-      created_at,
-      updated_at
-    FROM payment_transactions
-    WHERE reservation_id = ?
-      AND provider = 'paypal'
-      AND payment_purpose = ?
-    ORDER BY id DESC
-    LIMIT 1
-    `,
-    [reservationId, PAYMENT_PURPOSE],
-  );
-
-  return rows[0] || null;
-}
-
-async function countBalancePayPalAttempts(reservationId) {
-  const [rows] = await db.promise().query(
-    `
-    SELECT COUNT(*) AS total
-    FROM payment_transactions
-    WHERE reservation_id = ?
-      AND provider = 'paypal'
-      AND payment_purpose = ?
-    `,
-    [reservationId, PAYMENT_PURPOSE],
-  );
-
-  return Number(rows[0]?.total || 0);
-}
-
-async function findBalancePayPalTransactionByOrder(
-  reservationId,
-  orderId,
-) {
-  const [rows] = await db.promise().query(
-    `
-    SELECT
-      id,
-      reservation_id,
-      provider,
-      paypal_order_id,
-      paypal_order_status,
-      paypal_capture_id,
-      paypal_capture_status,
-      paypal_payer_id,
-      amount,
-      currency,
-      payment_method,
-      payment_purpose,
-      status,
-      paid_at
-    FROM payment_transactions
-    WHERE reservation_id = ?
-      AND provider = 'paypal'
-      AND payment_purpose = ?
-      AND paypal_order_id = ?
-    LIMIT 1
-    `,
-    [reservationId, PAYMENT_PURPOSE, orderId],
-  );
-
-  return rows[0] || null;
-}
-
-function getCompletedCaptureFromOrder(paypalOrder) {
-  const purchaseUnits = Array.isArray(paypalOrder?.purchase_units)
-    ? paypalOrder.purchase_units
-    : [];
-
-  for (const unit of purchaseUnits) {
-    const captures = Array.isArray(unit?.payments?.captures)
-      ? unit.payments.captures
-      : [];
-
-    const completed = captures.find(
-      (capture) =>
-        normalizeLower(capture?.status) === "completed",
-    );
-
-    if (completed) {
-      return completed;
-    }
-  }
-
-  return null;
-}
-
-function getCaptureAmount(capture) {
-  return toMoney(capture?.amount?.value);
-}
-
-function getCaptureCurrency(capture) {
-  return normalize(capture?.amount?.currency_code).toUpperCase();
-}
-
-// Reject a PayPal capture if its amount or currency differs from the current expected balance.
-// This prevents a browser or mismatched PayPal order from silently changing collected totals.
-function assertPayPalCaptureMatchesBalance(capture, expectedAmount) {
-  const actualAmount = getCaptureAmount(capture);
-  const actualCurrency = getCaptureCurrency(capture);
-
-  if (!sameMoney(actualAmount, expectedAmount)) {
-    const error = new Error(
-      "PayPal captured amount does not match the current accommodation balance.",
-    );
-    error.status = 409;
-    throw error;
-  }
-
-  if (actualCurrency !== PAYPAL_CURRENCY) {
-    const error = new Error(
-      `PayPal captured currency must be ${PAYPAL_CURRENCY}.`,
-    );
-    error.status = 409;
-    throw error;
-  }
-}
-
-async function tryReuseBalancePayPalOrder(transaction, expectedAmount) {
-  if (!transaction?.paypal_order_id) {
-    return null;
-  }
-
-  if (!sameMoney(transaction.amount, expectedAmount)) {
-    return null;
-  }
-
-  // If the local transaction is already fully captured, the capture endpoint
-  // will handle idempotent reconciliation instead of creating a new order.
-  if (
-    normalizeLower(transaction.paypal_capture_status) === "completed" &&
-    transaction.paypal_capture_id
-  ) {
-    return {
-      transactionId: transaction.id,
-      paypalOrder: {
-        id: transaction.paypal_order_id,
-        status: transaction.paypal_order_status || "COMPLETED",
-      },
-      alreadyCapturedLocally: true,
-    };
-  }
-
-  try {
-    const paypalOrder = await getPayPalOrder(
-      transaction.paypal_order_id,
-    );
-
-    const status = normalizeLower(paypalOrder?.status);
-
-    if (
-      [
-        "created",
-        "payer_action_required",
-        "approved",
-        "completed",
-      ].includes(status)
-    ) {
-      await db.promise().query(
-        `
-        UPDATE payment_transactions
-        SET
-          paypal_order_status = ?,
-          updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-        `,
-        [paypalOrder.status || null, transaction.id],
-      );
-
-      return {
-        transactionId: transaction.id,
-        paypalOrder,
-        alreadyCapturedLocally: false,
-      };
-    }
-
-    return null;
-  } catch (error) {
-    console.warn(
-      "Unable to reuse accommodation balance PayPal order:",
-      error.message,
-    );
-
-    return null;
-  }
-}
-
-async function getCurrentBalanceReservation(reservationId) {
-  const connection = await db.promise().getConnection();
-
-  try {
-    const reservation = await getReservation(
-      connection,
-      reservationId,
-      false,
-    );
-
-    return reservation;
-  } finally {
-    connection.release();
-  }
-}
-
-// ============================================================
-// POST /api/admin/bookings/:id/accommodation-balance/paypal/order
-//
-// Browser sends NO amount.
-// The backend uses the current calculated remaining accommodation balance.
-// ============================================================
-// Create the remaining-balance PayPal order using the latest server-calculated amount.
-// Do not accept an amount from the frontend: the reservation database is authoritative.
-exports.createAccommodationBalancePayPalOrder = async (req, res) => {
-  const reservationId = Number(req.params.id);
-
-  try {
-    if (!Number.isInteger(reservationId) || reservationId <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: "A valid reservation ID is required.",
-      });
-    }
-
-    const reservation = await getCurrentBalanceReservation(
-      reservationId,
-    );
-
-    if (!reservation) {
-      return res.status(404).json({
-        success: false,
-        message: "Reservation not found.",
-      });
-    }
-
-    const operationalError = validateOperationalReservation(reservation);
-
-    if (operationalError) {
-      return res.status(400).json({
-        success: false,
-        message: operationalError,
-      });
-    }
-
-    const summary = buildBalanceSummary(reservation);
-    validateBalanceCanBeCollected(summary);
-
-    const expectedAmount = summary.remaining_balance;
-
-    const latestTransaction =
-      await findLatestBalancePayPalTransaction(reservationId);
-
-    const reusableOrder = await tryReuseBalancePayPalOrder(
-      latestTransaction,
-      expectedAmount,
-    );
-
-    if (reusableOrder) {
-      return res.status(200).json({
-        success: true,
-        reused: true,
-        alreadyCapturedLocally:
-          Boolean(reusableOrder.alreadyCapturedLocally),
-        reservationId,
-        reservationCode: reservation.reservation_code,
-        transactionId: reusableOrder.transactionId,
-        orderId: reusableOrder.paypalOrder.id,
-        orderStatus: reusableOrder.paypalOrder.status,
-        amount: expectedAmount.toFixed(2),
-        currency: PAYPAL_CURRENCY,
-        paymentPurpose: PAYMENT_PURPOSE,
-      });
-    }
-
-    const existingAttempts =
-      await countBalancePayPalAttempts(reservationId);
-
-    const attemptNumber = existingAttempts + 1;
-    const requestId = buildCreateRequestId(
-      reservationId,
-      attemptNumber,
-    );
-
-    const paypalOrder = await createPayPalOrder({
-      amount: expectedAmount,
-      currency: PAYPAL_CURRENCY,
-      reservationCode: reservation.reservation_code,
-      description: `Accommodation balance for ${reservation.reservation_code}`,
-      requestId,
-    });
-
-    if (!paypalOrder?.id) {
-      return res.status(502).json({
-        success: false,
-        message: "PayPal did not return an order ID.",
-      });
-    }
-
-    let transactionId = null;
-
-    try {
-      const [insertResult] = await db.promise().query(
-        `
-        INSERT INTO payment_transactions (
-          reservation_id,
-          provider,
-          paypal_order_id,
-          paypal_order_status,
-          amount,
-          currency,
-          payment_method,
-          payment_purpose,
-          status
-        )
-        VALUES (?, 'paypal', ?, ?, ?, ?, 'paypal', ?, 'pending')
-        `,
-        [
-          reservationId,
-          paypalOrder.id,
-          paypalOrder.status || null,
-          expectedAmount,
-          PAYPAL_CURRENCY,
-          PAYMENT_PURPOSE,
-        ],
-      );
-
-      transactionId = insertResult.insertId;
-    } catch (databaseError) {
-      if (databaseError?.code === "ER_DUP_ENTRY") {
-        const [duplicateRows] = await db.promise().query(
-          `
-          SELECT id
-          FROM payment_transactions
-          WHERE paypal_order_id = ?
-          LIMIT 1
-          `,
-          [paypalOrder.id],
-        );
-
-        if (duplicateRows.length > 0) {
-          transactionId = duplicateRows[0].id;
-        } else {
-          throw databaseError;
-        }
-      } else {
-        throw databaseError;
-      }
-    }
-
-    return res.status(201).json({
-      success: true,
-      reused: false,
-      reservationId,
-      reservationCode: reservation.reservation_code,
-      transactionId,
-      orderId: paypalOrder.id,
-      orderStatus: paypalOrder.status,
-      amount: expectedAmount.toFixed(2),
-      currency: PAYPAL_CURRENCY,
-      paymentPurpose: PAYMENT_PURPOSE,
-    });
-  } catch (error) {
-    console.error(
-      "createAccommodationBalancePayPalOrder error:",
-      error.paypal || error,
-    );
-
-    return res.status(error.status || 500).json({
-      success: false,
-      message:
-        error.message ||
-        "Failed to create PayPal accommodation balance order.",
-    });
-  }
-};
-
-// Finalize a confirmed PayPal balance payment using a database transaction.
-// Reservation balances and payment history are updated only after validating the capture.
-async function finalizeAccommodationBalancePayPalCapture({
-  reservationId,
-  transaction,
-  paypalOrder,
-  capture,
-}) {
-  const captureId = normalize(capture?.id);
-  const captureStatus = normalize(capture?.status) || "COMPLETED";
-  const payerId = normalize(paypalOrder?.payer?.payer_id);
-
-  if (!captureId) {
-    const error = new Error(
-      "PayPal did not return a capture ID.",
-    );
-    error.status = 502;
-    throw error;
-  }
-
-  const connection = await db.promise().getConnection();
-
-  try {
-    await connection.beginTransaction();
-
-    const reservation = await getReservation(
-      connection,
-      reservationId,
-      true,
-    );
-
-    if (!reservation) {
-      await connection.rollback();
-
-      const error = new Error("Reservation not found.");
-      error.status = 404;
-      throw error;
-    }
-
-    const operationalError = validateOperationalReservation(reservation);
-
-    if (operationalError) {
-      await connection.rollback();
-
-      const error = new Error(operationalError);
-      error.status = 409;
-      throw error;
-    }
-
-    const [transactionRows] = await connection.query(
-      `
-      SELECT
-        id,
-        paypal_order_id,
-        paypal_capture_id,
-        paypal_capture_status,
-        amount,
-        currency,
-        status
-      FROM payment_transactions
-      WHERE id = ?
-        AND reservation_id = ?
-        AND provider = 'paypal'
-        AND payment_purpose = ?
-      FOR UPDATE
-      `,
-      [transaction.id, reservationId, PAYMENT_PURPOSE],
-    );
-
-    if (!transactionRows.length) {
-      await connection.rollback();
-
-      const error = new Error(
-        "Accommodation balance PayPal transaction was not found.",
-      );
-      error.status = 404;
-      throw error;
-    }
-
-    const lockedTransaction = transactionRows[0];
-    const before = buildBalanceSummary(reservation);
-    const capturedAmount = getCaptureAmount(capture);
-
-    // Always verify the PayPal result against the transaction amount.
-    assertPayPalCaptureMatchesBalance(
-      capture,
-      lockedTransaction.amount,
-    );
-
-    const alreadyRecorded =
-      normalizeLower(lockedTransaction.paypal_capture_status) ===
-        "completed" &&
-      Boolean(lockedTransaction.paypal_capture_id) &&
-      normalizeLower(lockedTransaction.status) === "paid";
-
-    if (before.overpaid_amount > MONEY_EPSILON) {
-      await connection.rollback();
-
-      const error = new Error(
-        "Reservation already has an accommodation overpayment. Review it before applying this PayPal capture.",
-      );
-      error.status = 409;
-      throw error;
-    }
-
-    // Recovery/idempotency:
-    // If this exact capture was already recorded and the reservation is settled,
-    // return success without applying money again.
-    if (
-      alreadyRecorded &&
-      before.remaining_balance <= MONEY_EPSILON
-    ) {
-      await connection.commit();
-
-      return {
-        success: true,
-        alreadyCaptured: true,
-        duplicateCollectionPrevented: true,
-        reservationId,
-        reservationCode: reservation.reservation_code,
-        transactionId: lockedTransaction.id,
-        orderId: paypalOrder.id || lockedTransaction.paypal_order_id,
-        captureId: lockedTransaction.paypal_capture_id,
-        captureStatus: lockedTransaction.paypal_capture_status,
-        amount: toMoney(lockedTransaction.amount).toFixed(2),
-        currency: PAYPAL_CURRENCY,
-        paymentPurpose: PAYMENT_PURPOSE,
-        paidAmount: before.accommodation_total.toFixed(2),
-        remainingBalance: "0.00",
-        paymentStatus: "paid",
-      };
-    }
-
-    // Before applying, the current DB-calculated remaining balance must still
-    // match the captured PayPal amount. This prevents silently applying an
-    // outdated order after another collection changed the balance.
-    if (!sameMoney(before.remaining_balance, capturedAmount)) {
-      // Preserve the real PayPal capture in the audit table, but do not
-      // overwrite reservation totals with an unsafe amount.
-      await connection.query(
-        `
-        UPDATE payment_transactions
-        SET
-          paypal_capture_id = ?,
-          paypal_payer_id = ?,
-          paypal_order_status = ?,
-          paypal_capture_status = ?,
-          amount = ?,
-          currency = ?,
-          payment_method = 'paypal',
-          payment_purpose = ?,
-          status = 'paid',
-          paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP),
-          updated_at = CURRENT_TIMESTAMP
-        WHERE id = ?
-        `,
-        [
-          captureId,
-          payerId || null,
-          paypalOrder.status || "COMPLETED",
-          captureStatus,
-          capturedAmount,
-          PAYPAL_CURRENCY,
-          PAYMENT_PURPOSE,
-          lockedTransaction.id,
-        ],
-      );
-
-      await connection.commit();
-
-      return {
-        success: false,
-        capturedButNotApplied: true,
-        requiresReview: true,
-        reservationId,
-        reservationCode: reservation.reservation_code,
-        transactionId: lockedTransaction.id,
-        orderId: paypalOrder.id,
-        captureId,
-        captureStatus,
-        amount: capturedAmount.toFixed(2),
-        currency: PAYPAL_CURRENCY,
-        paymentPurpose: PAYMENT_PURPOSE,
-        currentRemainingBalance:
-          before.remaining_balance.toFixed(2),
-        message:
-          "PayPal capture completed, but the reservation balance changed before finalization. The capture was recorded for audit and requires Front Desk review before adjusting the reservation.",
-      };
-    }
-
-    await connection.query(
-      `
-      UPDATE payment_transactions
-      SET
-        paypal_capture_id = ?,
-        paypal_payer_id = ?,
-        paypal_order_status = ?,
-        paypal_capture_status = ?,
-        amount = ?,
-        currency = ?,
-        payment_method = 'paypal',
-        payment_purpose = ?,
-        status = 'paid',
-        paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP),
-        updated_at = CURRENT_TIMESTAMP
-      WHERE id = ?
-      `,
-      [
-        captureId,
-        payerId || null,
-        paypalOrder.status || "COMPLETED",
-        captureStatus,
-        capturedAmount,
-        PAYPAL_CURRENCY,
-        PAYMENT_PURPOSE,
-        lockedTransaction.id,
-      ],
-    );
-
-    await connection.query(
-      `
-      UPDATE reservations
-      SET
-        paid_amount = accommodation_total,
-        remaining_balance = 0,
-        payment_status = 'paid'
-      WHERE id = ?
-      `,
-      [reservationId],
-    );
-
-    await connection.commit();
-
-    return {
-      success: true,
-      alreadyCaptured: alreadyRecorded,
-      duplicateCollectionPrevented: alreadyRecorded,
-      reservationId,
-      reservationCode: reservation.reservation_code,
-      transactionId: lockedTransaction.id,
-      orderId: paypalOrder.id,
-      captureId,
-      captureStatus,
-      amount: capturedAmount.toFixed(2),
-      currency: PAYPAL_CURRENCY,
-      paymentPurpose: PAYMENT_PURPOSE,
-      previousPaidAmount: before.paid_amount.toFixed(2),
-      paidAmount: before.accommodation_total.toFixed(2),
-      remainingBalance: "0.00",
-      paymentStatus: "paid",
-    };
-  } catch (error) {
-    try {
-      await connection.rollback();
-    } catch {}
-
-    throw error;
-  } finally {
-    connection.release();
-  }
-}
-
-// ============================================================
-// POST /api/admin/bookings/:id/accommodation-balance/paypal/capture
-//
-// Body:
-// {
-//   "orderId": "<PayPal order id>"
-// }
-//
-// Browser sends NO payment amount.
-// ============================================================
-exports.captureAccommodationBalancePayPalOrder = async (req, res) => {
-  const reservationId = Number(req.params.id);
-  const orderId = normalize(req.body?.orderId);
-
-  try {
-    if (!Number.isInteger(reservationId) || reservationId <= 0) {
-      return res.status(400).json({
-        success: false,
-        message: "A valid reservation ID is required.",
-      });
-    }
-
-    if (!orderId) {
-      return res.status(400).json({
-        success: false,
-        message: "PayPal order ID is required.",
-      });
-    }
-
-    const reservation = await getCurrentBalanceReservation(
-      reservationId,
-    );
-
-    if (!reservation) {
-      return res.status(404).json({
-        success: false,
-        message: "Reservation not found.",
-      });
-    }
-
-    const operationalError = validateOperationalReservation(reservation);
-
-    if (operationalError) {
-      return res.status(409).json({
-        success: false,
-        message: operationalError,
-      });
-    }
-
-    const transaction =
-      await findBalancePayPalTransactionByOrder(
-        reservationId,
-        orderId,
-      );
-
-    if (!transaction) {
-      return res.status(404).json({
-        success: false,
-        message:
-          "No PayPal accommodation balance transaction was found for this reservation and order ID.",
-      });
-    }
-
-    const currentSummary = buildBalanceSummary(reservation);
-
-    // Fully idempotent response after a completed local capture.
-    if (
-      normalizeLower(transaction.paypal_capture_status) ===
-        "completed" &&
-      transaction.paypal_capture_id &&
-      normalizeLower(transaction.status) === "paid" &&
-      currentSummary.remaining_balance <= MONEY_EPSILON
-    ) {
-      return res.status(200).json({
-        success: true,
-        alreadyCaptured: true,
-        duplicateCollectionPrevented: true,
-        reservationId,
-        reservationCode: reservation.reservation_code,
-        transactionId: transaction.id,
-        orderId,
-        captureId: transaction.paypal_capture_id,
-        captureStatus: transaction.paypal_capture_status,
-        amount: toMoney(transaction.amount).toFixed(2),
-        currency: PAYPAL_CURRENCY,
-        paymentPurpose: PAYMENT_PURPOSE,
-        paidAmount: currentSummary.accommodation_total.toFixed(2),
-        remainingBalance: "0.00",
-        paymentStatus: "paid",
-        message:
-          "Accommodation balance PayPal payment was already captured and recorded.",
-      });
-    }
-
-    // Re-check immediately before asking PayPal to capture.
-    if (!sameMoney(currentSummary.remaining_balance, transaction.amount)) {
-      return res.status(409).json({
-        success: false,
-        message:
-          "The current accommodation balance no longer matches this PayPal order. Refresh the balance before continuing.",
-        currentRemainingBalance:
-          currentSummary.remaining_balance.toFixed(2),
-        orderAmount: toMoney(transaction.amount).toFixed(2),
-      });
-    }
-
-    let paypalOrder = await getPayPalOrder(orderId);
-    let capture = getCompletedCaptureFromOrder(paypalOrder);
-
-    if (normalizeLower(paypalOrder?.status) === "completed") {
-      if (!capture) {
-        return res.status(502).json({
-          success: false,
-          message:
-            "PayPal order is completed but no completed capture record was returned.",
-        });
-      }
-    } else {
-      if (normalizeLower(paypalOrder?.status) !== "approved") {
-        return res.status(409).json({
-          success: false,
-          message:
-            "PayPal order is not approved yet. Complete the PayPal approval first.",
-          orderStatus: paypalOrder?.status || null,
-        });
-      }
-
-      const requestId = buildCaptureRequestId(
-        reservationId,
-        transaction.id,
-      );
-
-      paypalOrder = await capturePayPalOrder(
-        orderId,
-        requestId,
-      );
-
-      capture = getCompletedCaptureFromOrder(paypalOrder);
-    }
-
-    if (
-      normalizeLower(paypalOrder?.status) !== "completed" ||
-      !capture ||
-      normalizeLower(capture?.status) !== "completed"
-    ) {
-      return res.status(502).json({
-        success: false,
-        message:
-          "PayPal accommodation balance capture did not complete successfully.",
-        orderStatus: paypalOrder?.status || null,
-        captureStatus: capture?.status || null,
-      });
-    }
-
-    assertPayPalCaptureMatchesBalance(
-      capture,
-      transaction.amount,
-    );
-
-    const result =
-      await finalizeAccommodationBalancePayPalCapture({
-        reservationId,
-        transaction,
-        paypalOrder,
-        capture,
-      });
-
-    if (result.requiresReview) {
-      return res.status(409).json(result);
-    }
-
-    return res.status(200).json({
-      ...result,
-      message:
-        "PayPal accommodation balance captured successfully. Accommodation is fully paid.",
-    });
-  } catch (error) {
-    console.error(
-      "captureAccommodationBalancePayPalOrder error:",
-      error.paypal || error,
-    );
-
-    return res.status(error.status || 500).json({
-      success: false,
-      message:
-        error.message ||
-        "Failed to capture PayPal accommodation balance.",
-    });
-  }
-};
+exports.createAccommodationBalancePayPalOrder = rejectNonCashBalance;
+exports.captureAccommodationBalancePayPalOrder = rejectNonCashBalance;
