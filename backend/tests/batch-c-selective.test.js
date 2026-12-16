@@ -199,3 +199,42 @@ test("Batch C UI does not show an empty priority list or permit assignment on fa
  assert.match(js,/if \(busy \|\| mode!=="today" \|\| !assignmentReady/);
  assert.match(js,/isToday&&assignmentReady\?String\(awaiting.length\):"—"/);
 });
+
+test("Batch C schema compatibility accepts MySQL ANSI_QUOTES without relaxing generation rules",()=>{
+ const ansi={...goodColumn,expr:'(case when ("status" <> _utf8mb4\'verified_ready\') then "accommodation_id" else NULL end)'};
+ assert.equal(schema.isFlexibleActiveColumn(ansi),true);
+ assert.equal(schema.isFlexibleActiveColumn({...ansi,expr:Buffer.from(ansi.expr)}),true);
+ assert.equal(schema.isFlexibleActiveColumn({...ansi,expr:"CASE WHEN status != 'verified_ready' THEN accommodation_id ELSE NULL END"}),true);
+ for(const expr of [
+  "CASE WHEN status <> 'verified_(ready)' THEN accommodation_id ELSE NULL END",
+  "CASE WHEN status <> 'verified_ready ' THEN accommodation_id ELSE NULL END",
+  "CASE WHEN status = 'verified_ready' THEN accommodation_id ELSE NULL END",
+  "CASE WHEN status <> 'verified_ready' THEN id ELSE NULL END",
+  "CASE WHEN status <> 'verified_ready' THEN accommodation_id ELSE 0 END",
+  "CASE WHEN status <> 'verified_ready' OR 1=1 THEN accommodation_id ELSE NULL END"
+ ])assert.equal(schema.isFlexibleActiveColumn({...ansi,expr}),false,expr);
+});
+test("Batch C existing schema migration is read-only and reports precise mismatch instead of changing tables",async()=>{
+ const script=read("backend/scripts/migrate-flexible-housekeeping.js");
+ for(const scenario of ["ansi-ready","wrong-expression","missing-index","nonnullable-item"]){
+  const queries=[],logs=[],errors=[];
+  const ansi={...goodColumn,expr:'case when ("status" <> _utf8mb4\'verified_ready\') then "accommodation_id" else NULL end'};
+  const connection={release(){},async query(sql){
+   queries.push(sql);
+   if(sql.startsWith("SELECT DATABASE"))return [[{schema_name:"arvic_restore_test_20261020"}]];
+   if(sql.includes("information_schema.COLUMNS"))return [[{name:"reservation_item_id",type:"int",nullable:scenario==="nonnullable-item"?"NO":"YES"},{...ansi,expr:scenario==="wrong-expression"?"NULL":ansi.expr}]];
+   if(sql.includes("information_schema.TABLES"))return [[{TABLE_NAME:"housekeeping_cleaning_proofs"}]];
+   if(sql.includes("information_schema.STATISTICS")){
+    assert.match(sql,/NON_UNIQUE=0 GROUP BY INDEX_NAME HAVING COUNT\(\*\)=1 AND MAX\(COLUMN_NAME\)='active_accommodation_id'/);
+    return [scenario==="missing-index"?[]:[{INDEX_NAME:"uq_housekeeping_active_accommodation"}]];
+   }
+   throw Error("Unexpected DB operation: "+sql);
+  }};
+  const db={promise:()=>({getConnection:async()=>connection,end:async()=>{}})};
+  const process={argv:["node","migration.js","arvic_restore_test_20261020"],env:{DB_NAME:"arvic_restore_test_20261020"},exitCode:0,exit(){throw Error("Unexpected exit");}};
+  await vm.runInNewContext(script,{require(n){if(n==="dotenv")return {config(){}};if(n.endsWith("housekeepingSchema"))return schema;if(n.endsWith("config/db"))return db;return require(n);},process,console:{log:s=>logs.push(s),error:s=>errors.push(s)},__dirname:path.join(__dirname,"../scripts")});
+  assert.equal(queries.length,4);assert.ok(queries.every(sql=>sql.startsWith("SELECT")));
+  if(scenario==="ansi-ready"){assert.equal(process.exitCode,0);assert.match(logs.join(" "),/already ready/);}
+  else{assert.equal(process.exitCode,1);assert.match(errors.join(" "),/No schema changes made/);assert.match(errors.join(" "),scenario==="wrong-expression"?/metadata/:scenario==="missing-index"?/single-column unique index/:/not nullable/);}
+ }
+});

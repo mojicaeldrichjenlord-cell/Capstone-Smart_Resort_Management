@@ -17,8 +17,14 @@ const db=require("../config/db"),fs=require("node:fs"),path=require("node:path")
   const [proof]=await c.query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='housekeeping_cleaning_proofs'");
   if(!proof.length)throw Error("Existing cleaning-proof table is required.");
   if(active){
-   const [idx]=await c.query("SELECT INDEX_NAME,NON_UNIQUE,GROUP_CONCAT(COLUMN_NAME ORDER BY SEQ_IN_INDEX) AS cols FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='housekeeping_tasks' GROUP BY INDEX_NAME,NON_UNIQUE");
-   if(item.nullable!=="YES"||!isFlexibleActiveColumn(active)||!idx.some(x=>Number(x.NON_UNIQUE)===0&&x.cols==="active_accommodation_id"))throw Error("Unexpected partial migration; stop for review.");
+   // Use the same server-side index predicate as task creation. Avoid a
+   // connector-specific Buffer/string representation of GROUP_CONCAT.
+   const [idx]=await c.query("SELECT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='housekeeping_tasks' AND NON_UNIQUE=0 GROUP BY INDEX_NAME HAVING COUNT(*)=1 AND MAX(COLUMN_NAME)='active_accommodation_id'");
+   const issues=[];
+   if(String(item.nullable).trim().toUpperCase()!=="YES")issues.push("reservation_item_id is not nullable: "+String(item.nullable));
+   if(!isFlexibleActiveColumn(active))issues.push("active_accommodation_id metadata: "+JSON.stringify({nullable:String(active.nullable),extra:String(active.extra),expression:String(active.expr)}));
+   if(!idx.length)issues.push("single-column unique index on active_accommodation_id not found");
+   if(issues.length)throw Error("Unexpected partial migration; stop for review. No schema changes made.\n"+issues.join("\n"));
    console.log("Flexible housekeeping schema already ready.");return;
   }
   const [dupes]=await c.query("SELECT accommodation_id,COUNT(*) AS active_tasks FROM housekeeping_tasks WHERE status<>'verified_ready' GROUP BY accommodation_id HAVING COUNT(*)>1");
