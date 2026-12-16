@@ -15,8 +15,8 @@ const db = require("../../config/db");
 //   is_checked_in      = 0
 //
 // Existing checked_in_at is preserved as history.
-// The current reservations table has no checked_out_at column,
-// so Step 3F-H intentionally requires no database migration.
+// Batch C records actual completed checkout in UTC for Manager priority cleaning.
+// Historical completion times remain unknown; apply the additive migration first.
 // ============================================================
 
 const MONEY_EPSILON = 0.005;
@@ -719,7 +719,7 @@ async function buildCheckoutSummary(
       clear_is_checked_in: true,
       auto_collect_money: false,
       payment_amount_from_browser: false,
-      checked_out_at_column_available: false,
+      checked_out_at_column_available: true,
     },
   };
 }
@@ -833,7 +833,8 @@ const completeCheckout = async (req, res) => {
       UPDATE reservations
       SET
         reservation_status = 'completed',
-        is_checked_in = 0
+        is_checked_in = 0,
+        checked_out_at_utc = UTC_TIMESTAMP(6)
       WHERE id = ?
       `,
       [reservationId],
@@ -859,6 +860,7 @@ const completeCheckout = async (req, res) => {
       console.error("completeCheckout rollback error:", rollbackError);
     }
 
+    if(error?.code==="ER_BAD_FIELD_ERROR"&&/checked_out_at_utc/i.test(String(error.message||"")))return res.status(503).json({success:false,code:"CHECKOUT_TIMESTAMP_MIGRATION_REQUIRED",message:"Checkout timestamp migration is required before completing checkout. No checkout was recorded."});
     console.error("completeCheckout error:", error);
 
     return res.status(500).json({

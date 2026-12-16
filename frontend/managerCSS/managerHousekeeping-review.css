@@ -9,7 +9,7 @@
   outline: 3px solid #14b8a6; outline-offset: 3px;
 }
 .hk-manager-stats {
-  display: grid; grid-template-columns: repeat(4, minmax(0,1fr));
+  display: grid; grid-template-columns: repeat(5, minmax(0,1fr));
   gap: 12px; margin: 20px 0 20px;
 }
 .hk-manager-stats > div {
@@ -189,18 +189,134 @@ body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-proof-actions butt
   }
 }
 
-/* Selective release: original checkout-based workflow and four stat cards. */
-body.hk-manager-layout[data-ops-ui143d="manager"] .manager-page {max-width:1360px}
-body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-stats {gap:8px;margin:12px 0}
-body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-stats > div {min-height:70px;gap:4px;padding:10px 12px;min-width:0}
-body.hk-manager-layout[data-ops-ui143d="manager"] :is(#hkDateSection,#hkAssignSection,#hkTasksSection) {border:1px solid var(--hk-release-border,#c7e4e0);padding:12px;border-radius:12px}
-body.hk-manager-layout[data-ops-ui143d="manager"] :is(#hkDateSection > h2,#hkAssignSection summary,#hkTasksSection .hk-manager-task-heading h2) {background:var(--hk-release-bg,#edf7f6);color:var(--hk-release-text,#115e59);padding:8px 10px;border-radius:8px;font-size:1rem;line-height:1.4;margin:0 0 8px}
-body.hk-manager-layout[data-ops-ui143d="manager"] #hkManagerFilter {margin:5px 0;align-items:flex-end}
-body.hk-manager-layout[data-ops-ui143d="manager"] #hkCreateForm {margin:8px 0 0;align-items:flex-end}
-body.hk-manager-layout[data-ops-ui143d="manager"] #hkCreateForm label {flex:1 1 180px;max-width:none}
-body.hk-manager-layout[data-ops-ui143d="manager"] #hkCreateForm button {background:#0f766e;color:white;border-color:#0f766e}
-body.hk-manager-layout[data-ops-ui143d="manager"] .manager-list-note {font-size:.82rem;line-height:1.45;margin:8px 0}
-body.hk-manager-layout[data-ops-ui143d="manager"] #hkTasksSection .activity-scroll {border:1px solid var(--hk-release-border,#d9e4ea);border-radius:9px;max-height:min(48vh,420px);overflow:auto}
-html[data-ops-theme="dark"] body.hk-manager-layout[data-ops-ui143d="manager"] {--hk-release-bg:#203e43;--hk-release-border:#526779;--hk-release-text:#99f6e4}
-@media (min-width:761px){body.hk-manager-layout[data-ops-ui143d="manager"] #hkTasksSection thead th {position:sticky;top:0;z-index:1}}
-@media (max-width:760px){body.hk-manager-layout[data-ops-ui143d="manager"] #hkCreateForm label{flex-basis:100%}body.hk-manager-layout[data-ops-ui143d="manager"] #hkTasksSection .activity-scroll{max-height:none}}
+/* Daily operations and historical records are separate views. */
+.hk-manager-layout [hidden]{display:none!important}
+.hk-view-tabs{display:flex;gap:8px;margin:12px 0}
+.hk-view-tabs button{font:inherit;font-weight:700;padding:10px 16px;border:1px solid #78909c;border-radius:9px;color:inherit;background:transparent;cursor:pointer}
+.hk-view-tabs button[aria-pressed="true"]{background:#0f766e;color:white;border-color:#0f766e}
+.hk-view-tabs button:disabled{opacity:.6;cursor:wait}
+.hk-backlog-label{display:block;color:inherit;font-size:.75rem;font-weight:700;margin-top:3px}
+
+/* Compact priority checkout rows, with explicit reservation and arrival-independent actual checkout time. */
+.hk-priority-panel{margin:10px 0}
+.hk-priority-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #78909c55}
+.hk-priority-row strong,.hk-priority-row small{display:block;overflow-wrap:anywhere}
+.hk-priority-row small{margin-top:3px;font-size:.8rem}
+.hk-manager-layout .hk-priority-row .hk-proof-view {
+  flex: 0 0 auto; width: auto; min-width: 68px; min-height: 34px;
+  padding: 6px 12px; border-radius: 8px; border: 1px solid #0f766e;
+  background: #0f766e; color: #fff; font: inherit; font-size: .82rem;
+  font-weight: 700; line-height: 1.3; white-space: nowrap; cursor: pointer;
+}
+.hk-manager-layout .hk-priority-row .hk-proof-view:hover:not(:disabled) {
+  background: #115e59; border-color: #115e59;
+}
+.hk-manager-layout .hk-priority-row .hk-proof-view:disabled {
+  opacity: .55; cursor: not-allowed;
+}
+
+/* FIX-13: align daily cleaning operations with the Manager inventory layout. */
+body.hk-manager-layout[data-ops-ui143d="manager"] .manager-page{max-width:1360px}
+.hk-manager-layout .hk-manager-stats > div{min-height:70px;gap:4px}
+.hk-manager-layout .hk-manager-stats > div:first-child{border-color:#8acac4;background:#f0fdfa}
+.hk-manager-layout .hk-priority-scroll{max-height:220px;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable;border:1px solid #d9e4ea;border-radius:9px}
+.hk-manager-layout .hk-priority-scroll:focus-visible{outline:2px solid #0f766e;outline-offset:2px}
+.hk-manager-layout .hk-priority-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-priority-table th{position:sticky;top:0;z-index:1;background:#eff4f8;font-size:.78rem;font-weight:750;padding:8px 10px;text-align:left}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-priority-table td{padding:8px 10px;vertical-align:middle;overflow-wrap:anywhere}
+.hk-manager-layout .hk-priority-table th:nth-child(1){width:35%}
+.hk-manager-layout .hk-priority-table th:nth-child(2){width:23%}
+.hk-manager-layout .hk-priority-table th:nth-child(3){width:27%}
+.hk-manager-layout .hk-priority-table th:last-child{width:15%}
+.hk-manager-layout .hk-priority-row{display:table-row;border:0}
+body.hk-manager-layout[data-ops-ui143d="manager"] #hkCheckoutList .hk-priority-table :is(th,td):last-child{text-align:center;vertical-align:middle}
+.hk-manager-layout .hk-priority-room{font-size:.9rem;font-weight:750}
+.hk-manager-layout .hk-priority-ref,.hk-manager-layout .hk-priority-time{font-size:.83rem;color:#334155;font-variant-numeric:tabular-nums}
+.hk-manager-layout .hk-priority-room small{color:#92400e;font-weight:500;font-size:.75rem}
+.hk-manager-layout .hk-priority-scroll .hk-priority-empty{padding:13px;margin:0;text-align:center;color:#64748b}
+body.hk-manager-layout[data-ops-ui143d="manager"] #hkManagerFilter{align-items:center;justify-content:space-between;margin:5px 0}
+.hk-manager-layout #hkTodayLabel{display:inline-flex;align-items:center;border:1px solid #d9e4ea;background:#f1f5f9;color:#334155;border-radius:8px;padding:7px 10px;font-size:.85rem;font-weight:650}
+.hk-manager-layout #hkDateSection .manager-status{margin:6px 0 0;font-size:.84rem}
+.hk-manager-layout .hk-manager-assign-details summary{font-size:1.1rem}
+.hk-manager-layout #hkAssignSection .manager-list-note{margin:6px 0;font-size:.8rem}
+body.hk-manager-layout[data-ops-ui143d="manager"] #hkCreateForm{margin:8px 0 0;align-items:flex-end}
+body.hk-manager-layout[data-ops-ui143d="manager"] #hkCreateForm label{flex:1 1 180px;max-width:none}
+.hk-manager-layout #hkTasksSection .activity-scroll{border:1px solid #d9e4ea;border-radius:9px;max-height:min(48vh,420px);overflow:auto}
+body.hk-manager-layout[data-ops-ui143d="manager"] #hkTasksSection thead th{position:sticky;top:0;z-index:1}
+html[data-ops-theme="dark"] body.hk-manager-layout .hk-priority-scroll,
+html[data-ops-theme="dark"] body.hk-manager-layout #hkTasksSection .activity-scroll{border-color:#526779}
+html[data-ops-theme="dark"] body.hk-manager-layout .hk-manager-stats > div:first-child{background:#1c393d;border-color:#527e7d}
+html[data-ops-theme="dark"] body.hk-manager-layout[data-ops-ui143d="manager"] .hk-priority-table th{background:#1b2d3f}
+html[data-ops-theme="dark"] body.hk-manager-layout .hk-priority-ref,
+html[data-ops-theme="dark"] body.hk-manager-layout .hk-priority-time{color:#c5d2df}
+html[data-ops-theme="dark"] body.hk-manager-layout .hk-priority-room small{color:#fcd34d}
+html[data-ops-theme="dark"] body.hk-manager-layout #hkTodayLabel{background:#1b2d3f;color:#e7eef6;border-color:#526779}
+@media (max-width:760px){
+ .hk-manager-layout .hk-priority-scroll{max-height:240px;scrollbar-gutter:auto}
+ .hk-manager-layout .hk-priority-table{display:block}
+ .hk-manager-layout .hk-priority-table thead{display:none}
+ .hk-manager-layout .hk-priority-table tbody{display:grid;gap:0}
+ .hk-manager-layout .hk-priority-row{display:grid;grid-template-columns:minmax(0,1fr) auto;padding:8px 10px;gap:3px 8px;border-bottom:1px solid #78909c55}
+ body.hk-manager-layout[data-ops-ui143d="manager"] .hk-priority-table td{display:block;padding:0;border:0}
+ .hk-manager-layout .hk-priority-row td:nth-child(1){grid-column:1;grid-row:1}
+ .hk-manager-layout .hk-priority-row td:nth-child(2){grid-column:1;grid-row:2}
+ .hk-manager-layout .hk-priority-row td:nth-child(3){grid-column:1;grid-row:3}
+ .hk-manager-layout .hk-priority-row td:last-child{grid-column:2;grid-row:1 / span 3;align-self:center}
+ .hk-manager-layout .hk-priority-row .hk-proof-view{min-height:44px}
+ body.hk-manager-layout[data-ops-ui143d="manager"] #hkCreateForm label{flex:1 1 100%}
+ .hk-manager-layout #hkTasksSection .activity-scroll{max-height:420px}
+}
+
+/* FIX-14: highlighted, accessible sections; retain compact shared Manager layout. */
+body.hk-manager-layout[data-ops-ui143d="manager"] {
+ --hk-head-bg:#edf7f6;--hk-head-border:#c7e4e0;--hk-head-text:#115e59;--hk-head-muted:#48666b;
+}
+html[data-ops-theme="dark"] body.hk-manager-layout[data-ops-ui143d="manager"] {
+ --hk-head-bg:#203e43;--hk-head-border:#426365;--hk-head-text:#99f6e4;--hk-head-muted:#c5d2df;
+}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-section-head {
+ display:flex;align-items:center;gap:10px;min-width:0;padding:10px 12px;
+ border:1px solid var(--hk-head-border);border-radius:9px;background:var(--hk-head-bg);color:var(--hk-head-text);margin:0 0 10px;
+}
+.hk-manager-layout .hk-section-icon {
+ display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;flex:0 0 32px;
+ background:#0f766e;color:#fff;border-radius:8px;
+}
+.hk-manager-layout :is(.hk-section-icon,.hk-stat-icon) svg{width:19px;height:19px;display:block}
+.hk-manager-layout .hk-section-copy{min-width:0;flex:1}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-section-copy :is(h2,.hk-section-title){
+ display:block;color:var(--hk-head-text);font-size:1rem;font-weight:800;line-height:1.3;margin:0;
+}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-section-copy :is(p,.hk-section-subtitle){
+ display:block;color:var(--hk-head-muted);font-size:.8rem;font-weight:500;line-height:1.4;margin:3px 0 0;
+}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-assign-details summary.hk-section-head{cursor:pointer;list-style:none;margin-bottom:0}
+.hk-manager-layout .hk-manager-assign-details summary::-webkit-details-marker{display:none}
+.hk-manager-layout .hk-section-chevron{flex:0 0 9px;width:9px;height:9px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 5px 4px 0}
+.hk-manager-layout .hk-manager-assign-details[open] .hk-section-chevron{transform:rotate(225deg);margin:4px 5px 0 0}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-assign-details[open] summary.hk-section-head{margin-bottom:10px}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-task-heading > .hk-section-head{flex:1 1 280px;margin:0}
+.hk-manager-layout .hk-manager-task-heading{align-items:center;margin-bottom:10px}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-stats > div{padding:0;min-width:0}
+.hk-manager-layout .hk-stat-action{
+ width:100%;height:100%;min-height:78px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:center;align-items:start;gap:4px 6px;
+ text-align:left;appearance:none;background:transparent;color:inherit;border:1px solid transparent;border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit;
+}
+.hk-manager-layout .hk-stat-action > span:not(.hk-stat-icon){grid-column:1;grid-row:1;font-size:.8rem;line-height:1.25}
+.hk-manager-layout .hk-stat-icon{grid-column:2;grid-row:1;display:inline-flex;color:var(--hk-head-text);align-items:center;justify-content:center}
+.hk-manager-layout .hk-stat-action strong{grid-column:1 / -1;grid-row:2}
+.hk-manager-layout .hk-stat-action[aria-pressed="true"],.hk-manager-layout .hk-stat-action:hover:not(:disabled){background:var(--hk-head-bg);border-color:#5ba8a1}
+.hk-manager-layout .hk-stat-action:disabled{cursor:wait;opacity:.7}
+.hk-manager-layout :is(#hkPriorityPanel,#hkTasksSection){scroll-margin-top:110px}
+@media(max-width:760px){
+ body.hk-manager-layout[data-ops-ui143d="manager"] .hk-section-head{padding:9px;gap:8px}
+ .hk-manager-layout .hk-section-icon{width:30px;height:30px;flex-basis:30px}
+ .hk-manager-layout .hk-stat-action{min-height:72px;padding:9px}
+ .hk-manager-layout .hk-manager-task-heading > label{width:100%}
+}
+
+/* Batch C retains the validated compact section spacing from Batch A. */
+body.hk-manager-layout[data-ops-ui143d="manager"] :is(#hkDateSection,#hkAssignSection,#hkTasksSection,#hkPriorityPanel){border:1px solid var(--hk-head-border,#c7e4e0);padding:12px;border-radius:12px}
+body.hk-manager-layout[data-ops-ui143d="manager"] .hk-manager-stats{gap:8px;margin:12px 0}
+body.hk-manager-layout[data-ops-ui143d="manager"] #hkCreateForm button{background:#0f766e;color:#fff;border-color:#0f766e}
+@media(max-width:760px){body.hk-manager-layout[data-ops-ui143d="manager"] #hkTasksSection .activity-scroll{max-height:none}}

@@ -28,7 +28,7 @@ test("HK-46/49 Manager screen has resort logo, filtering and visible task counts
   assert.doesNotMatch(mgrHtml, /href="#hk(?:Tasks|Assign|Date)Section"/);
   assert.doesNotMatch(mgrCSS, /\.hk-manager-jumps/);
   assert.match(mgrHtml, /id="hkDateSection"/);
-  for(const stat of ["hkCountNeeds","hkCountProgress","hkCountReview","hkCountVerified"])
+  for(const stat of ["hkCountCheckout","hkCountNeeds","hkCountProgress","hkCountReview","hkCountVerified"])
     assert.match(mgrHtml,new RegExp('id="'+stat+'"'));
   assert.match(mgrCSS, /@media \(max-width: 760px\)/);
   assert.match(mgrCSS, /manager-task-table td::before/);
@@ -79,8 +79,63 @@ test("HK-46 task state updates require proof and Manager review without changing
 test("HK-46 JS files parse and all exact versioned frontend resources exist",()=>{
   assert.doesNotThrow(()=>new vm.Script(mgrJS));
   assert.doesNotThrow(()=>new vm.Script(hkJS));
-  assert.match(mgrHtml,/managerHousekeeping\.js\?v=20261130-ui134g/);
-  assert.match(hkHtml,/housekeepingTasks\.js\?v=20261130-ui147/);
-  assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261130-managerproof/);
+  assert.match(mgrHtml,/managerHousekeeping\.js\?v=20261216-batch-c/);
+  assert.match(hkHtml,/housekeepingTasks\.js\?v=20261216-batch-c/);
+  assert.match(mgrHtml,/managerHousekeeping-review\.css\?v=20261216-batch-c/);
   assert.match(hkHtml,/housekeepingProof\.css\?v=20261130-ui147/);
+});
+
+test("FIX-10 separate daily and history views preserve read-only historical proofs and same-day assignment",()=>{
+ for(const id of ["hkTodayTab","hkHistoryTab","hkDailyStats","hkHistoryDateWrap","hkTodayLabel"])assert.match(mgrHtml,new RegExp('id="'+id+'"'));
+ assert.match(mgrJS,/request\("tasks\?mode=today"\)/);
+ assert.match(mgrJS,/request\("tasks\?mode=history&date="/);
+ assert.match(mgrJS,/task_date: today/);
+ assert.match(mgrJS,/assignSection.hidden=!daily/);
+ assert.match(mgrJS,/verifyProof.hidden=mode!=="today"\|\|task.status!=="cleaned"/);
+ assert.match(mgrJS,/Outstanding/);
+});
+
+test("FIX-11 priority assignments and verified-only history preserve the daily totals",()=>{
+ assert.match(mgrHtml,/id="hkPriorityPanel"/);
+ assert.match(mgrJS,/item.checkout_reservation_code/);
+ assert.match(mgrJS,/PRIORITY — /);
+ assert.match(mgrJS,/eligible.value=String\(item.accommodation_id\)/);
+ assert.match(mgrJS,/mode==="today"\?rows.filter\(task=>task.status!=="verified_ready"\):rows/);
+ assert.match(mgrJS,/\["hkCountVerified","verified_ready"\]/);
+ assert.match(mgrJS,/tasks.filter\(item=>item.status===field\)/);
+});
+
+test("FIX-12 compact priority Assign button uses the existing green action theme",()=>{
+ const selector=".hk-manager-layout .hk-priority-row .hk-proof-view {";
+ const start=mgrCSS.indexOf(selector);assert.ok(start>=0);
+ const rule=mgrCSS.slice(start,mgrCSS.indexOf("}",start));
+ assert.match(rule,/background: #0f766e/);assert.match(rule,/color: #fff/);
+ assert.match(rule,/width: auto/);assert.match(rule,/min-height: 34px/);
+ assert.match(mgrCSS,/\.hk-priority-row \.hk-proof-view:disabled/);
+});
+
+test("FIX-13 priority list is a bounded scrollable inventory-style table with responsive rows",()=>{
+ assert.match(mgrHtml,/id="hkCheckoutList" class="hk-priority-scroll" role="region"[^>]+tabindex="0"/);
+ assert.match(mgrJS,/table.className="hk-priority-table"/);assert.match(mgrJS,/Actual checkout \(PH time\)/);
+ assert.match(mgrJS,/checkoutList.scrollTop=previousScroll/);
+ assert.match(mgrCSS,/\.hk-priority-scroll\{max-height:220px;overflow:auto/);
+ assert.match(mgrCSS,/\.hk-priority-table th\{position:sticky/);
+ assert.match(mgrCSS,/data-ops-theme="dark"[^\n]+\.hk-priority-table th/);
+ assert.match(mgrCSS,/\.hk-priority-scroll\{max-height:240px/);
+});
+
+test("FIX-14 highlights sections and supports keyboard-operable stat filters without altering task history",()=>{
+ assert.equal((mgrHtml.match(/data-hk-stat="/g)||[]).length,5);
+ for(const key of ["priority","needs_cleaning","in_progress","cleaned","verified_ready"])assert.match(mgrHtml,new RegExp('data-hk-stat="'+key+'"'));
+ assert.match(mgrHtml,/class="hk-section-head"/);assert.match(mgrHtml,/summary class="hk-section-head"/);
+ assert.match(mgrCSS,/--hk-head-bg:#edf7f6/);assert.match(mgrCSS,/--hk-head-bg:#203e43/);
+ assert.match(mgrJS,/dailyFocus==="verified_ready"\?rows.filter\(task=>task.status==="verified_ready"\)/);
+ assert.match(mgrJS,/syncStatActions\(\)/);assert.match(mgrJS,/statActions.*addEventListener\("click"/);
+});
+
+test("FIX-15 priority panel shares the standard section borders and centers the Action header and Assign cells",()=>{
+ assert.doesNotMatch(mgrCSS,/\.hk-priority-panel\s*\{[^}]*border-inline-start/);
+ assert.doesNotMatch(mgrCSS,/\.hk-priority-panel\s*>\s*\.hk-section-head\s*\{[^}]*border-bottom/);
+ assert.match(mgrCSS,/body\.hk-manager-layout\[data-ops-ui143d="manager"\] #hkCheckoutList \.hk-priority-table :is\(th,td\):last-child\{text-align:center;vertical-align:middle\}/);
+ assert.doesNotMatch(mgrCSS,/\.hk-priority-(?:table th|row td):last-child\{[^}]*text-align:right/);
 });
