@@ -7,6 +7,11 @@ const verifiedJoin=" JOIN (SELECT p.reservation_id,MAX(p.amount) AS capture_amou
 const dateJoin=" JOIN (SELECT reservation_id,MIN(check_in_date) AS arrival_date,MIN(TIMESTAMP(check_in_date,check_in_time)) AS arrival_at FROM reservation_items GROUP BY reservation_id HAVING COUNT(*)=COUNT(check_in_date) AND COUNT(*)=COUNT(check_in_time)) d ON d.reservation_id=r.id ";
 const eligible=" r.booking_source='online' AND r.reservation_status='approved' AND r.payment_method='paypal' AND r.payment_status IN ('partially_paid','paid') AND COALESCE(r.is_checked_in,0)=0 AND r.checked_in_at IS NULL AND u.is_verified=1 AND u.account_status='active' AND LOWER(u.role)='customer' AND NULLIF(TRIM(u.email),'') IS NOT NULL AND v.capture_amount>0 AND ABS(v.capture_amount-r.required_downpayment)<0.01 AND r.paid_amount>=v.capture_amount AND COALESCE(r.note,'') NOT LIKE '%[PAYPAL DEMO]%' AND d.arrival_at>DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR) ";
 const from=" FROM reservations r JOIN users u ON u.id=r.user_id "+verifiedJoin+dateJoin;
+// Explicit cancellations are recorded atomically by the three cancellation handlers.
+// Automatic payment-hold expiry never sets this timestamp. No old records are backfilled.
+const cancellationFrom=" FROM reservations r JOIN users u ON u.id=r.user_id ";
+const cancellationEligible=" r.booking_source='online' AND r.reservation_status='cancelled' AND r.explicit_cancelled_at_utc IS NOT NULL AND COALESCE(r.is_checked_in,0)=0 AND r.checked_in_at IS NULL AND u.is_verified=1 AND u.account_status='active' AND LOWER(u.role)='customer' AND NULLIF(TRIM(u.email),'') IS NOT NULL AND COALESCE(r.note,'') NOT LIKE '%[PAYPAL DEMO]%' ";
+function scope(kind){return kind==="cancellation"?{from:cancellationFrom,eligible:cancellationEligible}:{from,eligible};}
 const paidUtc="TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,NOW(),UTC_TIMESTAMP()),v.paid_at)";
 const tomorrow="DATE_ADD(DATE(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR)),INTERVAL 1 DAY)";
 function readConfig(env=process.env){
@@ -33,6 +38,7 @@ function readConfig(env=process.env){
  return {activation:raw.slice(0,19).replace("T"," "),apiKey,sender,dbName,mode,siteUrl,testRecipient:testDb?testRecipient:null,senderName:env.BOOKING_EMAIL_FROM_NAME||env.EMAIL_FROM_NAME||"Arvic Seaside Beach Resort and Hotel"};
 }
 function notificationCutoff(config,kind){
+ if(kind==="cancellation")return {sql:"r.explicit_cancelled_at_utc>=CAST(? AS DATETIME) AND r.explicit_cancelled_at_utc<=UTC_TIMESTAMP()",params:[config.activation]};
  if(kind==="confirmation")return {sql:paidUtc+">=CAST(? AS DATETIME)",params:[config.activation]};
  if(kind==="checkin_reminder")return {sql:"d.arrival_date="+tomorrow+(config.testRecipient?" AND "+paidUtc+">=CAST(? AS DATETIME)":""),params:config.testRecipient?[config.activation]:[]};
  throw Error("INVALID_NOTIFICATION_KIND");
@@ -42,7 +48,8 @@ async function discover(pool,config,kind){
  const restriction=config.testRecipient?" AND LOWER(TRIM(u.email))=? ":"";
  if(config.testRecipient)params.push(config.testRecipient);
  params.push(kind);
- const [rows]=await pool.query("SELECT r.id "+from+" WHERE "+eligible+" AND "+cutoff+restriction+" AND NOT EXISTS (SELECT 1 FROM reservation_email_notifications n WHERE n.reservation_id=r.id AND n.kind=?) ORDER BY r.id LIMIT 50",params);
+ const rule=scope(kind);
+ const [rows]=await pool.query("SELECT r.id "+rule.from+" WHERE "+rule.eligible+" AND "+cutoff+restriction+" AND NOT EXISTS (SELECT 1 FROM reservation_email_notifications n WHERE n.reservation_id=r.id AND n.kind=?) ORDER BY r.id LIMIT 50",params);
  for(const row of rows)await pool.query("INSERT INTO reservation_email_notifications (reservation_id,kind,status,created_at_utc) VALUES (?,?,'pending',UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE id=id",[row.id,kind]);
 }
 async function sendBrevo(config,recipient,template){
@@ -59,12 +66,14 @@ async function processJob(pool,config,job,deliver=sendBrevo){
  try{
   const {sql:cutoff,params:cutoffParams}=notificationCutoff(config,job.kind);
   const params=[job.reservation_id,...cutoffParams];
-  const [rows]=await pool.query("SELECT r.id,r.reservation_code,r.first_name,r.last_name,r.guest_count,r.accommodation_total,r.remaining_balance,v.capture_amount,u.email "+from+" WHERE "+eligible+" AND r.id=? AND "+cutoff,params);
+  const rule=scope(job.kind);
+  const fields=job.kind==="cancellation"?"r.id,r.reservation_code,r.first_name,r.last_name,u.email":"r.id,r.reservation_code,r.first_name,r.last_name,r.guest_count,r.accommodation_total,r.remaining_balance,v.capture_amount,u.email";
+  const [rows]=await pool.query("SELECT "+fields+" "+rule.from+" WHERE "+rule.eligible+" AND r.id=? AND "+cutoff,params);
   const row=rows[0],recipient=String(row?.email||"").trim().toLowerCase();
   if(rows.length!==1||!row||!/^\S+@\S+\.\S+$/.test(recipient)||(config.testRecipient&&recipient!==config.testRecipient)){
    await finish(pool,job.id,"skipped","NOT_ELIGIBLE");return;
   }
-  const [items]=await pool.query("SELECT a.name AS accommodation_name,ri.check_in_date,ri.check_in_time,ri.check_out_date,ri.check_out_time FROM reservation_items ri JOIN accommodations a ON a.id=ri.accommodation_id WHERE ri.reservation_id=? ORDER BY ri.check_in_date,ri.check_in_time,ri.id",[row.id]);
+  const [items]=job.kind==="cancellation"?[[]]:await pool.query("SELECT a.name AS accommodation_name,ri.check_in_date,ri.check_in_time,ri.check_out_date,ri.check_out_time FROM reservation_items ri JOIN accommodations a ON a.id=ri.accommodation_id WHERE ri.reservation_id=? ORDER BY ri.check_in_date,ri.check_in_time,ri.id",[row.id]);
   const template=buildReservationEmail(job.kind,row,items,{siteUrl:config.siteUrl,isTest:config.mode==="test"});
   // Only the claimed worker sends. Ambiguous provider or database failures
   // require manual review: never blindly retry a possibly accepted email.
@@ -93,7 +102,7 @@ async function runBookingEmailCycle({pool,config,deliver=sendBrevo}={}){
   const filter=config.testRecipient?" AND EXISTS (SELECT 1 FROM reservations rr JOIN users uu ON uu.id=rr.user_id WHERE rr.id=reservation_email_notifications.reservation_id AND LOWER(TRIM(uu.email))=?)":"";
   const filterParams=config.testRecipient?[config.testRecipient]:[];
   await pool.query("UPDATE reservation_email_notifications SET status='review',result_code='STALE_CLAIM_REVIEW' WHERE status='sending' AND claimed_at_utc<UTC_TIMESTAMP()-INTERVAL 10 MINUTE"+filter,filterParams);
-  await discover(pool,config,"confirmation");await discover(pool,config,"checkin_reminder");
+  await discover(pool,config,"confirmation");await discover(pool,config,"checkin_reminder");await discover(pool,config,"cancellation");
   const [jobs]=await pool.query("SELECT id,reservation_id,kind FROM reservation_email_notifications WHERE status='pending'"+filter+" ORDER BY id LIMIT 25",filterParams);
   for(const job of jobs)await processJob(pool,config,job,deliver);
   return {processed:jobs.length};

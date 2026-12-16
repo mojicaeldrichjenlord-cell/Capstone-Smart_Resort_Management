@@ -1847,7 +1847,7 @@ exports.cancelBooking = async (req, res) => {
     // Financial fields remain unchanged.
     await assertCancellationPaymentSafe(reservation,connection);
     const [result] = await connection.query(
-      "UPDATE reservations SET reservation_status = 'cancelled' " +
+      "UPDATE reservations SET reservation_status = 'cancelled', explicit_cancelled_at_utc = UTC_TIMESTAMP() " +
       "WHERE id = ? AND user_id = ? AND COALESCE(is_checked_in, 0) = 0 " +
       "AND checked_in_at IS NULL AND reservation_status = ? " +
       "AND (" + cancellationSecondsSql("reservations") + ") > 0",

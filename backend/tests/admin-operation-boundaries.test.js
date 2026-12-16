@@ -187,7 +187,7 @@ for (const prefix of ["/api/bookings", "/api/admin/bookings"]) {
       assert.equal((await request(endpoint(id), { status: "cancelled" })).status, 200);
       assert.deepEqual(reservations.get(id), { ...original, reservation_status: "cancelled" });
       assert.equal(writes.length, 1);
-      assert.match(writes[0].sql, /^UPDATE reservations SET reservation_status = \? WHERE/);
+      assert.match(writes[0].sql, /^UPDATE reservations SET reservation_status = \?, explicit_cancelled_at_utc = UTC_TIMESTAMP\(\) WHERE/);
     });
   }
   test(`${prefix}: expired or missing cancellation schedule cannot change reservation`, async () => {

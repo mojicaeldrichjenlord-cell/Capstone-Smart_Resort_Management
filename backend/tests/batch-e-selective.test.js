@@ -53,7 +53,7 @@ test("E blocked wrong DB, before activation, missing unique index before any mut
 });
 test("E confirmed and reminder jobs sent once; re-running skips duplicate jobs",async()=>{
  const f=fixture({discover:["confirmation","checkin_reminder"]});await f.run();await f.run();assert.equal(f.messages.length,2);assert.ok(f.messages.every(x=>x.to==="owner@example.test"));assert.ok(f.jobs.every(j=>j.status==="sent"));assert.ok(f.jobs.every(j=>j.messageId==="provider-id"));
- const selects=f.calls.filter(c=>c.sql.includes("NOT EXISTS"));assert.ok(selects.every(c=>c.sql.includes("paypal_capture_status")&&c.sql.includes("booking_source='online'")&&c.sql.includes("reservation_status='approved'")&&c.sql.includes("u.is_verified=1")&&c.sql.includes("PAYPAL DEMO")&&c.p.includes("owner@example.test")));
+ const selects=f.calls.filter(c=>c.sql.includes("NOT EXISTS")&&c.p.at(-1)!=="cancellation");assert.ok(selects.every(c=>c.sql.includes("paypal_capture_status")&&c.sql.includes("booking_source='online'")&&c.sql.includes("reservation_status='approved'")&&c.sql.includes("u.is_verified=1")&&c.sql.includes("PAYPAL DEMO")&&c.p.includes("owner@example.test")));
  assert.ok(selects.some(c=>c.sql.includes("INTERVAL 8 HOUR")&&c.sql.includes("INTERVAL 1 DAY")&&c.p.at(-1)==="checkin_reminder"&&c.p.includes(f.config.activation)));
  assert.ok(f.calls.filter(c=>c.sql.startsWith("SELECT id,reservation_id,kind")).every(c=>c.p.includes("owner@example.test")));
 });
@@ -92,4 +92,48 @@ test("E migration rejects production before loading DB",()=>{assert.throws(()=>v
 test("E integration stays optional and leaves payment hold independent; offline preview has no network",()=>{
  const server=read("backend/server.js");assert.match(server,/startPaymentHoldWorker\(\)/);assert.match(server,/if \(process.env.BOOKING_EMAIL_ENABLED === "true"\)/);assert.match(server,/startBookingEmailWorker\(\)/);assert.match(read("backend/utils/reservationPaymentHold.js"),/HOLD_MINUTES/);
  const preview=read("backend/scripts/preview-booking-emails.js");assert.doesNotMatch(preview,/require\(["'](?:axios|mysql2|\.\.\/config\/db)/);assert.match(preview,/Preview only. No emails sent/);
+});
+
+test("E cancellation notice confirms cancellation only; no refund guarantee, payment request or receipt",()=>{
+ const noPayment={id:12,reservation_code:"QA\r\n-12",first_name:"<Guest>",last_name:"Example"};
+ const e=template.buildReservationEmail("cancellation",noPayment,[],{isTest:true,siteUrl:baseEnv.BOOKING_EMAIL_TEST_SITE_URL});
+ assert.match(e.subject,/^\[TEST\] Reservation cancelled/);assert.doesNotMatch(e.subject,/[\r\n]/);
+ assert.match(e.htmlContent,/&lt;Guest&gt;/);assert.match(e.htmlContent,/Status:<\/strong> Cancelled/);
+ assert.match(e.htmlContent,/does not automatically issue a refund/);assert.match(e.htmlContent,/official Facebook page/);
+ assert.match(e.textContent,/not a refund receipt/);assert.match(e.textContent,/0956-912-5625/);
+ assert.match(e.htmlContent,/http:\/\/127\.0\.0\.1:5500\/frontend\/customerHTML\/my-bookings\.html/);
+ assert.doesNotMatch(e.htmlContent,/https:\/\/arvicseasideresort\.com|booking-receipt|payable in cash|View \/ Print Receipt/);
+ assert.throws(()=>template.buildReservationEmail("cancellation",noPayment,[],{isTest:true,siteUrl:"https://bad.test"}));
+});
+test("E cancellation discovers only explicit post-activation cancellations for active verified online owners and not demo",async()=>{
+ const f=fixture({discover:["cancellation"]});await f.run();await f.run();
+ assert.equal(f.messages.length,1);assert.equal(f.jobs[0].kind,"cancellation");assert.equal(f.jobs[0].status,"sent");assert.match(f.messages[0].email.subject,/Reservation cancelled/);
+ const selects=f.calls.filter(c=>c.sql.includes("r.explicit_cancelled_at_utc"));
+ assert.ok(selects.length>=2);
+ for(const c of selects){
+  assert.match(c.sql,/r\.reservation_status='cancelled'/);assert.match(c.sql,/r\.explicit_cancelled_at_utc IS NOT NULL/);
+  assert.match(c.sql,/r\.explicit_cancelled_at_utc>=CAST\(\? AS DATETIME\)/);assert.match(c.sql,/r\.explicit_cancelled_at_utc<=UTC_TIMESTAMP\(\)/);
+  assert.match(c.sql,/r\.booking_source='online'/);assert.match(c.sql,/u\.is_verified=1/);assert.match(c.sql,/u\.account_status='active'/);assert.match(c.sql,/LOWER\(u\.role\)='customer'/);assert.match(c.sql,/PAYPAL DEMO/);
+  assert.doesNotMatch(c.sql,/payment_transactions|capture_amount|arrival_at/);assert.ok(c.p.includes(f.config.activation));
+ }
+ assert.ok(selects.filter(c=>c.sql.includes("NOT EXISTS")).every(c=>c.p.includes("owner@example.test")&&c.p.at(-1)==="cancellation"));
+ assert.ok(!f.calls.some(c=>c.sql.startsWith("SELECT a.name AS accommodation_name")));
+});
+test("E cancellation after claim rechecks recipient, cancelled state and activation; no email to another user",async()=>{
+ for(const patch of [{ineligible:true},{otherRecipient:true}]){
+  const f=fixture({...patch,discover:["cancellation"]});await f.run();assert.equal(f.jobs[0].status,"skipped");assert.equal(f.messages.length,0);
+ }
+});
+test("E cancellation duplicate claims and ambiguous delivery remain safe",async()=>{
+ for(const patch of [{lostClaim:true,status:"pending",count:0},{providerFailure:true,status:"review",count:1}]){
+  const f=fixture({...patch,discover:["cancellation"]});await f.run();await f.run();assert.equal(f.jobs[0].status,patch.status);assert.equal(f.messages.length,patch.count);
+ }
+});
+test("E confirmation and reminder eligibility still require approved reservation; cancellation requires distinct kind",async()=>{
+ const f=fixture({discover:["confirmation","checkin_reminder","cancellation"]});await f.run();
+ // Mock simulates each kind independently; actual SQL predicates make approved/cancelled mutually exclusive.
+ assert.equal(f.jobs.length,3);assert.equal(new Set(f.jobs.map(j=>j.kind)).size,3);
+ for(const query of f.calls.filter(c=>c.sql.includes("NOT EXISTS"))){
+  assert.match(query.sql,query.p.at(-1)==="cancellation"?/reservation_status='cancelled'/ : /reservation_status='approved'/);
+ }
 });

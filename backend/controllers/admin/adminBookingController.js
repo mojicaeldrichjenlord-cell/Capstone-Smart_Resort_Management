@@ -272,7 +272,7 @@ exports.updateAdminBookingStatus = async (req, res) => {
       // Recheck check-in and the original status in the UPDATE itself. This
       // prevents a concurrent check-in/status change from being overwritten.
       const [result] = await connection.query(
-        `UPDATE reservations SET reservation_status = ?
+        `UPDATE reservations SET reservation_status = ?${status==="cancelled"?", explicit_cancelled_at_utc = UTC_TIMESTAMP()":""}
          WHERE id = ? AND COALESCE(is_checked_in, 0) = 0
            AND checked_in_at IS NULL
            AND reservation_status = ?`,

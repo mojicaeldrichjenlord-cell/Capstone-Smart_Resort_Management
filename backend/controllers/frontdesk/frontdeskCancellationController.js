@@ -21,7 +21,7 @@ exports.cancelBeforeCheckIn=async(req,res)=>{
   const [[actor]]=await c.query("SELECT id,fullname FROM users WHERE id=? AND LOWER(role) IN ('frontdesk','staff') LIMIT 1",[staff]);
   if(!actor){await c.rollback();return res.status(403).json({message:"Front Desk account no longer available."});}
   const staffName=String(actor.fullname||"").trim()||"Staff #"+staff;
-  const [changed]=await c.query("UPDATE reservations SET reservation_status='cancelled' WHERE id=? AND reservation_status='approved' AND COALESCE(is_checked_in,0)=0 AND checked_in_at IS NULL",[id]);
+  const [changed]=await c.query("UPDATE reservations SET reservation_status='cancelled',explicit_cancelled_at_utc=UTC_TIMESTAMP() WHERE id=? AND reservation_status='approved' AND COALESCE(is_checked_in,0)=0 AND checked_in_at IS NULL",[id]);
   if(changed.affectedRows!==1){await c.rollback();return res.status(409).json({message:"Reservation changed. Refresh and try again."});}
   await c.query("INSERT INTO reservation_cancellation_audit (reservation_id,staff_id,staff_name,staff_role,previous_status,reason,detail,cancelled_at) VALUES (?,?,?,'frontdesk','approved',?,?,UTC_TIMESTAMP())",[id,staff,staffName,reason,detail||null]);
   await c.commit();

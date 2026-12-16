@@ -21,7 +21,7 @@ async function validateLedger(c){
   const col=cols.find(x=>String(x.name)===name);
   if(!col||String(col.type)!==type||String(col.nullable)!==nullable)throw Error("Unexpected booking-email ledger column: "+name);
   if(name==="id"&&(!String(col.extra).includes("auto_increment")||String(col.key_type)!=="PRI"))throw Error("Invalid notification ID");
-  if(name==="kind"&&!enumShape(col.definition,"enum('confirmation','checkin_reminder')"))throw Error("Unexpected notification kind definition");
+  if(name==="kind"&&!enumShape(col.definition,"enum('confirmation','checkin_reminder')")&&!enumShape(col.definition,"enum('confirmation','checkin_reminder','cancellation')"))throw Error("Unexpected notification kind definition");
   if(name==="status"&&!enumShape(col.definition,"enum('pending','sending','sent','skipped','review')"))throw Error("Unexpected notification status definition");
  }
  const [indexes]=await c.query("SELECT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='reservation_email_notifications' AND NON_UNIQUE=0 GROUP BY INDEX_NAME HAVING COUNT(*)=2 AND SUM(CASE WHEN SEQ_IN_INDEX=1 AND COLUMN_NAME='reservation_id' THEN 1 ELSE 0 END)=1 AND SUM(CASE WHEN SEQ_IN_INDEX=2 AND COLUMN_NAME='kind' THEN 1 ELSE 0 END)=1");
