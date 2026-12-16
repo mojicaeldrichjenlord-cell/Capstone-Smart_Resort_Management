@@ -19,7 +19,8 @@ function stub(relative, exportsObject) {
 let row, dateWindow, updates;
 const fakeDb = {
   promise() {
-    return {
+    return {async getConnection(){return {
+      async beginTransaction(){},async commit(){},async rollback(){},release(){},
       async query(sql, params) {
         if (/FROM reservations WHERE id = \? LIMIT 1/.test(sql)) return [[row]];
         if (/FROM reservation_items WHERE reservation_id = \?/.test(sql)) return [[dateWindow]];
@@ -30,7 +31,7 @@ const fakeDb = {
         }
         throw new Error("Unexpected query " + sql);
       },
-    };
+    };}};
   },
 };
 stub("../config/db", fakeDb);
@@ -116,3 +117,4 @@ test("Booking availability gives different explanations for booked vs ended", ()
   assert.match(controller, /Time slot already ended/);
   assert.match(controller, /already booked for this date and time slot/);
 });
+

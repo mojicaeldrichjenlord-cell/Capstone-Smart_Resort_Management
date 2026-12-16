@@ -1,4 +1,5 @@
 ﻿const db = require("../../config/db");
+const {assertCancellationPaymentSafe}=require("../../utils/reservationPaymentHold");
 const { getManilaDateTimeKey } = require("../../utils/checkInWindow");
 
 const VALID_BOOKING_STATUSES = [
@@ -160,6 +161,7 @@ exports.getAllAdminBookings = async (req, res) => {
 // Handle permitted Admin reservation status changes.
 // Completion must go through the Front Desk checkout validator rather than this status endpoint.
 exports.updateAdminBookingStatus = async (req, res) => {
+  let connection,started=false;
   try {
     const reservationId = Number(req.params.id);
     const status = normalizeValue(req.body?.status);
@@ -189,10 +191,12 @@ exports.updateAdminBookingStatus = async (req, res) => {
       });
     }
 
-    const [existingRows] = await db.promise().query(
+    connection=await db.promise().getConnection();
+    await connection.beginTransaction();started=true;
+    const [existingRows] = await connection.query(
       `SELECT id, reservation_status, COALESCE(is_checked_in, 0) AS is_checked_in,
-              checked_in_at
-       FROM reservations WHERE id = ? LIMIT 1`,
+              checked_in_at, booking_source, payment_method, payment_status, paid_amount
+       FROM reservations WHERE id = ? LIMIT 1 FOR UPDATE`,
       [reservationId],
     );
 
@@ -206,6 +210,10 @@ exports.updateAdminBookingStatus = async (req, res) => {
     const reservation = existingRows[0];
     const currentStatus = normalizeValue(reservation.reservation_status);
 
+    if(String(reservation.booking_source||"").toLowerCase()==="online"&&String(reservation.payment_method||"").toLowerCase()==="paypal"&&status!==currentStatus){
+      if(["pending","approved"].includes(status))return res.status(409).json({success:false,message:"Online reservation status follows verified PayPal payment."});
+      await assertCancellationPaymentSafe(reservation,connection);
+    }
     // Match the Admin dashboard: cancellation/status management is only
     // available before check-in. Never reopen terminal reservation history.
     if (Number(reservation.is_checked_in) !== 0 || reservation.checked_in_at != null) {
@@ -234,7 +242,7 @@ exports.updateAdminBookingStatus = async (req, res) => {
         });
       }
 
-      const [windows] = await db.promise().query(
+      const [windows] = await connection.query(
         `SELECT COUNT(*) AS item_count,
                 SUM(CASE WHEN check_in_date IS NULL OR check_in_time IS NULL THEN 1 ELSE 0 END)
                   AS invalid_items,
@@ -263,7 +271,7 @@ exports.updateAdminBookingStatus = async (req, res) => {
     if (status !== currentStatus) {
       // Recheck check-in and the original status in the UPDATE itself. This
       // prevents a concurrent check-in/status change from being overwritten.
-      const [result] = await db.promise().query(
+      const [result] = await connection.query(
         `UPDATE reservations SET reservation_status = ?
          WHERE id = ? AND COALESCE(is_checked_in, 0) = 0
            AND checked_in_at IS NULL
@@ -279,11 +287,13 @@ exports.updateAdminBookingStatus = async (req, res) => {
       }
     }
 
+    await connection.commit();started=false;
     return res.status(200).json({
       success: true,
       message: "Reservation status updated successfully.",
     });
   } catch (error) {
+    if(error.status===409)return res.status(409).json({success:false,message:error.message});
     console.error("updateAdminBookingStatus error:", error);
 
     return res.status(500).json({
@@ -291,10 +301,10 @@ exports.updateAdminBookingStatus = async (req, res) => {
       message: "Failed to update reservation status.",
       error: error.message,
     });
+  } finally {
+    if(connection){if(started){try{await connection.rollback();}catch(_){connection.destroy();connection=null;}}connection?.release();}
   }
 };
-
-
 
 // ============================================================
 // UPDATE GUEST ADJUSTMENT

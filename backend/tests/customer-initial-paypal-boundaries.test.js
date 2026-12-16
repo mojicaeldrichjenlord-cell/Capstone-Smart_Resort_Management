@@ -67,6 +67,8 @@ replaceModule("../controllers/shared/paypalPaymentController", {
   getPayPalClientConfig: reply("getPayPalClientConfig"),
   createOrderForReservation: reply("createOrderForReservation"),
   captureOrderForReservation: reply("captureOrderForReservation"),
+  recoverPayment: reply("recoverPayment"),
+  handlePayPalWebhook: reply("handlePayPalWebhook"),
 });
 
 process.env.FRONTDESK_TOKEN_SECRET = crypto.randomBytes(48).toString("base64url");
@@ -217,4 +219,13 @@ test("Public PayPal client config remains accessible", async () => {
   assert.equal(response.status, 200);
   assert.equal(handlers[0].name, "getPayPalClientConfig");
   assert.equal(dbReads.length, 0);
+});
+
+test("Recovery route blocks anonymous and other customers before controller",async()=>{
+  const endpoint="/api/paypal/reservations/101/recover";
+  assert.equal((await send(endpoint,null,{action:"status"})).status,401);
+  assert.equal((await send(endpoint,tokens.customer,{action:"status"})).status,200);
+  assert.equal(handlers[0].name,"recoverPayment");
+  reservation.user_id=2;
+  assert.equal((await send(endpoint,tokens.customer,{action:"status"})).status,404);
 });

@@ -20,11 +20,13 @@
 // ============================================================
 
 const db = require("../../config/db");
+const {PAYMENT_HOLD_TERMS_VERSION,EXPIRATION_MARKER,holdDueSql,holdSecondsSql,isNewPolicy,isUnpaidHold,isSafelyVoidedTransaction,canReleaseHold,isExpiredHistory}=require("../../utils/reservationPaymentHold");
 
 const {
   createPayPalOrder,
   capturePayPalOrder,
   getPayPalOrder,
+  verifyPayPalWebhookSignature,
 } = require("../../services/paypalService");
 
 const PAYPAL_CURRENCY = "PHP";
@@ -113,7 +115,11 @@ async function getReservationForPayPal(reservationId, connection) {
         is_checked_in,
         checked_in_at,
         entrance_fee_paid,
-        entrance_fee_collected
+        entrance_fee_collected,
+        booking_terms_version, booking_terms_accepted_at,
+        (booking_terms_accepted_at IS NOT NULL AND booking_terms_accepted_at<=UTC_TIMESTAMP()) AS hold_start_valid,
+        ${holdDueSql("reservations")} AS payment_hold_due,
+        ${holdSecondsSql("reservations")} AS payment_hold_seconds_remaining
       FROM reservations
       WHERE id = ?
       LIMIT 1 FOR UPDATE
@@ -372,6 +378,7 @@ async function findLatestPayPalTransaction(reservationId, connection) {
         amount,
         currency,
         status,
+        paid_at,
         created_at
       FROM payment_transactions
       WHERE reservation_id = ?
@@ -426,6 +433,8 @@ async function tryReuseExistingOrder(transaction, expectedAmount, connection) {
     throw paymentConflict("Previous PayPal order identity could not be verified.");
   }
   if (paypalStatus === "voided") {
+    assertPayPalOrder(expectedAmount,paypalOrder,transaction.paypal_order_id);
+    if (paypalOrder.purchase_units.some(unit=>unit.payments?.captures?.length||unit.payments?.authorizations?.length) || String(transaction.paypal_capture_status||"").trim() || transaction.paid_at || !Number.isFinite(Number(transaction.amount)) || Math.abs(Number(transaction.amount)-expectedAmount)>0.009 || String(transaction.currency||"").toUpperCase()!==PAYPAL_CURRENCY) throw paymentConflict("Previous order has unresolved payment evidence; do not pay again.");
     await connection.query(
       `UPDATE payment_transactions SET paypal_order_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
       [paypalOrder.status, transaction.id],
@@ -503,9 +512,10 @@ exports.getPayPalClientConfig = async (req, res) => {
 // use the SAME connection, including all SQL and finalization. Keep a bounded
 // number of network-bound transactions so the other pool slots remain usable.
 const activePayPalReservations = new Set();
-function paymentConflict(message) {
+function paymentConflict(message,clientCode) {
   const error = new Error(message);
   error.status = 409;
+  if(clientCode)error.clientCode=clientCode;
   return error;
 }
 function reply(status, body) { return {status, body}; }
@@ -536,6 +546,7 @@ function lockedPaymentOperation(operation) {
       const status = Number(error.status);
       return res.status(Number.isInteger(status) && status >= 400 && status <= 599 ? status : 503).json({
         success:false,
+        ...(error.clientCode?{code:error.clientCode}:{}),
         message:error.status ? error.message : "Payment status could not be confirmed. Do not pay again until the existing order is checked."
       });
     } finally {
@@ -556,7 +567,8 @@ async function assertNoUnresolvedOlderOrders(reservationId, latestId, connection
   const [rows] = await connection.query(
     `SELECT id FROM payment_transactions
        WHERE reservation_id = ? AND provider = 'paypal' AND id < ?
-       AND LOWER(COALESCE(paypal_order_status, '')) <> 'voided'
+       AND (LOWER(COALESCE(paypal_order_status, '')) <> 'voided'
+         OR NULLIF(TRIM(paypal_capture_id), '') IS NOT NULL OR NULLIF(TRIM(paypal_capture_status), '') IS NOT NULL OR paid_at IS NOT NULL)
        LIMIT 1 FOR UPDATE`, [reservationId, latestId]);
   if (rows.length) {
     throw paymentConflict("An older PayPal checkout needs reconciliation. Do not pay again until Front Desk reviews the payment history.");
@@ -582,9 +594,12 @@ exports.createOrderForReservation = lockedPaymentOperation(async (req, reservati
       });
     }
 
+    if(isExpiredHistory(reservation))return reply(409,{success:false,code:"PAYMENT_HOLD_EXPIRED",message:"Your unpaid reservation hold has been released. Return to My Bookings and make a new reservation if the accommodation is available."});
     const paymentPlan =
       validateReservationForPayPalOrder(reservation);
 
+    if(normalizeStatus(reservation.booking_source)==="online" && !await canContinueOnlineCheckout(reservationId,connection,reservation))
+      throw paymentConflict("Scheduled check-in has begun or the payment hold has expired. Check your existing payment before booking again.","PAYMENT_CHECKOUT_CLOSED");
     const officialPaymentAmount =
       toMoney(paymentPlan.amount);
 
@@ -634,9 +649,11 @@ exports.createOrderForReservation = lockedPaymentOperation(async (req, reservati
       );
 
     if (reusableOrder) {
+      if(isNewPolicy(reservation)&&!await canContinueOnlineCheckout(reservationId,connection,reservation))throw paymentConflict("The payment hold has expired. Check your existing payment.","PAYMENT_CHECKOUT_CLOSED");
       return reply(200, {
         success: true,
         reused: true,
+        paymentHoldSecondsRemaining: reservation.payment_hold_seconds_remaining ?? null,
         reservationId,
         reservationCode: reservation.reservation_code,
         transactionId: reusableOrder.transactionId,
@@ -666,6 +683,8 @@ exports.createOrderForReservation = lockedPaymentOperation(async (req, reservati
       attemptNumber,
     );
 
+    if(normalizeStatus(reservation.booking_source)==="online" && isNewPolicy(reservation) && !await canContinueOnlineCheckout(reservationId,connection,reservation))
+      throw paymentConflict("The payment hold has expired. Do not start a new checkout.","PAYMENT_CHECKOUT_CLOSED");
     const paypalOrder = await createPayPalOrder({
       amount: paypalChargeAmount,
       currency: PAYPAL_CURRENCY,
@@ -739,6 +758,7 @@ exports.createOrderForReservation = lockedPaymentOperation(async (req, reservati
     return reply(201, {
       success: true,
       reused: false,
+      paymentHoldSecondsRemaining: reservation.payment_hold_seconds_remaining ?? null,
       reservationId,
       reservationCode: reservation.reservation_code,
       transactionId,
@@ -918,6 +938,11 @@ async function finalizeSuccessfulPayPalCapture({
     capture,
   });
 
+  // Use the provider's completed-capture clock when available. This keeps
+  // delayed recovery in the original financial reporting period.
+  const captureTime=String(capture?.update_time||capture?.create_time||"");
+  const captureDate=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i.test(captureTime)?new Date(captureTime):null;
+  const captureUtc=captureDate&&Number.isFinite(captureDate.getTime())?captureDate.toISOString().slice(0,19).replace("T"," "):null;
   const captureId = String(capture?.id || "").trim();
 
   if (!captureId) {
@@ -978,7 +1003,7 @@ async function finalizeSuccessfulPayPalCapture({
             currency = ?,
             payment_method = 'paypal',
             status = 'paid',
-            paid_at = COALESCE(paid_at, CURRENT_TIMESTAMP),
+            paid_at = COALESCE(paid_at, TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),NOW()),CAST(? AS DATETIME)), CURRENT_TIMESTAMP),
             updated_at = CURRENT_TIMESTAMP
           WHERE id = ?
         `,
@@ -989,6 +1014,7 @@ async function finalizeSuccessfulPayPalCapture({
           capture.status || "COMPLETED",
           expectedAmount,
           PAYPAL_CURRENCY,
+          captureUtc,
           transaction.id,
         ],
       );
@@ -1128,7 +1154,7 @@ async function finalizeSuccessfulPayPalCapture({
 // ============================================================
 // Validates the requested PayPal order and captures it through the backend.
 // A successful capture must be verified before the reservation payment status is finalized.
-exports.captureOrderForReservation = lockedPaymentOperation(async (req, reservation, connection) => {
+async function captureExistingOrder(req, reservation, connection) {
   try {
     const reservationId = Number(req.params.reservationId);
     const orderId = String(req.body?.orderId || "").trim();
@@ -1265,6 +1291,8 @@ exports.captureOrderForReservation = lockedPaymentOperation(async (req, reservat
     let paypalOrder = await getPayPalOrder(orderId);
     assertPayPalOrder(paypalChargeAmount, paypalOrder, orderId);
     let capture = getCompletedCaptureFromOrder(paypalOrder);
+    if(req.body?.eventType==="PAYMENT.CAPTURE.COMPLETED" && normalizeStatus(paypalOrder?.status)!=="completed")
+      return reply(409,{success:false,message:"Completed webhook has not yet been confirmed by PayPal."});
 
     if (
       normalizeStatus(paypalOrder?.status) === "completed"
@@ -1288,6 +1316,8 @@ exports.captureOrderForReservation = lockedPaymentOperation(async (req, reservat
         });
       }
 
+      if(normalizeStatus(reservation.booking_source)==="online" && !await canContinueOnlineCheckout(reservationId,connection,reservation))
+        throw paymentConflict("Scheduled check-in has begun or the payment hold has expired. Check your existing payment before booking again.","PAYMENT_CHECKOUT_CLOSED");
       const requestId = buildCaptureRequestId(
         reservationId,
         transaction.id,
@@ -1340,4 +1370,181 @@ exports.captureOrderForReservation = lockedPaymentOperation(async (req, reservat
   } catch (error) {
     throw error;
   }
+}
+
+// REV-15: all recovery/capture paths use the same reservation lock and verified
+// provider order, never a client-supplied amount or a fresh booking.
+exports.captureOrderForReservation = lockedPaymentOperation(captureExistingOrder);
+async function canContinueOnlineCheckout(reservationId,connection,reservation) {
+  // Read the database clock again immediately before new order/capture, even if a provider request was slow.
+  if(isNewPolicy(reservation)){
+    const [[hold]]=await connection.query(`SELECT ${holdDueSql("reservations")} AS payment_hold_due FROM reservations WHERE id=?`,[reservationId]);
+    if(!hold||Number(hold.payment_hold_due)!==0)return false;
+  }
+  const [[row]]=await connection.query(
+    "SELECT COUNT(*) AS item_count, SUM(CASE WHEN check_in_date IS NULL OR check_in_time IS NULL OR TIMESTAMP(check_in_date,check_in_time)<=DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR) THEN 1 ELSE 0 END) AS expired_items FROM reservation_items WHERE reservation_id=?",
+    [reservationId]);
+  return Number(row?.item_count)>0 && Number(row?.expired_items)===0;
+}
+function validOrderId(value){return typeof value==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(value);}
+const recoveryOperation=lockedPaymentOperation(async(req,reservation,connection)=>{
+  if(!reservation || normalizeStatus(reservation.booking_source)!=="online" || normalizeStatus(reservation.payment_method)!=="paypal")
+    return reply(404,{success:false,message:"Online PayPal reservation not found."});
+  if(req.receiptViewer?.role!=="customer"||Number(reservation.user_id)!==Number(req.receiptViewer.id))
+    return reply(404,{success:false,message:"Reservation not found."});
+  const action=req.body?.action;
+  if(!["status","continue"].includes(action))return reply(400,{success:false,message:"Invalid recovery action."});
+  const id=Number(reservation.id), base={success:true,reservationId:id,reservationCode:reservation.reservation_code,amount:calculateRequiredDownpayment(reservation).toFixed(2),currency:PAYPAL_CURRENCY,paymentHoldSecondsRemaining:reservation.payment_hold_seconds_remaining??null};
+  if(!["pending","approved"].includes(normalizeStatus(reservation.reservation_status))||Number(reservation.is_checked_in)||reservation.checked_in_at)
+    return reply(200,{...base,state:"closed",message:"This reservation is no longer eligible for online payment. Contact Front Desk for assistance."});
+  const latest=await findLatestPayPalTransaction(id,connection);
+  if(latest)await assertNoUnresolvedOlderOrders(id,latest.id,connection);
+  if(latest && normalizeStatus(latest.paypal_capture_status)==="completed" && latest.paypal_capture_id){
+    if(normalizeStatus(latest.status)!=="paid"||toMoney(reservation.paid_amount)<=0||!["paid","partially_paid"].includes(normalizeStatus(reservation.payment_status)))
+      throw paymentConflict("Recorded capture needs reconciliation. Do not pay again.");
+    return reply(200,{...base,state:"confirmed",message:"Your downpayment has already been recorded. Do not pay again."});
+  }
+  if(await findRecordedPayPalCapture(id,connection))throw paymentConflict("An existing capture needs review. Do not pay again.");
+  validateReservationForPayPalOrder(reservation);
+  const checkoutOpen=await canContinueOnlineCheckout(id,connection,reservation);
+  if(!latest){
+    if(!checkoutOpen)return reply(200,{...base,state:"closed",message:"The payment hold has expired or scheduled check-in has begun. Do not start another payment. Refresh My Bookings or contact the resort."});
+    return reply(200,{...base,state:"ready",message:"No previous PayPal order is recorded. Continue only if you have not already paid."});
+  }
+  if(!validOrderId(latest.paypal_order_id))throw paymentConflict("Previous payment order is unresolved. Do not pay again.");
+  const order=await getPayPalOrder(latest.paypal_order_id);
+  const expected=getPayPalChargeAmount(buildPayPalPaymentPlan(reservation),reservation);
+  assertPayPalOrder(expected,order,latest.paypal_order_id);
+  if(!Number.isFinite(Number(latest.amount))||Math.abs(Number(latest.amount)-expected)>0.009||String(latest.currency||"").toUpperCase()!==PAYPAL_CURRENCY)
+    throw paymentConflict("Stored checkout amount or currency needs review.");
+  const state=normalizeStatus(order.status);
+  if(state==="completed" || (state==="approved" && action==="continue" && checkoutOpen)){
+    const result=await captureExistingOrder({...req,body:{orderId:order.id}},reservation,connection);
+    if(result.status>=400)return result;
+    return reply(200,{...base,state:"confirmed",message:result.body.message||"Payment confirmed."});
+  }
+  if(!checkoutOpen)return reply(200,{...base,state:"closed",message:"The payment hold has expired or scheduled check-in has begun. Any unresolved PayPal order must be reconciled before the accommodation is released."});
+  if(state==="approved")return reply(200,{...base,state:"approved",message:"PayPal approval exists. Continue to finalize this same payment, not a new order."});
+  if(state==="voided" && order.purchase_units.some(unit=>unit.payments?.captures?.length||unit.payments?.authorizations?.length))throw paymentConflict("Existing voided order has unresolved payment evidence.");
+  if(state==="voided")await connection.query("UPDATE payment_transactions SET paypal_order_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",[order.status,latest.id]);
+  if(["created","payer_action_required","voided"].includes(state))return reply(200,{...base,state:"ready",message:state==="voided"?"Previous order was voided. Continue checkout using the same reservation.":"Previous order is unpaid. Continue checkout using the same reservation."});
+  throw paymentConflict("PayPal status is unresolved. Do not pay again until it is verified.");
 });
+exports.recoverPayment = recoveryOperation;
+
+// Webhooks are untrusted until PayPal verifies the signature for this app's
+// webhook ID. Only a locally mapped order can enter the shared locked capture.
+const reconcileWebhookOrder=lockedPaymentOperation(async(req,reservation,connection)=>{
+  if(!reservation || normalizeStatus(reservation.booking_source)!=="online")return reply(404,{success:false,message:"Online checkout not found."});
+  const orderId=req.body.orderId;
+  // Shared capture path checks the cutoff before a new charge, but permits
+  // verified completed-payment reconciliation and duplicate event replay.
+  return captureExistingOrder(req,reservation,connection);
+});
+exports.handlePayPalWebhook=async(req,res)=>{
+  try{
+    if(!process.env.PAYPAL_WEBHOOK_ID)return res.status(503).json({success:false,message:"Webhook verification is not configured."});
+    const event=req.body;
+    if(!event||typeof event!=="object"||Array.isArray(event)||JSON.stringify(event).length>100000)
+      return res.status(400).json({success:false,message:"Invalid webhook payload."});
+    if(!await verifyPayPalWebhookSignature(req.headers,event))return res.status(401).json({success:false,message:"Invalid webhook signature."});
+    const eventType=event.event_type;
+    if(!["CHECKOUT.ORDER.APPROVED","PAYMENT.CAPTURE.COMPLETED"].includes(eventType))
+      return res.status(200).json({success:true,ignored:true});
+    const orderId=eventType==="CHECKOUT.ORDER.APPROVED"?event.resource?.id:event.resource?.supplementary_data?.related_ids?.order_id;
+    if(!validOrderId(orderId))return res.status(400).json({success:false,message:"Missing webhook order identity."});
+    const [rows]=await db.promise().query("SELECT DISTINCT p.reservation_id FROM payment_transactions p JOIN reservations r ON r.id=p.reservation_id WHERE p.provider='paypal' AND p.paypal_order_id=? AND r.booking_source='online' LIMIT 2",[orderId]);
+    // Unknown events (other integration/app) cannot update any reservation.
+    // Retry unknown mapped checkout failures rather than creating a booking.
+    if(rows.length!==1)return res.status(409).json({success:false,message:"Webhook order mapping requires review."});
+    return reconcileWebhookOrder({params:{reservationId:Number(rows[0].reservation_id)},body:{orderId,eventType}},res);
+  }catch(error){
+    console.error("PayPal webhook verification/reconciliation failed:",error.code||error.name);
+    return res.status(503).json({success:false,message:"Payment webhook could not be verified; retry required."});
+  }
+};
+
+/* REV-20 — expire abandoned online holds. Use the same reservation row lock
+ * as checkout/capture. A provider timeout, unknown order, approval or any
+ * capture evidence keeps the accommodation blocked for reconciliation.
+ * A completed order can only be recorded, never newly captured, by this worker.
+ */
+let holdSweepBusy=false,holdSweepCursor=0,holdSweepTimer=null;
+async function expireOnePaymentHold(id){
+  if(activePayPalReservations.has(id)||activePayPalReservations.size>=3)return "busy";
+  activePayPalReservations.add(id);
+  let connection,started=false;
+  try{
+    connection=await db.promise().getConnection();
+    await connection.beginTransaction();started=true;
+    const reservation=await getReservationForPayPal(id,connection);
+    if(!isUnpaidHold(reservation)||Number(reservation.payment_hold_due)!==1||Number(reservation.hold_start_valid)!==1){
+      await connection.rollback();started=false;return "unchanged";
+    }
+    const [transactions]=await connection.query(
+      "SELECT id,provider,status,paypal_order_id,paypal_order_status,paypal_capture_id,paypal_capture_status,paid_at,amount,currency FROM payment_transactions WHERE reservation_id=? ORDER BY id ASC FOR UPDATE",[id]);
+    // Only a verified terminal void with no payment evidence can be released.
+    // Never treat missing/failed provider responses as evidence of no payment.
+    for(const transaction of transactions){
+      if(isSafelyVoidedTransaction(transaction))continue;
+      if(transaction.provider!=="paypal"||!validOrderId(transaction.paypal_order_id)||
+        transaction.paid_at||String(transaction.paypal_capture_id||"").trim()||
+        String(transaction.paypal_capture_status||"").trim()||
+        !["pending","unpaid","failed","cancelled","rejected"].includes(normalizeStatus(transaction.status))){
+        await connection.rollback();started=false;return "review";
+      }
+      const order=await getPayPalOrder(transaction.paypal_order_id);
+      const expected=getPayPalChargeAmount(buildPayPalPaymentPlan(reservation),reservation);
+      assertPayPalOrder(expected,order,transaction.paypal_order_id);
+      if(!Number.isFinite(Number(transaction.amount))||Math.abs(Number(transaction.amount)-expected)>0.009||String(transaction.currency||"").toUpperCase()!==PAYPAL_CURRENCY)throw paymentConflict("Stored hold order needs review.");
+      const status=normalizeStatus(order.status);
+      if(status==="completed"){
+        // COMPLETED-only reconciliation guard prevents this worker initiating a new charge.
+        const result=await captureExistingOrder({params:{reservationId:id},body:{orderId:order.id,eventType:"PAYMENT.CAPTURE.COMPLETED"}},reservation,connection);
+        if(result.status>=400){await connection.rollback();started=false;return "review";}
+        await connection.commit();started=false;return "confirmed";
+      }
+      if(status!=="voided"||order.purchase_units.some(unit=>unit.payments?.captures?.length||unit.payments?.authorizations?.length)){
+        await connection.rollback();started=false;return "review";
+      }
+      await connection.query("UPDATE payment_transactions SET paypal_order_status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",[order.status,transaction.id]);
+      transaction.paypal_order_status=order.status;
+    }
+    if(!canReleaseHold(reservation,transactions)){await connection.rollback();started=false;return "review";}
+    const [result]=await connection.query(
+      `UPDATE reservations SET reservation_status='cancelled',note=CONCAT_WS(' | ',NULLIF(note,''),?)
+       WHERE id=? AND booking_source='online' AND payment_method='paypal'
+       AND reservation_status='pending' AND payment_status IN ('pending','unpaid') AND paid_amount=0
+       AND COALESCE(is_checked_in,0)=0 AND checked_in_at IS NULL
+       AND ${holdDueSql("reservations")}`,[EXPIRATION_MARKER,id]);
+    if(result.affectedRows!==1){await connection.rollback();started=false;return "unchanged";}
+    await connection.commit();started=false;return "expired";
+  }catch(error){
+    if(started&&connection){try{await connection.rollback();}catch(_){connection.destroy();connection=null;}}
+    console.warn("REV-20 hold requires review:",id,error.code||error.name);
+    return "review";
+  }finally{connection?.release();activePayPalReservations.delete(id);}
+}
+async function sweepPaymentHolds(){
+  if(holdSweepBusy)return;
+  holdSweepBusy=true;
+  try{
+    // Round-robin cursor prevents one unresolved order starving other expired holds.
+    const [rows]=await db.promise().query(
+      `SELECT id FROM reservations r WHERE r.id>? AND r.booking_terms_version=?
+        AND r.booking_terms_accepted_at IS NOT NULL AND r.booking_terms_accepted_at<=UTC_TIMESTAMP()
+        AND r.booking_source='online' AND r.payment_method='paypal' AND r.reservation_status='pending'
+        AND r.payment_status IN ('pending','unpaid') AND r.paid_amount=0
+        AND COALESCE(r.is_checked_in,0)=0 AND r.checked_in_at IS NULL
+        AND ${holdDueSql("r")} ORDER BY r.id ASC LIMIT 10`,[holdSweepCursor,PAYMENT_HOLD_TERMS_VERSION]);
+    for(const row of rows){holdSweepCursor=Number(row.id);await expireOnePaymentHold(holdSweepCursor);}
+    if(rows.length<10)holdSweepCursor=0;
+  }catch(error){console.warn("REV-20 hold sweep unavailable:",error.code||error.name);}
+  finally{holdSweepBusy=false;}
+}
+exports.startPaymentHoldWorker=function(){
+  if(holdSweepTimer||process.env.PAYMENT_HOLD_WORKER_ENABLED==="false")return;
+  holdSweepTimer=setInterval(sweepPaymentHolds,60000);
+  holdSweepTimer.unref?.();
+  void sweepPaymentHolds();
+};

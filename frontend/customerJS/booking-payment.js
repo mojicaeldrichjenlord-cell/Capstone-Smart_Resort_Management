@@ -46,7 +46,22 @@ let paypalSetupPromise = null;
 let paypalButtonBound = false;
 let paypalReady = false;
 let checkoutInitializing = true;
-const BOOKING_TERMS_VERSION = "booking-2026-11-30-v2";
+const BOOKING_TERMS_VERSION = "booking-2026-12-16-hold-v1";
+// Display-only countdown. Backend always rechecks its own clock.
+let paymentHoldDeadline=null,paymentHoldDisplayTimer=null;
+function setPaymentHoldCountdown(seconds,requestStartedAt){
+  if(seconds==null||!Number.isFinite(Number(seconds)))return;
+  paymentHoldDeadline=requestStartedAt+Math.max(0,Number(seconds))*1000;
+  const tick=()=>{
+    const node=document.querySelector("[data-payment-hold-clock]");
+    if(!node)return;
+    const left=Math.max(0,Math.ceil((paymentHoldDeadline-Date.now())/1000));
+    node.textContent=left>0?"Payment hold remaining: "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):"Payment hold ended. Check My Bookings before paying again.";
+    if(!left){clearInterval(paymentHoldDisplayTimer);syncBookingConsent();}
+  };
+  clearInterval(paymentHoldDisplayTimer);paymentHoldDisplayTimer=setInterval(tick,1000);tick();
+}
+function paymentHoldEnded(){return paymentHoldDeadline!=null && Date.now()>=paymentHoldDeadline;}
 function bookingTermsAccepted() {
   return document.getElementById("bookingTermsAccepted")?.checked === true;
 }
@@ -58,8 +73,8 @@ function syncBookingConsent() {
   const note=document.getElementById("paymentReminderNote");
   if(note)note.disabled=isSubmittingReservation || checkoutInitializing;
   if (button) {
-    button.hidden = !paypalReady || !bookingTermsAccepted();
-    button.setAttribute("aria-disabled", String(isSubmittingReservation || !bookingTermsAccepted()));
+    button.hidden = !paypalReady || !bookingTermsAccepted() || paymentHoldEnded();
+    button.setAttribute("aria-disabled", String(isSubmittingReservation || !bookingTermsAccepted() || paymentHoldEnded()));
   }
   if (hint) hint.hidden = bookingTermsAccepted();
   const placeholder = document.getElementById("paypalConsentPlaceholder");
@@ -952,6 +967,7 @@ async function createPayPalReservationIfNeeded() {
 
   setPayPalStatus("Creating your reservation securely...", "info", true);
 
+  const holdRequestedAt=Date.now();
   const response = await fetch(`${API_BASE}/bookings`, {
     method: "POST",
     headers: {
@@ -968,6 +984,7 @@ async function createPayPalReservationIfNeeded() {
     throw new Error(data?.message || "Failed to create PayPal reservation.");
   }
 
+  setPaymentHoldCountdown(data.paymentHoldSecondsRemaining,holdRequestedAt);
   const bookingId = Number(
     data?.bookingId || data?.reservationId || data?.id || 0,
   );
@@ -1007,6 +1024,7 @@ async function createPayPalOrderForCheckout() {
     true,
   );
 
+  const holdRequestedAt=Date.now();
   const response = await fetch(
     `${API_BASE}/paypal/reservations/${reservation.bookingId}/order`,
     {
@@ -1023,9 +1041,13 @@ async function createPayPalOrderForCheckout() {
   const data = await safeReadJson(response);
 
   if (!response.ok || !data?.orderId) {
+    if(["PAYMENT_HOLD_EXPIRED","PAYMENT_CHECKOUT_CLOSED"].includes(data?.code)){
+      setPaymentHoldCountdown(0,Date.now());
+    }
     throw new Error(data?.message || "Failed to create PayPal order.");
   }
 
+  setPaymentHoldCountdown(data.paymentHoldSecondsRemaining,holdRequestedAt);
   setPayPalStatus(
     `PayPal order ready for ${data.currency || "PHP"} ${data.amount || formatMoney(currentDownpaymentAmount)}.`,
     "success",
@@ -1133,6 +1155,7 @@ async function preparePayPalCheckout() {
             );
 
             sessionStorage.removeItem(BOOKING_DRAFT_KEY);
+            clearInterval(paymentHoldDisplayTimer);
             clearPendingPayPalReservation();
 
             setTimeout(() => {
@@ -1159,12 +1182,12 @@ async function preparePayPalCheckout() {
           setCheckoutBusy(false);
 
           setPayPalStatus(
-            "PayPal checkout was cancelled. Your pending reservation is preserved so you can try again.",
+            paymentHoldEnded()?"Payment hold ended. Check My Bookings for the existing payment.":"PayPal checkout was cancelled. Your reservation remains on hold subject to the payment deadline.",
             "info",
           );
 
           showMessage(
-            "PayPal checkout cancelled. You can click the PayPal button to try again.",
+            paymentHoldEnded()?"Payment hold ended. Check My Bookings before paying again.":"PayPal checkout cancelled. You may continue within the payment hold.",
             "error",
           );
         },
@@ -1198,6 +1221,7 @@ async function preparePayPalCheckout() {
       paypalButton.addEventListener("click", async (event) => {
         event.preventDefault();
 
+        if(paymentHoldEnded()){showMessage("Payment hold ended. Check My Bookings before making another reservation.","error");return;}
         if (isSubmittingReservation || !bookingTermsAccepted()) {
           return;
         }

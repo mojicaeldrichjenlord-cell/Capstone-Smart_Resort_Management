@@ -12,6 +12,8 @@
 
 let currentUser = null;
 let cancellationTimer = null;
+let paymentHoldTimer=null;
+let paymentBookings=new Map();
 const cancellingReservations = new Set();
 let selectedCancellationId = null;
 
@@ -41,6 +43,7 @@ document.addEventListener("DOMContentLoaded", () => {
   setupLogout();
   setupCancellationDialog();
   setupReleaseReceiptDialog();
+  setupPaymentRecoveryDialog();
   loadMyBookings(currentUser.id);
 });
 
@@ -88,6 +91,7 @@ async function loadMyBookings(userId) {
   container.setAttribute("aria-busy","true");
   try {
     clearTimeout(cancellationTimer);
+    clearInterval(paymentHoldTimer);
     container.innerHTML = getLoadingBox();
 
     const customerToken = sessionStorage.getItem("customerToken");
@@ -97,6 +101,7 @@ async function loadMyBookings(userId) {
       return;
     }
 
+    const requestedAt=Date.now();
     const {response,data}=await window.ArvicLoading.requestJson(`${API_BASE}/bookings/user/${userId}`, {
       headers: { Authorization: "Bearer " + customerToken },
     });
@@ -107,8 +112,11 @@ async function loadMyBookings(userId) {
 
     const bookings = Array.isArray(data) ? data : data.bookings || [];
     const receivedAt = Date.now();
+    paymentBookings=new Map();
     for (const booking of bookings) {
       booking.cancelDeadline = receivedAt + Math.max(0, Number(booking.cancellation_seconds_remaining) || 0) * 1000;
+      booking.holdDeadline=booking.payment_hold_seconds_remaining!=null&&Number.isFinite(Number(booking.payment_hold_seconds_remaining))?requestedAt+Math.max(0,Number(booking.payment_hold_seconds_remaining))*1000:null;
+      paymentBookings.set(Number(booking.id),booking);
     }
 
     if (!bookings.length) {
@@ -126,6 +134,8 @@ async function loadMyBookings(userId) {
       </div>
     `;
     refreshCancellationButtons();
+    refreshPaymentHoldTimers();
+    paymentHoldTimer=setInterval(refreshPaymentHoldTimers,1000);
   } catch (error) {
     console.error("loadMyBookings error:", error);
     container.innerHTML = getErrorBox(
@@ -148,6 +158,8 @@ function renderBookingCard(booking) {
   );
 
   const canCancelReservation = isCancellationAllowed(booking);
+  const recoverable=canRecoverPayment(booking);
+  const id=Number(booking.id);
 
   return `
     <div class="customer-booking-history-card" style="
@@ -195,7 +207,7 @@ function renderBookingCard(booking) {
             font-weight:800;
             ${getStatusBadgeStyles(status)}
           ">
-            ${formatReservationStatus(status)}
+            ${booking.payment_hold_expired?"Hold Expired":formatReservationStatus(status)}
           </span>
         </div>
 
@@ -244,11 +256,15 @@ function renderBookingCard(booking) {
           font-size: 0.93rem;
         ">
           <div><strong>Payment Method:</strong> ${formatPaymentMethod(paymentMethod)}</div>
-          <div><strong>Payment Status:</strong> ${formatPaymentStatus(paymentStatus)}</div>
+          <div><strong>Payment Status:</strong> ${recoverable?"Pending verification":formatPaymentStatus(paymentStatus)}</div>
           <div><strong>Accommodation Total:</strong> ₱${formatMoney(booking.accommodation_total)}</div>
           <div><strong>Required Down Payment:</strong> ₱${formatMoney(booking.required_downpayment)}</div>
+          <div><strong>Recorded Paid Amount:</strong> ₱${formatMoney(booking.paid_amount)}</div>
+          <div><strong>Remaining Balance:</strong> ₱${formatMoney(booking.remaining_balance)}</div>
         </div>
 
+        ${recoverable&&booking.holdDeadline!=null?`<p class="mb-hold-note" data-payment-hold="${id}">${escapeHtml(paymentHoldText(booking))}</p>`:""}
+        ${booking.payment_hold_expired?'<p class="mb-hold-note">Unpaid hold released. Make a new reservation if the accommodation is available.</p>':""}
         <div class="mb-release-actions" style="display:flex;gap:10px;flex-wrap:wrap;">
           <a
             href="booking-receipt.html?id=${booking.id}"
@@ -273,8 +289,9 @@ function renderBookingCard(booking) {
               : ""
           }
         </div>
+        ${recoverable?`<button type="button" class="btn-primary mb-payment-action${paymentHoldEnded(booking)?" mb-check-payment":""}" data-payment-recovery="${id}" style="width:100%;margin-top:6px;">${paymentHoldEnded(booking)?"Check Payment Status":"Continue Payment"}</button>`:""}
         ${["pending", "approved"].includes(status) && !Number(booking.is_checked_in) && !booking.checked_in_at ? `<p class="customer-cancellation-note" style="margin:10px 0 0;font-size:.82rem;line-height:1.5;">${canCancelReservation ? "Cancellation is allowed within 24 hours of booking and before check-in begins." : "Online cancellation is no longer available."}</p>` : ""}
-        ${status === "cancelled" ? `<p style="margin:10px 0 0;font-size:.82rem;line-height:1.5;">For refund requests, message the official resort Facebook page or call 0956-912-5625 / 0967-817-0662. Refunds are not automatic.</p>` : ""}
+        ${status === "cancelled" && !booking.payment_hold_expired ? `<p style="margin:10px 0 0;font-size:.82rem;line-height:1.5;">For refund requests, message the official resort Facebook page or call 0956-912-5625 / 0967-817-0662. Refunds are not automatic.</p>` : ""}
       </div>
     </div>
   `;
@@ -699,4 +716,68 @@ function escapeHtml(value) {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
+}
+// Batch B — recovery is separate from receipt and cancellation; never submit a new reservation.
+function canRecoverPayment(b){
+ return b?.booking_source==="online"&&String(b.payment_method||"").toLowerCase()==="paypal"&&["pending","approved"].includes(String(b.status||"").toLowerCase())&&["pending","unpaid"].includes(String(b.payment_status||"").toLowerCase())&&b.paid_amount!=null&&Number(b.paid_amount)===0&&!Number(b.is_checked_in)&&!b.checked_in_at&&Number.isSafeInteger(Number(b.id))&&Number(b.id)>0;
+}
+function paymentHoldEnded(b){return b?.holdDeadline!=null&&Date.now()>=b.holdDeadline;}
+function paymentHoldText(b){
+ const left=Math.max(0,Math.ceil((b.holdDeadline-Date.now())/1000));
+ return left?"Payment hold: "+Math.floor(left/60)+":"+String(left%60).padStart(2,"0")+" remaining":"Payment hold ended. Check your existing payment before booking again.";
+}
+function refreshPaymentHoldTimers(){
+ for(const el of document.querySelectorAll("[data-payment-hold]")){
+  const b=paymentBookings.get(Number(el.dataset.paymentHold));if(b)el.textContent=paymentHoldText(b);
+ }
+ for(const el of document.querySelectorAll("[data-payment-recovery]")){
+  const b=paymentBookings.get(Number(el.dataset.paymentRecovery));
+  if(b&&paymentHoldEnded(b)){el.textContent="Check Payment Status";el.classList.add("mb-check-payment");}
+ }
+ const d=document.getElementById("mbPaymentDialog");
+ if(d?.open&&!paymentRecoveryBusy){
+  const b=paymentBookings.get(paymentRecoveryId);
+  if(b&&paymentHoldEnded(b)){d.querySelector("#mbPaymentContinue").hidden=true;d.querySelector("#mbPaymentAckRow").hidden=true;d.querySelector("#mbPaymentTitle").textContent="Check Payment Status";}
+ }
+}
+let paymentRecoveryId=null,paymentRecoveryBusy=false,paymentRecoveryConfirmed=false;
+function setupPaymentRecoveryDialog(){
+ const d=document.getElementById("mbPaymentDialog"),container=document.getElementById("myBookingsContainer");
+ if(!d||!container||typeof d.showModal!=="function")return;
+ const ack=d.querySelector("#mbPaymentAck"),go=d.querySelector("#mbPaymentContinue"),check=d.querySelector("#mbPaymentCheck"),close=d.querySelector("#mbPaymentClose"),feedback=d.querySelector("#mbPaymentFeedback");
+ container.addEventListener("click",e=>{
+  const button=e.target.closest("[data-payment-recovery]");if(!button||d.open)return;
+  const id=Number(button.dataset.paymentRecovery),b=paymentBookings.get(id);if(!canRecoverPayment(b))return;
+  paymentRecoveryId=id;paymentRecoveryConfirmed=false;ack.checked=false;go.disabled=true;close.disabled=false;check.disabled=false;check.hidden=false;
+  d.querySelector("#mbPaymentTitle").textContent=paymentHoldEnded(b)?"Check Payment Status":"Continue Payment";
+  d.querySelector("#mbPaymentReference").textContent="Reservation "+String(b.reservation_code||"#"+id)+" • Required 50% downpayment: ₱"+formatMoney(b.required_downpayment);
+  go.hidden=paymentHoldEnded(b);d.querySelector("#mbPaymentAckRow").hidden=go.hidden;feedback.textContent="";
+  d.showModal();
+ });
+ ack.addEventListener("change",()=>{go.disabled=!ack.checked||paymentRecoveryBusy||paymentRecoveryConfirmed;});
+ d.addEventListener("cancel",e=>{if(paymentRecoveryBusy)e.preventDefault();});
+ d.addEventListener("close",()=>{paymentRecoveryId=null;if(paymentRecoveryConfirmed&&currentUser?.id)loadMyBookings(currentUser.id);});
+ close.addEventListener("click",()=>{if(!paymentRecoveryBusy)d.close();});
+ go.addEventListener("click",()=>{
+  const b=paymentBookings.get(paymentRecoveryId);
+  if(paymentRecoveryBusy||paymentRecoveryConfirmed||!ack.checked||!canRecoverPayment(b)||paymentHoldEnded(b))return;
+  location.href="resume-payment.html?id="+paymentRecoveryId;
+ });
+ check.addEventListener("click",async()=>{
+  const id=paymentRecoveryId,b=paymentBookings.get(id),token=sessionStorage.getItem("customerToken");
+  if(paymentRecoveryBusy||!canRecoverPayment(b)||!token)return;
+  paymentRecoveryBusy=true;go.disabled=close.disabled=check.disabled=true;ack.disabled=true;feedback.textContent="Checking the existing PayPal payment…";d.setAttribute("aria-busy","true");
+  try{
+   const started=Date.now();
+   const response=await fetch(API_BASE+"/paypal/reservations/"+id+"/recover",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({action:"status"})});
+   const data=await response.json();
+   if(!response.ok||!data.success)throw Error(data.message||"Unable to verify payment. Do not pay again.");
+   feedback.textContent=data.message||"Payment status checked.";
+   if(data.paymentHoldSecondsRemaining!=null&&Number.isFinite(Number(data.paymentHoldSecondsRemaining)))b.holdDeadline=started+Math.max(0,Number(data.paymentHoldSecondsRemaining))*1000;
+   if(data.state==="confirmed"||data.state==="closed"){
+    paymentRecoveryConfirmed=true;go.hidden=true;d.querySelector("#mbPaymentAckRow").hidden=true;check.hidden=data.state==="confirmed";
+   }
+  }catch(error){feedback.textContent=error.message||"Unable to verify payment. Do not pay again.";ack.checked=false;go.disabled=true;}
+  finally{paymentRecoveryBusy=false;close.disabled=check.disabled=ack.disabled=false;go.disabled=!ack.checked||paymentRecoveryConfirmed;d.removeAttribute("aria-busy");refreshPaymentHoldTimers();}
+ });
 }

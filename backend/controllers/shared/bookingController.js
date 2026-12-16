@@ -7,6 +7,7 @@ const { hasValidNameParts, NAME_ERROR } = require("../../utils/guestInputValidat
 // ============================================================
 
 const db = require("../../config/db");
+const {holdSecondsSql,isExpiredHistory,assertCancellationPaymentSafe}=require("../../utils/reservationPaymentHold");
 const { BOOKING_TERMS_VERSION, hasConsent } = require("../../utils/termsConsent");
 const { cancellationSecondsSql, canCustomerCancel } = require("../../utils/customerCancellationWindow");
 const { updateAdminBookingStatus } = require("../admin/adminBookingController");
@@ -1603,6 +1604,7 @@ exports.createBooking = async (req, res) => {
       reservationCode: result.reservationCode,
       paymentMethod: result.paymentMethod,
       requiredDownpayment: result.requiredDownpayment,
+      paymentHoldSecondsRemaining: 1800,
       accommodationTotal: result.accommodationTotal,
       estimatedEntranceFee: result.estimatedEntranceFee,
       proofPath: parsedBody.proof_of_payment || null,
@@ -1722,6 +1724,8 @@ exports.getUserBookings = async (req, res) => {
         r.reserved_at,
         r.created_at,
         (${cancellationSecondsSql("r")}) AS cancellation_seconds_remaining,
+        r.booking_terms_version,
+        (${holdSecondsSql("r")}) AS payment_hold_seconds_remaining,
 
         first_item.slot_label,
         first_item.check_in_date,
@@ -1767,6 +1771,7 @@ exports.getUserBookings = async (req, res) => {
 
     const bookings = rows.map((row) => ({
       ...row,
+      payment_hold_expired: isExpiredHistory(row),
       check_in: row.check_in_date,
       check_out: row.check_out_date,
       check_in_time: row.check_in_time,
@@ -1797,6 +1802,7 @@ exports.getUserBookings = async (req, res) => {
 // Purpose: Handles the cancel booking part of this file.
 // ============================================================
 exports.cancelBooking = async (req, res) => {
+  let connection,started=false;
   try {
     const reservationId = Number(req.params.id);
     const customerId = Number(req.customerUser?.id);
@@ -1807,10 +1813,12 @@ exports.cancelBooking = async (req, res) => {
 
     // Ownership must be verified server-side; client-controlled user IDs
     // must never authorize a cancellation.
-    const [rows] = await db.promise().query(
-      "SELECT r.id, r.reservation_status, COALESCE(r.is_checked_in, 0) AS is_checked_in, r.checked_in_at, " +
+    connection=await db.promise().getConnection();
+    await connection.beginTransaction();started=true;
+    const [rows] = await connection.query(
+      "SELECT r.id, r.booking_source, r.payment_method, r.payment_status, r.paid_amount, r.reservation_status, COALESCE(r.is_checked_in, 0) AS is_checked_in, r.checked_in_at, " +
       "(" + cancellationSecondsSql("r") + ") AS cancellation_seconds_remaining " +
-      "FROM reservations r WHERE r.id = ? AND r.user_id = ? LIMIT 1",
+      "FROM reservations r WHERE r.id = ? AND r.user_id = ? LIMIT 1 FOR UPDATE",
       [reservationId, customerId],
     );
     if (!rows.length) {
@@ -1837,7 +1845,8 @@ exports.cancelBooking = async (req, res) => {
 
     // Atomic guard: concurrent check-in/status changes cannot be overwritten.
     // Financial fields remain unchanged.
-    const [result] = await db.promise().query(
+    await assertCancellationPaymentSafe(reservation,connection);
+    const [result] = await connection.query(
       "UPDATE reservations SET reservation_status = 'cancelled' " +
       "WHERE id = ? AND user_id = ? AND COALESCE(is_checked_in, 0) = 0 " +
       "AND checked_in_at IS NULL AND reservation_status = ? " +
@@ -1849,10 +1858,14 @@ exports.cancelBooking = async (req, res) => {
         message: "Reservation changed or the cancellation window has closed. Please refresh your bookings.",
       });
     }
+    await connection.commit();started=false;
     return res.status(200).json({ message: "Reservation cancelled successfully. For refund requests, contact the resort through its official Facebook page or call 0956-912-5625 / 0967-817-0662." });
   } catch (error) {
+    if(error.status===409)return res.status(409).json({message:error.message});
     console.error("cancelBooking error:", error);
     return res.status(500).json({ message: "Failed to cancel reservation." });
+  } finally {
+    if(connection){if(started){try{await connection.rollback();}catch(_){connection.destroy();connection=null;}}connection?.release();}
   }
 };
 
@@ -2591,7 +2604,7 @@ exports.updatePaymentStatus = async (req, res) => {
         id,
         accommodation_total,
         required_downpayment,
-        reservation_status
+        reservation_status, booking_source, payment_method
       FROM reservations
       WHERE id = ?
       LIMIT 1
@@ -2606,6 +2619,7 @@ exports.updatePaymentStatus = async (req, res) => {
     }
 
     const reservation = rows[0];
+    if(String(reservation.booking_source||"").toLowerCase()==="online" && String(reservation.payment_method||"").toLowerCase()==="paypal")return res.status(409).json({code:"ONLINE_PAYMENT_VERIFICATION_REQUIRED",message:"Online PayPal payments must be verified through PayPal. Check the existing payment or use authorized onsite balance collection."});
     // A terminal No-Show cannot be revived through a payment-status route.
     // Reconciliation of recorded payments requires a separate audited process.
     if (["no_show", "completed", "cancelled", "rejected"].includes(
@@ -2653,7 +2667,7 @@ exports.updatePaymentStatus = async (req, res) => {
       }
     }
 
-    await db.promise().query(
+    const [changed] = await db.promise().query(
       `
       UPDATE reservations
       SET
@@ -2661,17 +2675,18 @@ exports.updatePaymentStatus = async (req, res) => {
         paid_amount = ?,
         remaining_balance = ?,
         reservation_status = ?
-      WHERE id = ?
+      WHERE id = ? AND NOT (LOWER(TRIM(COALESCE(booking_source,''))) = 'online' AND LOWER(TRIM(COALESCE(payment_method,''))) = 'paypal') AND reservation_status = ?
       `,
       [
         normalizedPaymentStatus,
         paidAmount,
         remainingBalance,
         nextReservationStatus,
-        id,
+        id, reservation.reservation_status,
       ],
     );
 
+    if(changed.affectedRows!==1)return res.status(409).json({message:"Reservation changed. Refresh before verifying payment."});
     return res.status(200).json({
       message: "Payment status updated successfully.",
       payment_status: normalizedPaymentStatus,

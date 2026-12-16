@@ -291,6 +291,7 @@
                   Preparing PayPal...
                 </div>
 
+                <div class="payment-note" role="note" style="margin:8px 0;padding:10px;border:1px solid currentColor;border-radius:10px;"><strong>30-minute payment hold</strong><p style="margin:4px 0;">The hold starts when your reservation is created. Complete payment before expiry. Unresolved PayPal orders require verification before release.</p><p data-payment-hold-clock style="margin:4px 0;font-weight:700;"></p></div>
                 <div class="consent-row">
                   <input type="checkbox" id="bookingTermsAccepted" autocomplete="off" disabled />
                   <div class="consent-copy">
@@ -324,8 +325,10 @@
 
     <dialog id="bookingTermsDialog" class="consent-dialog resort-policy-reminder payment-policies" aria-labelledby="bookingTermsHeading">
               <h2 id="bookingTermsHeading">Booking Terms and Conditions &amp; Resort Policies</h2>
-              <p>Version: booking-2026-11-30-v2</p>
+              <p>Version: booking-2026-12-16-hold-v1</p>
               <p>Availability is rechecked before reservation creation. Please review your selected dates, accommodation and check-in/check-out schedule.</p>
+              <h3>Payment Hold</h3>
+              <p>New online reservations temporarily hold selected accommodation and time slots for 30 minutes. After expiry, new orders and captures are blocked. Unpaid holds are released only after confirming no unresolved transaction exists. A completed payment may still be verified for the same reservation. Check My Bookings before starting a new reservation.</p>
               <h3>Cancellation Policy</h3>
               <p>Customers may cancel their reservation within 24 hours of making the booking. Once 24 hours have elapsed from the time of booking, cancellation is no longer permitted.</p>
               <h3>Refund Requests</h3>
@@ -429,7 +432,7 @@
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../sharedJS/consent.js?v=20261130-ui138"></script>
     <script src="../sharedJS/action-loading.js?v=20261130-ui134c"></script>
-  <script src="../customerJS/booking-payment.js?v=20261209-checkout-fix1"></script>
+  <script src="../customerJS/booking-payment.js?v=20261216-batch-b"></script>
 
 
 

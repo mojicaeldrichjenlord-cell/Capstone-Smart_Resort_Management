@@ -255,7 +255,24 @@ async function getPayPalOrder(orderId) {
   }
 }
 
+// PayPal verifies the transmission against the configured app webhook ID.
+async function verifyPayPalWebhookSignature(headers,event){
+  const webhookId=String(process.env.PAYPAL_WEBHOOK_ID||"").trim();
+  const required={"auth_algo":"paypal-auth-algo","cert_url":"paypal-cert-url","transmission_id":"paypal-transmission-id","transmission_sig":"paypal-transmission-sig","transmission_time":"paypal-transmission-time"};
+  if(!webhookId)return false;
+  const payload={webhook_id:webhookId,webhook_event:event};
+  for(const [key,header] of Object.entries(required)){
+    const value=headers?.[header];if(typeof value!=="string"||!value||value.length>4096)return false;
+    payload[key]=value;
+  }
+  const accessToken=await getPayPalAccessToken();
+  const response=await axios.post(PAYPAL_BASE_URL+"/v1/notifications/verify-webhook-signature",payload,{
+    headers:{Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},timeout:20000
+  });
+  return response.data?.verification_status==="SUCCESS";
+}
 module.exports = {
+  verifyPayPalWebhookSignature,
   getPayPalAccessToken,
   createPayPalOrder,
   capturePayPalOrder,

@@ -21,3 +21,14 @@ body[data-customer-compact="my-bookings"] .mb-release-policy {margin:8px 0;paddi
 @media(max-width:900px){body[data-customer-compact="my-bookings"] .mb-release-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:600px){body[data-customer-compact="my-bookings"] .mb-release-grid{grid-template-columns:minmax(0,1fr)!important}body[data-customer-compact="my-bookings"] .mb-release-actions :is(a,button){min-height:44px}}
 }
+
+/* Batch B: payment recovery is one separate action and a focused dialog. */
+.mb-hold-note {font-size:.8rem;line-height:1.45;margin:8px 0;color:var(--customer-text-primary,inherit)}
+.mb-payment-action,.mb-payment-dialog-actions button {min-height:40px;border-radius:8px;font:inherit;font-size:.85rem;padding:9px 12px;cursor:pointer}
+.mb-payment-action.mb-check-payment,.mb-payment-dialog-actions .mb-check-payment{background:#a34d00!important;color:#fff!important;border:1px solid #a34d00}
+.mb-payment-dialog-actions{display:grid;gap:8px}
+.mb-payment-dialog-actions button:disabled{opacity:.55;cursor:not-allowed}
+.mb-payment-dialog-actions [hidden],#mbPaymentAckRow[hidden]{display:none!important}
+.mb-payment-ack{display:flex;align-items:flex-start;gap:9px;font-size:.85rem;line-height:1.45}
+.mb-payment-ack input{flex:none;margin-top:3px}
+#mbPaymentFeedback{white-space:pre-wrap;overflow-wrap:anywhere}

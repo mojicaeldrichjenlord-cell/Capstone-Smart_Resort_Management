@@ -12,12 +12,12 @@ function mount(options={}){
  const amount=Number(existing.amount);
  function order(id,status="APPROVED",value=amount,currency="PHP"){
   const unit={amount:{value:String(value),currency_code:currency}};
-  if(status==="COMPLETED")unit.payments={captures:[{id:"CAP-"+id,status:"COMPLETED",amount:{value:String(value),currency_code:currency}}]};
+  if(status==="COMPLETED")unit.payments={captures:[{id:"CAP-"+id,status:"COMPLETED",amount:{value:String(value),currency_code:currency},create_time:options.captureTime||"2026-12-01T00:00:01Z"}]};
   return {id,status,purchase_units:[unit]};
  }
  for(const x of state.transactions)orders.set(x.paypal_order_id,order(x.paypal_order_id,options.providerStatus||"APPROVED"));
  let failWrite=Boolean(options.failWrite),pause=options.pause;
- const db={promise:()=>({async getConnection(){
+ const db={promise:()=>({async query(sql,params){assert.match(sql,/SELECT DISTINCT p.reservation_id/);return [state.transactions.filter(x=>x.paypal_order_id===params[0]).map(x=>({reservation_id:x.reservation_id}))];},async getConnection(){
   let tx,locked=false,started=false;
   return {
    async beginTransaction(){assert.equal(started,false);started=true;tx=copy(state);events.push("begin");},
@@ -27,8 +27,10 @@ function mount(options={}){
      assert.equal(locked,false);locked=true;events.push("reservation-lock");return [[copy(tx.row)]];
     }
     assert.equal(locked,true,"all payment queries require reservation row lock first");
+    if(sql.includes("AS payment_hold_due FROM reservations"))return [[{payment_hold_due:row.payment_hold_due}]];
+    if(sql.includes("AS expired_items FROM reservation_items"))return [[{item_count:1,expired_items:options.expired?1:0}]];
+    if(/^SELECT id FROM payment_transactions/.test(sql)&&sql.includes("id < ?"))return [tx.transactions.filter(x=>x.id<p[1]&&(String(x.paypal_order_status).toLowerCase()!=="voided"||x.paypal_capture_id||x.paypal_capture_status||x.paid_at)).map(x=>({id:x.id}))];
     if(/^SELECT id FROM payment_transactions/.test(sql)&&sql.includes("paypal_capture_status"))return [tx.transactions.filter(x=>x.paypal_capture_status==="COMPLETED"||x.paypal_capture_id).map(x=>({id:x.id}))];
-    if(/^SELECT id FROM payment_transactions/.test(sql)&&sql.includes("id < ?"))return [tx.transactions.filter(x=>x.id<p[1]&&String(x.paypal_order_status).toLowerCase()!=="voided").map(x=>({id:x.id}))];
     if(sql.includes("COUNT(*) AS total"))return [[{total:tx.transactions.length}]];
     if(sql.includes("ORDER BY id DESC"))return [tx.transactions.slice().sort((a,b)=>b.id-a.id).slice(0,1)];
     if(sql.includes("AND paypal_order_id = ?"))return [tx.transactions.filter(x=>x.paypal_order_id===p[1])];
@@ -40,7 +42,7 @@ function mount(options={}){
      tx.transactions.find(x=>x.id===p[1]).paypal_order_status=p[0];return [{affectedRows:1}];
     }
     if(/^UPDATE payment_transactions SET paypal_capture_id/.test(sql)){
-     Object.assign(tx.transactions.find(x=>x.id===p[6]),{paypal_capture_id:p[0],paypal_order_status:p[2],paypal_capture_status:p[3],amount:p[4],currency:p[5],status:"paid"});events.push("record-capture");return [{affectedRows:1}];
+     Object.assign(tx.transactions.find(x=>x.id===p[7]),{paid_at_utc:p[6],paypal_capture_id:p[0],paypal_order_status:p[2],paypal_capture_status:p[3],amount:p[4],currency:p[5],status:"paid"});events.push("record-capture");return [{affectedRows:1}];
     }
     if(/^UPDATE reservations SET required_downpayment = \?, paid_amount/.test(sql)){
      if(failWrite){failWrite=false;throw Error("synthetic reservation write failure");}
@@ -58,18 +60,23 @@ function mount(options={}){
   };
  }})};
  const provider={
+  async verifyPayPalWebhookSignature(){return !options.invalidSignature;},
   async createPayPalOrder(input){assert.equal(events.at(-1)==="release",false);remote.create++;events.push("provider-create");if(pause)await pause;const id="NEW-"+remote.create;const out=order(id,"CREATED",input.amount,input.currency);orders.set(id,out);return copy(out);},
   async getPayPalOrder(id){remote.get++;events.push("provider-get");if(options.lookupFailure)throw Error("synthetic provider outage");const out=orders.get(id);assert.ok(out);return copy(out);},
   async capturePayPalOrder(id,requestId){remote.capture++;events.push("provider-capture");assert.match(requestId,/^arvic-paypal-capture-17-/);if(pause)await pause;const before=orders.get(id);const out=order(id,"COMPLETED",options.badCaptureAmount??before.purchase_units[0].amount.value,before.purchase_units[0].amount.currency_code);orders.set(id,out);return copy(out);}
  };
- const ctx={exports:{},process:{env:{}},console:{error(){}},require(n){if(n==="../../config/db")return db;if(n==="../../services/paypalService")return provider;throw Error("unexpected dependency "+n);}};
+ const ctx={exports:{},process:{env:{PAYPAL_WEBHOOK_ID:"MOCK-WEBHOOK"}},console:{error(){}},require(n){if(n==="../../utils/reservationPaymentHold")return require("../utils/reservationPaymentHold");if(n==="../../config/db")return db;if(n==="../../services/paypalService")return provider;throw Error("unexpected dependency "+n);}};
  vm.runInNewContext(source,ctx);
- async function invoke(kind,id="ORDER-1"){
+ async function invoke(kind,id="ORDER-1",action="status",owner=9){
   const res={status(n){this.code=n;return this;},json(body){this.body=body;events.push("response");return this;}};
-  await ctx.exports[kind]({params:{reservationId:"17"},body:{orderId:id}},res);
+  await ctx.exports[kind]({params:{reservationId:"17"},body:{orderId:id,action},receiptViewer:{role:"customer",id:owner}},res);
   return res;
  }
- return {state,events,remote,orders,order,create:()=>invoke("createOrderForReservation"),capture:id=>invoke("captureOrderForReservation",id)};
+ async function webhook(type="CHECKOUT.ORDER.APPROVED",id="ORDER-1"){
+  const res={status(n){this.code=n;return this;},json(body){this.body=body;return this;}};
+  await ctx.exports.handlePayPalWebhook({headers:{},body:{event_type:type,resource:type==="CHECKOUT.ORDER.APPROVED"?{id}:{supplementary_data:{related_ids:{order_id:id}}}}},res);return res;
+ }
+ return {state,events,remote,orders,order,create:()=>invoke("createOrderForReservation"),capture:id=>invoke("captureOrderForReservation",id),recover:(action="status",owner=9)=>invoke("recoverPayment","",action,owner),webhook};
 }
 test("QA-149D concurrent create is rejected while first checkout owns reservation; retry reuses order",async()=>{
  let release;const pause=new Promise(r=>release=r),h=mount({empty:true,pause});
@@ -145,4 +152,54 @@ test("QA-149E.1 an existing compatible manual PayPal order can still be recovere
  assert.equal(h.remote.create,0);
  assert.equal((await h.capture()).code,200);
  assert.equal(h.state.row.paid_amount,1000);
+});
+
+test("REV-15 interrupted unpaid order resumes same reservation and same order",async()=>{
+ const h=mount({providerStatus:"CREATED"});const first=await h.recover();assert.equal(first.code,200);assert.equal(first.body.state,"ready");
+ assert.equal((await h.create()).body.orderId,"ORDER-1");assert.equal(h.remote.create,0);assert.equal(h.remote.capture,0);
+});
+test("REV-15 status does not capture approved order; explicit continuation captures once",async()=>{
+ const h=mount();assert.equal((await h.recover()).body.state,"approved");assert.equal(h.remote.capture,0);
+ assert.equal((await h.recover("continue")).body.state,"confirmed");assert.equal(h.remote.capture,1);assert.equal((await h.recover()).body.state,"confirmed");assert.equal(h.remote.capture,1);
+});
+test("REV-15 completed capture with lost browser response reconciles without second charge",async()=>{
+ const h=mount({providerStatus:"COMPLETED"});assert.equal((await h.recover()).body.state,"confirmed");assert.equal(h.remote.capture,0);assert.equal(h.state.row.paid_amount,500);
+});
+test("REV-15 signed owner and expired checkout boundaries",async()=>{
+ const h=mount({expired:true});assert.equal((await h.recover("status",55)).code,404);assert.equal((await h.recover("continue")).body.state,"closed");assert.equal((await h.create()).code,409);assert.equal((await h.capture()).code,409);assert.equal(h.remote.capture,0);
+});
+test("REV-15 webhook rejects invalid signature before mapping or capture",async()=>{
+ const h=mount({invalidSignature:true});assert.equal((await h.webhook()).code,401);assert.equal(h.remote.get+h.remote.capture,0);
+});
+test("REV-15 verified approval webhook captures exactly once and completed replay is idempotent",async()=>{
+ const h=mount();assert.equal((await h.webhook()).code,200);assert.equal(h.remote.capture,1);assert.equal((await h.webhook("PAYMENT.CAPTURE.COMPLETED")).code,200);assert.equal(h.remote.capture,1);assert.equal(h.state.row.paid_amount,500);
+});
+test("REV-15 completed webhook cannot initiate a capture on an uncompleted order",async()=>{
+ const h=mount();assert.equal((await h.webhook("PAYMENT.CAPTURE.COMPLETED")).code,409);assert.equal(h.remote.capture,0);
+});
+test("REV-15 unknown order and expired approval never charge",async()=>{
+ const h=mount({expired:true});assert.equal((await h.webhook("CHECKOUT.ORDER.APPROVED","UNKNOWN")).code,409);assert.equal((await h.webhook()).code,409);assert.equal(h.remote.capture,0);
+});
+
+test("REV-15 delayed capture recovery preserves the provider reporting timestamp",async()=>{
+ const h=mount({providerStatus:"COMPLETED",captureTime:"2026-11-30T15:59:59Z"});
+ assert.equal((await h.recover()).body.state,"confirmed");assert.equal(h.state.transactions[0].paid_at_utc,"2026-11-30 15:59:59");assert.equal(h.remote.capture,0);
+});
+
+const holdVersion=require("../utils/reservationPaymentHold").PAYMENT_HOLD_TERMS_VERSION;
+test("Batch B active and expired hold gate create, capture and recovery using database clock",async()=>{
+ const active=mount({row:{booking_terms_version:holdVersion,payment_hold_due:0},empty:true});
+ assert.equal((await active.create()).code,201);assert.equal(active.remote.create,1);
+ const h=mount({row:{booking_terms_version:holdVersion,payment_hold_due:1}});
+ assert.equal((await h.create()).code,409);assert.equal((await h.capture()).code,409);
+ assert.equal((await h.recover("continue")).body.state,"closed");assert.equal(h.remote.create+h.remote.capture,0);
+});
+test("Batch B expired hold recovers provider-completed capture without a second charge",async()=>{
+ const h=mount({row:{booking_terms_version:holdVersion,payment_hold_due:1},providerStatus:"COMPLETED"});
+ assert.equal((await h.recover("status")).body.state,"confirmed");assert.equal(h.remote.capture,0);assert.equal(h.state.row.paid_amount,500);
+});
+test("Batch B verified void with authorization evidence cannot start a replacement",async()=>{
+ const h=mount({providerStatus:"VOIDED"});
+ const order=h.order("ORDER-1","VOIDED");order.purchase_units[0].payments={authorizations:[{id:"AUTH-1"}]};h.orders.set("ORDER-1",order);
+ assert.equal((await h.create()).code,409);assert.equal((await h.recover()).code,409);assert.equal(h.remote.create,0);
 });

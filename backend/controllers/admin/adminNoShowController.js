@@ -5,6 +5,7 @@
 "use strict";
 
 const db = require("../../config/db");
+const {assertCancellationPaymentSafe}=require("../../utils/reservationPaymentHold");
 const { getManilaDateTimeKey } = require("../../utils/checkInWindow");
 
 async function markReservationNoShow(req, res) {
@@ -25,7 +26,7 @@ async function markReservationNoShow(req, res) {
     // Serialize No-Show vs check-in/status changes on this reservation.
     const [rows] = await connection.query(
       `SELECT id, reservation_code, reservation_status,
-              COALESCE(is_checked_in, 0) AS is_checked_in, checked_in_at
+              COALESCE(is_checked_in, 0) AS is_checked_in, checked_in_at, booking_source, payment_method, payment_status, paid_amount
          FROM reservations WHERE id = ? LIMIT 1 FOR UPDATE`,
       [reservationId],
     );
@@ -74,6 +75,7 @@ async function markReservationNoShow(req, res) {
       });
     }
 
+    await assertCancellationPaymentSafe(booking,connection);
     // Guard the write even though the reservation row is locked.
     const [changed] = await connection.query(
       `UPDATE reservations SET reservation_status = 'no_show'
@@ -105,6 +107,7 @@ async function markReservationNoShow(req, res) {
     });
   } catch (error) {
     if (connection) await connection.rollback().catch(() => {});
+    if(error.status===409)return res.status(409).json({success:false,message:error.message});
     console.error("markReservationNoShow error:", error.code || error.message);
     const missingMigration = error.code === "ER_NO_SUCH_TABLE" ||
       error.code === "WARN_DATA_TRUNCATED" ||
@@ -123,3 +126,4 @@ async function markReservationNoShow(req, res) {
 }
 
 module.exports = { markReservationNoShow };
+

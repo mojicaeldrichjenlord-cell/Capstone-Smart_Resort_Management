@@ -47,7 +47,7 @@
   <!-- DM-07: one compact, unified Customer AI concierge skin (must load last). -->
   <link rel="stylesheet" href="../sharedCSS/ai-concierge-dm07.css?v=20261121-dm08" />
   <link rel="stylesheet" href="../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e" />
-  <link rel="stylesheet" href="../customerCSS/my-bookings-release-ui.css?v=20261216" />
+  <link rel="stylesheet" href="../customerCSS/my-bookings-release-ui.css?v=20261216-batch-b" />
 </head>
 
   <body class="customer-manager-tone" data-customer-compact="my-bookings">
@@ -124,13 +124,26 @@
       <div class="action-confirm-actions"><button type="button" id="mbReceiptClose" class="action-confirm-keep" autofocus>Back</button><a id="mbReceiptOpen" class="btn-primary mb-release-open" href="my-bookings.html">Open Receipt</a></div>
     </dialog>
 
+    <dialog id="mbPaymentDialog" class="action-confirm-dialog mb-release-dialog" aria-labelledby="mbPaymentTitle">
+      <h2 id="mbPaymentTitle">Continue Payment</h2>
+      <p id="mbPaymentReference"></p>
+      <p class="mb-release-policy">If PayPal already deducted or approved your payment, check its status before trying again. Continuing uses the same reservation, not a new booking.</p>
+      <label id="mbPaymentAckRow" class="mb-payment-ack"><input type="checkbox" id="mbPaymentAck"> I have not been charged for this reservation, or I will verify my existing payment before continuing.</label>
+      <p id="mbPaymentFeedback" role="status" aria-live="polite"></p>
+      <div class="mb-payment-dialog-actions">
+        <button type="button" id="mbPaymentContinue" class="btn-primary" disabled>Continue to PayPal</button>
+        <button type="button" id="mbPaymentCheck" class="mb-check-payment">Check Payment Status</button>
+        <button type="button" id="mbPaymentClose" class="action-confirm-keep" autofocus>Back</button>
+      </div>
+    </dialog>
+
     <!-- ======================================================
        PAGE SCRIPTS
     ======================================================= -->
     <script src="../sharedJS/toast.js"></script>
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../sharedJS/action-loading.js?v=20261130-ui134c"></script>
-  <script src="../customerJS/my-bookings.js?v=20261216-release-ui"></script>
+  <script src="../customerJS/my-bookings.js?v=20261216-batch-b"></script>
     <!-- Mount existing Customer AI behavior with shared visual styling. -->
     <script src="../js/ai-chat-widget.js?v=20261116-chatv2"></script>
     <script src="../js/ai-chat.js?v=20261209-ai-qa28"></script>
