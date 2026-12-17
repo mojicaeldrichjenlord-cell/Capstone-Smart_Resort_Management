@@ -171,7 +171,7 @@ if (loginForm) {
 
       redirecting = true;
       setTimeout(() => {
-        window.location.href = role === "customer" ? aiBookingDestination(destination) : destination;
+        window.location.href = role === "customer" ? (window.ArvicAccountSession.bookingEmailDestination?.({role}) || aiBookingDestination(destination)) : destination;
       }, 600);
     } catch (error) {
       if (error.code === "ACTIVE_ACCOUNT_CONFLICT") {
@@ -267,3 +267,4 @@ function aiBookingDestination(fallback) {
   if(Number.isSafeInteger(guests)&&guests>=1&&guests<=200)params.set("guests",String(guests));
   return "../customerHTML/booking.html?"+params;
 }
+
