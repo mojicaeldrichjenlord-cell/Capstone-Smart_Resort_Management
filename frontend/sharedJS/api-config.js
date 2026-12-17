@@ -123,7 +123,7 @@ const API_BASE =
   }
   const path=location.pathname;
   const protectedPage=/\/(?:adminHTML|frontdeskHTML|managerHTML|housekeepingHTML)\//i.test(path) ||
-    /\/customerHTML\/(?:index|rooms|accommodation-details|booking|booking-payment|my-bookings|profile|resort-map)\.html$/i.test(path);
+    /\/customerHTML\/(?:index|rooms|accommodation-details|booking|booking-payment|booking-receipt|my-bookings|profile|resort-map)\.html$/i.test(path);
   const authPage=/\/authHTML\/(?:login|register)\.html$/i.test(path);
   const landingPage=path==="/"||/\/landing\.html$/i.test(path);
   const currentUser=profile();
@@ -137,7 +137,32 @@ const API_BASE =
     if(/\/housekeepingHTML\//i.test(path))return role==="housekeeping";
     return role==="customer";
   }
-  const dashboard=user=>ROUTES[roleOf(user?.role)]||"../authHTML/login.html";
+  // Email links retain only a known customer destination and a positive numeric
+  // reservation ID. The receipt API still requires the owner's signed token.
+  function safeReceiptId(value) {
+    if(typeof value!=="string"||!/^\d{1,16}$/.test(value))return null;
+    const n=Number(value);
+    return Number.isSafeInteger(n)&&n>0?String(n):null;
+  }
+  function bookingEmailDestination(user) {
+    if(roleOf(user?.role)!=="customer"||!/\/authHTML\/login\.html$/i.test(path))return null;
+    const q=new URLSearchParams(location.search||"");
+    if(q.get("booking_email")==="bookings")return "../customerHTML/my-bookings.html";
+    if(q.get("booking_email")==="receipt"){
+      const id=safeReceiptId(q.get("id"));
+      if(id)return "../customerHTML/booking-receipt.html?id="+encodeURIComponent(id);
+    }
+    return null;
+  }
+  function loginUrlForPage() {
+    if(/\/customerHTML\/my-bookings\.html$/i.test(path))return "../authHTML/login.html?booking_email=bookings";
+    if(/\/customerHTML\/booking-receipt\.html$/i.test(path)){
+      const id=safeReceiptId(new URLSearchParams(location.search||"").get("id"));
+      if(id)return "../authHTML/login.html?booking_email=receipt&id="+encodeURIComponent(id);
+    }
+    return "../authHTML/login.html";
+  }
+  const dashboard=user=>bookingEmailDestination(user)||ROUTES[roleOf(user?.role)]||"../authHTML/login.html";
   // AUTH-101: distinguish stale identity from an active tab using a browser-held
   // shared lease. A sleeping tab keeps its lock; timeout alone is not logout proof.
   const LEASE="arvic-active-session-lease-v1";
@@ -215,7 +240,7 @@ const API_BASE =
     clearTab();
     if(protectedPage){
       document.documentElement.style.visibility="hidden";
-      location.replace("../authHTML/login.html");
+      location.replace(loginUrlForPage());
     }
   }
   function suspendPage() {
@@ -344,5 +369,6 @@ const API_BASE =
     if(event.persisted&&protectedPage&&(!tabInfo()||identity(profile())!==initial?.identity||metadata()?.epoch!==currentEpoch))leave();
   });
   scheduleIdleCheck();
-  window.ArvicAccountSession=Object.freeze({active,identity,assertCompatible,establish,signOut,endTab:clearTab,restoreAndRoute,tabInfo,CONFLICT});
+  window.ArvicAccountSession=Object.freeze({active,identity,assertCompatible,establish,signOut,endTab:clearTab,restoreAndRoute,tabInfo,bookingEmailDestination,CONFLICT});
 })();
+
