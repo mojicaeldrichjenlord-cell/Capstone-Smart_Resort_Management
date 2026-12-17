@@ -1,0 +1,99 @@
+/* Final defense QA: repair only the reported dark-mode contrast pairs.
+ * Loaded last on the four affected pages. No geometry or print rules.
+ */
+@media screen {
+  /* Guest Adjustment — global table background/hover colors are light-mode defaults. */
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #guestAdjustmentModal .guest-rate-guide table {
+    background: var(--fd-soft) !important;
+    color: var(--fd-text) !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #guestAdjustmentModal .guest-rate-guide :is(thead, thead tr, thead th) {
+    background: #17495f !important;
+    color: #f1f5f9 !important;
+    border-color: var(--fd-line-strong) !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #guestAdjustmentModal .guest-rate-guide :is(tbody tr, tbody tr:hover, tbody th, tbody td) {
+    background: var(--fd-card) !important;
+    color: var(--fd-text) !important;
+    border-color: var(--fd-line-strong) !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #guestAdjustmentModal .guest-rate-guide button {
+    background: #21374a !important;
+    color: #f1f5f9 !important;
+    border-color: #7890a6 !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #guestAdjustmentModal .guest-rate-guide button:not(:disabled):hover {
+    background: #31536a !important;
+    color: #ffffff !important;
+    border-color: #5eead4 !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #guestAdjustmentModal .guest-rate-guide button:focus-visible {
+    outline: 2px solid #5eead4 !important;
+    outline-offset: 2px;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone #guestAdjustmentModal .guest-rate-guide button:disabled {
+    background: var(--fd-soft) !important;
+    color: var(--fd-muted) !important;
+    opacity: 1;
+  }
+
+  /* Final thermal receipt — dark UI frame, original white receipt paper unchanged. */
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone main.receipt-page > .receipt-preview-card {
+    background: var(--fd-card) !important;
+    border-color: var(--fd-line-strong) !important;
+    color: var(--fd-text) !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone main.receipt-page .preview-header h1 {
+    color: var(--fd-text) !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone main.receipt-page .preview-header .preview-helper {
+    color: var(--fd-muted) !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone main.receipt-page .preview-header .receipt-eyebrow {
+    color: #99f6e4 !important;
+  }
+
+  /* Upcoming Arrivals — dark rows, header, and hover including loading/empty state. */
+  html[data-frontdesk-theme="dark"] body.frontdesk-dashboard-ui142 #fdDashboardData .fd-schedule-scroll table {
+    background: var(--fd-overview-surface) !important;
+    color: var(--fd-overview-ink) !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-dashboard-ui142 #fdDashboardData .fd-schedule-scroll :is(thead, thead tr, thead th) {
+    background: #1b2d3f !important;
+    color: var(--fd-overview-muted) !important;
+    border-color: var(--fd-overview-line) !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-dashboard-ui142 #fdDashboardData .fd-schedule-scroll :is(tbody tr, tbody td) {
+    background: var(--fd-overview-surface) !important;
+    color: var(--fd-overview-ink) !important;
+    border-color: var(--fd-overview-line) !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-dashboard-ui142 #fdDashboardData .fd-schedule-scroll :is(tbody tr:hover, tbody tr:hover td) {
+    background: #2c4054 !important;
+    color: var(--fd-overview-ink) !important;
+  }
+
+  /* Map Editor — distinguish active marker without its light-mode background. */
+  html[data-admin-theme="dark"] body.admin-manager-tone.map-workspace-ui148 #markerList .marker-list-item {
+    background: var(--ad-raised) !important;
+    border-color: var(--ad-line) !important;
+    color: var(--ad-text) !important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone.map-workspace-ui148 #markerList .marker-list-item:not(.active):hover {
+    background: #2c4054 !important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone.map-workspace-ui148 #markerList .marker-list-item.active {
+    background: #21474b !important;
+    border-color: #5eead4 !important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone.map-workspace-ui148 #markerList .marker-list-item strong {
+    color: var(--ad-text) !important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone.map-workspace-ui148 #markerList .marker-list-item span:not(.linked-pill) {
+    color: var(--ad-muted) !important;
+  }
+  html[data-admin-theme="dark"] body.admin-manager-tone.map-workspace-ui148 #markerList .marker-list-item .linked-pill {
+    background: #193d38 !important;
+    color: #bbf7d0 !important;
+  }
+}
