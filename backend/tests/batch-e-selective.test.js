@@ -21,7 +21,7 @@ test("E confirmation template includes escaped name, schedule, payment, receipt,
  const e=template.buildReservationEmail("confirmation",row,items);assert.match(e.subject,/Booking confirmed/);assert.match(e.htmlContent,/&lt;Sample&gt; Guest/);assert.match(e.htmlContent,/Room &amp; Cottage/);assert.match(e.htmlContent,/2026-12-18 7:00 AM/);assert.match(e.htmlContent,/2026-12-19 5:00 AM/);assert.match(e.htmlContent,/PHP 1,500.00/);assert.match(e.htmlContent,/cash at Front Desk/);assert.match(e.htmlContent,/Entrance fees are separate/);assert.match(e.htmlContent,/https:\/\/arvicseasideresort.com\/customerHTML\/booking-receipt.html\?id=12/);assert.match(e.textContent,/login required/);assert.doesNotMatch(e.htmlContent,/<Sample>/);
 });
 test("E reminder and local TEST banner, no production links in QA email",()=>{
- const e=template.buildReservationEmail("checkin_reminder",row,items,{isTest:true,siteUrl:baseEnv.BOOKING_EMAIL_TEST_SITE_URL});assert.match(e.subject,/^\[TEST\] Check-in tomorrow/);assert.match(e.htmlContent,/QA only/);assert.match(e.htmlContent,/http:\/\/127.0.0.1:5500\/frontend\/customerHTML\/booking-receipt.html/);assert.doesNotMatch(e.htmlContent,/https:\/\/arvicseasideresort.com/);assert.throws(()=>template.buildReservationEmail("confirmation",row,items,{isTest:true,siteUrl:"https://arvicseasideresort.com"}));assert.match(template.buildReservationEmail("confirmation",row,items,{siteUrl:"https://wrong.test"}).htmlContent,/https:\/\/arvicseasideresort.com/);
+ const e=template.buildReservationEmail("checkin_reminder",row,items,{isTest:true,siteUrl:baseEnv.BOOKING_EMAIL_TEST_SITE_URL});assert.match(e.subject,/^\[TEST\] Check-in tomorrow/);assert.match(e.htmlContent,/QA only/);assert.match(e.htmlContent,/http:\/\/127.0.0.1:5500\/frontend\/customerHTML\/booking-receipt.html/);assert.ok([...e.htmlContent.matchAll(/href="([^"]+)"/g)].every(m=>m[1].startsWith(baseEnv.BOOKING_EMAIL_TEST_SITE_URL)));assert.throws(()=>template.buildReservationEmail("confirmation",row,items,{isTest:true,siteUrl:"https://arvicseasideresort.com"}));assert.match(template.buildReservationEmail("confirmation",row,items,{siteUrl:"https://wrong.test"}).htmlContent,/https:\/\/arvicseasideresort.com/);
 });
 test("E invalid booking values, missing schedule, invalid time, invalid kind fail closed",()=>{
  for(const r of [{...row,id:0},{...row,id:"abc"},{...row,guest_count:0},{...row,capture_amount:-1},{...row,remaining_balance:null},{...row,reservation_code:""}])assert.throws(()=>template.buildReservationEmail("confirmation",r,items));
@@ -102,7 +102,7 @@ test("E cancellation notice confirms cancellation only; no refund guarantee, pay
  assert.match(e.htmlContent,/does not automatically issue a refund/);assert.match(e.htmlContent,/official Facebook page/);
  assert.match(e.textContent,/not a refund receipt/);assert.match(e.textContent,/0956-912-5625/);
  assert.match(e.htmlContent,/http:\/\/127\.0\.0\.1:5500\/frontend\/customerHTML\/my-bookings\.html/);
- assert.doesNotMatch(e.htmlContent,/https:\/\/arvicseasideresort\.com|booking-receipt|payable in cash|View \/ Print Receipt/);
+ assert.ok([...e.htmlContent.matchAll(/href="([^"]+)"/g)].every(m=>m[1].startsWith(baseEnv.BOOKING_EMAIL_TEST_SITE_URL)));assert.doesNotMatch(e.htmlContent,/booking-receipt|payable in cash|View \/ Print Receipt/);
  assert.throws(()=>template.buildReservationEmail("cancellation",noPayment,[],{isTest:true,siteUrl:"https://bad.test"}));
 });
 test("E cancellation discovers only explicit post-activation cancellations for active verified online owners and not demo",async()=>{
@@ -137,3 +137,4 @@ test("E confirmation and reminder eligibility still require approved reservation
   assert.match(query.sql,query.p.at(-1)==="cancellation"?/reservation_status='cancelled'/ : /reservation_status='approved'/);
  }
 });
+
