@@ -8,7 +8,8 @@ const items=[{accommodation_name:"Sample Accommodation A",check_in_date:"2030-06
 for(const kind of ["confirmation","checkin_reminder","cancellation"]){
  const email=buildReservationEmail(kind,row,items,{isTest:true,siteUrl:"http://127.0.0.1:5500/frontend"});
  const file=path.join(folder,kind+".html");
- fs.writeFileSync(file,"<!doctype html><html lang='en'><meta charset='utf-8'><title>"+email.subject+"</title><body>"+email.htmlContent+"</body></html>");
+ fs.writeFileSync(file,email.htmlContent);
  console.log(kind+": "+file);
 }
-console.log("Preview only. No emails sent. Receipt link is a sample; do not use it for a real booking.");
+console.log("Preview only. No emails sent. Receipt link is a sample; do not use it for a real booking. Opening a preview loads only the public resort logo from the live site.");
+
