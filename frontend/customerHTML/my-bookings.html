@@ -48,7 +48,7 @@
   <!-- DM-07: one compact, unified Customer AI concierge skin (must load last). -->
   <link rel="stylesheet" href="../sharedCSS/ai-concierge-dm07.css?v=20261121-dm08" />
   <link rel="stylesheet" href="../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e" />
-  <link rel="stylesheet" href="../customerCSS/my-bookings-release-ui.css?v=20261218-photo-fix" />
+  <link rel="stylesheet" href="../customerCSS/my-bookings-release-ui.css?v=20261218-direct-receipt" />
 </head>
 
   <body class="customer-manager-tone" data-customer-compact="my-bookings">
@@ -119,12 +119,6 @@
       </div>
     </dialog>
 
-    <dialog id="mbReceiptDialog" class="action-confirm-dialog mb-release-dialog" aria-labelledby="mbReceiptTitle">
-      <h2 id="mbReceiptTitle">View Receipt</h2>
-      <p>Open your reservation receipt to review the recorded payment details or print a copy.</p>
-      <div class="action-confirm-actions"><button type="button" id="mbReceiptClose" class="action-confirm-keep" autofocus>Back</button><a id="mbReceiptOpen" class="btn-primary mb-release-open" href="my-bookings.html">Open Receipt</a></div>
-    </dialog>
-
     <dialog id="mbPaymentDialog" class="action-confirm-dialog mb-release-dialog" aria-labelledby="mbPaymentTitle">
       <h2 id="mbPaymentTitle">Continue Payment</h2>
       <p id="mbPaymentReference"></p>
@@ -145,7 +139,7 @@
     <script src="../sharedJS/api-config.js?v=20261217-email-links"></script>
     <script src="../sharedJS/action-loading.js?v=20261130-ui134c"></script>
     <script src="../sharedJS/accommodation-images.js?v=20261130-ui134b"></script>
-  <script src="../customerJS/my-bookings.js?v=20261218-photo-spinner"></script>
+  <script src="../customerJS/my-bookings.js?v=20261218-direct-receipt"></script>
     <!-- Mount existing Customer AI behavior with shared visual styling. -->
     <script src="../js/ai-chat-widget.js?v=20261116-chatv2"></script>
     <script src="../js/ai-chat.js?v=20261209-ai-qa28"></script>
