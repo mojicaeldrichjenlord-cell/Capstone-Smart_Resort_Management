@@ -153,11 +153,7 @@ function renderBookingCard(booking) {
   const paymentMethod = String(booking.payment_method || "gcash").toLowerCase();
   const paymentStatus = String(booking.payment_status || "pending").toLowerCase();
 
-  const coverImage = escapeHtml(
-    resolveImagePath(booking.image || "images/no-image.jpg")
-  );
-
-  const canCancelReservation = isCancellationAllowed(booking);
+   const canCancelReservation = isCancellationAllowed(booking);
   const recoverable=canRecoverPayment(booking);
   const id=Number(booking.id);
 
@@ -170,12 +166,7 @@ function renderBookingCard(booking) {
       border: 1px solid rgba(219,231,239,0.92);
     ">
       <div class="mb-release-photo" style="position:relative;">
-        <img
-          src="${coverImage}"
-          alt="${escapeHtml(booking.room_name || "Accommodation")}"
-          style="width:100%;height:200px;object-fit:cover;background:#f1f5f9;"
-          onerror="this.src='../images/no-image.jpg'"
-        />
+        ${renderAccommodationPhotos(booking)}
 
         <div style="
           position:absolute;
@@ -532,35 +523,40 @@ function getErrorBox(message) {
 // Fixes image paths because my-bookings.html is now inside customerHTML.
 // ============================================================
 
+// Keep one reservation card, with one tile per booked accommodation.
+// The public media endpoint is on the backend, even when the page is hosted by Vercel.
+function renderAccommodationPhotos(booking) {
+  const photos = Array.isArray(booking.accommodation_photos) && booking.accommodation_photos.length
+    ? booking.accommodation_photos
+    : [{ name: booking.room_name, image: booking.image }];
+  return `<div class="mb-accommodation-photos${photos.length > 1 ? " mb-accommodation-photos-multiple" : ""}"${photos.length > 2 ? ' tabindex="0" role="region" aria-label="Booked accommodation photos (scroll horizontally for more)"' : ""}>
+    ${photos.map(photo => {
+      const name = String(photo?.name || "Accommodation");
+      const src = resolveImagePath(photo?.image);
+      return `<div class="mb-accommodation-photo-tile" title="${escapeHtml(name)}">
+        <span class="mb-accommodation-photo-placeholder">${escapeHtml(name)}<br>Photo unavailable</span>
+        ${src ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(name)}" loading="lazy" decoding="async" onerror="this.remove()" />` : ""}
+      </div>`;
+    }).join("")}
+  </div>`;
+}
+
 function resolveImagePath(value) {
   const imagePath = String(value || "").trim();
-
-  if (!imagePath) {
-    return "../images/no-image.jpg";
-  }
-
-  if (
-    imagePath.startsWith("http://") ||
-    imagePath.startsWith("https://") ||
-    imagePath.startsWith("data:") ||
-    imagePath.startsWith("blob:")
-  ) {
+  if (!imagePath) return "";
+  if (/^https?:\/\//i.test(imagePath) || /^data:image\/(?:jpeg|jpg|png|webp|gif|svg\+xml)[;,]/i.test(imagePath)) {
     return imagePath;
   }
-
-  if (imagePath.startsWith("../")) {
-    return imagePath;
+  const cleanPath = imagePath.replace(/^(?:(?:\.\.?\/)|\/)+/, "");
+  if (/^api\/rooms\/media\/[1-9]\d*$/.test(cleanPath) || cleanPath.startsWith("uploads/")) {
+    return `${BACKEND_ORIGIN}/${cleanPath}`;
   }
-
-  if (imagePath.startsWith("/uploads/")) {
-    return `${BACKEND_ORIGIN}${imagePath}`;
+  if (cleanPath.startsWith("frontend/images/")) {
+    return `../${cleanPath.slice("frontend/".length)}`;
   }
-
-  if (imagePath.startsWith("uploads/")) {
-    return `${BACKEND_ORIGIN}/${imagePath}`;
-  }
-
-  return `../${imagePath}`;
+  if (cleanPath.startsWith("images/")) return `../${cleanPath}`;
+  if (/^[\w.-]+\.(?:jpg|jpeg|png|webp|gif)$/i.test(cleanPath)) return `../images/${cleanPath}`;
+  return "";
 }
 
 // ============================================================
