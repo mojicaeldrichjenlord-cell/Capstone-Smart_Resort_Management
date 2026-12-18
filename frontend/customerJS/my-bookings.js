@@ -42,7 +42,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   setupLogout();
   setupCancellationDialog();
-  setupReleaseReceiptDialog();
   setupPaymentRecoveryDialog();
   loadMyBookings(currentUser.id);
 });
@@ -297,26 +296,6 @@ function renderBookingCard(booking) {
 
 // Ask for confirmation before requesting Customer cancellation of an eligible reservation.
 // The server must check ownership and cancellation timing even if the UI displays a Cancel button.
-// UI-only: open the same authorized receipt route; retain normal link fallback.
-function setupReleaseReceiptDialog() {
-  const dialog=document.getElementById("mbReceiptDialog");
-  const open=document.getElementById("mbReceiptOpen");
-  const close=document.getElementById("mbReceiptClose");
-  const container=document.getElementById("myBookingsContainer");
-  if(!dialog || !open || !close || !container || typeof dialog.showModal!=="function") return;
-  close.addEventListener("click",()=>dialog.close());
-  dialog.addEventListener("close",()=>open.setAttribute("href","my-bookings.html"));
-  container.addEventListener("click",event=>{
-    const link=event.target.closest("a.mb-release-receipt");
-    if(!link || event.defaultPrevented || event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || dialog.open) return;
-    const href=link.getAttribute("href");
-    if(!/^booking-receipt\.html\?id=[1-9]\d*$/.test(href||"")) return;
-    event.preventDefault();
-    open.setAttribute("href",href);
-    dialog.showModal();
-  });
-}
-
 function setupCancellationDialog() {
   const dialog = document.getElementById("customerCancelDialog");
   const keep = document.getElementById("keepCustomerBooking");
