@@ -11,12 +11,11 @@ body[data-customer-compact="my-bookings"] .mb-release-details {gap:6px!important
 body[data-customer-compact="my-bookings"] .customer-booking-detail {padding:7px 9px!important;border-radius:8px!important;font-size:.8rem!important;overflow-wrap:anywhere}
 body[data-customer-compact="my-bookings"] .customer-booking-payment-summary {padding:9px!important;margin-bottom:8px!important;border-radius:8px!important;font-size:.8rem!important;overflow-wrap:anywhere}
 body[data-customer-compact="my-bookings"] .mb-release-actions {gap:6px!important}
-body[data-customer-compact="my-bookings"] .mb-release-actions :is(a,button),body[data-customer-compact="my-bookings"] .mb-release-open {min-height:38px;min-width:0;padding:8px!important;font-size:.8rem!important;white-space:normal;overflow-wrap:anywhere;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+body[data-customer-compact="my-bookings"] .mb-release-actions :is(a,button) {min-height:38px;min-width:0;padding:8px!important;font-size:.8rem!important;white-space:normal;overflow-wrap:anywhere;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;text-align:center}
 body[data-customer-compact="my-bookings"] .mb-release-actions .mb-release-cancel {background:#b91c1c!important;color:#fff!important;border-color:#b91c1c!important}
 body[data-customer-compact="my-bookings"] .mb-release-dialog {position:fixed;inset:0;margin:auto;width:min(460px,calc(100% - 28px));max-height:85dvh;box-sizing:border-box;overflow:auto;padding:16px;border-radius:14px;background:var(--customer-card,#fff);color:var(--customer-text-primary,#0f172a);border:1px solid var(--customer-border,#dbe7ef)}
 body[data-customer-compact="my-bookings"] .mb-release-dialog h2 {font-size:1.1rem;color:inherit}
 body[data-customer-compact="my-bookings"] .mb-release-dialog p {font-size:.82rem;line-height:1.5}
-body[data-customer-compact="my-bookings"] .mb-release-open {flex:1;text-decoration:none}
 body[data-customer-compact="my-bookings"] .mb-release-policy {margin:8px 0;padding:8px;border-radius:8px;background:var(--customer-status-warning-background,#fff7ed);color:var(--customer-status-warning-text,#9a3412)}
 @media(max-width:900px){body[data-customer-compact="my-bookings"] .mb-release-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 @media(max-width:600px){body[data-customer-compact="my-bookings"] .mb-release-grid{grid-template-columns:minmax(0,1fr)!important}body[data-customer-compact="my-bookings"] .mb-release-actions :is(a,button){min-height:44px}}
