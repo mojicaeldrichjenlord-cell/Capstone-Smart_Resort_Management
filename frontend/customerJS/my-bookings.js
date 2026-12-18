@@ -133,6 +133,9 @@ async function loadMyBookings(userId) {
         ${bookings.map((booking) => renderBookingCard(booking)).join("")}
       </div>
     `;
+    // Reuse the Resort Map's per-photo loading indicator and safe fallback.
+    // The ordinary src/onerror still works if the shared script fails to load.
+    window.ArvicAccommodationImages?.enhance(container);
     refreshCancellationButtons();
     refreshPaymentHoldTimers();
     paymentHoldTimer=setInterval(refreshPaymentHoldTimers,1000);
@@ -535,7 +538,7 @@ function renderAccommodationPhotos(booking) {
       const src = resolveImagePath(photo?.image);
       return `<div class="mb-accommodation-photo-tile" title="${escapeHtml(name)}">
         <span class="mb-accommodation-photo-placeholder">${escapeHtml(name)}<br>Photo unavailable</span>
-        ${src ? `<img src="${escapeHtml(src)}" alt="${escapeHtml(name)}" loading="lazy" decoding="async" onerror="this.remove()" />` : ""}
+        ${src ? `<img src="${escapeHtml(src)}" data-accommodation-src="${escapeHtml(src)}" alt="${escapeHtml(name)}" loading="lazy" decoding="async" onerror="this.remove()" />` : ""}
       </div>`;
     }).join("")}
   </div>`;
