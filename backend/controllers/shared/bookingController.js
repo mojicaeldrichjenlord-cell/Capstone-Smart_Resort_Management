@@ -1769,8 +1769,37 @@ exports.getUserBookings = async (req, res) => {
       [userId],
     );
 
+    // Return the cover of every accommodation in this customer's reservations.
+    // A separate ordered query avoids GROUP_CONCAT truncating long photo URLs.
+    const accommodationPhotos = new Map();
+    if (rows.length) {
+      const [photoRows] = await db.promise().query(
+        `
+        SELECT ri.reservation_id, a.name,
+          COALESCE(NULLIF(TRIM(a.image), ''), (
+            SELECT NULLIF(TRIM(g.image_url), '')
+            FROM room_gallery g
+            WHERE g.room_id = a.id AND NULLIF(TRIM(g.image_url), '') IS NOT NULL
+            ORDER BY g.id ASC LIMIT 1
+          )) AS image
+        FROM reservation_items ri
+        INNER JOIN reservations r ON r.id = ri.reservation_id
+        LEFT JOIN accommodations a ON a.id = ri.accommodation_id
+        WHERE r.user_id = ?
+        ORDER BY ri.reservation_id ASC, ri.id ASC
+        `,
+        [userId],
+      );
+      for (const photo of photoRows) {
+        const key = String(photo.reservation_id);
+        if (!accommodationPhotos.has(key)) accommodationPhotos.set(key, []);
+        accommodationPhotos.get(key).push({ name: photo.name || "Accommodation", image: photo.image || "" });
+      }
+    }
+
     const bookings = rows.map((row) => ({
       ...row,
+      accommodation_photos: accommodationPhotos.get(String(row.id)) || [],
       payment_hold_expired: isExpiredHistory(row),
       check_in: row.check_in_date,
       check_out: row.check_out_date,
