@@ -16,15 +16,20 @@ for(const kind of ["confirmation","checkin_reminder","cancellation"]){
    assert.ok(Buffer.byteLength(html)<100000);
    assert.doesNotMatch(html,/<(?:script|iframe|form|video|audio|object|embed|svg)\b|display\s*:\s*(flex|grid)|javascript:/i);
    assert.match(html,/Name &lt;&amp;&gt; Guest/);assert.doesNotMatch(html,/Name <&>/);
-   const hrefs=links(html);assert.ok(hrefs.length>=2&&hrefs.every(x=>x.startsWith(site+"/")||x===site));
-   assert.ok(hrefs.includes(site+"/customerHTML/my-bookings.html"));assert.equal(isTest,email.subject.startsWith("[TEST]"));
+   const hrefs=links(html);assert.deepEqual(hrefs,[]);assert.doesNotMatch(html,/<a\b|<button\b/i);
+   assert.equal(isTest,email.subject.startsWith("[TEST]"));
    assert.equal(isTest,html.includes("For local QA only"));
    assert.ok(email.textContent.includes(site+"/customerHTML/my-bookings.html"));
    assert.ok(html.includes("<span>"+site+"/customerHTML/my-bookings.html</span>"));
    assert.ok(html.includes("<span>"+site+"</span>"));
-   assert.match(html,/copy the My Bookings address as text/);
-   assert.match(email.textContent,/copy the My Bookings address as text/);
-   assert.equal(hrefs.filter(x=>x===site+"/customerHTML/my-bookings.html").length,1);
+   assert.match(html,/Tap the link below to check your reservation in My Bookings\./);
+   assert.match(email.textContent,/Tap the link below to check your reservation in My Bookings\./);
+   assert.match(html,/If the link is not clickable, copy and paste the address into your browser\./);
+   assert.match(email.textContent,/If the link is not clickable, copy and paste the address into your browser\./);
+   assert.match(html,/font-size:15px;font-weight:bold;text-decoration:underline/);
+   assert.equal(html.split(site+"/customerHTML/my-bookings.html").length,2);
+   assert.equal(email.textContent.split(site+"/customerHTML/my-bookings.html").length,2);
+   assert.doesNotMatch(html,/View My Bookings|If the button does not open/);
    assert.doesNotMatch(html,/malicious\.example/);
    if(kind==="cancellation"){
     assert.doesNotMatch(html,/booking-receipt|Remaining accommodation balance/);assert.match(html,/not a refund receipt/);
