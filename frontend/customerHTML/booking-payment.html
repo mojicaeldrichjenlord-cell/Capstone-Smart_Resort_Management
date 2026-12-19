@@ -292,10 +292,11 @@
                 </div>
 
                 <div class="payment-note" role="note" style="margin:8px 0;padding:10px;border:1px solid currentColor;border-radius:10px;"><strong>30-minute payment hold</strong><p style="margin:4px 0;">The hold starts when your reservation is created. Complete payment before expiry. Unresolved PayPal orders require verification before release.</p><p data-payment-hold-clock style="margin:4px 0;font-weight:700;"></p></div>
+                <div role="note" class="no-reschedule-notice" style="margin:12px 0;padding:12px;border:2px solid #b97718;border-radius:10px;line-height:1.5;"><strong>NO RESCHEDULE POLICY</strong><p style="margin:4px 0 0;">Reservation dates and time slots cannot be changed after booking. If your plans change, you may cancel only if eligible under our cancellation policy and make a new booking subject to availability. Payments are not automatically refunded or transferred. Please double-check your reservation details before paying.</p></div>
                 <div class="consent-row">
                   <input type="checkbox" id="bookingTermsAccepted" autocomplete="off" disabled />
                   <div class="consent-copy">
-                    <label for="bookingTermsAccepted">I have read and agree to the booking terms and resort policies.</label>
+                    <label for="bookingTermsAccepted">I have read and agree to the booking terms and resort policies, including the No Reschedule Policy.</label>
                     <button type="button" class="consent-link" data-open-terms="bookingTermsDialog">Read terms and policies</button>
                   </div>
                 </div>
@@ -325,12 +326,14 @@
 
     <dialog id="bookingTermsDialog" class="consent-dialog resort-policy-reminder payment-policies" aria-labelledby="bookingTermsHeading">
               <h2 id="bookingTermsHeading">Booking Terms and Conditions &amp; Resort Policies</h2>
-              <p>Version: booking-2026-12-16-hold-v1</p>
+              <p>Version: booking-2026-12-19-no-reschedule-v1</p>
               <p>Availability is rechecked before reservation creation. Please review your selected dates, accommodation and check-in/check-out schedule.</p>
               <h3>Payment Hold</h3>
               <p>New online reservations temporarily hold selected accommodation and time slots for 30 minutes. After expiry, new orders and captures are blocked. Unpaid holds are released only after confirming no unresolved transaction exists. A completed payment may still be verified for the same reservation. Check My Bookings before starting a new reservation.</p>
+              <h3>No Reschedule Policy</h3>
+              <p>Reservation dates and time slots cannot be changed after booking. If your plans change, you may cancel only if eligible under our cancellation policy and make a new booking subject to availability. Payments are not automatically refunded or transferred.</p>
               <h3>Cancellation Policy</h3>
-              <p>Customers may cancel their reservation within 24 hours of making the booking. Once 24 hours have elapsed from the time of booking, cancellation is no longer permitted.</p>
+              <p>Customers may cancel their reservation within 24 hours of making the booking. Once 24 hours have elapsed from the time of booking, cancellation is no longer permitted. Online cancellation must also occur before scheduled check-in begins and before the guest has checked in. Unresolved payments must be verified before cancellation.</p>
               <h3>Refund Requests</h3>
               <p>Refunds are not processed automatically upon cancellation. To request a refund, message the official Facebook page of Arvic Seaside Beach Resort and Hotel or call <a href="tel:+639569125625">0956-912-5625</a> or <a href="tel:+639678170662">0967-817-0662</a>. Please provide your reservation reference number and relevant payment details so the resort can review your request. Submitting a refund request does not guarantee approval.</p>
 
@@ -432,7 +435,7 @@
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../sharedJS/consent.js?v=20261130-ui138"></script>
     <script src="../sharedJS/action-loading.js?v=20261130-ui134c"></script>
-  <script src="../customerJS/booking-payment.js?v=20261216-batch-b"></script>
+  <script src="../customerJS/booking-payment.js?v=20261219-no-reschedule"></script>
 
 
 

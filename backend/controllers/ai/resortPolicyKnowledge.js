@@ -26,6 +26,7 @@ const CANCELLATION_REFUND_GUIDANCE = Object.freeze({
 });
 
 const POLICY_FACTS = Object.freeze({
+  rescheduling: "No rescheduling is allowed after booking. Customers cannot change reservation dates or booked time slots. Only eligible cancellations and a new booking subject to availability are allowed; refunds are reviewed manually and payments are not automatically transferred. Staff onsite adjustments and stay extensions are separate.",
   cancellation: "Customers may cancel their own pending/approved reservations in My Bookings within 24 hours of making the booking and before scheduled check-in begins, provided they have not checked in. Front Desk handles checked-in reservations. Cancelling does not automatically reverse any payment.",
   refund: `Automated refunds and dispute decisions are outside the current system scope. Management handles refund requests manually and determines eligibility according to resort policy and verified payment records. Do not promise a refund or quote an amount. After explaining the manual process, suggest contacting the resort using its official Facebook page (${OFFICIAL_RESORT_FACEBOOK_URL}), Front Desk (${OFFICIAL_RESORT_PHONE_PRIMARY}), or alternative number (${OFFICIAL_RESORT_PHONE_ALTERNATIVE}).`,
   entrance: "Entrance fees are separate from the 50% online accommodation downpayment. The booking page may show an estimate; actual entrance fees, guest adjustments and applicable verified discounts are finalized and collected onsite by Front Desk. Do not quote a fixed entrance price.",
@@ -35,6 +36,13 @@ const POLICY_FACTS = Object.freeze({
 });
 
 const ANSWERS = Object.freeze({
+  rescheduling: {
+    english: "No rescheduling is allowed after booking. Reservation dates and time slots cannot be changed. If eligible, you may cancel and make a new booking subject to availability; payments are not automatically refunded or transferred.",
+    tagalog: "Hindi po pinapayagan ang rescheduling pagkatapos mag-book. Hindi na po maaaring baguhin ang petsa o oras ng reservation. Kung eligible, maaari po kayong magkansela at gumawa ng bagong reservation depende sa availability. Hindi automatic ang refund o paglipat ng bayad.",
+    taglish: "Hindi po allowed ang rescheduling after booking. Hindi na mababago ang reservation date or time slot. Kung eligible, puwede po mag-cancel at mag-book ulit subject to availability. Hindi automatic ang refund o transfer ng bayad.",
+    spanish: "No se permite reprogramar una reserva. No se pueden cambiar sus fechas ni horarios. Si cumple los requisitos, puede cancelar y hacer una nueva reserva según disponibilidad. Los pagos no se reembolsan ni se transfieren automáticamente.",
+    mandarin: "预订后不可改期，日期和时段均不能更改。如果符合取消政策，可取消后根据空房情况重新预订。付款不会自动退款或转移。",
+  },
   cancellation: CANCELLATION_GUIDANCE,
   refund: {
     english: "Refunds are not processed automatically by this booking system. Resort management reviews refund requests and disputes manually, based on the resort's policies and verified payments. Cancellation alone does not guarantee a refund. Please contact resort management for your specific case.",
@@ -166,6 +174,7 @@ function matchGeneralPolicyQuestion(message) {
   const walkin = /\bwalk[\s-]?ins?\b|\b(?:sin\s+reserva|sin\s+reservaci[oó]n)\b|现场预订|到店预订/i.test(t);
   const question = /[?？¿]|吗|可以|多少|怎么|\b(?:how|what|where|when|can|may|do|does|is|are|allowed|policy|paano|pwede|puwede|maaari|magkano|kailangan|saan|ilan|ano|anong|tumatanggap|may|puedo|c[oó]mo|cu[aá]nto)\b/i.test(t);
   if (!question) return null;
+  if (/reschedul|re-?schedul|change.*(?:booking|reservation).*(?:date|time|slot)|change.*(?:date|time slot).*(?:booking|reservation)|(?:ilipat|palitan|baguhin|i-move).*(?:petsa|date|schedule|reservation|booking)|reprogramar|改期/i.test(t)) return "rescheduling";
   if (refund && cancel) return "cancellationRefund";
   if (refund) return "refund";
   if (cancel) return "cancellation";

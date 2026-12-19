@@ -236,13 +236,19 @@ test("missing token cannot modify a reservation", async () => {
   assert.equal((await modify(null)).status, 401);
   assert.equal(queries.length, 0);
 });
+test("customer rescheduling is blocked even for their own reservation", async () => {
+  const out = await modify(validCustomer, 101, { requested_check_in_date: "2026-12-25", requested_slot_type: "night" });
+  assert.equal(out.status, 403);
+  assert.match(out.data.message, /No Reschedule Policy/);
+  assert.equal(writes.length, 0);
+  assert.equal(queries.filter((entry) => /FROM reservations r/.test(entry.sql)).length, 0);
+});
 test("spoofed body user_id cannot target someone else's booking", async () => {
   reservation.user_id = 2;
   const out = await modify(validCustomer, 101, { user_id: 2 });
-  assert.equal(out.status, 404);
+  assert.equal(out.status, 403);
   assert.equal(writes.length, 0);
-  const lookup = queries.find((entry) => /FROM reservations r/.test(entry.sql));
-  assert.deepEqual(lookup.params, [101, 1]);
+  assert.equal(queries.filter((entry) => /FROM reservations r/.test(entry.sql)).length, 0);
 });
 
 test("anonymous caller cannot list Customer bookings", async () => {

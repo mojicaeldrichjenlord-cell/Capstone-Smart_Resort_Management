@@ -46,7 +46,7 @@ let paypalSetupPromise = null;
 let paypalButtonBound = false;
 let paypalReady = false;
 let checkoutInitializing = true;
-const BOOKING_TERMS_VERSION = "booking-2026-12-16-hold-v1";
+const BOOKING_TERMS_VERSION = "booking-2026-12-19-no-reschedule-v1";
 // Display-only countdown. Backend always rechecks its own clock.
 let paymentHoldDeadline=null,paymentHoldDisplayTimer=null;
 function setPaymentHoldCountdown(seconds,requestStartedAt){
