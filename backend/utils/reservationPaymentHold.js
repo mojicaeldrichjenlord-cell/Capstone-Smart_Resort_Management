@@ -34,7 +34,19 @@ function isSafelyVoidedTransaction(row){
   String(row.paypal_order_status||"").toLowerCase()==="voided"&&Boolean(String(row.paypal_order_id||"").trim())&&
   !String(row.paypal_capture_id||"").trim()&&!String(row.paypal_capture_status||"").trim()&&!row.paid_at;
 }
-function canReleaseHold(row,transactions){return isUnpaidHold(row)&&Number(row.payment_hold_due)===1&&Number(row.hold_start_valid)===1&&Array.isArray(transactions)&&transactions.every(isSafelyVoidedTransaction);}
+// Only the reconciliation path writes this exact failed-capture combination
+// after verifying a terminal decline directly with PayPal. A capture ID alone
+// is NEVER proof of payment or proof of a safe failure.
+function isSafelyDeclinedTransaction(row){
+ const orderStatus=String(row.paypal_order_status||"").trim().toLowerCase();
+ return row.provider==="paypal"&&String(row.status||"").toLowerCase()==="failed"&&
+  (orderStatus==="completed"||row.paypal_order_status===null)&&
+  /^[A-Za-z0-9_-]{1,128}$/.test(String(row.paypal_order_id||""))&&
+  /^[A-Za-z0-9_-]{1,128}$/.test(String(row.paypal_capture_id||""))&&
+  String(row.paypal_capture_status||"").trim().toLowerCase()==="declined"&&!row.paid_at;
+}
+function isSafelyUnpaidTransaction(row){return isSafelyVoidedTransaction(row)||isSafelyDeclinedTransaction(row);}
+function canReleaseHold(row,transactions){return isUnpaidHold(row)&&Number(row.payment_hold_due)===1&&Number(row.hold_start_valid)===1&&Array.isArray(transactions)&&transactions.every(isSafelyUnpaidTransaction);}
 function isExpiredHistory(row){return isNewPolicy(row)&&String(row.status||row.reservation_status)==="cancelled"&&Number(row.paid_amount)===0&&String(row.note||"").endsWith(EXPIRATION_MARKER);}
 // Call only after acquiring the reservation row lock in the caller's transaction.
 async function assertCancellationPaymentSafe(row,connection){
@@ -45,8 +57,8 @@ async function assertCancellationPaymentSafe(row,connection){
   const error=Error("Payment records require verification before cancellation.");error.status=409;throw error;
  }
  const [transactions]=await connection.query("SELECT provider,status,paypal_order_id,paypal_order_status,paypal_capture_id,paypal_capture_status,paid_at FROM payment_transactions WHERE reservation_id=? FOR UPDATE",[row.id]);
- if(!transactions.every(isSafelyVoidedTransaction)){
+ if(!transactions.every(isSafelyUnpaidTransaction)){
   const error=Error("An existing PayPal payment needs verification before cancellation. Check My Bookings or contact Front Desk.");error.status=409;throw error;
  }
 }
-module.exports={assertCancellationPaymentSafe,PAYMENT_HOLD_TERMS_VERSION,HOLD_MINUTES,EXPIRATION_MARKER,holdDueSql,holdSecondsSql,isNewPolicy,isUnpaidHold,isSafelyVoidedTransaction,canReleaseHold,isExpiredHistory};
+module.exports={assertCancellationPaymentSafe,PAYMENT_HOLD_TERMS_VERSION,HOLD_MINUTES,EXPIRATION_MARKER,holdDueSql,holdSecondsSql,isNewPolicy,isUnpaidHold,isSafelyVoidedTransaction,isSafelyDeclinedTransaction,isSafelyUnpaidTransaction,canReleaseHold,isExpiredHistory};

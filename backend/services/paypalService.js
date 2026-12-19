@@ -255,6 +255,24 @@ async function getPayPalOrder(orderId) {
   }
 }
 
+// Read-only reconciliation: independently verify an existing capture, never
+// create an order or attempt to capture payment here.
+async function getPayPalCapture(captureId) {
+  if (typeof captureId !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(captureId)) {
+    throw Object.assign(new Error("Invalid PayPal capture ID."), {status:400});
+  }
+  const accessToken = await getPayPalAccessToken();
+  try {
+    const response = await axios.get(`${PAYPAL_BASE_URL}/v2/payments/captures/${encodeURIComponent(captureId)}`, {
+      headers:{Authorization:`Bearer ${accessToken}`,"Content-Type":"application/json"},
+      timeout:20_000,
+    });
+    return response.data;
+  } catch (error) {
+    throw buildPayPalError(error,"Failed to retrieve PayPal capture details.");
+  }
+}
+
 // PayPal verifies the transmission against the configured app webhook ID.
 async function verifyPayPalWebhookSignature(headers,event){
   const webhookId=String(process.env.PAYPAL_WEBHOOK_ID||"").trim();
@@ -277,4 +295,5 @@ module.exports = {
   createPayPalOrder,
   capturePayPalOrder,
   getPayPalOrder,
+  getPayPalCapture,
 };

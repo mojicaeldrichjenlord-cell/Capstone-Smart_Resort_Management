@@ -20,12 +20,13 @@
 // ============================================================
 
 const db = require("../../config/db");
-const {PAYMENT_HOLD_TERMS_VERSION,EXPIRATION_MARKER,holdDueSql,holdSecondsSql,isNewPolicy,isUnpaidHold,isSafelyVoidedTransaction,canReleaseHold,isExpiredHistory}=require("../../utils/reservationPaymentHold");
+const {PAYMENT_HOLD_TERMS_VERSION,EXPIRATION_MARKER,holdDueSql,holdSecondsSql,isNewPolicy,isUnpaidHold,isSafelyVoidedTransaction,isSafelyDeclinedTransaction,isSafelyUnpaidTransaction,canReleaseHold,isExpiredHistory}=require("../../utils/reservationPaymentHold");
 
 const {
   createPayPalOrder,
   capturePayPalOrder,
   getPayPalOrder,
+  getPayPalCapture,
   verifyPayPalWebhookSignature,
 } = require("../../services/paypalService");
 
@@ -435,7 +436,7 @@ async function tryReuseExistingOrder(transaction, expectedAmount, connection) {
   }
   if (paypalStatus === "voided") {
     assertPayPalOrder(expectedAmount,paypalOrder,transaction.paypal_order_id);
-    if (paypalOrder.purchase_units.some(unit=>unit.payments?.captures?.length||unit.payments?.authorizations?.length) || !isSafelyVoidedTransaction({...transaction,provider:"paypal",paypal_order_status:paypalOrder.status}) || !Number.isFinite(Number(transaction.amount)) || Math.abs(Number(transaction.amount)-expectedAmount)>0.009 || String(transaction.currency||"").toUpperCase()!==PAYPAL_CURRENCY) throw paymentConflict("Previous order has unresolved payment evidence; do not pay again.");
+    if (hasProviderPaymentEvidence(paypalOrder) || !isSafelyVoidedTransaction({...transaction,provider:"paypal",paypal_order_status:paypalOrder.status}) || !Number.isFinite(Number(transaction.amount)) || Math.abs(Number(transaction.amount)-expectedAmount)>0.009 || String(transaction.currency||"").toUpperCase()!==PAYPAL_CURRENCY) throw paymentConflict("Previous order has unresolved payment evidence; do not pay again.");
     await connection.query(
       `UPDATE payment_transactions SET paypal_order_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
       [paypalOrder.status, transaction.id],
@@ -449,6 +450,7 @@ async function tryReuseExistingOrder(transaction, expectedAmount, connection) {
     throw paymentConflict("Previous PayPal order is not ready for a replacement. Contact Front Desk.");
   }
   assertPayPalOrder(expectedAmount, paypalOrder, transaction.paypal_order_id);
+  if (hasProviderPaymentEvidence(paypalOrder)) throw paymentConflict("Previous PayPal payment needs reconciliation. Check Payment Status before paying again.");
   if (!Number.isFinite(Number(transaction.amount)) ||
       Math.abs(toMoney(transaction.amount) - expectedAmount) > 0.009 ||
       String(transaction.currency || "").toUpperCase() !== PAYPAL_CURRENCY) {
@@ -1320,6 +1322,8 @@ async function captureExistingOrder(req, reservation, connection) {
     let paypalOrder = await getPayPalOrder(orderId);
     assertPayPalOrder(paypalChargeAmount, paypalOrder, orderId);
     let capture = getCompletedCaptureFromOrder(paypalOrder);
+    if (normalizeStatus(paypalOrder?.status) !== "completed" && hasProviderPaymentEvidence(paypalOrder))
+      throw paymentConflict("An existing PayPal capture or authorization needs verification. Do not pay again.");
     if(req.body?.eventType==="PAYMENT.CAPTURE.COMPLETED" && normalizeStatus(paypalOrder?.status)!=="completed")
       return reply(409,{success:false,message:"Completed webhook has not yet been confirmed by PayPal."});
 
@@ -1416,6 +1420,59 @@ async function canContinueOnlineCheckout(reservationId,connection,reservation) {
   return Number(row?.item_count)>0 && Number(row?.expired_items)===0;
 }
 function validOrderId(value){return typeof value==="string"&&/^[A-Za-z0-9_-]{1,128}$/.test(value);}
+// Unknown/malformed payment collections are evidence requiring review.
+function hasProviderPaymentEvidence(order){
+ return order.purchase_units.some(unit=>{
+   const payments=unit.payments;
+   return payments!=null&&(typeof payments!=="object"||Array.isArray(payments)||["captures","authorizations","refunds"].some(key=>
+     payments[key]!=null&&(!Array.isArray(payments[key])||payments[key].length>0)));
+ });
+}
+// Strictly limited to online unpaid reservations, a single full-amount FINAL
+// DECLINED capture, and no other payment resources. The observed live provider
+// response omitted order.status and returned links:[]; do not invent an order
+// status in that case. Require a second authenticated GET of the capture.
+async function verifyFinalDecline(reservation,transaction,order,expected){
+ if(!reservation||reservation.booking_source!=="online"||reservation.payment_method!=="paypal"||
+   !["pending","approved"].includes(reservation.reservation_status)||
+   !["pending","unpaid"].includes(reservation.payment_status)||reservation.paid_amount==null||Number(reservation.paid_amount)!==0||
+   Number(reservation.is_checked_in||0)!==0||reservation.checked_in_at||
+   transaction.paid_at||!["pending","unpaid","failed"].includes(normalizeStatus(transaction.status))||
+   (transaction.provider!=null&&transaction.provider!=="paypal")||!validOrderId(transaction.paypal_order_id)||
+   !Number.isFinite(Number(transaction.amount))||Math.abs(Number(transaction.amount)-expected)>0.009||String(transaction.currency||"").toUpperCase()!==PAYPAL_CURRENCY)return null;
+ assertPayPalOrder(expected,order,transaction.paypal_order_id);
+ const orderState=normalizeStatus(order.status);
+ if(order.intent!=="CAPTURE"||!(orderState==="completed"||(order.status==null&&Array.isArray(order.links)&&order.links.length===0)))return null;
+ if(Array.isArray(order.links)&&order.links.some(link=>["approve","payer-action","capture","authorize"].includes(normalizeStatus(link?.rel))))return null;
+ const unit=order.purchase_units[0],payments=unit.payments;
+ if(unit.reference_id!==reservation.reservation_code||!payments||!Array.isArray(payments.captures)||payments.captures.length!==1||
+   ["authorizations","refunds"].some(key=>payments[key]!=null&&(!Array.isArray(payments[key])||payments[key].length>0)))return null;
+ const capture=payments.captures[0];
+ const matchingDecline=value=>value&&validOrderId(value.id)&&normalizeStatus(value.status)==="declined"&&
+   value.amount?.value!=null&&Number.isFinite(Number(value.amount.value))&&Math.abs(Number(value.amount.value)-expected)<=0.009&&value.amount.currency_code===PAYPAL_CURRENCY;
+ if(!matchingDecline(capture)||capture.final_capture!==true||
+   (transaction.paypal_capture_id&&transaction.paypal_capture_id!==capture.id)||
+   (transaction.paypal_capture_status&&normalizeStatus(transaction.paypal_capture_status)!=="declined"))return null;
+ const verified=await getPayPalCapture(capture.id);
+ const relatedOrder=verified?.supplementary_data?.related_ids?.order_id;
+ if(!matchingDecline(verified)||verified.id!==capture.id||verified.final_capture===false||(relatedOrder&&relatedOrder!==order.id))return null;
+ return {captureId:capture.id,orderStatus:orderState==="completed"?order.status:null};
+}
+async function recordFinalDecline(transaction,proof,connection){
+ const [result]=await connection.query(`UPDATE payment_transactions
+   SET paypal_order_status=?,paypal_capture_id=?,paypal_capture_status='DECLINED',status='failed',updated_at=CURRENT_TIMESTAMP
+   WHERE id=? AND provider='paypal' AND paid_at IS NULL AND status IN ('pending','unpaid','failed')
+   AND paypal_order_id=? AND amount=? AND currency=?
+   AND (paypal_capture_id IS NULL OR paypal_capture_id=?) AND (paypal_capture_status IS NULL OR LOWER(paypal_capture_status)='declined')`,
+   [proof.orderStatus,proof.captureId,transaction.id,transaction.paypal_order_id,transaction.amount,transaction.currency,proof.captureId]);
+ if(result.affectedRows!==1)throw paymentConflict("Payment evidence changed. Contact Front Desk for review.");
+ Object.assign(transaction,{paypal_order_status:proof.orderStatus,paypal_capture_id:proof.captureId,paypal_capture_status:"DECLINED",status:"failed"});
+}
+async function markDeclinedReservationUnpaid(id,connection){
+ const [rows]=await connection.query("SELECT provider,status,paypal_order_id,paypal_order_status,paypal_capture_id,paypal_capture_status,paid_at FROM payment_transactions WHERE reservation_id=? FOR UPDATE",[id]);
+ if(!rows.length||!rows.every(isSafelyUnpaidTransaction))throw paymentConflict("Other payment evidence needs review. Contact Front Desk.");
+ await connection.query("UPDATE reservations SET payment_status='unpaid' WHERE id=? AND booking_source='online' AND payment_method='paypal' AND payment_status IN ('pending','unpaid') AND paid_amount=0 AND COALESCE(is_checked_in,0)=0 AND checked_in_at IS NULL",[id]);
+}
 const recoveryOperation=lockedPaymentOperation(async(req,reservation,connection)=>{
   if(!reservation || normalizeStatus(reservation.booking_source)!=="online" || normalizeStatus(reservation.payment_method)!=="paypal")
     return reply(404,{success:false,message:"Online PayPal reservation not found."});
@@ -1432,6 +1489,10 @@ const recoveryOperation=lockedPaymentOperation(async(req,reservation,connection)
     if(normalizeStatus(latest.status)!=="paid"||toMoney(reservation.paid_amount)<=0||!["paid","partially_paid"].includes(normalizeStatus(reservation.payment_status)))
       throw paymentConflict("Recorded capture needs reconciliation. Do not pay again.");
     return reply(200,{...base,state:"confirmed",message:"Your downpayment has already been recorded. Do not pay again."});
+  }
+  if(latest&&isSafelyDeclinedTransaction({...latest,provider:"paypal"})&&reservation.paid_amount!=null&&Number(reservation.paid_amount)===0&&["pending","unpaid"].includes(normalizeStatus(reservation.payment_status))){
+    await markDeclinedReservationUnpaid(id,connection);
+    return reply(200,{...base,state:"closed",message:"PayPal verified that this payment was declined. No downpayment was recorded. Cancel this reservation if eligible, or wait for the expired hold to be released. Do not retry this order."});
   }
   if(await findRecordedPayPalCapture(id,connection))throw paymentConflict("An existing capture needs review. Do not pay again.");
   validateReservationForPayPalOrder(reservation);
@@ -1454,6 +1515,13 @@ const recoveryOperation=lockedPaymentOperation(async(req,reservation,connection)
   if(!Number.isFinite(Number(latest.amount))||Math.abs(Number(latest.amount)-expected)>0.009||String(latest.currency||"").toUpperCase()!==PAYPAL_CURRENCY)
     throw paymentConflict("Stored checkout amount or currency needs review.");
   const state=normalizeStatus(order.status);
+  const declined=await verifyFinalDecline(reservation,latest,order,expected);
+  if(declined){
+    await recordFinalDecline(latest,declined,connection);
+    await markDeclinedReservationUnpaid(id,connection);
+    return reply(200,{...base,state:"closed",message:"PayPal verified that this payment was declined. No downpayment was recorded. Cancel this reservation if eligible, or wait for the expired hold to be released. Do not retry this order."});
+  }
+  if(state!=="completed"&&hasProviderPaymentEvidence(order))throw paymentConflict("An existing PayPal payment needs review. Do not pay again.");
   if(state==="completed" || (state==="approved" && action==="continue" && checkoutOpen)){
     const result=await captureExistingOrder({...req,body:{orderId:order.id}},reservation,connection);
     if(result.status>=400)return result;
@@ -1462,7 +1530,7 @@ const recoveryOperation=lockedPaymentOperation(async(req,reservation,connection)
   // A terminal void may be verified even after checkout closes; never
   // restart checkout or capture an expired approval. Preserve all evidence.
   if(state==="voided"){
-    if(order.purchase_units.some(unit=>unit.payments?.captures?.length||unit.payments?.authorizations?.length) ||
+    if(hasProviderPaymentEvidence(order) ||
        !isSafelyVoidedTransaction({...latest,provider:"paypal",paypal_order_status:order.status}))
       throw paymentConflict("Existing voided order has unresolved payment evidence.");
     await connection.query("UPDATE payment_transactions SET paypal_order_status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",[order.status,latest.id]);
@@ -1509,7 +1577,7 @@ exports.handlePayPalWebhook=async(req,res)=>{
 
 /* REV-20 — expire abandoned online holds. Use the same reservation row lock
  * as checkout/capture. A provider timeout, unknown order, approval or any
- * capture evidence keeps the accommodation blocked for reconciliation.
+ * ambiguous capture evidence keeps the accommodation blocked for reconciliation.
  * A completed order can only be recorded, never newly captured, by this worker.
  */
 let holdSweepBusy=false,holdSweepCursor=0,holdSweepTimer=null;
@@ -1526,10 +1594,10 @@ async function expireOnePaymentHold(id){
     }
     const [transactions]=await connection.query(
       "SELECT id,provider,status,paypal_order_id,paypal_order_status,paypal_capture_id,paypal_capture_status,paid_at,amount,currency FROM payment_transactions WHERE reservation_id=? ORDER BY id ASC FOR UPDATE",[id]);
-    // Only a verified terminal void with no payment evidence can be released.
+    // Only a verified terminal void or strictly verified final decline can be released.
     // Never treat missing/failed provider responses as evidence of no payment.
     for(const transaction of transactions){
-      if(isSafelyVoidedTransaction(transaction))continue;
+      if(isSafelyUnpaidTransaction(transaction))continue;
       if(transaction.provider!=="paypal"||!validOrderId(transaction.paypal_order_id)||
         transaction.paid_at||String(transaction.paypal_capture_id||"").trim()||
         String(transaction.paypal_capture_status||"").trim()||
@@ -1541,13 +1609,15 @@ async function expireOnePaymentHold(id){
       assertPayPalOrder(expected,order,transaction.paypal_order_id);
       if(!Number.isFinite(Number(transaction.amount))||Math.abs(Number(transaction.amount)-expected)>0.009||String(transaction.currency||"").toUpperCase()!==PAYPAL_CURRENCY)throw paymentConflict("Stored hold order needs review.");
       const status=normalizeStatus(order.status);
+      const declined=await verifyFinalDecline(reservation,transaction,order,expected);
+      if(declined){await recordFinalDecline(transaction,declined,connection);continue;}
       if(status==="completed"){
         // COMPLETED-only reconciliation guard prevents this worker initiating a new charge.
         const result=await captureExistingOrder({params:{reservationId:id},body:{orderId:order.id,eventType:"PAYMENT.CAPTURE.COMPLETED"}},reservation,connection);
         if(result.status>=400){await connection.rollback();started=false;return "review";}
         await connection.commit();started=false;return "confirmed";
       }
-      if(status!=="voided"||order.purchase_units.some(unit=>unit.payments?.captures?.length||unit.payments?.authorizations?.length)){
+      if(status!=="voided"||hasProviderPaymentEvidence(order)){
         await connection.rollback();started=false;return "review";
       }
       await connection.query("UPDATE payment_transactions SET paypal_order_status=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",[order.status,transaction.id]);
@@ -1555,7 +1625,7 @@ async function expireOnePaymentHold(id){
     }
     if(!canReleaseHold(reservation,transactions)){await connection.rollback();started=false;return "review";}
     const [result]=await connection.query(
-      `UPDATE reservations SET reservation_status='cancelled',note=CONCAT_WS(' | ',NULLIF(note,''),?)
+      `UPDATE reservations SET reservation_status='cancelled',payment_status='unpaid',note=CONCAT_WS(' | ',NULLIF(note,''),?)
        WHERE id=? AND booking_source='online' AND payment_method='paypal'
        AND reservation_status IN ('pending','approved') AND payment_status IN ('pending','unpaid') AND paid_amount=0
        AND COALESCE(is_checked_in,0)=0 AND checked_in_at IS NULL
