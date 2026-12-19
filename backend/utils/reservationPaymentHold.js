@@ -1,13 +1,19 @@
 "use strict";
 // REV-20: use existing UTC consent timestamp, written in the reservation
 // creation transaction, as the start of the new-policy 30-minute hold.
-// Earlier-policy reservations are never automatically expired by this rule.
+// Only reservations that accepted a hold-enabled version are subject to this rule.
+// Retain every previously accepted hold-enabled version when terms are revised.
 const {BOOKING_TERMS_VERSION:PAYMENT_HOLD_TERMS_VERSION}=require("./termsConsent");
+const PAYMENT_HOLD_TERMS_VERSIONS=Object.freeze([...new Set(["booking-2026-12-16-hold-v1","booking-2026-12-19-no-reschedule-v1",PAYMENT_HOLD_TERMS_VERSION])]);
 const HOLD_MINUTES=30;
+function holdVersionSql(alias="r"){
+ if(!["r","reservations"].includes(alias))throw Error("Unexpected reservation alias");
+ return `${alias}.booking_terms_version IN (${PAYMENT_HOLD_TERMS_VERSIONS.map(v=>"'"+v+"'").join(", ")})`;
+}
 const EXPIRATION_MARKER="[SYSTEM REV-20] Unpaid online reservation hold expired.";
 function holdDueSql(alias="r"){
  if(!["r","reservations"].includes(alias))throw Error("Unexpected reservation alias");
- return `(${alias}.booking_terms_version = '${PAYMENT_HOLD_TERMS_VERSION}' AND
+ return `(${holdVersionSql(alias)} AND
    (${alias}.booking_terms_accepted_at IS NULL OR
     ${alias}.booking_terms_accepted_at > UTC_TIMESTAMP() OR
     DATE_ADD(${alias}.booking_terms_accepted_at, INTERVAL ${HOLD_MINUTES} MINUTE) <= UTC_TIMESTAMP()))`;
@@ -17,11 +23,11 @@ function holdSecondsSql(alias="r"){
  return `CASE WHEN ${alias}.booking_source='online' AND ${alias}.payment_method='paypal'
    AND ${alias}.reservation_status IN ('pending','approved')
    AND ${alias}.payment_status IN ('pending','unpaid') AND ${alias}.paid_amount=0
-   AND ${alias}.booking_terms_version='${PAYMENT_HOLD_TERMS_VERSION}'
+   AND ${holdVersionSql(alias)}
    THEN CASE WHEN ${holdDueSql(alias)} THEN 0 ELSE GREATEST(0,TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),
    DATE_ADD(${alias}.booking_terms_accepted_at, INTERVAL ${HOLD_MINUTES} MINUTE))) END ELSE NULL END`;
 }
-function isNewPolicy(row){return row?.booking_source==="online"&&row?.booking_terms_version===PAYMENT_HOLD_TERMS_VERSION;}
+function isNewPolicy(row){return row?.booking_source==="online"&&PAYMENT_HOLD_TERMS_VERSIONS.includes(row?.booking_terms_version);}
 // Include historical staff-approved unpaid holds; the same terminal-void
 // and zero-payment checks still apply before any availability is released.
 function isUnpaidHold(row){
@@ -61,4 +67,4 @@ async function assertCancellationPaymentSafe(row,connection){
   const error=Error("An existing PayPal payment needs verification before cancellation. Check My Bookings or contact Front Desk.");error.status=409;throw error;
  }
 }
-module.exports={assertCancellationPaymentSafe,PAYMENT_HOLD_TERMS_VERSION,HOLD_MINUTES,EXPIRATION_MARKER,holdDueSql,holdSecondsSql,isNewPolicy,isUnpaidHold,isSafelyVoidedTransaction,isSafelyDeclinedTransaction,isSafelyUnpaidTransaction,canReleaseHold,isExpiredHistory};
+module.exports={assertCancellationPaymentSafe,PAYMENT_HOLD_TERMS_VERSION,PAYMENT_HOLD_TERMS_VERSIONS,HOLD_MINUTES,EXPIRATION_MARKER,holdDueSql,holdSecondsSql,isNewPolicy,isUnpaidHold,isSafelyVoidedTransaction,isSafelyDeclinedTransaction,isSafelyUnpaidTransaction,canReleaseHold,isExpiredHistory};

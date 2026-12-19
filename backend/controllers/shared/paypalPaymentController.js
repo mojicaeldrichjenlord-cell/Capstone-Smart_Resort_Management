@@ -20,7 +20,7 @@
 // ============================================================
 
 const db = require("../../config/db");
-const {PAYMENT_HOLD_TERMS_VERSION,EXPIRATION_MARKER,holdDueSql,holdSecondsSql,isNewPolicy,isUnpaidHold,isSafelyVoidedTransaction,isSafelyDeclinedTransaction,isSafelyUnpaidTransaction,canReleaseHold,isExpiredHistory}=require("../../utils/reservationPaymentHold");
+const {EXPIRATION_MARKER,holdDueSql,holdSecondsSql,isNewPolicy,isUnpaidHold,isSafelyVoidedTransaction,isSafelyDeclinedTransaction,isSafelyUnpaidTransaction,canReleaseHold,isExpiredHistory}=require("../../utils/reservationPaymentHold");
 
 const {
   createPayPalOrder,
@@ -1645,12 +1645,12 @@ async function sweepPaymentHolds(){
   try{
     // Round-robin cursor prevents one unresolved order starving other expired holds.
     const [rows]=await db.promise().query(
-      `SELECT id FROM reservations r WHERE r.id>? AND r.booking_terms_version=?
+      `SELECT id FROM reservations r WHERE r.id>?
         AND r.booking_terms_accepted_at IS NOT NULL AND r.booking_terms_accepted_at<=UTC_TIMESTAMP()
         AND r.booking_source='online' AND r.payment_method='paypal' AND r.reservation_status IN ('pending','approved')
         AND r.payment_status IN ('pending','unpaid') AND r.paid_amount=0
         AND COALESCE(r.is_checked_in,0)=0 AND r.checked_in_at IS NULL
-        AND ${holdDueSql("r")} ORDER BY r.id ASC LIMIT 10`,[holdSweepCursor,PAYMENT_HOLD_TERMS_VERSION]);
+        AND ${holdDueSql("r")} ORDER BY r.id ASC LIMIT 10`,[holdSweepCursor]);
     for(const row of rows){holdSweepCursor=Number(row.id);await expireOnePaymentHold(holdSweepCursor);}
     if(rows.length<10)holdSweepCursor=0;
   }catch(error){console.warn("REV-20 hold sweep unavailable:",error.code||error.name);}

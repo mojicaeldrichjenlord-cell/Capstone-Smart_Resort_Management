@@ -48,3 +48,24 @@ test("AI policy guidance agrees in all supported languages", () => {
   const fn=vm.runInNewContext(source.slice(start,end)+"\nofflineCancellationReply");
   for(const locale of ["english","tagalog","taglish"]) assert.match(fn("can i reschedule my booking?",{},locale).reply,/reschedul/i);
 });
+
+test("public resort policies state the implemented booking and onsite rules", () => {
+  const page=read("frontend/customerHTML/landing.html");
+  const start=page.indexOf('<section id="policies"'),end=page.indexOf('</section>',start);
+  assert.ok(start>=0 && end>start);
+  const policies=page.slice(start,end);
+  for(const pattern of [
+    /at least two calendar days in advance/i,
+    /fixed; extended 22- or 23-hour slots/i,
+    /combined capacity of the selected accommodations/i,
+    /50% accommodation downpayment is required through PayPal only/i,
+    /30-minute payment hold/i,
+    /No Reschedule Policy/i,
+    /within 24 hours of making the booking.*scheduled check-in has not begun/i,
+    /Refunds are not automatic or guaranteed/i,
+    /Remaining accommodation balances must be paid in cash/i,
+    /Walk-in reservations are for same-day stays/i,
+    /valid transaction reference and proof of payment/i,
+    /all outstanding accommodation balances, entrance fees, and other charges must be settled before checkout/i,
+  ]) assert.match(policies,pattern);
+});

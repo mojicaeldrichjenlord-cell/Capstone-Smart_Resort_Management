@@ -85,3 +85,30 @@ test("hotfix: cancellation still fails closed for missing/unverified, succeeds w
   }
  }
 });
+
+test("hold policies remain active across terms versions without reviving pre-hold reservations",async()=>{
+ const prior="booking-2026-12-16-hold-v1";
+ assert.ok(hold.PAYMENT_HOLD_TERMS_VERSIONS.includes(prior));
+ for(const version of [prior,hold.PAYMENT_HOLD_TERMS_VERSION]){
+  const row={...base,booking_terms_version:version};
+  assert.equal(hold.isNewPolicy(row),true);
+  assert.equal(hold.isExpiredHistory({...row,reservation_status:"cancelled",note:hold.EXPIRATION_MARKER}),true);
+  assert.equal(hold.isUnpaidHold(row),true);
+  const f=fixture(row);
+  assert.equal(await f.canContinueOnlineCheckout(1,f.connection,row),false);
+  assert.equal(await fixture(row).expireOnePaymentHold(1),"expired");
+  assert.equal(await fixture(row,[tx],"CREATED").expireOnePaymentHold(1),"review");
+  assert.equal(await fixture({...row,paid_amount:4000,payment_status:"partially_paid"}).expireOnePaymentHold(1),"unchanged");
+  assert.ok(hold.holdDueSql().includes("'"+version+"'"));
+  assert.ok(hold.holdSecondsSql().includes("'"+version+"'"));
+ }
+ for(const version of [null,"booking-2026-12-13-v4","unknown-version"]){
+  const row={...base,booking_terms_version:version};
+  assert.equal(hold.isNewPolicy(row),false);
+  assert.equal(await fixture(row).expireOnePaymentHold(1),"unchanged");
+ }
+ const source=fs.readFileSync(path.join(__dirname,"../controllers/shared/paypalPaymentController.js"),"utf8");
+ const sweep=source.slice(source.indexOf("async function sweepPaymentHolds()"),source.indexOf("exports.startPaymentHoldWorker="));
+ assert.match(sweep,/holdDueSql\("r"\)/);
+ assert.doesNotMatch(sweep,/booking_terms_version\s*=\s*\?|PAYMENT_HOLD_TERMS_VERSION/);
+});
