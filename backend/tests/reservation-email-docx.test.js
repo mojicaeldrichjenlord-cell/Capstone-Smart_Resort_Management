@@ -87,14 +87,14 @@ for(const kind of ["confirmation","checkin_reminder"]){
   assert.equal(f.payloads.length,1);const p=f.payloads[0];
   assert.equal(JSON.stringify(p.to),JSON.stringify([{email:row.email}]));
   assert.equal(p.attachment.length,1);assert.ok(p.htmlContent.includes(p.attachment[0].name));assert.ok(p.textContent.includes(p.attachment[0].name));assert.ok(xml(p.attachment[0]).includes("PHP 4,000.50"));
-  assert.doesNotMatch(p.htmlContent,/booking-receipt\.html/);assert.match(p.htmlContent,/View My Bookings/);assert.ok(p.htmlContent.includes("<span>"+options.siteUrl+"/customerHTML/my-bookings.html</span>"));
+  assert.doesNotMatch(p.htmlContent,/booking-receipt\.html/);assert.match(p.htmlContent,/Tap the link below to check your reservation in My Bookings/);assert.doesNotMatch(p.htmlContent,/<a\b|href=|View My Bookings/i);assert.ok(p.htmlContent.includes("<span>"+options.siteUrl+"/customerHTML/my-bookings.html</span>"));
   assert.ok(f.calls.some(c=>c.sql.includes("paypal_capture_status")&&c.sql.includes("r.booking_source='online'")));
   assert.equal(f.finished[0][0],"sent");assert.equal(f.finished[0][1],"PROVIDER_ACCEPTED");
  });
 }
 test("cancellation notification never attaches a payment receipt",async()=>{
  const f=fixture();await f.run("cancellation");
- assert.equal(f.payloads.length,1);assert.equal(f.payloads[0].attachment,undefined);assert.match(f.payloads[0].textContent,/not a refund receipt/);assert.equal(f.finished[0][0],"sent");
+ assert.equal(f.payloads.length,1);assert.equal(f.payloads[0].attachment,undefined);assert.match(f.payloads[0].textContent,/not a refund receipt/);assert.doesNotMatch(f.payloads[0].htmlContent,/<a\b|href=|View My Bookings/i);assert.ok(f.payloads[0].htmlContent.includes("<span>"+options.siteUrl+"/customerHTML/my-bookings.html</span>"));assert.equal(f.finished[0][0],"sent");
 });
 test("duplicate job or mismatched QA recipient cannot send",async()=>{
  const a=fixture({claim:false});await a.run();assert.equal(a.payloads.length,0);assert.equal(a.calls.length,1);
