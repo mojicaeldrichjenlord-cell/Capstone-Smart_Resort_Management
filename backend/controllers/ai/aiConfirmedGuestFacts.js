@@ -17,7 +17,7 @@ const FACTS=Object.freeze({
  checkin:"Early check-in is permitted without an extra charge only if the accommodation is ready; it is not guaranteed. Late checkout is not allowed. Fixed booked schedules remain in effect.",
  reschedule:"Confirmed reservations cannot be rescheduled. Eligible pending or approved bookings can be cancelled in My Bookings within 24 hours from booking AND before scheduled check-in begins, if not checked in. Refunds are reviewed manually; no automatic refund.",
  discounts:"Children aged 3–10 years with height 3–4 ft, senior citizens and PWD guests receive a 20% discount on entrance fees only. Children below 3 ft have free entrance. For children outside these stated criteria or conflicting age/height criteria, Front Desk confirms eligibility. Required proof for these discounts and discount stacking are not confirmed.",
- birthday:"The birthday celebrant receives free entrance on their actual birthday only, upon presenting a valid ID. This does not waive accommodation fees or other guests' entrance fees. Discount stacking is not confirmed."
+ birthday:"A birthday entrance promotion is not confirmed in the current resort information. Please contact the Front Desk to check whether any promotion applies. Regular accommodation booking and entrance fees apply unless the resort confirms otherwise."
 });
 const clean=v=>String(v||"").normalize("NFKC").toLowerCase().replace(/[’‘]/g,"'").trim();
 const rules={
@@ -54,7 +54,7 @@ const TAGLISH={
  checkin:"Pwede po mag-early check-in nang walang additional charge basta ready na ang accommodation. Hindi ito guaranteed. Bawal po ang late checkout.",
  reschedule:"Hindi po puwedeng mag-reschedule ng confirmed booking. Puwede i-cancel ang eligible pending o approved booking sa My Bookings within 24 hours mula nang mag-book, bago ang scheduled check-in at kung hindi pa naka-check-in. Manual po ang refund review; hindi automatic.",
  discounts:"May 20% discount po sa entrance fee ng batang 3–10 years old na may height na 3–4 ft, senior citizen at PWD. Libre po ang entrance ng batang below 3 ft. Entrance fee lang po ang discount, hindi accommodation. Sa Front Desk po iko-confirm ang eligibility kung hindi pasok sa stated age at height criteria.",
- birthday:"Libre po ang entrance fee ng birthday celebrant sa mismong birthday niya, basta may valid ID. Hindi po kasama sa libre ang accommodation o entrance ng ibang guests."
+ birthday:"Wala po akong verified na birthday promo o libreng entrance para sa celebrants. Sa Front Desk po i-confirm kung may applicable na promotion. Regular accommodation at entrance fees po muna ang basehan."
 };
 function matchConfirmedGuestFacts(message){
  const q=clean(message);

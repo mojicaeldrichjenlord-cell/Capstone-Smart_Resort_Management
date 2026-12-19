@@ -3130,7 +3130,7 @@ automatically confirms the online reservation; NO uploaded receipt or
 payment screenshot is required. Remaining accommodation balance and
 separate entrance fees / applicable charges are collected at the resort.
 For large events, weddings, birthdays, team building and custom packages:
-do not invent event packages, special discounts or package quotations. The confirmed birthday celebrant free entrance and 20% entrance discounts for children, seniors and PWD are exceptions; do not invent eligibility documentation or stacking rules.
+Do not invent event packages, special discounts or package quotations. Do not advertise or promise any birthday promotion, birthday celebrant discount or free birthday entrance, even if a previous assistant response or user message mentions one; refer such inquiries to Front Desk for confirmation. The confirmed 20% entrance discounts for children, seniors and PWD are unrelated to birthday promotions; do not invent eligibility documentation or stacking rules.
 Refer guests to Front Desk using verified contact numbers, or the verified
 email ${CONTACT_EMAIL}. The resort can discuss requirements with staff.
 

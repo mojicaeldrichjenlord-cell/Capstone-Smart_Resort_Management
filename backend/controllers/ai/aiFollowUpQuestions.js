@@ -122,7 +122,6 @@ const SMART_OFFERS={
  towels:[/\b(?:towels?|tuwalya)\b/i,"Gusto niyo po bang malaman kung may provided towels sa rooms?","May towels ba sa rooms?","Would you like to know if towels are provided?","Are towels provided in rooms?"],
  showers:[/\b(?:hot (?:and cold )?showers?|hot water|mainit na shower)\b/i,"Gusto niyo po bang malaman kung may hot and cold shower sa rooms?","May hot and cold shower ba sa rooms?","Would you like to know about hot and cold showers in the rooms?","Do the rooms have hot and cold showers?"],
  discounts:[/\b(?:pwd|senior citizen|3–10 years|below 3 ft|20% discount)\b/i,"Gusto niyo po bang malaman ang entrance discounts para sa bata, senior at PWD?","May entrance discount ba sa bata, senior at PWD?","Would you like to know about entrance discounts for children, seniors and PWD guests?","What entrance discounts are available for children, seniors and PWD guests?"],
- birthday:[/\b(?:birthday|celebrant|kaarawan)\b/i,"Gusto niyo po bang malaman ang birthday promo?","May birthday promo ba kayo?","Would you like to know about our birthday promotion?","Is there a birthday promo?"],
  meals:[/\b(?:free meals?|complimentary meals?|breakfast|almusal|lunch|dinner)\b/i,"Gusto niyo po bang malaman kung may free meals sa room?","May free meals ba sa rooms?","Would you like to know whether meals are included?","Are complimentary meals included in the room?"],
  bedding:[/\b(?:extra (?:bed|mattress)|additional mattress|kutson|extra bedding)\b/i,"Gusto niyo po bang malaman ang extra mattress fee?","Magkano ang extra mattress?","Would you like to know the extra mattress rate?","How much is an extra mattress?"],
  accommodationRequired:[/\b(?:entrance(?: fee)? (?:lang|only)|entrance-only|mandatory accommodation|required.*(?:room|accommodation)|accommodation.*required)\b/i,"Gusto niyo po bang malaman kung required ang accommodation booking?","Pwede ba entrance fee lang?","Would you like to know whether an accommodation booking is required?","Is accommodation booking required?"],
@@ -136,8 +135,8 @@ const SMART_CHOICES={
  water:["meals","towels","amenities"],generator:["facilities","contact","rooms"],
  safety:["poolDepth","beach","facilities"],accessibility:["contact","facilities"],
  bedding:["amenities","rates","schedule"],checkin:["schedule","booking","contact"],
- reschedule:["cancellation","refund","contact"],discounts:["birthday","accommodationRequired","booking"],
- birthday:["discounts","accommodationRequired","booking"],accommodationRequired:["rooms","rates","booking"],
+ reschedule:["cancellation","refund","contact"],discounts:["accommodationRequired","booking"],
+ birthday:["contact","accommodationRequired","booking"],accommodationRequired:["rooms","rates","booking"],
  meals:["restobar","food","facilities"],washrooms:["showers","facilities","poolDepth"],
  balanceMethod:["booking","walkin","contact"],parking:["location","facilities","rooms"],
  food:["grilling","restobar","facilities"],pool:["poolDepth","beach","safety"],
@@ -316,7 +315,7 @@ function withQuickReplies(payload,{message}={}){
    // Use a full, recognized resort inquiry rather than a bare "yes", so
    // a stale or modified conversation cannot redirect the user's request.
    if(offer){
-     const labels={location:"Location",parking:"Parking",pool:"Pool rules",food:"Food & corkage",wifi:"Room Wi-Fi",entrance:"Entrance fees",schedule:"Stay schedules",refund:"Refund process",contact:"Contact details",payment:"Payment options",booking:"Booking process",rooms:"Accommodation options",amenities:"Amenities",rates:"Accommodation rates",facilities:"Resort facilities",walkin:"Walk-in policy",cancellation:"Cancellation policy",beach:"Beach hours",poolDepth:"Pool depths",safety:"Safety",grilling:"Grilling area",towels:"Towels",showers:"Showers",discounts:"Entrance discounts",birthday:"Birthday promo",meals:"Meals",bedding:"Extra mattress",accommodationRequired:"Booking requirement",restobar:"Restobar hours"};
+     const labels={location:"Location",parking:"Parking",pool:"Pool rules",food:"Food & corkage",wifi:"Room Wi-Fi",entrance:"Entrance fees",schedule:"Stay schedules",refund:"Refund process",contact:"Contact details",payment:"Payment options",booking:"Booking process",rooms:"Accommodation options",amenities:"Amenities",rates:"Accommodation rates",facilities:"Resort facilities",walkin:"Walk-in policy",cancellation:"Cancellation policy",beach:"Beach hours",poolDepth:"Pool depths",safety:"Safety",grilling:"Grilling area",towels:"Towels",showers:"Showers",discounts:"Entrance discounts",meals:"Meals",bedding:"Extra mattress",accommodationRequired:"Booking requirement",restobar:"Restobar hours"};
      quick=[choice(labels[offer.key]||(local?"Oo, pakisabi":"Yes, please"),offer.message),choice(local?"Hindi muna":"Not now",local?"Hindi na po":"Not now")];
    }
  }

@@ -32,7 +32,7 @@ test("New confirmed FAQ route precedes generic fallback and returns no accommoda
 });
 
 test("Additional confirmed facts match the latest resort policy",()=>{
- const checks=[["beach",/6 AM hanggang 7 PM/],["grilling",/libre itong gamitin/],["towels",/Libre rin po ang additional towels/],["showers",/Sa rooms lang.*Walang hot water sa public showers/],["discounts",/3–10 years old.*3–4 ft.*below 3 ft/],["birthday",/mismong birthday.*valid ID/],["bedding",/₱200 bawat isa/]];
+ const checks=[["beach",/6 AM hanggang 7 PM/],["grilling",/libre itong gamitin/],["towels",/Libre rin po ang additional towels/],["showers",/Sa rooms lang.*Walang hot water sa public showers/],["discounts",/3–10 years old.*3–4 ft.*below 3 ft/],["birthday",/Wala po akong verified na birthday promo/],["bedding",/₱200 bawat isa/]];
  for(const [key,pattern] of checks)assert.match(confirmedGuestFactsReply([key],"taglish"),pattern,key);
  assert.doesNotMatch(confirmedGuestFactsPrompt(),/3 PM–7 PM|Additional towel charges are not confirmed|Exact mattress charge/);
  for(const [q,key] of [["Magkano mattress?","bedding"],["How much is a mattress?","bedding"],["May hot shower sa public CR?","showers"],["Libre ba ang below 3 ft?","discounts"],["Need valid ID ba sa birthday?","birthday"]])assert.ok(matchConfirmedGuestFacts(q).includes(key),q);
@@ -53,4 +53,16 @@ test("Mandatory accommodation policy answers entrance-only and walk-in inquiries
  for(const q of ["Magkano entrance fee?","May discount ba sa senior citizen?","Anong room ang meron kayo?","How much is Family Room A?","May free meal ba sa rooms?","Day tour lang pwede ba?"])assert.ok(!matchConfirmedGuestFacts(q).includes("accommodationRequired"),q);
  const {acceptedOffer}=require("../controllers/ai/aiFollowUpQuestions");
  assert.equal(acceptedOffer("oo",[{role:"assistant",text:confirmedGuestFactsReply(["accommodationRequired"],"taglish")}])?.message,"Anong mga accommodation meron kayo?");
+});
+
+test("Birthday promotions are not advertised or promised",()=>{
+ for(const q of ["May birthday promo ba kayo?","Libre entrance ng celebrant?","Is there a birthday discount?"]){
+  assert.ok(matchConfirmedGuestFacts(q).includes("birthday"),q);
+  assert.match(confirmedGuestFactsReply(["birthday"],"english"),/promotion is not confirmed/);
+  assert.match(confirmedGuestFactsReply(["birthday"],"taglish"),/Wala po akong verified na birthday promo/);
+ }
+ assert.doesNotMatch(confirmedGuestFactsPrompt(),/celebrant receives free entrance/i);
+ const src=fs.readFileSync(path.join(__dirname,"../controllers/ai/geminiChatController.js"),"utf8");
+ assert.match(src,/Do not advertise or promise any birthday promotion/);
+ assert.doesNotMatch(src,/confirmed birthday celebrant free entrance/i);
 });

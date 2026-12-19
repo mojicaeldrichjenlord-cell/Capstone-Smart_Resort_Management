@@ -16,9 +16,9 @@ test("Mixed meal, showers and towels facts retain every answer",()=>{
  assert.ok(result);assert.match(result.reply,/Hindi included.*free meals/);assert.match(result.reply,/2 public showers/);assert.match(result.reply,/Libre rin po ang additional towels/);
  assert.equal((result.reply.match(/\?/g)||[]).length,1);
 });
-test("English multi-question response retains verified price and birthday rules",()=>{
+test("English multi-question response retains verified price and qualifies birthday promotion inquiries",()=>{
  const result=multiQuestionFaq("How much is an extra mattress? Is there a birthday discount?","english");
- assert.ok(result);assert.match(result.reply,/₱200 per bed/);assert.match(result.reply,/actual birthday only.*valid ID/);
+ assert.ok(result);assert.match(result.reply,/₱200 per bed/);assert.match(result.reply,/promotion is not confirmed/);
 });
 test("Unverified recreation question is qualified without losing verified parking",()=>{
  const result=multiQuestionFaq("Do you have parking? Do you have kayak rentals?","english");

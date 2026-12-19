@@ -8,10 +8,12 @@ test("Pool depth FAQ offers beach hours rather than generic contact",()=>{
  assert.match(r.reply,/5 ft hanggang 8 ft/);assert.match(r.reply,/swimming hours sa dagat\?$/);
  const offer=acceptedOffer("Oo",[{role:"assistant",text:r.reply}]);assert.equal(offer.key,"beach");assert.ok(matchConfirmedGuestFacts(offer.message).includes("beach"));assert.equal(r.recommendation_cards,p.recommendation_cards);
 });
-test("Birthday offer resolves to actual entrance discount route",()=>{
+test("Birthday inquiries remain unconfirmed and discounts do not promote birthdays",()=>{
  const p=faq("birthday","english"),r=withFollowUp(p,{message:"Is there a birthday promo?"});
- assert.match(r.reply,/valid ID/);assert.match(r.reply,/entrance discounts for children/);
- const offer=acceptedOffer("Yes",[{role:"assistant",text:r.reply}]);assert.equal(offer.key,"discounts");assert.ok(matchConfirmedGuestFacts(offer.message).includes("discounts"));
+ assert.match(r.reply,/promotion is not confirmed/);assert.doesNotMatch(r.reply,/Would you like to know about our birthday promotion/);
+ const d=withFollowUp(faq("discounts","english"),{message:"Is there a senior citizen discount?"});
+ assert.doesNotMatch(d.reply,/birthday/i);
+ assert.notEqual(acceptedOffer("Yes",[{role:"assistant",text:d.reply}])?.key,"birthday");
 });
 test("Avoid a previously offered beach topic",()=>{
  const p=faq("poolDepth"),first=withFollowUp(p,{message:"Gaano kalalim ang pool?"});
