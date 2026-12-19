@@ -2,6 +2,7 @@
 const db=require("../config/db");
 const axios=require("axios");
 const {buildReservationEmail}=require("../utils/reservationEmailTemplate");
+const {buildReservationReceiptAttachment}=require("../utils/reservationEmailReceiptDocx");
 const VALID_CAPTURE="p.provider='paypal' AND p.payment_purpose='reservation_payment' AND p.status='paid' AND p.currency='PHP' AND UPPER(p.paypal_capture_status)='COMPLETED' AND NULLIF(TRIM(p.paypal_capture_id),'') IS NOT NULL AND p.paid_at IS NOT NULL";
 const verifiedJoin=" JOIN (SELECT p.reservation_id,MAX(p.amount) AS capture_amount,MAX(p.paid_at) AS paid_at FROM payment_transactions p WHERE "+VALID_CAPTURE+" GROUP BY p.reservation_id HAVING COUNT(*)=1) v ON v.reservation_id=r.id ";
 const dateJoin=" JOIN (SELECT reservation_id,MIN(check_in_date) AS arrival_date,MIN(TIMESTAMP(check_in_date,check_in_time)) AS arrival_at FROM reservation_items GROUP BY reservation_id HAVING COUNT(*)=COUNT(check_in_date) AND COUNT(*)=COUNT(check_in_time)) d ON d.reservation_id=r.id ";
@@ -74,7 +75,13 @@ async function processJob(pool,config,job,deliver=sendBrevo){
    await finish(pool,job.id,"skipped","NOT_ELIGIBLE");return;
   }
   const [items]=job.kind==="cancellation"?[[]]:await pool.query("SELECT a.name AS accommodation_name,ri.check_in_date,ri.check_in_time,ri.check_out_date,ri.check_out_time FROM reservation_items ri JOIN accommodations a ON a.id=ri.accommodation_id WHERE ri.reservation_id=? ORDER BY ri.check_in_date,ri.check_in_time,ri.id",[row.id]);
-  const template=buildReservationEmail(job.kind,row,items,{siteUrl:config.siteUrl,isTest:config.mode==="test"});
+  const options={siteUrl:config.siteUrl,isTest:config.mode==="test"};
+  const template=buildReservationEmail(job.kind,row,items,options);
+  // A document is sent only to the already verified recipient, only for
+  // captured-payment confirmation/reminder jobs. Cancellation is not a receipt.
+  if(job.kind!=="cancellation"){
+   template.attachment=[await buildReservationReceiptAttachment(row,items,options)];
+  }
   // Only the claimed worker sends. Ambiguous provider or database failures
   // require manual review: never blindly retry a possibly accepted email.
   const messageId=await deliver(config,recipient,template);

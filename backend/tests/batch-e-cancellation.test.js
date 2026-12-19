@@ -42,7 +42,8 @@ test("E Front Desk cancellation audit failure rolls back status and timestamp",a
 test("E Admin rejection is not cancellation; system-expired PayPal hold never acquires explicit timestamp",async()=>{
  const f=cancelFixture("admin",{row:{...base,booking_source:"manual",payment_method:"cash"},body:{status:"rejected"}});await f.run();assert.equal(f.res.code,200);assert.doesNotMatch(f.writes[0].sql,/explicit_cancelled_at_utc/);
  const expiry=read("backend/controllers/shared/paypalPaymentController.js");
- assert.match(expiry,/UPDATE reservations SET reservation_status='cancelled',note=CONCAT_WS/);assert.doesNotMatch(expiry,/explicit_cancelled_at_utc/);
+ // The approved final-decline hotfix also explicitly resets payment_status to unpaid.
+ assert.match(expiry,/UPDATE reservations SET reservation_status='cancelled',payment_status='unpaid',note=CONCAT_WS/);assert.doesNotMatch(expiry,/explicit_cancelled_at_utc/);
 });
 const script=read("backend/scripts/migrate-cancellation-emails.js");
 const OLD="enum('confirmation','checkin_reminder')",NEXT="enum('confirmation','checkin_reminder','cancellation')";

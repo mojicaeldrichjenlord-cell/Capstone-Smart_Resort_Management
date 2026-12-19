@@ -23,7 +23,10 @@ for(const kind of ["confirmation","checkin_reminder","cancellation"]){
    if(kind==="cancellation"){
     assert.doesNotMatch(html,/booking-receipt|Remaining accommodation balance/);assert.match(html,/not a refund receipt/);
    }else{
-    assert.ok(hrefs.includes(site+"/customerHTML/booking-receipt.html?id=12"));
+    assert.ok(!hrefs.some(x=>x.includes("booking-receipt.html")));
+    const filename=(isTest?"TEST_":"")+"Arvic_Reservation_Receipt_DEMO-12.docx";
+    assert.ok(html.includes(filename));assert.ok(email.textContent.includes(filename));assert.match(html,/Microsoft Word, WPS Office/);
+    assert.doesNotMatch(html,/View \/ Print Receipt/);
     assert.match(html,/Family Room A/);assert.match(html,/PHP 2,000.00/);assert.match(html,/Entrance fees are separate/);
    }
   }

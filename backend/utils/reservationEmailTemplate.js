@@ -12,6 +12,24 @@ function schedule(date,time){
  const [h,m]=t.split(":").map(Number);if(h>23||m>59)throw Error("INVALID_SCHEDULE");
  return d+" "+(h%12||12)+":"+String(m).padStart(2,"0")+(h<12?" AM":" PM")+" (PH time)";
 }
+// Both the email and its attachment use the same verified payment snapshot.
+function buildReceiptDetails(row,items){
+ if(!Number.isSafeInteger(Number(row?.id))||Number(row.id)<=0)throw Error("INVALID_RECEIPT_DETAILS");
+ const code=String(row.reservation_code||"").trim();
+ if(!code||!Array.isArray(items)||!items.length)throw Error("INVALID_RECEIPT_DETAILS");
+ if(!Number.isSafeInteger(Number(row.guest_count))||Number(row.guest_count)<=0)throw Error("INVALID_RECEIPT_DETAILS");
+ return {
+  code,name:[row.first_name,row.last_name].filter(Boolean).join(" ")||"Guest",guests:Number(row.guest_count),
+  total:money(row.accommodation_total),paid:money(row.capture_amount),balance:money(row.remaining_balance),
+  schedules:items.map(x=>({name:String(x.accommodation_name||"Accommodation"),arrival:schedule(x.check_in_date,x.check_in_time),departure:schedule(x.check_out_date,x.check_out_time)}))
+ };
+}
+const ONSITE="The remaining accommodation balance is payable in cash at Front Desk. Entrance fees are separate and settled onsite; applicable special entrance rates are finalized by Front Desk.";
+const POLICY="Present your reservation reference upon arrival. Cancellation is allowed within 24 hours of booking and before scheduled check-in begins, provided you have not checked in. After the window closes, the downpayment is non-refundable. Eligible refunds are processed manually. Guest no-shows are non-refundable.";
+function receiptFilename(row,isTest=false){
+ const code=String(row.reservation_code||"").trim().replace(/[^A-Za-z0-9_-]/g,"_").slice(0,100)||String(row.id);
+ return (isTest?"TEST_":"")+"Arvic_Reservation_Receipt_"+code+".docx";
+}
 const table='role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"';
 const font="font-family:Arial,Helvetica,sans-serif;";
 const p=(copy)=>`<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#273c4b;">${copy}</p>`;
@@ -67,26 +85,23 @@ function buildReservationEmail(kind,row,items,{siteUrl=SITE,isTest=false}={}){
   const textContent=[...(isTest?[testNotice]:[]),"Reservation cancelled",RESORT,"Hello "+name+", your reservation has been cancelled and your stay is no longer scheduled.","Reservation reference: "+code,"Status: Cancelled",refund,"My Bookings (login required): "+myBookings,"This email confirms cancellation only; it is not a refund receipt.","Website: "+site,"Contact: "+CONTACT,ADDRESS].join("\n");
   return {subject,htmlContent,textContent};
  }
- if(!["confirmation","checkin_reminder"].includes(kind)||!items.length)throw Error("INVALID_NOTIFICATION");
- if(!Number.isSafeInteger(Number(row.guest_count))||Number(row.guest_count)<=0)throw Error("INVALID_RECEIPT_DETAILS");
- const total=money(row.accommodation_total),paid=money(row.capture_amount),balance=money(row.remaining_balance);
- const schedules=items.map(x=>({name:String(x.accommodation_name||"Accommodation"),arrival:schedule(x.check_in_date,x.check_in_time),departure:schedule(x.check_out_date,x.check_out_time)}));
+ if(!["confirmation","checkin_reminder"].includes(kind))throw Error("INVALID_NOTIFICATION");
+ const {total,paid,balance,schedules}=buildReceiptDetails(row,items);
+ const filename=receiptFilename(row,isTest);
  const isConfirmation=kind==="confirmation";
  const subject=(isTest?"[TEST] ":"")+(isConfirmation?"Booking confirmed – ":"Check-in tomorrow – ")+safeSubject+" | Arvic Seaside";
- const receiptUrl=site+"/customerHTML/booking-receipt.html?id="+encodeURIComponent(String(row.id));
  const rows=schedules.map((x,i)=>`<tr><td style="padding:12px 0;${i===schedules.length-1?"":"border-bottom:1px solid #dce7ec;"}font-size:14px;line-height:1.65;color:#273c4b;"><strong style="font-size:15px;color:#16364a;overflow-wrap:anywhere;">${esc(x.name)}</strong><br><strong>Check-in:</strong> ${esc(x.arrival)}<br><strong>Check-out:</strong> ${esc(x.departure)}</td></tr>`).join("");
  const paymentRow=(label,amount,emphasis=false)=>`<tr><td style="padding:11px 12px;border-bottom:1px solid #dce7ec;font-size:14px;line-height:1.4;color:#273c4b;${emphasis?"font-weight:bold;":""}">${label}</td><td align="right" style="padding:11px 12px;border-bottom:1px solid #dce7ec;font-size:14px;line-height:1.4;color:${emphasis?"#0e6e73":"#16364a"};font-weight:bold;">${amount}</td></tr>`;
- const onsite="The remaining accommodation balance is payable in cash at Front Desk. Entrance fees are separate and settled onsite; applicable special entrance rates are finalized by Front Desk.";
- const policy="Present your reservation reference upon arrival. Cancellation is allowed within 24 hours of booking and before scheduled check-in begins, provided you have not checked in. After the window closes, the downpayment is non-refundable. Eligible refunds are processed manually. Guest no-shows are non-refundable.";
+ const onsite=ONSITE,policy=POLICY;
  const intro=isConfirmation?"your verified PayPal downpayment has been received. Your reservation is confirmed.":"we look forward to welcoming you tomorrow. Please review your reservation details below.";
  const body=section(p("Hello "+esc(name)+", "+intro)+reference(code,"<strong>Guest count:</strong> "+esc(row.guest_count)))+
   section(heading("Your stay")+`<table ${table} style="border-top:1px solid #dce7ec;">${rows}</table>`)+
   section(heading("Payment summary")+`<table ${table} style="border:1px solid #dce7ec;border-radius:8px;">${paymentRow("Accommodation total",total)}${paymentRow("Verified PayPal downpayment",paid)}${paymentRow("Remaining accommodation balance",balance,true)}</table>`)+
   section(notice("On arrival at the resort",esc(onsite)))+
-  section(button(receiptUrl,"View / Print Receipt")+`<p style="margin:14px 0 0;text-align:center;font-size:14px;line-height:1.6;color:#496171;">Log in to your own account. You can also review your reservation on ${link(myBookings,"My Bookings")}.</p>`)+
+  section(heading("Your attached receipt")+p("Download <strong>"+esc(filename)+"</strong> from this email. Open it in Microsoft Word, WPS Office or a compatible app to save or print your copy.")+button(myBookings,"View My Bookings")+`<p style="margin:14px 0 0;text-align:center;font-size:13px;line-height:1.6;color:#496171;">Log in to your own account to review the latest reservation information.</p>`)+
   section(heading("Important information")+p(esc(policy))+`<p style="margin:0;color:#496171;font-size:13px;line-height:1.6;">This email reflects the payment information at the time it was sent; it is not a final onsite receipt.</p>`);
  const htmlContent=shell({subject,preheader:isConfirmation?"Your downpayment was received and your reservation is confirmed.":"Your resort check-in is tomorrow. See your stay and payment details.",label:isConfirmation?"Reservation confirmation":"Check-in reminder",title:isConfirmation?"Booking confirmed":"Your check-in is tomorrow",testNotice,body,site});
- const textContent=[...(isTest?[testNotice]:[]),isConfirmation?"Booking confirmed / Reservation receipt":"Your check-in is tomorrow",RESORT,"Hello "+name,"Reservation: "+code,"Guests: "+row.guest_count,...schedules.map(x=>x.name+" — Check-in: "+x.arrival+"; Check-out: "+x.departure),"Accommodation total: "+total,"Verified PayPal downpayment: "+paid,"Remaining accommodation balance: "+balance,onsite,policy,"Receipt (login required): "+receiptUrl,"My Bookings: "+myBookings,"This email reflects the payment information at the time it was sent; it is not a final onsite receipt.","Website: "+site,"Contact: "+CONTACT,ADDRESS].join("\n");
+ const textContent=[...(isTest?[testNotice]:[]),isConfirmation?"Booking confirmed / Reservation receipt":"Your check-in is tomorrow",RESORT,"Hello "+name,"Reservation: "+code,"Guests: "+row.guest_count,...schedules.map(x=>x.name+" — Check-in: "+x.arrival+"; Check-out: "+x.departure),"Accommodation total: "+total,"Verified PayPal downpayment: "+paid,"Remaining accommodation balance: "+balance,onsite,policy,"Receipt attachment: "+filename+" — Download and open in Microsoft Word, WPS Office or a compatible app to save or print.","My Bookings: "+myBookings,"This email reflects the payment information at the time it was sent; it is not a final onsite receipt.","Website: "+site,"Contact: "+CONTACT,ADDRESS].join("\n");
  return {subject,htmlContent,textContent};
 }
-module.exports={buildReservationEmail};
+module.exports={buildReservationEmail,buildReceiptDetails,receiptFilename,RESORT,ADDRESS,CONTACT,ONSITE,POLICY};
