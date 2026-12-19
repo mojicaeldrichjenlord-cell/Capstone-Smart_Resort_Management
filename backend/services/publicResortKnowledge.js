@@ -18,7 +18,15 @@ const DEFAULTS = Object.freeze({
   public_manual_refund: 1,
   public_payment_hold_minutes: 30,
   public_advance_booking_days: 2,
-  public_entrance_discount_pct: 20,
+  // These mirror the existing Front Desk fixed special rates, not a flat percent.
+  public_pool_beach_day_special: 200,
+  public_pool_beach_night_special: 250,
+  public_beach_only_day_special: 100,
+  public_beach_only_night_special: 150,
+  public_child_min_age: 3,
+  public_child_max_age: 10,
+  public_child_min_height_ft: 3,
+  public_child_max_height_ft: 4,
   public_entrance_only_allowed: 0,
   public_free_parking: 1,
   public_no_corkage: 1,
@@ -79,19 +87,31 @@ function publicKnowledgeIntent(message) {
   const namedProperty = /\b(?:family room|single room|double room|function area|pavilion|cottage|kubo|accommodation|room)\b/.test(q);
   const freeOrDiscount = /\b(?:free|libre|included|inclusion|kasama|discount|pwd|senior|kids|children|bata|birthday)\b/.test(q);
   const facility = /\b(?:pool|beach|swimming|dagat)\b/.test(q);
+  // Special-rate questions use the existing fixed Front Desk tariff, never a
+  // percentage calculation. Detect qualified groups in each supported language.
+  const qualifiedGuest=/\b(?:pwd|senior(?: citizens?)?|kids?|children|child|bata|batang|disabilit(?:y|ies)|disabled|personas? con discapacidad|niñ[oa]s?|adultos? mayores?)\b/iu.test(q)||/儿童|小孩|孩子|老人|长者|老年人|残疾|残障/u.test(q);
+  const discountCue=/\b(?:discounts?|special rates?|reduced rates?|off|descuentos?|tarifas? especiales?)\b/iu.test(q)||/优惠|折扣|特价|减免/u.test(q);
+  const spanishOrChineseFee=/\b(?:cu[aá]nto|entrada|precio|tarifa|costo)\b/iu.test(q)||/门票|入场费|价格|多少钱|收费/u.test(q);
+  const birthdayInquiry=/\b(?:birthday|celebrant|kaarawan|cumpleaños)\b/iu.test(q)||/生日/u.test(q);
+  const explicitFlatPercent=/\b20\s*%\s*(?:discount|off)\b/i.test(q);
+  const specialIntent=!birthdayInquiry && ((qualifiedGuest && (entrance||amount||discountCue||spanishOrChineseFee||/\b(?:eligible|eligibility|height|age|edad|altura)\b/.test(q)) && (!namedProperty||entrance||spanishOrChineseFee)) || (entrance&&discountCue) || explicitFlatPercent);
+  const wantsAdult=/\b(?:adults?|regular rate|standard rate|adultos?)\b/iu.test(q)||/成人/u.test(q);
+  const chooseEntrance=()=>{
+    const beachOnly=/\b(?:beach\s*(?:only|lang|lamang)|dagat\s*(?:lang|lamang)|only\s+(?:the\s+)?beach|solo\s+(?:la\s+)?playa)\b/iu.test(q)||/仅海滩|只去海滩/u.test(q);
+    const pool=/\b(?:pool|swimming|piscina)\b/iu.test(q)||/泳池|游泳池/u.test(q);
+    const beach=/\b(?:beach|dagat|playa)\b/iu.test(q)||/海滩|沙滩/u.test(q);
+    const type=beachOnly&&pool?"both":beachOnly?"beach_only":pool?"pool_beach":beach?"beach_only":"both";
+    const day=/\b(?:day|daytour|umaga|araw|daytime|morning|día|diurno)\b/iu.test(q)||/白天|日间/u.test(q);
+    const night=/\b(?:night|overnight|gabi|gabing|evening|noche|nocturno)\b/iu.test(q)||/晚上|夜间|过夜/u.test(q);
+    return {type,slots:day&&!night?["day"]:night&&!day?["night"]:["day","night"]};
+  };
   const succeedingDay = /\b(?:succeeding|subsequent|additional|extra|second|2nd|third|3rd)\s+days?\b|\b(?:pangalawang|ikalawang|ikatlong)\s+(?:araw|day)\b|\b(?:following|next|sunod na|susunod na)\s+(?:day|araw)\s+(?:of (?:our |the |my )?stay|ng stay|namin sa stay)\b/.test(q) &&
       (entrance || facility);
   if (succeedingDay) topics.push({kind:"succeedingEntrance"});
-  if (!succeedingDay && amount && (entrance || (facility && !namedProperty)) &&
+  if (!succeedingDay && (!specialIntent || wantsAdult) && amount && (entrance || (facility && !namedProperty)) &&
       !(namedProperty && (freeOrDiscount || /\b(?:room|cottage|pavilion|accommodation)\s+(?:rate|price|cost)\b/.test(q))) && !/\b(?:total|all.in|overall|package total|subtotal|estimate)\b/.test(q) &&
       !/\b(?:free entrance pax|entrance only|entrance lang|entrance fee lang)\b/.test(q)) {
-    const beachOnly = /\b(?:beach\s*(?:only|lang|lamang)|dagat\s*(?:lang|lamang)|only\s+(?:the\s+)?beach)\b/.test(q);
-    const pool = /\b(?:pool|swimming)\b/.test(q);
-    const beach = /\b(?:beach|dagat)\b/.test(q);
-    let type = beachOnly && pool ? "both" : beachOnly ? "beach_only" : pool ? "pool_beach" : beach ? "beach_only" : "both";
-    const day = /\b(?:day|daytour|umaga|araw|daytime|morning)\b/.test(q);
-    const night = /\b(?:night|overnight|gabi|gabing|evening)\b/.test(q);
-    topics.push({kind:"entrance", type, slots:day && !night?["day"]:night && !day?["night"]:["day","night"]});
+    topics.push({kind:"entrance",...chooseEntrance()});
   }
   if (/\b(?:damag(?:e|ed|es)|broken|breakage|break|nasira|masira|nabasag|mabasag|nawala|mawala|stain(?:ed|s)?|namantsahan|mamantsahan|missing items|lost items)\b/.test(q) &&
       /\b(?:room|kwarto|kuwarto|property|towel|towels|sheets|items|item|charge|charges|fee|fees|pay|paid|bayad|babayaran|bayaran|guest|namin|kami|resort)\b/.test(q))
@@ -109,7 +129,7 @@ function publicKnowledgeIntent(message) {
   if (/\b(?:downpayment|down payment|deposit|paunang bayad)\b/.test(q) &&
       /\b(?:percentage|percent|ilang percent|ilang porsyento|50\s*%|how much|magkano|required|kailangan)\b/.test(q) &&
       !namedProperty && !/₱|\b(?:php|pesos?)\s*\d/.test(q) && !/\b(?:facebook|messenger|walk[ -]?in)\b/.test(q)) topics.push({kind:"downpayment"});
-  if (entrance && /\b(?:pwd|senior|kids|children|bata|discount)\b/.test(q) && !/\b(?:birthday|celebrant)\b/.test(q)) topics.push({kind:"discount"});
+  if (specialIntent && !succeedingDay && !isUnderThreeEntranceInquiry(q)) topics.push({kind:"discount",...chooseEntrance()});
   if (/\bwalk[ -]?in\b/.test(q) && /\b(?:cash|gcash|maya|payment|pay|bayad|magbayad|deposit|full|same.day|today|tomorrow|advance|how|paano|pwede|puwede)\b/.test(q) &&
       !/\b(?:available|availability|vacancy)\b/.test(q)) topics.push({kind:"walkin"});
   if (/\b(?:facebook|messenger)\b/.test(q) && /\b(?:reservation|booking|reserve|book|payment|pay|gcash|maya|bayad|deposit|downpayment|down payment)\b/.test(q)) topics.push({kind:"messenger"});
@@ -162,7 +182,24 @@ function publicKnowledgeReply(intents, data, language) {
       case "advance": add(["public_advance_booking_days"],"Online reservations require at least "+data.public_advance_booking_days+" calendar days of advance booking, subject to availability.","At least "+data.public_advance_booking_days+" calendar days in advance po ang online booking, subject to availability.");break;
       case "downpayment": add(["public_online_downpayment_pct","public_onsite_balance_cash_only"],"Online reservations require "+data.public_online_downpayment_pct+"% of the final accommodation total through PayPal. The remaining accommodation balance is cash only at Front Desk; entrance fees are separate.","Required po ang "+data.public_online_downpayment_pct+"% downpayment ng final accommodation total via PayPal. Cash only po ang remaining accommodation balance sa Front Desk; separate ang entrance fees.");break;
       case "underThree": out.push(confirmedGuestFactsBody(["underThree"],en?"english":"taglish"));break;
-      case "discount": add(["public_entrance_discount_pct"],data.public_entrance_discount_pct+"% entrance fee discount applies to qualified PWD, senior citizens and children aged 3–10 with height 3–4 ft; Front Desk verifies eligibility.",data.public_entrance_discount_pct+"% entrance fee discount po para sa qualified PWD, seniors at batang 3–10 years old na 3–4 ft ang height; Front Desk ang magve-verify ng eligibility.");break;
+      case "discount": {
+        const types=t.type==="both"||!t.type?["pool_beach","beach_only"]:[t.type];
+        const slots=t.slots||["day","night"];
+        const keys=types.flatMap(type=>slots.map(slot=>"public_"+type+"_"+slot+"_special"));
+        const criteriaKeys=["public_child_min_age","public_child_max_age","public_child_min_height_ft","public_child_max_height_ft"];
+        const spanish=language==="spanish",mandarin=language==="mandarin";
+        const localized=(english,taglish,es,zh)=>spanish?es:mandarin?zh:s(english,taglish);
+        if(!has(...keys,...criteriaKeys)){
+          out.push(localized("I can't verify the current special entrance rate or eligibility in the resort records. Please confirm with Front Desk.","Hindi ko po ma-verify ang current special entrance rate o eligibility sa resort records. Pa-confirm po muna sa Front Desk.","No puedo verificar la tarifa especial ni los requisitos actuales en los registros del resort. Consulte con recepción.","我目前无法核实度假村记录中的优惠入场费或资格。请向前台确认。"));break;
+        }
+        const rateLines=types.map(type=>localized(type==="pool_beach"?"Pool & Beach":"Beach Only",type==="pool_beach"?"Pool & Beach":"Beach Only",type==="pool_beach"?"Piscina y playa":"Solo playa",type==="pool_beach"?"泳池和海滩":"仅海滩")+": "+
+          slots.map(slot=>localized(slot==="day"?"Day":"Night",slot==="day"?"Day":"Night",slot==="day"?"Día":"Noche",slot==="day"?"白天":"夜间")+" ₱"+Number(data["public_"+type+"_"+slot+"_special"]).toLocaleString("en-PH")).join("; "));
+        const ages=data.public_child_min_age+"–"+data.public_child_max_age;
+        const heights=data.public_child_min_height_ft+"–"+data.public_child_max_height_ft;
+        out.push(localized("Qualified senior citizens, PWD guests and children aged "+ages+" years with height "+heights+" ft have fixed special entrance rates, not a flat percentage discount. ","May fixed special entrance rates po para sa qualified senior citizens, PWD at batang "+ages+" years old na "+heights+" ft ang height; hindi flat percentage ang discount. ","Los adultos mayores, las personas con discapacidad y los niños de "+ages+" años con altura de "+heights+" pies que cumplan los requisitos tienen tarifas especiales fijas de entrada, no un porcentaje uniforme. ","符合条件的老年人、残障人士和年龄 "+ages+" 岁且身高 "+heights+" 英尺的儿童适用固定优惠门票，而非统一百分比折扣。")+
+          rateLines.join(". ")+". "+localized("Rates are per eligible guest and apply to entrance only, not accommodation. Front Desk verifies eligibility and chargeable guests onsite.","Per eligible guest po ito, entrance fee lang at hindi accommodation. Sa Front Desk ive-verify ang eligibility at chargeable guests onsite.","Las tarifas son por persona elegible y corresponden solo a la entrada, no al alojamiento. Recepción confirma la elegibilidad y los visitantes sujetos a cobro.","以上为每位符合条件的游客的入场费，不包含住宿。前台现场核实资格及需付费的游客。"));
+        break;
+      }
       case "parking": add(["public_free_parking"],"Parking is free for all vehicle types.","Libre po ang parking para sa lahat ng sasakyan.");break;
       case "corkage": add(["public_no_corkage"],"There is no corkage fee for bringing your own food and drinks.","Wala pong corkage fee. Puwede pong magdala ng sariling food at drinks.");break;
       case "pets": add(["public_pets_allowed"],"Pets are not allowed at the resort.","Hindi po allowed ang pets sa resort.");break;

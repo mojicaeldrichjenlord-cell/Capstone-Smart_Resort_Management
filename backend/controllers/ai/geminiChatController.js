@@ -1232,7 +1232,7 @@ exports.chatWithGemini = async (req, res) => {
       normalizeLanguageStyle(scopeContext.language_style) || "taglish";
     // Fetch the public snapshot once, only for recognized public questions.
     const publicPolicyEnabled = !isExplicitlyUnrelated(originalGuestMessage) &&
-      ["english","tagalog","taglish"].includes(clarificationLanguage);
+      (["english","tagalog","taglish"].includes(clarificationLanguage)||publicKnowledgeIntent(message)?.some(t=>t.kind==="discount"));
     const publicClauses = splitGuestQuestions(message);
     const hasPublicIntent = publicPolicyEnabled &&
       (publicKnowledgeIntent(message) || publicClauses.some(q => publicKnowledgeIntent(q)));
@@ -3130,7 +3130,7 @@ automatically confirms the online reservation; NO uploaded receipt or
 payment screenshot is required. Remaining accommodation balance and
 separate entrance fees / applicable charges are collected at the resort.
 For large events, weddings, birthdays, team building and custom packages:
-Do not invent event packages, special discounts or package quotations. Do not advertise or promise any birthday promotion, birthday celebrant discount or free birthday entrance, even if a previous assistant response or user message mentions one; refer such inquiries to Front Desk for confirmation. The confirmed 20% entrance discounts for children, seniors and PWD are unrelated to birthday promotions; do not invent eligibility documentation or stacking rules. Never promise automatic free entrance for children based on age or height (including children below 3 ft), even if a previous reply or the guest mentions it. Refer those questions to Front Desk for the applicable entrance fee and eligibility. This does not remove verified complimentary entrance allocations included with specific accommodations.
+Do not invent event packages, special discounts or package quotations. Do not advertise or promise any birthday promotion, birthday celebrant discount or free birthday entrance, even if a previous assistant response or user message mentions one; refer such inquiries to Front Desk for confirmation. Qualified children, seniors and PWD use fixed special entrance rates, never a universal percentage discount. Quote numerical special rates or exact eligibility criteria only from verified database-backed facts supplied by the system; if unavailable, refer to Front Desk. These rates are unrelated to birthday promotions; do not invent eligibility documentation or stacking rules. Never promise automatic free entrance for children based on age or height (including children below 3 ft), even if a previous reply or the guest mentions it. Refer those questions to Front Desk for the applicable entrance fee and eligibility. This does not remove verified complimentary entrance allocations included with specific accommodations.
 Refer guests to Front Desk using verified contact numbers, or the verified
 email ${CONTACT_EMAIL}. The resort can discuss requirements with staff.
 

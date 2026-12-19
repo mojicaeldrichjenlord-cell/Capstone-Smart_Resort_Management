@@ -21,8 +21,8 @@ test("Do not hijack independent room searches or unrelated topics",()=>{
 test("Verified mattress price and child criteria; no refund guarantee or stacking promise",()=>{
  assert.match(confirmedGuestFactsReply(["bedding"],"taglish"),/₱200 bawat isa/);
  assert.match(confirmedGuestFactsReply(["reschedule"],"taglish"),/within 24 hours.*bago ang scheduled check-in.*hindi automatic/);
- assert.match(confirmedGuestFactsReply(["discounts"],"taglish"),/20%.*entrance fee/);
- assert.match(confirmedGuestFactsPrompt(),/Children aged 3–10 years with height 3–4 ft/);
+ assert.match(confirmedGuestFactsReply(["discounts"],"taglish"),/fixed special entrance rates/);
+ assert.match(confirmedGuestFactsPrompt(),/current verified database-backed entrance rates and child criteria/);
 });
 test("New confirmed FAQ route precedes generic fallback and returns no accommodation cards",()=>{
  const src=fs.readFileSync(path.join(__dirname,"../controllers/ai/geminiChatController.js"),"utf8");
@@ -32,7 +32,7 @@ test("New confirmed FAQ route precedes generic fallback and returns no accommoda
 });
 
 test("Additional confirmed facts match the latest resort policy",()=>{
- const checks=[["beach",/6 AM hanggang 7 PM/],["grilling",/libre itong gamitin/],["towels",/Libre rin po ang additional towels/],["showers",/Sa rooms lang.*Walang hot water sa public showers/],["discounts",/3–10 years old.*3–4 ft/],["birthday",/Wala po akong verified na birthday promo/],["bedding",/₱200 bawat isa/]];
+ const checks=[["beach",/6 AM hanggang 7 PM/],["grilling",/libre itong gamitin/],["towels",/Libre rin po ang additional towels/],["showers",/Sa rooms lang.*Walang hot water sa public showers/],["discounts",/fixed special entrance rates/],["birthday",/Wala po akong verified na birthday promo/],["bedding",/₱200 bawat isa/]];
  for(const [key,pattern] of checks)assert.match(confirmedGuestFactsReply([key],"taglish"),pattern,key);
  assert.doesNotMatch(confirmedGuestFactsPrompt(),/3 PM–7 PM|Additional towel charges are not confirmed|Exact mattress charge/);
  for(const [q,key] of [["Magkano mattress?","bedding"],["How much is a mattress?","bedding"],["May hot shower sa public CR?","showers"],["Libre ba ang below 3 ft?","underThree"],["Need valid ID ba sa birthday?","birthday"]])assert.ok(matchConfirmedGuestFacts(q).includes(key),q);
@@ -75,4 +75,9 @@ test("Child height-based free entrance is not advertised or guaranteed",()=>{
  assert.doesNotMatch(confirmedGuestFactsReply(["discounts"],"taglish"),/Libre po ang entrance ng batang below/i);
  assert.doesNotMatch(confirmedGuestFactsPrompt(),/children below 3 ft have free entrance/i);
  const src=fs.readFileSync(path.join(__dirname,"../controllers/ai/geminiChatController.js"),"utf8");assert.match(src,/Never promise automatic free entrance for children/);
+});
+
+test("Static guest FAQ does not promise outdated numeric discounts or eligibility",()=>{
+ for(const language of ["english","taglish"]){const body=confirmedGuestFactsReply(["discounts"],language);assert.match(body,/fixed special entrance rates/);assert.doesNotMatch(body,/20%|₱|3–10 years|3–4 ft/);}
+ assert.doesNotMatch(confirmedGuestFactsPrompt(),/20% discount/);
 });

@@ -101,3 +101,19 @@ test("Child height inquiries receive a qualified answer and never promise free a
  for(const lang of ["english","taglish"]){const r=await reply("May entrance discount ba sa bata, senior at PWD?",lang);assert.doesNotMatch(r,/below 3 ft have free entrance|free entrance ang batang below/i);}
  assert.equal(publicKnowledgeIntent("How deep is the 3 ft kiddie pool?"),null);
 });
+
+test("Database special entrance rates match the actual Front Desk tariff and do not use the legacy flat percent",async()=>{
+ const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+ const src=fs.readFileSync(path.join(__dirname,"../controllers/shared/bookingDiscountController.js"),"utf8");
+ const tariff=vm.runInNewContext(src.match(/const ENTRANCE_RATES = (\{[\s\S]*?\n\});/)[1].replace(/^/,"(").concat(")"));
+ for(const type of ["pool_beach","beach_only"])for(const slot of ["day","night"]){const actual=tariff[type][slot==="night"?"overnight":"day"];assert.equal(DEFAULTS["public_"+type+"_"+slot],actual.adult);assert.equal(DEFAULTS["public_"+type+"_"+slot+"_special"],actual.special);}
+ assert.equal(Object.hasOwn(DEFAULTS,"public_entrance_discount_pct"),false);
+ const generic=await reply("May discount ba sa senior citizen?","english");assert.match(generic,/aged 3–10 years with height 3–4 ft/);assert.match(generic,/Pool & Beach: Day ₱200; Night ₱250/);assert.match(generic,/Beach Only: Day ₱100; Night ₱150/);assert.doesNotMatch(generic,/20%/);
+ const night=await reply("Magkano ang pool and beach entrance fee ng senior pag gabi?");assert.match(night,/Pool & Beach: Night ₱250/);assert.doesNotMatch(night,/₱300|₱200|Beach Only:/);
+ const beach=await reply("How much is the beach only PWD entrance fee during the day?","english");assert.match(beach,/Beach Only: Day ₱100/);assert.doesNotMatch(beach,/₱150|Pool & Beach:/);
+ const bilingual=await reply("How much is pool and beach entrance fee for adults and children at night?","english");assert.match(bilingual,/Night ₱300 per adult/);assert.match(bilingual,/Night ₱250/);
+ const stale=rows.filter(x=>x.setting_key!=="public_pool_beach_day_special");assert.match(await reply("May discount ba sa senior citizen?","taglish",stale),/Hindi ko po ma-verify/);
+ const changed=rows.map(x=>x.setting_key==="public_child_min_age"?{...x,setting_value:"2"}:x);const unavailable=await reply("May discount ba sa senior citizen?","english",changed);assert.match(unavailable,/can't verify/);assert.doesNotMatch(unavailable,/₱/);
+ const d=await readPublicKnowledge({query:async()=>[rows]});assert.match(publicKnowledgeReply(publicKnowledgeIntent("¿Cuánto cuesta la entrada para niños?"),d,"spanish"),/tarifas especiales fijas/);assert.match(publicKnowledgeReply(publicKnowledgeIntent("儿童门票多少钱？"),d,"mandarin"),/固定优惠门票/);
+ assert.equal(publicKnowledgeIntent("How deep is the kiddie pool?"),null);
+});
