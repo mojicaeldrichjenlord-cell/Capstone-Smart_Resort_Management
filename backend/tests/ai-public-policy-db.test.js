@@ -74,3 +74,22 @@ test("compound questions preserve other verified facts and separate day/night ty
   const plan=mixedQuestionPlan("How much is Family Room A? How much is Pool & Beach entrance fee at night?",{language:"english",isPrimary:q=>/Family Room A/i.test(q),publicPolicyResolver:resolver});
   assert.match(plan.primary,/Family Room A/);assert.match(plan.answers.join(" "),/Night ₱300/);
 });
+test("succeeding-days entrance fee is conditional and not confused with base fee",async()=>{
+  const r=await reply("magkano ang pool and beach entrance fee sa second day?");
+  assert.match(r,/₱100 per guest per day/);assert.match(r,/maaaring/);assert.doesNotMatch(r,/₱300|₱250/);
+});
+test("walk-in and Messenger policies distinguish initial payment from balance",async()=>{
+  const r=await reply("Can I pay walk-in reservations with GCash?","english");
+  assert.match(r,/same-day only/);assert.match(r,/100%/);assert.match(r,/proof/);
+  const m=await reply("Can I book through Messenger with GCash?","english");
+  assert.match(m,/50%/);assert.match(m,/full accommodation payment/);assert.match(m,/remaining accommodation balance is paid in cash/);
+});
+test("stay schedule, combined capacity, and payment capture",async()=>{
+  assert.match(await reply("How many days can I stay with the 23 hours schedule?","english"),/up to 5 days/);
+  assert.match(await reply("Can we exceed the combined capacity of the rooms?","english"),/cannot exceed/);
+  assert.match(await reply("Is online payment automatically confirmed after successful payment capture?","english"),/successful PayPal capture/);
+});
+test("tomorrow or next day inquiry does not imply a succeeding day of stay",async()=>{
+  const r=await reply("How much is pool and beach entrance fee the next day?","english");
+  assert.doesNotMatch(r,/₱100/);assert.match(r,/₱250/);
+});

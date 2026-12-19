@@ -24,6 +24,17 @@ const DEFAULTS = Object.freeze({
   public_pets_allowed: 0,
   public_room_wifi_only: 1,
   public_resort_open_hours: 24,
+  public_succeeding_day_entrance_fee: 100,
+  public_walkin_same_day_only: 1,
+  public_walkin_full_payment_pct: 100,
+  public_walkin_cash_wallet_allowed: 1,
+  public_messenger_initial_dp_pct: 50,
+  public_messenger_full_payment_allowed: 1,
+  public_wallet_reference_proof_required: 1,
+  public_fixed_schedule: 1,
+  public_extended_max_days: 5,
+  public_combined_capacity_limit: 1,
+  public_paypal_capture_required: 1,
 });
 const KEYS = Object.keys(DEFAULTS);
 const marks = KEYS.map(() => "?").join(",");
@@ -66,7 +77,10 @@ function publicKnowledgeIntent(message) {
   const namedProperty = /\b(?:family room|single room|double room|function area|pavilion|cottage|kubo|accommodation|room)\b/.test(q);
   const freeOrDiscount = /\b(?:free|libre|included|inclusion|kasama|discount|pwd|senior|kids|children|bata|birthday)\b/.test(q);
   const facility = /\b(?:pool|beach|swimming|dagat)\b/.test(q);
-  if (amount && (entrance || (facility && !namedProperty)) &&
+  const succeedingDay = /\b(?:succeeding|subsequent|additional|extra|second|2nd|third|3rd)\s+days?\b|\b(?:pangalawang|ikalawang|ikatlong)\s+(?:araw|day)\b|\b(?:following|next|sunod na|susunod na)\s+(?:day|araw)\s+(?:of (?:our |the |my )?stay|ng stay|namin sa stay)\b/.test(q) &&
+      (entrance || facility);
+  if (succeedingDay) topics.push({kind:"succeedingEntrance"});
+  if (!succeedingDay && amount && (entrance || (facility && !namedProperty)) &&
       !(namedProperty && (freeOrDiscount || /\b(?:room|cottage|pavilion|accommodation)\s+(?:rate|price|cost)\b/.test(q))) && !/\b(?:total|all.in|overall|package total|subtotal|estimate)\b/.test(q) &&
       !/\b(?:free entrance pax|entrance only|entrance lang|entrance fee lang)\b/.test(q)) {
     const beachOnly = /\b(?:beach\s*(?:only|lang|lamang)|dagat\s*(?:lang|lamang)|only\s+(?:the\s+)?beach)\b/.test(q);
@@ -94,6 +108,15 @@ function publicKnowledgeIntent(message) {
       /\b(?:percentage|percent|ilang percent|ilang porsyento|50\s*%|how much|magkano|required|kailangan)\b/.test(q) &&
       !namedProperty && !/₱|\b(?:php|pesos?)\s*\d/.test(q) && !/\b(?:facebook|messenger|walk[ -]?in)\b/.test(q)) topics.push({kind:"downpayment"});
   if (entrance && /\b(?:pwd|senior|kids|children|bata|discount)\b/.test(q) && !/\b(?:birthday|celebrant)\b/.test(q)) topics.push({kind:"discount"});
+  if (/\bwalk[ -]?in\b/.test(q) && /\b(?:cash|gcash|maya|payment|pay|bayad|magbayad|deposit|full|same.day|today|tomorrow|advance|how|paano|pwede|puwede)\b/.test(q) &&
+      !/\b(?:available|availability|vacancy)\b/.test(q)) topics.push({kind:"walkin"});
+  if (/\b(?:facebook|messenger)\b/.test(q) && /\b(?:reservation|booking|reserve|book|payment|pay|gcash|maya|bayad|deposit|downpayment|down payment)\b/.test(q)) topics.push({kind:"messenger"});
+  if (/\b(?:stay duration|how many days.*stay|ilang araw.*stay|ilang araw.*(?:tuloy|matutuloy)|maximum stay|extended stay|extend.*days|22.hours?|23.hours?|custom time slot|choose.*check.in time|fixed schedule)\b/.test(q) &&
+      !/\b(?:available|availability|vacancy|room rate|room price|magkano|how much)\b/.test(q)) topics.push({kind:"schedule"});
+  if (/\b(?:exceed|more than|over|lagpas|lampas|sobra|combined|combine|total)\b.{0,45}\b(?:capacity|pax|guests|guest count|tao)\b|\b(?:capacity|guest count)\b.{0,35}\b(?:exceed|more than|over|lagpas|lampas|sobra|combined|limit)\b/.test(q) &&
+      !/\b(?:available|availability|vacancy)\b/.test(q)) topics.push({kind:"capacity"});
+  if (/\b(?:paypal|online payment)\b/.test(q) && /\b(?:when.*confirmed|automatic(?:ally)? confirm|successful payment|capture|proof upload|upload.*(?:receipt|proof)|payment screenshot|confirmation)\b/.test(q) &&
+      !/\b(?:my|aking)\s+(?:payment|booking|reservation)\b/.test(q)) topics.push({kind:"confirmation"});
   if (/\b(?:entrance(?: fee)? (?:only|lang|lamang|na lang)|(?:only|just) (?:the )?entrance(?: fee)?|without (?:an? )?(?:booking|accommodation)|no accommodation)\b/.test(q)) topics.push({kind:"entranceOnly"});
   if (/\bparking\b/.test(q) && /\b(?:free|libre|bayad|fee|fees|charge|charges|magkano|how much)\b/.test(q)) topics.push({kind:"parking"});
   if (/\bcorkage\b/.test(q)) topics.push({kind:"corkage"});
@@ -122,6 +145,12 @@ function publicKnowledgeReply(intents, data, language) {
         out.push(rates.join(". ") + ". " + s("Entrance fees are separate from accommodation; final guest counts and eligible discounts are verified onsite.", "Separate po ang entrance fee sa accommodation. Sa Front Desk ive-verify ang actual guests at eligible discounts."));
         break;
       }
+      case "succeedingEntrance": add(["public_succeeding_day_entrance_fee"],"Use of the pool or beach on succeeding days may incur an additional entrance fee of ₱"+data.public_succeeding_day_entrance_fee+" per guest per day, subject to resort assessment. Front Desk confirms the actual charge onsite.","Sa succeeding days ng stay, maaaring may additional entrance fee na ₱"+data.public_succeeding_day_entrance_fee+" per guest per day kapag gagamit ng pool o beach, subject sa resort assessment. Front Desk po ang magko-confirm ng actual charge.");break;
+      case "walkin": add(["public_walkin_same_day_only","public_walkin_full_payment_pct","public_walkin_cash_wallet_allowed","public_wallet_reference_proof_required"],"Walk-in reservations are same-day only, subject to availability, with "+data.public_walkin_full_payment_pct+"% accommodation payment by cash, GCash or Maya. Wallet payments require a valid transaction reference and payment proof. Entrance fees are separate.","Same-day lang po ang walk-in, subject to availability. Required ang "+data.public_walkin_full_payment_pct+"% accommodation payment via cash, GCash o Maya. Kailangan ng valid transaction reference at payment proof sa GCash/Maya. Separate ang entrance fees.");break;
+      case "messenger": add(["public_messenger_initial_dp_pct","public_messenger_full_payment_allowed","public_wallet_reference_proof_required","public_onsite_balance_cash_only"],"Facebook/Messenger reservations are handled by resort staff. Initial payment can be "+data.public_messenger_initial_dp_pct+"% downpayment or full accommodation payment via GCash or Maya with valid reference and proof. Any remaining accommodation balance is paid in cash at Front Desk; entrance fees are separate.","Resort staff po ang humahandle ng Facebook/Messenger reservations. Puwede ang initial "+data.public_messenger_initial_dp_pct+"% downpayment o full payment via GCash o Maya, may valid transaction reference at payment proof. Cash po sa Front Desk ang remaining accommodation balance, kung meron; hiwalay ang entrance fees.");break;
+      case "schedule": add(["public_fixed_schedule","public_extended_max_days"],"Day Tour and Night check-in/out slots are fixed. Depending on accommodation category, extended 22- or 23-hour slots support up to "+data.public_extended_max_days+" days, subject to availability. Check the selected accommodation's available schedule.","Fixed po ang Day Tour at Night check-in/out slots. Depende sa accommodation category, ang extended 22- o 23-hour slots ay hanggang "+data.public_extended_max_days+" days, subject to availability. I-check po ang available schedule ng accommodation.");break;
+      case "capacity": add(["public_combined_capacity_limit"],"Online guest count cannot exceed the combined capacity of the selected accommodations. Front Desk assesses any permitted onsite guest adjustments and applicable charges.","Hindi po puwedeng lumampas ang online guest count sa combined capacity ng selected accommodations. Front Desk ang mag-a-assess ng anumang allowed onsite guest adjustments at applicable charges.");break;
+      case "confirmation": add(["public_paypal_capture_required","public_online_downpayment_pct"],"An online booking is automatically confirmed only after the successful PayPal capture of the required "+data.public_online_downpayment_pct+"% accommodation downpayment. No payment proof upload is required for online PayPal. Check My Bookings for actual reservation status.","Automatic lang po ang online booking confirmation matapos ang successful PayPal capture ng required "+data.public_online_downpayment_pct+"% accommodation downpayment. Hindi kailangan mag-upload ng payment proof sa online PayPal. I-check ang actual status sa My Bookings.");break;
       case "damage": add(["public_damage_responsibility"],"Yes. Guests are responsible for damaged, missing or stained resort property. Staff assesses applicable charges, which are settled before check-out. The exact amount depends on the assessment.","Opo. Responsible po ang guests sa nasira, nawala o namantsahang resort property. Resort staff ang mag-a-assess ng applicable charges, na ise-settle bago mag-check-out. Depende po sa assessment ang exact amount.");break;
       case "balance": add(["public_onsite_balance_cash_only","public_online_downpayment_pct"],"For website reservations, the remaining "+(100-data.public_online_downpayment_pct)+"% accommodation balance must be paid in cash at Front Desk. GCash and Maya are not accepted for that balance. Entrance fees are separate.","Para sa online reservations, cash only po ang remaining "+(100-data.public_online_downpayment_pct)+"% accommodation balance sa Front Desk. Hindi puwede ang GCash o Maya para rito. Separate po ang entrance fees.");break;
       case "reschedule": add(["public_no_reschedule"],"No rescheduling is allowed after booking. Dates and booked time slots cannot be changed. If eligible, cancel and make a new reservation subject to availability; payments are not automatically transferred or refunded.","Hindi po allowed ang reschedule pagkatapos mag-book. Hindi mababago ang reservation date o time slot. Kung eligible, puwedeng mag-cancel at mag-book ulit subject to availability; hindi automatic ang payment transfer o refund.");break;
