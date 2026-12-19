@@ -7,7 +7,7 @@ const { getGeminiUsageSnapshot } = require("../controllers/ai/geminiResilience")
 const { aiRateGuard } = require("../middleware/aiRateLimit");
 const { voiceStatus, speakBlessica } =
   require("../controllers/ai/azureSpeechController");
-const { attachPublicVoiceGrant, publicBlessica } = require("../controllers/ai/publicBlessicaVoice");
+const { attachPublicVoiceGrant, attachTranslatedPublicVoiceGrant, publicBlessica } = require("../controllers/ai/publicBlessicaVoice");
 const { transcribeVoice } = require("../controllers/ai/geminiSpeechController");
 
 const {
@@ -58,9 +58,9 @@ router.post("/create-booking", (_req, res) =>
     message: "AI direct booking has been retired. Continue to the secure Customer reservation page to select a slot, review prices and confirm payment.",
   }),
 );
-router.post("/translate", limitAiPayload("translation"), aiRateGuard.middleware, translateReplyToTagalog);
-router.post("/translate-english", limitAiPayload("translation"), aiRateGuard.middleware, translateReplyToEnglish);
-router.post("/translate-taglish", limitAiPayload("translation"), aiRateGuard.middleware, translateReplyToTaglish);
+router.post("/translate", limitAiPayload("translation"), aiRateGuard.middleware, attachTranslatedPublicVoiceGrant("tagalog"), translateReplyToTagalog);
+router.post("/translate-english", limitAiPayload("translation"), aiRateGuard.middleware, attachTranslatedPublicVoiceGrant("english"), translateReplyToEnglish);
+router.post("/translate-taglish", limitAiPayload("translation"), aiRateGuard.middleware, attachTranslatedPublicVoiceGrant("taglish"), translateReplyToTaglish);
 
 // Admin-only runtime telemetry: no prompts, guest messages, API keys, or IPs.
 // Process-local counters RESET on restart; Google billing remains authoritative.

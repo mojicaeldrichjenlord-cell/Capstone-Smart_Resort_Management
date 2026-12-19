@@ -838,7 +838,7 @@ function appendReplyActions(wrapper, originalText, voiceGrant = null) {
     "border:none;background:#e2e8f0;color:#0f172a;padding:6px 10px;border-radius:8px;font-size:0.82rem;font-weight:700;cursor:pointer;";
   speakBtn.setAttribute("aria-pressed", "false");
   speakBtn.addEventListener("click", () =>
-    toggleReadAloud(speakBtn, getCurrentBubbleText(wrapper, originalText), getCurrentBubbleText(wrapper, originalText) === originalText ? voiceGrant : null));
+    toggleReadAloud(speakBtn, getCurrentBubbleText(wrapper, originalText), currentMode === "original" ? voiceGrant : translationGrants[currentMode], currentMode));
 
   const translateEnglishBtn = document.createElement("button");
   translateEnglishBtn.type = "button";
@@ -854,12 +854,14 @@ function appendReplyActions(wrapper, originalText, voiceGrant = null) {
   let currentMode = "original";
   let translating = false;
   const translations = {};
+  const translationGrants = {};
   const options = [
     { mode: "english", button: translateEnglishBtn, url: "/ai/translate-english", label: "Translate to English" },
     { mode: "tagalog", button: translateTagalogBtn, url: "/ai/translate", label: "Translate to Tagalog" },
   ];
 
   function updateButtons() {
+    speakBtn.disabled = translating;
     for (const option of options) {
       option.button.textContent = currentMode === option.mode
         ? "Show Original" : option.label;
@@ -885,7 +887,7 @@ function appendReplyActions(wrapper, originalText, voiceGrant = null) {
         const response = await fetch(AI_API_BASE + option.url, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: originalText }),
+          body: JSON.stringify({ text: originalText, ...(typeof AI_IS_PUBLIC_LANDING!=="undefined" && AI_IS_PUBLIC_LANDING && voiceGrant ? {public_voice_grant:voiceGrant} : {}) }),
         });
         const data = await response.json();
         if (!response.ok) {
@@ -895,6 +897,7 @@ function appendReplyActions(wrapper, originalText, voiceGrant = null) {
           throw new Error("No translation was returned.");
         }
         translations[option.mode] = data.translated_text;
+        translationGrants[option.mode] = data.public_voice_grant || null;
       } catch (error) {
         console.error("AI translation error:", error);
         appendAiSystemNote(error.message || "Translation temporarily unavailable.");
@@ -2512,7 +2515,7 @@ function stopActiveReadAloud() {
   else window.speechSynthesis?.cancel();
 }
 
-function toggleReadAloud(button, text, voiceGrant = null) {
+function toggleReadAloud(button, text, voiceGrant = null, mode = "original") {
   if (activeReadAloud?.button === button) {
     stopActiveReadAloud();
     return;
@@ -2527,7 +2530,7 @@ function toggleReadAloud(button, text, voiceGrant = null) {
     activeReadAloud = null;
     setReadAloudButton(button, false);
   };
-  try { speakText(text, done, voiceGrant, active); }
+  try { speakText(text, done, voiceGrant, active, mode); }
   catch (_) { done(); appendAiSystemNote("Audio playback unavailable. Please try again."); }
 }
 
@@ -2602,12 +2605,13 @@ function playPublicBlessica(text, done, voiceGrant, active) {
     }).catch(error=>{if(!stopped)fail(error?.name==="NotAllowedError"?"Playback was blocked. Tap Read Aloud to try again.":error?.message||"Blessica voice is unavailable.");});
 }
 
-function speakText(text, done, voiceGrant = null, active = null) {
+function speakText(text, done, voiceGrant = null, active = null, mode = "original") {
+  const translatedLanguage = mode === "tagalog" ? "taglish" : mode === "english" ? "english" : null;
   if (window.ArvicVoice?.readAloud) {
-    window.ArvicVoice.readAloud(text, done);
+    window.ArvicVoice.readAloud(text, done, translatedLanguage);
     return;
   }
-  if(typeof AI_IS_PUBLIC_LANDING!=="undefined"&&AI_IS_PUBLIC_LANDING&&["fil-PH","en-US"].includes(selectPublicReadAloudVoice(text).locale)) {
+  if(typeof AI_IS_PUBLIC_LANDING!=="undefined"&&AI_IS_PUBLIC_LANDING&&(translatedLanguage||["fil-PH","en-US"].includes(selectPublicReadAloudVoice(text).locale))) {
     playPublicBlessica(text,done,voiceGrant,active);return;
   }
   if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {

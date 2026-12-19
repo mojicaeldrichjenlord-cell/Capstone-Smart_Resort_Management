@@ -49,6 +49,7 @@
   let browserTried = false;
   let playbackTimer = null;
   let replayText = "";
+  let replayLanguage = null;
   let recording = null;
   let recordingGeneration = 0;
   let transcriptionController = null;
@@ -223,6 +224,7 @@
   }
   function setReplay(text) {
     replayText=String(text||"");
+    replayLanguage=replayText?state.language:null;
     if(controls?.replay)controls.replay.hidden=!replayText;
     if(replayText)revealVoiceOptions();
   }
@@ -459,9 +461,9 @@
     }
   }
 
-  function speakReply(text, onDone = null, browserOnly = false, onManualDone = null) {
+  function speakReply(text, onDone = null, browserOnly = false, onManualDone = null, translatedLanguage = null) {
     const content = String(text || "").trim();
-    if (content) state.language = inferReplyLanguage(content);
+    if (content) state.language = ["taglish","english"].includes(translatedLanguage) ? translatedLanguage : inferReplyLanguage(content);
     cancelSpeech();
     const serial = state.speechSequence;
     manualReadDone = onManualDone;
@@ -1095,14 +1097,14 @@
     void beginVoiceInput("live");
   }
 
-  function readAloud(text, onDone = null) {
+  function readAloud(text, onDone = null, translatedLanguage = null) {
     if (state.live) stopConversation("Voice conversation stopped to play this reply.");
-    state.language = inferReplyLanguage(text);
+    state.language = ["taglish","english"].includes(translatedLanguage) ? translatedLanguage : inferReplyLanguage(text);
     if (["taglish","english"].includes(state.language)) prepareCloudPlayback();
     status("Reading response in " + getLocale().label + "…");
     // Keep manual reply lifecycle separate from hands-free live speech.
     speakReply(text, ok => {if(ok)status("Finished reading aloud.");}, false,
-      ok => { if (typeof onDone === "function") onDone(ok); });
+      ok => { if (typeof onDone === "function") onDone(ok); }, translatedLanguage);
   }
 
   function stopReadAloud() {
@@ -1162,11 +1164,11 @@
     });
     controls.interrupt.addEventListener("click", interruptConversation);
     controls.replay.addEventListener("click",()=>{
-      const text=replayText;if(!text)return;
+      const text=replayText, language=replayLanguage;if(!text)return;
       if (pendingCloudReplay) { void pendingCloudReplay(); return; }
       // A retry after a genuine synthesis failure uses the normal cloud-first path.
       if (["taglish","english"].includes(inferReplyLanguage(text))) prepareCloudPlayback();
-      speakReply(text,ok=>{if(ok)status("Finished reading aloud.");},false);
+      speakReply(text,ok=>{if(ok)status("Finished reading aloud.");},false,null,language);
     });
  
     document.getElementById("aiChatClose")?.addEventListener("click", () =>

@@ -355,7 +355,7 @@ test("Customer pages load AI chat before interactive voice and include voice sty
     const html = fs.readFileSync(path.resolve(
       __dirname, "../../frontend/customerHTML", page), "utf8");
     const chatIndex = html.indexOf('src="../js/ai-chat.js');
-    const voiceIndex = html.indexOf('src="../js/ai-voice.js?v=20261209-ai-qa28"');
+    const voiceIndex = html.indexOf('src="../js/ai-voice.js?v=20261219-translated-voice"');
     assert.ok(chatIndex > 0 && voiceIndex > chatIndex);
     assert.match(html, /sharedCSS\/ai-voice\.css/);
   }
@@ -945,4 +945,11 @@ test("Public Read Aloud without a reply grant never substitutes the device voice
  const h=mount({customerToken:"signed-test-token",cloudStatus:200,voices:[{name:"Google US English",lang:"en-US"}]});
  h.voice.readAloud("Parking is free for all vehicles.");await h.settle();
  assert.equal(h.cloudRequests.length,1);assert.equal(h.speechUtterances.length,0);assert.match(h.nodes.aiVoiceInfo.textContent,/Microsoft Blessica Neural/);h.cloudAudio[0].onended();
+});
+
+test("Signed translated Tagalog reply retains Blessica even when original-language words remain",async()=>{
+  const h=mount({customerToken:"signed-test-token",cloudStatus:200,voices:[{name:"English",lang:"en-US"}]});
+  h.voice.readAloud("Libre ang parking sa 海滨.",null,"taglish");await h.settle();
+  assert.equal(h.cloudRequests.length,1);assert.equal(h.speechUtterances.length,0);
+  h.cloudAudio[0].onended();
 });
