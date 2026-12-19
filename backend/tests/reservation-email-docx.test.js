@@ -12,15 +12,30 @@ const items=[
  {accommodation_name:"Cottage & Rooms",check_in_date:"2026-12-21",check_in_time:"06:00:00",check_out_date:"2026-12-21",check_out_time:"17:00:00"}
 ];
 const options={isTest:true,issuedAt:new Date("2026-12-19T02:00:00Z"),siteUrl:"http://localhost:5500"};
-function xml(attachment){
+function xml(attachment,expectedTarget="http://localhost:5500/customerHTML/my-bookings.html"){
  const buffer=Buffer.from(attachment.content,"base64");
  assert.equal(buffer.subarray(0,2).toString(),"PK");
  assert.ok(buffer.length<1024*1024);
  const zip=unzipSync(buffer);
  assert.ok(zip["[Content_Types].xml"]&&zip["word/document.xml"]&&zip["_rels/.rels"]);
  assert.ok(!Object.keys(zip).some(k=>/vbaProject|embeddings|oleObject/i.test(k)));
- for(const k of Object.keys(zip).filter(k=>k.endsWith(".rels")))assert.doesNotMatch(strFromU8(zip[k]),/TargetMode="External"/);
- return strFromU8(zip["word/document.xml"]);
+ const external=[];
+ const doc=strFromU8(zip["word/document.xml"]);
+ for(const k of Object.keys(zip).filter(k=>k.endsWith(".rels"))){
+  for(const rel of strFromU8(zip[k]).matchAll(/<Relationship\s+[^>]+>/g)){
+   if(!rel[0].includes('TargetMode="External"'))continue;
+   external.push({k,tag:rel[0]});
+  }
+ }
+ assert.equal(external.length,1);
+ assert.equal(external[0].k,"word/_rels/document.xml.rels");
+ assert.ok(external[0].tag.includes('Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink"'));
+ assert.ok(external[0].tag.includes('Target="'+expectedTarget+'"'));
+ const id=external[0].tag.match(/\bId="([^"]+)"/)[1];
+ assert.ok(doc.includes('<w:hyperlink r:id="'+id+'"')||doc.includes('r:id="'+id+'"'));
+ assert.match(doc,/View My Bookings \(login required\)/);
+ assert.doesNotMatch(doc,/<w:object|<w:altChunk|<w:drawing/);
+ return doc;
 }
 test("genuine macro-free DOCX with both schedules, verified amounts, test marker and offline print guidance",async()=>{
  const a=await buildReservationReceiptAttachment(row,items,options),doc=xml(a);
@@ -29,14 +44,21 @@ test("genuine macro-free DOCX with both schedules, verified amounts, test marker
  assert.doesNotMatch(doc,/guest@example\.test|<Guest|vbaProject/);
 });
 test("production document lacks the QA marker and filename is sanitized; XML control characters removed",async()=>{
- const a=await buildReservationReceiptAttachment({...row,reservation_code:"QA/12\n<bad>",first_name:"A\u0001&B"},items,{issuedAt:options.issuedAt});
+ const a=await buildReservationReceiptAttachment({...row,reservation_code:"QA/12\n<bad>",first_name:"A\u0001&B"},items,{issuedAt:options.issuedAt,siteUrl:"https://malicious.example"});
  assert.match(a.name,/^Arvic_Reservation_Receipt_[A-Za-z0-9_-]+\.docx$/);
- const doc=xml(a);assert.ok(doc.includes("A&amp;B"));assert.doesNotMatch(doc,/TEST BOOKING|\u0001/);
+ const doc=xml(a,"https://arvicseasideresort.com/customerHTML/my-bookings.html");assert.ok(doc.includes("A&amp;B"));assert.doesNotMatch(doc,/TEST BOOKING|\u0001/);
 });
 test("missing schedule or invalid numeric payment is rejected before document generation",async()=>{
  await assert.rejects(buildReservationReceiptAttachment(row,[],options),/INVALID_RECEIPT_DETAILS/);
  await assert.rejects(buildReservationReceiptAttachment({...row,capture_amount:-1},items,options),/INVALID_RECEIPT_AMOUNT/);
  await assert.rejects(buildReservationReceiptAttachment(row,[{...items[0],check_in_time:"99:00"}],options),/INVALID_SCHEDULE/);
+});
+test("local DOCX follows the configured loopback path and rejects untrusted link destinations",async()=>{
+ const a=await buildReservationReceiptAttachment(row,items,{...options,siteUrl:"http://127.0.0.1:5500/frontend"});
+ xml(a,"http://127.0.0.1:5500/frontend/customerHTML/my-bookings.html");
+ for(const siteUrl of ["https://malicious.example","http://localhost.example","http://localhost@evil.example","http://localhost?next=https://evil.example"]){
+  await assert.rejects(buildReservationReceiptAttachment(row,items,{...options,siteUrl}),/INVALID_TEST_SITE/);
+ }
 });
 function fixture(overrides={}){
  const calls=[],payloads=[],finished=[];
@@ -65,7 +87,7 @@ for(const kind of ["confirmation","checkin_reminder"]){
   assert.equal(f.payloads.length,1);const p=f.payloads[0];
   assert.equal(JSON.stringify(p.to),JSON.stringify([{email:row.email}]));
   assert.equal(p.attachment.length,1);assert.ok(p.htmlContent.includes(p.attachment[0].name));assert.ok(p.textContent.includes(p.attachment[0].name));assert.ok(xml(p.attachment[0]).includes("PHP 4,000.50"));
-  assert.doesNotMatch(p.htmlContent,/booking-receipt\.html/);assert.match(p.htmlContent,/View My Bookings/);
+  assert.doesNotMatch(p.htmlContent,/booking-receipt\.html/);assert.match(p.htmlContent,/View My Bookings/);assert.ok(p.htmlContent.includes("<span>"+options.siteUrl+"/customerHTML/my-bookings.html</span>"));
   assert.ok(f.calls.some(c=>c.sql.includes("paypal_capture_status")&&c.sql.includes("r.booking_source='online'")));
   assert.equal(f.finished[0][0],"sent");assert.equal(f.finished[0][1],"PROVIDER_ACCEPTED");
  });

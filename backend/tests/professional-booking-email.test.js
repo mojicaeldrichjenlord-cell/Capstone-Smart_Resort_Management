@@ -20,6 +20,12 @@ for(const kind of ["confirmation","checkin_reminder","cancellation"]){
    assert.ok(hrefs.includes(site+"/customerHTML/my-bookings.html"));assert.equal(isTest,email.subject.startsWith("[TEST]"));
    assert.equal(isTest,html.includes("For local QA only"));
    assert.ok(email.textContent.includes(site+"/customerHTML/my-bookings.html"));
+   assert.ok(html.includes("<span>"+site+"/customerHTML/my-bookings.html</span>"));
+   assert.ok(html.includes("<span>"+site+"</span>"));
+   assert.match(html,/copy the My Bookings address as text/);
+   assert.match(email.textContent,/copy the My Bookings address as text/);
+   assert.equal(hrefs.filter(x=>x===site+"/customerHTML/my-bookings.html").length,1);
+   assert.doesNotMatch(html,/malicious\.example/);
    if(kind==="cancellation"){
     assert.doesNotMatch(html,/booking-receipt|Remaining accommodation balance/);assert.match(html,/not a refund receipt/);
    }else{
@@ -32,6 +38,11 @@ for(const kind of ["confirmation","checkin_reminder","cancellation"]){
   }
  });
 }
+test("test email link rejects external, scheme, port/path injection and credential destinations",()=>{
+ for(const siteUrl of ["https://arvicseasideresort.com","http://localhost.example","http://localhost:5500//other","http://127.0.0.1@evil.example","http://localhost?x=1","javascript:alert(1)"]){
+  assert.throws(()=>buildReservationEmail("confirmation",row,items,{isTest:true,siteUrl}),/INVALID_TEST_SITE/);
+ }
+});
 function memoryStorage(initial={}){
  const map=new Map(Object.entries(initial));return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,String(v)),removeItem:k=>map.delete(k),key:i=>[...map.keys()][i]??null,get length(){return map.size;}};
 }

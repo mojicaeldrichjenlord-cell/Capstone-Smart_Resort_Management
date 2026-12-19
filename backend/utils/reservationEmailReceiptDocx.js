@@ -1,9 +1,10 @@
 "use strict";
-const {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,WidthType,AlignmentType,BorderStyle}=require("docx");
-const {buildReceiptDetails,receiptFilename,RESORT,ADDRESS,CONTACT,ONSITE,POLICY}=require("./reservationEmailTemplate");
+const {Document,Packer,Paragraph,TextRun,ExternalHyperlink,Table,TableRow,TableCell,WidthType,AlignmentType,BorderStyle}=require("docx");
+const {bookingEmailLinks,buildReceiptDetails,receiptFilename,RESORT,ADDRESS,CONTACT,ONSITE,POLICY}=require("./reservationEmailTemplate");
 
 // Plain text only: strip XML-invalid controls/unpaired surrogates. No HTML,
-// remote images, links, macros, embedded objects, or customer-supplied file paths.
+// remote images, macros, embedded objects, or customer-supplied file paths.
+// The sole external relationship is the allowlisted, login-protected My Bookings hyperlink.
 function cleanText(value){
  return Array.from(String(value??"")).filter(ch=>{
   const cp=ch.codePointAt(0);
@@ -25,8 +26,9 @@ function paymentRow(label,value,strong=false){
  });
  return new TableRow({cantSplit:true,children:[cell(label,false),cell(value,true)]});
 }
-async function buildReservationReceiptAttachment(row,items,{isTest=false,issuedAt=new Date()}={}){
+async function buildReservationReceiptAttachment(row,items,{isTest=false,siteUrl,issuedAt=new Date()}={}){
  const data=buildReceiptDetails(row,items);
+ const {myBookings}=bookingEmailLinks({siteUrl,isTest});
  const stamp=new Intl.DateTimeFormat("en-PH",{timeZone:"Asia/Manila",dateStyle:"medium",timeStyle:"short"}).format(issuedAt);
  const children=[
   para(RESORT,{size:28,bold:true,alignment:align.CENTER,after:60}),
@@ -54,7 +56,8 @@ async function buildReservationReceiptAttachment(row,items,{isTest=false,issuedA
   section("On arrival at the resort"),
   para(ONSITE,{size:20,after:120}),
   para(POLICY,{size:20,after:120}),
-  para("This document reflects the payment information at the time the email was sent. It is not a final onsite receipt, tax invoice or proof of a refund. Review the latest status in My Bookings.",{size:19,color:muted,after:100}),
+  para("This document reflects the payment information at the time the email was sent. It is not a final onsite receipt, tax invoice or proof of a refund. Review the latest status in My Bookings.",{size:19,color:muted,after:70}),
+  new Paragraph({spacing:{after:80},children:[new ExternalHyperlink({link:myBookings,children:[new TextRun({text:"View My Bookings (login required)",font:"Arial",size:20,color:teal,bold:true,underline:{}})]})]}),
   para("Need assistance? Call "+CONTACT+".",{size:19,color:muted,after:0})
  ];
  const doc=new Document({
