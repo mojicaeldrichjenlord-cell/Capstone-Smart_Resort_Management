@@ -35,10 +35,6 @@ const font="font-family:Arial,Helvetica,sans-serif;";
 const p=(copy)=>`<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#273c4b;">${copy}</p>`;
 const heading=(copy)=>`<h2 style="margin:0 0 12px;font-size:17px;line-height:1.35;color:#16364a;">${copy}</h2>`;
 const section=(body)=>`<tr><td class="pad" bgcolor="#ffffff" style="background-color:#ffffff;padding:22px 28px 0 28px;">${body}</td></tr>`;
-const link=(href,label)=>`<a href="${esc(href)}" style="color:#0e6e73;text-decoration:underline;font-weight:bold;">${label}</a>`;
-function button(href,label){
- return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;"><tr><td align="center" bgcolor="#0e6e73" style="background-color:#0e6e73;border:1px solid #0e6e73;border-radius:8px;mso-padding-alt:14px 24px;"><a href="${esc(href)}" style="display:inline-block;padding:14px 24px;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;line-height:20px;mso-padding-alt:0;">${label}</a></td></tr></table>`;
-}
 function notice(label,body,{warning=false}={}){
  const fill=warning?"#fff4e8":"#eff7f8",border=warning?"#e9c39b":"#c9e2e5",ink=warning?"#854313":"#164f5c";
  return `<table ${table} bgcolor="${fill}" style="background-color:${fill};border:1px solid ${border};border-radius:8px;"><tr><td style="padding:15px 16px;${font}color:${ink};font-size:14px;line-height:1.55;"><strong style="display:block;margin-bottom:5px;">${label}</strong>${body}</td></tr></table>`;
@@ -62,7 +58,7 @@ function shell({subject,preheader,label,title,heroColor="#173d53",testNotice,bod
  <tr><td class="pad" bgcolor="${heroColor}" style="padding:24px 28px;background-color:${heroColor};color:#ffffff;"><div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;font-weight:bold;color:#d7edf4;margin:0 0 8px;">${label}</div><h1 class="hero-title" style="margin:0;color:#ffffff;font-size:30px;line-height:1.2;">${title}</h1></td></tr>
  ${body}
  <tr><td class="pad" bgcolor="#ffffff" style="padding:22px 28px 26px;background-color:#ffffff;border-bottom:1px solid #dce7ec;"><p style="margin:0;text-align:center;font-size:13px;line-height:1.6;color:#496171;">Need assistance? Call ${CONTACT}.</p></td></tr>
- <tr><td class="pad" align="center" bgcolor="#f4f7f8" style="background-color:#f4f7f8;padding:20px 28px;color:#496171;font-size:12px;line-height:1.6;"><strong style="color:#16364a;">${RESORT}</strong><br>${ADDRESS}<br>${link(site,"Resort website")}<br><span>${esc(site)}</span><br><span style="display:block;margin-top:10px;">This is an automated reservation notification.</span></td></tr>
+ <tr><td class="pad" align="center" bgcolor="#f4f7f8" style="background-color:#f4f7f8;padding:20px 28px;color:#496171;font-size:12px;line-height:1.6;"><strong style="color:#16364a;">${RESORT}</strong><br>${ADDRESS}<br><span>${esc(site)}</span><br><span style="display:block;margin-top:10px;">This is an automated reservation notification.</span></td></tr>
  </table><!--[if mso]></td></tr></table><![endif]-->
  </td></tr></table></body></html>`;
 }
@@ -73,11 +69,12 @@ function bookingEmailLinks({siteUrl=SITE,isTest=false}={}){
  if(isTest&&!/^http:\/\/(?:localhost|127\.0\.0\.1)(?::[0-9]{1,5})?(?:\/[A-Za-z0-9_-]+)*$/.test(site))throw Error("INVALID_TEST_SITE");
  return {site,myBookings:site+"/customerHTML/my-bookings.html"};
 }
-const fallbackInstruction="If the button does not open, copy the My Bookings address as text and paste it into your browser's address bar.";
-function bookingLinkFallback(url){
- // Do not wrap the fallback address in an anchor: provider-side tracking can
- // rewrite hyperlinks. Copying the visible address does not use that redirect.
- return `<p style="margin:12px 0 5px;text-align:center;font-size:13px;line-height:1.6;color:#496171;">${esc(fallbackInstruction)}</p><p style="margin:0;text-align:center;color:#16364a;font-size:13px;line-height:1.5;overflow-wrap:anywhere;word-break:break-all;"><span>${esc(url)}</span></p>`;
+const bookingLinkInstruction="Tap the link below to check your reservation in My Bookings.";
+const copyInstruction="If the link is not clickable, copy and paste the address into your browser.";
+function bookingLinkNotice(url){
+ // Keep the full address as visible text, not an HTML anchor, to avoid
+ // provider-side URL rewriting. Email clients may make the address clickable.
+ return notice("My Bookings",`<p style="margin:5px 0 9px;">${esc(bookingLinkInstruction)}</p><p style="margin:0;color:#0e6e73;font-size:15px;font-weight:bold;text-decoration:underline;line-height:1.5;overflow-wrap:anywhere;word-break:break-all;"><span>${esc(url)}</span></p><p style="margin:9px 0 0;font-size:12px;line-height:1.5;">${esc(copyInstruction)}</p>`);
 }
 function buildReservationEmail(kind,row,items,{siteUrl=SITE,isTest=false}={}){
  if(!Number.isSafeInteger(Number(row?.id))||Number(row.id)<=0)throw Error("INVALID_RECEIPT_DETAILS");
@@ -91,9 +88,9 @@ function buildReservationEmail(kind,row,items,{siteUrl=SITE,isTest=false}={}){
   const refund="If you made a payment, cancellation does not automatically issue a refund. Eligibility is subject to the resort's cancellation and refund policy. Contact the resort via its official Facebook page or call "+CONTACT+" to request a manual review.";
   const body=section(p("Hello "+esc(name)+", your reservation has been cancelled and your stay is no longer scheduled.")+reference(code,"<strong>Status:</strong> Cancelled"))+
     section(notice("Refund information",esc(refund),{warning:true}))+
-    section(button(myBookings,"View My Bookings")+bookingLinkFallback(myBookings)+`<p style="margin:14px 0 0;text-align:center;font-size:13px;line-height:1.6;color:#496171;">Log in to your own account to review the cancellation status. This email confirms cancellation only; it is not a refund receipt.</p>`);
+    section(bookingLinkNotice(myBookings)+`<p style="margin:14px 0 0;text-align:center;font-size:13px;line-height:1.6;color:#496171;">Log in to your own account to review the cancellation status. This email confirms cancellation only; it is not a refund receipt.</p>`);
   const htmlContent=shell({subject,preheader:"Your reservation has been cancelled. Review the details and refund information.",label:"Reservation update",title:"Reservation cancelled",heroColor:"#7d3940",testNotice,body,site});
-  const textContent=[...(isTest?[testNotice]:[]),"Reservation cancelled",RESORT,"Hello "+name+", your reservation has been cancelled and your stay is no longer scheduled.","Reservation reference: "+code,"Status: Cancelled",refund,"My Bookings (login required): "+myBookings,fallbackInstruction,"This email confirms cancellation only; it is not a refund receipt.","Website: "+site,"Contact: "+CONTACT,ADDRESS].join("\n");
+  const textContent=[...(isTest?[testNotice]:[]),"Reservation cancelled",RESORT,"Hello "+name+", your reservation has been cancelled and your stay is no longer scheduled.","Reservation reference: "+code,"Status: Cancelled",refund,bookingLinkInstruction,"My Bookings (login required): "+myBookings,copyInstruction,"This email confirms cancellation only; it is not a refund receipt.","Website: "+site,"Contact: "+CONTACT,ADDRESS].join("\n");
   return {subject,htmlContent,textContent};
  }
  if(!["confirmation","checkin_reminder"].includes(kind))throw Error("INVALID_NOTIFICATION");
@@ -109,10 +106,10 @@ function buildReservationEmail(kind,row,items,{siteUrl=SITE,isTest=false}={}){
   section(heading("Your stay")+`<table ${table} style="border-top:1px solid #dce7ec;">${rows}</table>`)+
   section(heading("Payment summary")+`<table ${table} style="border:1px solid #dce7ec;border-radius:8px;">${paymentRow("Accommodation total",total)}${paymentRow("Verified PayPal downpayment",paid)}${paymentRow("Remaining accommodation balance",balance,true)}</table>`)+
   section(notice("On arrival at the resort",esc(onsite)))+
-  section(heading("Your attached receipt")+p("Download <strong>"+esc(filename)+"</strong> from this email. Open it in Microsoft Word, WPS Office or a compatible app to save or print your copy.")+button(myBookings,"View My Bookings")+bookingLinkFallback(myBookings)+`<p style="margin:14px 0 0;text-align:center;font-size:13px;line-height:1.6;color:#496171;">Log in to your own account to review the latest reservation information.</p>`)+
+  section(heading("Your attached receipt")+p("Download <strong>"+esc(filename)+"</strong> from this email. Open it in Microsoft Word, WPS Office or a compatible app to save or print your copy.")+bookingLinkNotice(myBookings)+`<p style="margin:14px 0 0;text-align:center;font-size:13px;line-height:1.6;color:#496171;">Log in to your own account to review the latest reservation information.</p>`)+
   section(heading("Important information")+p(esc(policy))+`<p style="margin:0;color:#496171;font-size:13px;line-height:1.6;">This email reflects the payment information at the time it was sent; it is not a final onsite receipt.</p>`);
  const htmlContent=shell({subject,preheader:isConfirmation?"Your downpayment was received and your reservation is confirmed.":"Your resort check-in is tomorrow. See your stay and payment details.",label:isConfirmation?"Reservation confirmation":"Check-in reminder",title:isConfirmation?"Booking confirmed":"Your check-in is tomorrow",testNotice,body,site});
- const textContent=[...(isTest?[testNotice]:[]),isConfirmation?"Booking confirmed / Reservation receipt":"Your check-in is tomorrow",RESORT,"Hello "+name,"Reservation: "+code,"Guests: "+row.guest_count,...schedules.map(x=>x.name+" — Check-in: "+x.arrival+"; Check-out: "+x.departure),"Accommodation total: "+total,"Verified PayPal downpayment: "+paid,"Remaining accommodation balance: "+balance,onsite,policy,"Receipt attachment: "+filename+" — Download and open in Microsoft Word, WPS Office or a compatible app to save or print.","My Bookings: "+myBookings,fallbackInstruction,"This email reflects the payment information at the time it was sent; it is not a final onsite receipt.","Website: "+site,"Contact: "+CONTACT,ADDRESS].join("\n");
+ const textContent=[...(isTest?[testNotice]:[]),isConfirmation?"Booking confirmed / Reservation receipt":"Your check-in is tomorrow",RESORT,"Hello "+name,"Reservation: "+code,"Guests: "+row.guest_count,...schedules.map(x=>x.name+" — Check-in: "+x.arrival+"; Check-out: "+x.departure),"Accommodation total: "+total,"Verified PayPal downpayment: "+paid,"Remaining accommodation balance: "+balance,onsite,policy,"Receipt attachment: "+filename+" — Download and open in Microsoft Word, WPS Office or a compatible app to save or print.",bookingLinkInstruction,"My Bookings (login required): "+myBookings,copyInstruction,"This email reflects the payment information at the time it was sent; it is not a final onsite receipt.","Website: "+site,"Contact: "+CONTACT,ADDRESS].join("\n");
  return {subject,htmlContent,textContent};
 }
 module.exports={bookingEmailLinks,buildReservationEmail,buildReceiptDetails,receiptFilename,RESORT,ADDRESS,CONTACT,ONSITE,POLICY};
