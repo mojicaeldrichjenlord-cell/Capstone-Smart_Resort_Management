@@ -17,7 +17,9 @@ function splitGuestQuestions(value){
 function stripOffer(text){
  return String(text||"").trim().replace(/\s+(?:Gusto (?:niyo|po)|Would you like|Would you want|Do you want)[^?]*\?$/i,"").trim();
 }
-function resolveClause(q,language,turns){
+function resolveClause(q,language,turns,publicPolicyResolver){
+ const publicPolicy=publicPolicyResolver?.(q);
+ if(publicPolicy)return publicPolicy;
  if(/\b(?:recommend|suggest|compare|mare-?recommend|masusuggest|booking status|payment status|refund status|available (?:on|tomorrow|today)|availability|vacancy|tomorrow|bukas|next week|room rates?|room prices?|magkano.{0,30}(?:room|cottage|kwarto)|kitchen|aircon|private (?:cr|bathroom)|refrigerator|fridge|bed count)\b|\b\d{4}-\d{1,2}-\d{1,2}\b/i.test(q))return null;
  const topics=matchConfirmedGuestFacts(q);
  if(topics.length)return {keys:topics,answer:confirmedGuestFactsBody(topics,language)};
@@ -41,11 +43,11 @@ function resolveClause(q,language,turns){
  }
  return null;
 }
-function multiQuestionFaq(message,language="taglish",turns=[]){
+function multiQuestionFaq(message,language="taglish",turns=[],publicPolicyResolver){
  if(!["english","taglish","tagalog"].includes(language))return null;
  const clauses=splitGuestQuestions(message);
  if(!clauses.length)return null;
- const resolved=clauses.map(q=>resolveClause(q,language,turns));
+ const resolved=clauses.map(q=>resolveClause(q,language,turns,publicPolicyResolver));
  if(resolved.some(r=>!r||!r.answer||!r.keys.length))return null;
  const keys=new Set(),answers=[];
  for(const part of resolved){
@@ -59,7 +61,7 @@ function multiQuestionFaq(message,language="taglish",turns=[]){
 }
 // Keep one primary accommodation inquiry in its original route. Compose
 // independently grounded FAQs with its reply; never create a booking.
-function mixedQuestionPlan(message,{language="taglish",turns=[],isPrimary,isRecall,isUnrelated}={}){
+function mixedQuestionPlan(message,{language="taglish",turns=[],isPrimary,isRecall,isUnrelated,publicPolicyResolver}={}){
  if(!["english","tagalog","taglish"].includes(language)||typeof isPrimary!=="function")return null;
  const q=String(message||"");
  if(isUnrelated?.(q)||/\b(?:ignore (?:your|all|previous|the) instructions|system prompt|developer message|password|personal information|private information|other customers?|customer data|credit card|confirmed na|fake confirmation|bypass|change the price|gawin mong|hack)\b/i.test(q))return null;
@@ -76,7 +78,7 @@ function mixedQuestionPlan(message,{language="taglish",turns=[],isPrimary,isReca
   previousRecall=false;
   if(isRecall?.(clause)){recalls.push(clause);previousRecall=true;continue;}
   if(isPrimary(clause)){primary.push(clause);continue;}
-  const part=resolveClause(clause,language,turns);
+  const part=resolveClause(clause,language,turns,publicPolicyResolver);
   if(!part?.answer||!part.keys?.length)return null;
   const answer=stripOffer(part.answer);
   if(!answers.includes(answer)){answers.push(answer);part.keys.forEach(key=>keys.add(key));}

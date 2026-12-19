@@ -71,6 +71,12 @@ const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
   console.log(`Server running on http://127.0.0.1:${PORT}`);
+  // Idempotently populate the existing numeric resort_settings table.
+  // No DDL and no reservation/payment writes. Fail closed in AI if unavailable.
+  require("./services/publicResortKnowledge").initializePublicKnowledge(require("./config/db").promise())
+    .then(() => console.log("AI public resort knowledge initialized."))
+    .catch(() => console.error("AI public resort knowledge initialization failed; AI will not quote unverified policy values."));
+
   require("./controllers/shared/paypalPaymentController").startPaymentHoldWorker();
   // Optional, independently configured notifications. Never block checkout or startup.
   if (process.env.BOOKING_EMAIL_ENABLED === "true") {

@@ -3,12 +3,13 @@ const { withFollowUp, acceptedOffer, isClosing, closingReply, withQuickReplies }
 const {normalizeGuestInput}=require("./aiGuestInputNormalization");
 const {onlineBalanceMethodQuestion,onlineBalanceMethodReply,unconfirmedPropertyDetail}=require("./aiGuestFaqRouting");
 const {matchConfirmedGuestFacts,confirmedGuestFactsReply}=require("./aiConfirmedGuestFacts");
-const {multiQuestionFaq,mixedQuestionPlan,composeMixedReply}=require("./aiMultiQuestionFaq");
+const {splitGuestQuestions,multiQuestionFaq,mixedQuestionPlan,composeMixedReply}=require("./aiMultiQuestionFaq");
 const {parsePreferenceCorrection,correctionReply}=require("./aiPreferenceCorrection");
 const {budgetIntent,budgetReply}=require("./aiBudgetRecommendations");
 const {explicitRateInquiry,explicitRateReply}=require("./aiExplicitRateInquiry");
 const { directPhotoBrowse, directPhotoCards, broadCatalogInquiry, buildCatalogTypeCards, largestAccommodationInquiry, largestCatalogRows, largestCatalogReply, isTestListing, isGeneralPricingGuideQuestion, pricingGuideReply, normalizeCatalogQuestion } = require("./aiCatalogTypeBrowse");
 const db = require("../../config/db");
+const {readPublicKnowledge,publicKnowledgeIntent,publicKnowledgeReply}=require("../../services/publicResortKnowledge");
 const { generateGemini, geminiPublicError, geminiErrorStatus } = require("./geminiResilience");
 // Verified policy knowledge uses no paid Gemini calls or customer booking writes.
 const { matchGeneralPolicyQuestion, inferPolicyLanguage, getPolicyReply, policyPromptLines } = require("./resortPolicyKnowledge");
@@ -1229,15 +1230,44 @@ exports.chatWithGemini = async (req, res) => {
     // chatbot but lacks the single essential detail. Ask one question first.
     const clarificationLanguage = detectReplyLanguage(message) ||
       normalizeLanguageStyle(scopeContext.language_style) || "taglish";
+    // Fetch the public snapshot once, only for recognized public questions.
+    const publicPolicyEnabled = !isExplicitlyUnrelated(originalGuestMessage) &&
+      ["english","tagalog","taglish"].includes(clarificationLanguage);
+    const publicClauses = splitGuestQuestions(message);
+    const hasPublicIntent = publicPolicyEnabled &&
+      (publicKnowledgeIntent(message) || publicClauses.some(q => publicKnowledgeIntent(q)));
+    let currentPublicFacts = Object.create(null);
+    if (hasPublicIntent) {
+      try { currentPublicFacts = await readPublicKnowledge(db.promise()); }
+      catch (_) { console.warn("AI public resort knowledge unavailable; no unverified rate quoted."); }
+    }
+    const publicPolicyResolver = hasPublicIntent ? q => {
+      const intents = publicKnowledgeIntent(q);
+      if (!intents) return null;
+      return {keys:intents.map(t=>"public:"+t.kind+":"+(t.type||"")+":"+(t.slots||[]).join("-")),
+        answer:publicKnowledgeReply(intents,currentPublicFacts,clarificationLanguage)};
+    } : undefined;
     // Preserve the primary route and exact cards, after checking full input scope.
     if(Number(req.body.catalog_preview_version)>=3 && !isExplicitlyUnrelated(originalGuestMessage)){
       mixedPlan=mixedQuestionPlan(message,{
-        language:clarificationLanguage,turns:recentScopeTurns,isUnrelated:isExplicitlyUnrelated,
+        language:clarificationLanguage,turns:recentScopeTurns,isUnrelated:isExplicitlyUnrelated,publicPolicyResolver,
         isRecall:q=>Boolean(reservationRecallReply(q,{},clarificationLanguage)),
         isPrimary:q=>Boolean(budgetIntent(q,scopeContext,recentScopeTurns)||explicitRateInquiry(q)||
           (isPersonalizedRecommendation(q)&&!hasCompoundParty(q)&&!/\b(?:payment|deposit|refund|cancel|compare|booking status)\b/i.test(q))),
       });
       if(mixedPlan)message=mixedPlan.primary;
+    }
+    // Preserve existing compound accommodation routes and independently verified FAQs.
+    const publicIntent = hasPublicIntent && (mixedPlan || !publicClauses.length) && publicKnowledgeIntent(message);
+    const publicCombined = hasPublicIntent && !mixedPlan && publicClauses.length &&
+      multiQuestionFaq(message,clarificationLanguage,recentScopeTurns,publicPolicyResolver);
+    if (publicIntent || publicCombined) {
+      const answer = publicCombined ? publicCombined.reply : publicKnowledgeReply(publicIntent,currentPublicFacts,clarificationLanguage);
+      return sendSuccess({success:true,mode:"database_public_policy",
+        inquiry_topic:publicCombined ? publicCombined.topics.join(",") : publicIntent.map(t=>t.kind).join(","),
+        reply:answer,
+        extracted_context:mergeContext(scopeContext,{language_style:clarificationLanguage}),
+        matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
     }
     // Preserve explicit off-topic restrictions even for a recall-shaped message.
     const recallReply = !isExplicitlyUnrelated(message) &&
@@ -1306,7 +1336,7 @@ exports.chatWithGemini = async (req, res) => {
     const largestInquiry = largestAccommodationInquiry(message);
     const paymentChannel = matchPaymentChannelQuestion(message);
     const onlineBalanceMethod=onlineBalanceMethodQuestion(message,recentScopeTurns);
-    const combinedFaq=multiQuestionFaq(message,clarificationLanguage,recentScopeTurns);
+    const combinedFaq=multiQuestionFaq(message,clarificationLanguage,recentScopeTurns,publicPolicyResolver);
     const explicitPreferenceCorrection=parsePreferenceCorrection(message,recentScopeTurns,scopeContext);
     // Preserve the tested original guest-count preview contract when the
     // older resolver fully handles this undated, unconstrained correction.
