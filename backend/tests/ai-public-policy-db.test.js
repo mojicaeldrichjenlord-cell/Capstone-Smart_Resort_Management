@@ -93,3 +93,11 @@ test("tomorrow or next day inquiry does not imply a succeeding day of stay",asyn
   const r=await reply("How much is pool and beach entrance fee the next day?","english");
   assert.doesNotMatch(r,/₱100/);assert.match(r,/₱250/);
 });
+
+test("Child height inquiries receive a qualified answer and never promise free admission",async()=>{
+ for(const q of ["Libre ba ang entrance ng batang 3ft pababa?","Libre ba ang below 3 ft?","Is entrance free for a child under three feet?","Magkano entrance fee ng batang 2.5 ft?"]){
+  const r=await reply(q,"english");assert.match(r,/Free entrance is not guaranteed/);assert.doesNotMatch(r,/children below 3 ft have free entrance/i);
+ }
+ for(const lang of ["english","taglish"]){const r=await reply("May entrance discount ba sa bata, senior at PWD?",lang);assert.doesNotMatch(r,/below 3 ft have free entrance|free entrance ang batang below/i);}
+ assert.equal(publicKnowledgeIntent("How deep is the 3 ft kiddie pool?"),null);
+});

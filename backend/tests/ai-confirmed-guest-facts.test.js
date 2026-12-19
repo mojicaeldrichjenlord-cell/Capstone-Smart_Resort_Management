@@ -32,10 +32,10 @@ test("New confirmed FAQ route precedes generic fallback and returns no accommoda
 });
 
 test("Additional confirmed facts match the latest resort policy",()=>{
- const checks=[["beach",/6 AM hanggang 7 PM/],["grilling",/libre itong gamitin/],["towels",/Libre rin po ang additional towels/],["showers",/Sa rooms lang.*Walang hot water sa public showers/],["discounts",/3–10 years old.*3–4 ft.*below 3 ft/],["birthday",/Wala po akong verified na birthday promo/],["bedding",/₱200 bawat isa/]];
+ const checks=[["beach",/6 AM hanggang 7 PM/],["grilling",/libre itong gamitin/],["towels",/Libre rin po ang additional towels/],["showers",/Sa rooms lang.*Walang hot water sa public showers/],["discounts",/3–10 years old.*3–4 ft/],["birthday",/Wala po akong verified na birthday promo/],["bedding",/₱200 bawat isa/]];
  for(const [key,pattern] of checks)assert.match(confirmedGuestFactsReply([key],"taglish"),pattern,key);
  assert.doesNotMatch(confirmedGuestFactsPrompt(),/3 PM–7 PM|Additional towel charges are not confirmed|Exact mattress charge/);
- for(const [q,key] of [["Magkano mattress?","bedding"],["How much is a mattress?","bedding"],["May hot shower sa public CR?","showers"],["Libre ba ang below 3 ft?","discounts"],["Need valid ID ba sa birthday?","birthday"]])assert.ok(matchConfirmedGuestFacts(q).includes(key),q);
+ for(const [q,key] of [["Magkano mattress?","bedding"],["How much is a mattress?","bedding"],["May hot shower sa public CR?","showers"],["Libre ba ang below 3 ft?","underThree"],["Need valid ID ba sa birthday?","birthday"]])assert.ok(matchConfirmedGuestFacts(q).includes(key),q);
 });
 test("Chatbot mattress rate stays aligned with actual Front Desk rate",()=>{
  const src=fs.readFileSync(path.join(__dirname,"../controllers/frontdesk/frontdeskExtraBedController.js"),"utf8");
@@ -65,4 +65,14 @@ test("Birthday promotions are not advertised or promised",()=>{
  const src=fs.readFileSync(path.join(__dirname,"../controllers/ai/geminiChatController.js"),"utf8");
  assert.match(src,/Do not advertise or promise any birthday promotion/);
  assert.doesNotMatch(src,/confirmed birthday celebrant free entrance/i);
+});
+
+test("Child height-based free entrance is not advertised or guaranteed",()=>{
+ for(const q of ["Libre ba ang below 3 ft?","Libre ba ang 3ft pababa na bata?","Is a child under three feet free?","May bayad ang 2.5 ft na bata?"]){assert.ok(matchConfirmedGuestFacts(q).includes("underThree"),q);}
+ assert.match(confirmedGuestFactsReply(["underThree"],"english"),/not guaranteed/);
+ assert.match(confirmedGuestFactsReply(["underThree"],"taglish"),/Hindi po automatic na libre/);
+ assert.doesNotMatch(confirmedGuestFactsReply(["discounts"],"english"),/children below 3 ft have free entrance/i);
+ assert.doesNotMatch(confirmedGuestFactsReply(["discounts"],"taglish"),/Libre po ang entrance ng batang below/i);
+ assert.doesNotMatch(confirmedGuestFactsPrompt(),/children below 3 ft have free entrance/i);
+ const src=fs.readFileSync(path.join(__dirname,"../controllers/ai/geminiChatController.js"),"utf8");assert.match(src,/Never promise automatic free entrance for children/);
 });

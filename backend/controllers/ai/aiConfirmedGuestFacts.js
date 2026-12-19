@@ -16,10 +16,19 @@ const FACTS=Object.freeze({
  bedding:"Extra bedding can be requested. The extra mattress (Extra Bed) rate is ₱200 per bed, matching the Front Desk Extra Bed controller. Availability and pillow/blanket fees are not confirmed.",
  checkin:"Early check-in is permitted without an extra charge only if the accommodation is ready; it is not guaranteed. Late checkout is not allowed. Fixed booked schedules remain in effect.",
  reschedule:"Confirmed reservations cannot be rescheduled. Eligible pending or approved bookings can be cancelled in My Bookings within 24 hours from booking AND before scheduled check-in begins, if not checked in. Refunds are reviewed manually; no automatic refund.",
- discounts:"Children aged 3–10 years with height 3–4 ft, senior citizens and PWD guests receive a 20% discount on entrance fees only. Children below 3 ft have free entrance. For children outside these stated criteria or conflicting age/height criteria, Front Desk confirms eligibility. Required proof for these discounts and discount stacking are not confirmed.",
+ discounts:"Children aged 3–10 years with height 3–4 ft, senior citizens and PWD guests receive a 20% discount on entrance fees only. For children outside these stated criteria or conflicting age/height criteria, Front Desk confirms eligibility. Required proof for these discounts and discount stacking are not confirmed.",
+ underThree:"Free entrance is not guaranteed for children based on height or age alone. Please confirm the applicable entrance rate and eligibility with Front Desk before booking.",
  birthday:"A birthday entrance promotion is not confirmed in the current resort information. Please contact the Front Desk to check whether any promotion applies. Regular accommodation booking and entrance fees apply unless the resort confirms otherwise."
 });
 const clean=v=>String(v||"").normalize("NFKC").toLowerCase().replace(/[’‘]/g,"'").trim();
+// Identify child height/age-based exemption inquiries without confusing
+// accommodation-included free entrance or questions about pool depth.
+function isUnderThreeEntranceInquiry(message){
+ const q=clean(message);
+ const feeIntent=/\b(?:entrance|admission|free|libre|bayad|discount|pasok|fee|price|rate|cost|magkano|presyo)\b/i.test(q);
+ const lowHeight=/\b(?:(?:below|under|less than|mas mababa(?: sa)?|lower than|up to|hanggang)\s*(?:3|three)\s*(?:ft|feet|foot)|(?:3|three)\s*(?:ft|feet|foot)\s*(?:and below|or below|or less|or shorter|pababa|paibaba|below)|(?:[012](?:\.\d+)?)\s*(?:ft|feet|foot))\b/i.test(q);
+ return feeIntent&&lowHeight;
+}
 const rules={
  accommodationRequired:/\b(?:entrance(?: fee)? only|only (?:the )?entrance(?: fee)?|entrance(?: fee)? (?:lang|lamang|na lang|na lamang)|(?:entrance|admission)[ -]only|(?:without|no|not book(?:ing)?|not rent(?:ing)?)\s+(?:(?:booking|renting|reserving)\s+)?(?:an?\s+|any\s+|the\s+)?(?:accommodations?|rooms?|cottages?|kubo|kwarto|kuwarto)|(?:walang|hindi mag[ -]?(?:book|rent|reserve)|di mag[ -]?(?:book|rent|reserve)|kahit walang)\s+(?:ng\s+)?(?:accommodations?|rooms?|cottages?|kubo|kwarto|kuwarto)|(?:required|mandatory|necessary|kailangan|need to|have to|must)\b.{0,45}\b(?:accommodations?|rooms?|cottages?|kubo|kwarto|kuwarto)|(?:accommodations?|rooms?|cottages?|kubo|kwarto|kuwarto)\b.{0,30}\b(?:required|mandatory|necessary|kailangan|optional)|(?:swim(?:ming)?|pool|ligo|maligo)\s+(?:lang|lamang|only))\b/i,
  poolDepth:/\b(?:kidd?ie pool|kids?'? pool|children'?s pool|pool depth|pool.*(?:deep|depth|lalim)|(?:how deep|gaano kalalim|ilang feet|ilang ft|lalim|depth).*pool|(?:how many|ilan|ilang).*pools?)\b/i,
@@ -35,7 +44,7 @@ const rules={
  bedding:/\b(?:extra (?:beds?|mattress(?:es)?|bedding|pillows?|blankets?)|additional (?:beds?|mattress(?:es)?|pillows?|blankets?)|dagdag(?: na)? (?:kama|kutson|unan|kumot)|(?:request|rent|hiram|rentahan).{0,25}(?:mattress|kutson|unan|kumot))\b|\b(?:magkano|how much|price|rate|fee|bayad).{0,35}(?:mattress|kutson|extra bed)\b|\b(?:mattress|kutson|extra bed).{0,25}(?:magkano|price|rate|fee|bayad)\b/i,
  checkin:/\b(?:early check[ -]?in|late check[ -]?out|check[ -]?in early|check[ -]?out late|(?:maaga|mas maaga|advance).{0,25}check[ -]?in|check[ -]?in.{0,25}(?:maaga|mas maaga)|(?:late|extend|ma[ -]?late).{0,25}check[ -]?out|check[ -]?out.{0,25}(?:late|extend))\b/i,
  reschedule:/\b(?:reschedul(?:e|ed|ing)|rebook(?:ing)?|(?:change|move|modify|adjust|lipat|ililipat|palit|palitan|baguhin).{0,40}(?:reservation|booking|booked date|schedule|booking date))\b/i,
- discounts:/\b(?:pwd|senior(?: citizen)?s?|children|kids?|bata|child)\b.*\b(?:discount|entrance|admission|off|libre|bayad|fee|magkano|presyo)\b|\b(?:discount|entrance|admission|off|libre|bayad|fee|magkano|presyo)\b.*\b(?:pwd|senior(?: citizen)?s?|children|kids?|bata|child)\b|\b(?:below|under|less than|mas mababa)\s*(?:3|three)\s*(?:ft|feet|foot)\b.*\b(?:free|libre|entrance|bayad)\b|\b(?:free|libre|entrance|bayad)\b.*\b(?:below|under|less than|mas mababa)\s*(?:3|three)\s*(?:ft|feet|foot)\b/i,
+ discounts:/\b(?:pwd|senior(?: citizen)?s?|children|kids?|bata|child)\b.*\b(?:discount|entrance|admission|off|libre|bayad|fee|magkano|presyo)\b|\b(?:discount|entrance|admission|off|libre|bayad|fee|magkano|presyo)\b.*\b(?:pwd|senior(?: citizen)?s?|children|kids?|bata|child)\b/i,
  birthday:/\b(?:birthday|bday|b-day|kaarawan|celebrant|may birthday)\b.*\b(?:free|libre|promo|discount|entrance|admission|fee|bayad|celebrant)\b|\b(?:free|libre|promo|discount|entrance|admission|fee|bayad)\b.*\b(?:birthday|bday|b-day|kaarawan|celebrant)\b|\b(?:birthday|bday|b-day|kaarawan|celebrant)\b.*\b(?:id|proof|requirements?|mismo|actual|valid)\b|\b(?:id|proof|requirements?|mismo|actual|valid)\b.*\b(?:birthday|bday|b-day|kaarawan|celebrant)\b/i
 };
 const TAGLISH={
@@ -53,13 +62,15 @@ const TAGLISH={
  bedding:"Pwede po mag-request ng extra bedding. Ang additional mattress ay ₱200 bawat isa, subject sa availability. Sa Front Desk po i-confirm ang charges kung may request na ibang bedding.",
  checkin:"Pwede po mag-early check-in nang walang additional charge basta ready na ang accommodation. Hindi ito guaranteed. Bawal po ang late checkout.",
  reschedule:"Hindi po puwedeng mag-reschedule ng confirmed booking. Puwede i-cancel ang eligible pending o approved booking sa My Bookings within 24 hours mula nang mag-book, bago ang scheduled check-in at kung hindi pa naka-check-in. Manual po ang refund review; hindi automatic.",
- discounts:"May 20% discount po sa entrance fee ng batang 3–10 years old na may height na 3–4 ft, senior citizen at PWD. Libre po ang entrance ng batang below 3 ft. Entrance fee lang po ang discount, hindi accommodation. Sa Front Desk po iko-confirm ang eligibility kung hindi pasok sa stated age at height criteria.",
+ discounts:"May 20% discount po sa entrance fee ng batang 3–10 years old na may height na 3–4 ft, senior citizen at PWD. Entrance fee lang po ang discount, hindi accommodation. Sa Front Desk po iko-confirm ang eligibility kung hindi pasok sa stated age at height criteria.",
+ underThree:"Hindi po automatic na libre ang entrance dahil 3 ft pababa ang height ng bata. Sa Front Desk po i-confirm ang applicable entrance fee at eligibility bago mag-book.",
  birthday:"Wala po akong verified na birthday promo o libreng entrance para sa celebrants. Sa Front Desk po i-confirm kung may applicable na promotion. Regular accommodation at entrance fees po muna ang basehan."
 };
 function matchConfirmedGuestFacts(message){
  const q=clean(message);
  if(!q||q.length>300||/\b(?:recommend|suggest|compare|booking status|payment status|refund status|reserve for|book for|how to make|how to build)\b/i.test(q))return [];
  const topics=Object.keys(rules).filter(key=>rules[key].test(q));
+ if(isUnderThreeEntranceInquiry(q))topics.unshift("underThree");
  if(!topics.length)return [];
  // Only resort questions; avoid turning unrelated consumer queries into FAQs.
  if(!/\b(?:resort|hotel|rooms?|cottages?|pool|beach|sea|dagat|public|front desk|nyo|niyo|ninyo|kayo|do you|your|may|meron|kasama|included|provided|is there|are there|how|what|which|where|gaano|saan|pwede|puwede|paano|bawal|libre|free|discount|can i|can we|is it|are|does|ilang|ilan|ano|anong|magkano|early|late|birthday|pwd|senior|bata|extra|entrance|admission|day tour|swimming|ligo|maligo|accommodation|accommodations|mandatory|required|kailangan)\b/i.test(q))return [];
@@ -84,4 +95,4 @@ function confirmedGuestFactsReply(topics,language="english"){
  return body+(local?" Gusto niyo po ba ng Front Desk contact details?":" Would you like the Front Desk contact details?");
 }
 function confirmedGuestFactsPrompt(){return Object.entries(FACTS).map(([key,value])=>"- "+key+": "+value).join("\n");}
-module.exports={FACTS,matchConfirmedGuestFacts,confirmedGuestFactsBody,confirmedGuestFactsReply,confirmedGuestFactsPrompt};
+module.exports={FACTS,isUnderThreeEntranceInquiry,matchConfirmedGuestFacts,confirmedGuestFactsBody,confirmedGuestFactsReply,confirmedGuestFactsPrompt};

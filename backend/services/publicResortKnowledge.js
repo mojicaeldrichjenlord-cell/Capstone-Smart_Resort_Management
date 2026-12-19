@@ -1,4 +1,5 @@
 "use strict";
+const {isUnderThreeEntranceInquiry,confirmedGuestFactsBody}=require("../controllers/ai/aiConfirmedGuestFacts");
 
 // Public resort facts only. Existing resort_settings is numeric; these keys
 // are intentionally separate from staff-adjustable extra guest pricing.
@@ -72,6 +73,7 @@ function publicKnowledgeIntent(message) {
   // generic public policy; use the authenticated reservation flow instead.
   if (/\b(?:dec|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov)-\d{1,2}-\d+\b|\b(?:payment|refund|reservation|booking)\s+status\b|\b(?:transaction|capture|order|reservation)\s+id\b/i.test(q)) return null;
   const topics = [];
+  if (isUnderThreeEntranceInquiry(q)) topics.push({kind:"underThree"});
   const amount = /\b(?:magkano|how much|how many|rate|rates|price|prices|cost|fee|fees|bayad|presyo|charge|charges)\b/.test(q);
   const entrance = /\b(?:entrance|admission|entry fee|pasok|pagpasok)\b/.test(q);
   const namedProperty = /\b(?:family room|single room|double room|function area|pavilion|cottage|kubo|accommodation|room)\b/.test(q);
@@ -159,7 +161,8 @@ function publicKnowledgeReply(intents, data, language) {
       case "hold": add(["public_payment_hold_minutes"],"The PayPal payment hold lasts "+data.public_payment_hold_minutes+" minutes. If expired, check the existing payment status before making a new booking; unresolved payments must be reconciled before the accommodation is released.","May "+data.public_payment_hold_minutes+"-minute payment hold po. Kapag expired, i-check muna ang existing PayPal payment status bago mag-book ulit; kailangan ma-reconcile muna ang unresolved payment bago ma-release ang accommodation.");break;
       case "advance": add(["public_advance_booking_days"],"Online reservations require at least "+data.public_advance_booking_days+" calendar days of advance booking, subject to availability.","At least "+data.public_advance_booking_days+" calendar days in advance po ang online booking, subject to availability.");break;
       case "downpayment": add(["public_online_downpayment_pct","public_onsite_balance_cash_only"],"Online reservations require "+data.public_online_downpayment_pct+"% of the final accommodation total through PayPal. The remaining accommodation balance is cash only at Front Desk; entrance fees are separate.","Required po ang "+data.public_online_downpayment_pct+"% downpayment ng final accommodation total via PayPal. Cash only po ang remaining accommodation balance sa Front Desk; separate ang entrance fees.");break;
-      case "discount": add(["public_entrance_discount_pct"],data.public_entrance_discount_pct+"% entrance fee discount applies to qualified PWD, senior citizens and children aged 3–10 with height 3–4 ft; children below 3 ft have free entrance. Front Desk verifies eligibility.",data.public_entrance_discount_pct+"% entrance fee discount po para sa qualified PWD, seniors at batang 3–10 years old na 3–4 ft ang height; free entrance ang batang below 3 ft. Front Desk ang magve-verify ng eligibility.");break;
+      case "underThree": out.push(confirmedGuestFactsBody(["underThree"],en?"english":"taglish"));break;
+      case "discount": add(["public_entrance_discount_pct"],data.public_entrance_discount_pct+"% entrance fee discount applies to qualified PWD, senior citizens and children aged 3–10 with height 3–4 ft; Front Desk verifies eligibility.",data.public_entrance_discount_pct+"% entrance fee discount po para sa qualified PWD, seniors at batang 3–10 years old na 3–4 ft ang height; Front Desk ang magve-verify ng eligibility.");break;
       case "parking": add(["public_free_parking"],"Parking is free for all vehicle types.","Libre po ang parking para sa lahat ng sasakyan.");break;
       case "corkage": add(["public_no_corkage"],"There is no corkage fee for bringing your own food and drinks.","Wala pong corkage fee. Puwede pong magdala ng sariling food at drinks.");break;
       case "pets": add(["public_pets_allowed"],"Pets are not allowed at the resort.","Hindi po allowed ang pets sa resort.");break;
