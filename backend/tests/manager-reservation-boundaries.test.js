@@ -19,7 +19,7 @@ const sqlDb = {
         if (/^SELECT\b/i.test(normalized) && /\bFROM reservations r\b/i.test(normalized)) {
           return [[{
             id: reservation.id, reservation_code: reservation.code,
-            booking_source: "online", first_name: "Example", last_name: "Guest",
+            booking_source: reservation.booking_source, payment_method: reservation.payment_method, first_name: "Example", last_name: "Guest",
             guest_count: 4, reservation_status: reservation.status,
             status: reservation.status,
             payment_status: "partial",
@@ -37,6 +37,7 @@ const sqlDb = {
             /\bFROM reservations WHERE id = \? LIMIT 1\b/i.test(normalized)) {
           return [Number(params[0]) === reservation.id ? [{
             id: reservation.id, reservation_status: reservation.status,
+            booking_source: reservation.booking_source, payment_method: reservation.payment_method,
             is_checked_in: reservation.is_checked_in,
           }] : []];
         }
@@ -118,7 +119,7 @@ beforeEach(() => {
     fullname: "Manager", email: "manager@example.invalid",
   };
   reservation = {
-    id: 25, code: "RES-25", status: "pending", is_checked_in: 0,
+    id: 25, code: "RES-25", status: "pending", is_checked_in: 0, booking_source: "manual", payment_method: "cash",
   };
   queries = [];
   forcedConcurrentFailure = false;
@@ -309,4 +310,17 @@ test("Rejection schema migration appends enum value without changing existing or
   assert.match(migration, /ENUM\('pending','approved','cancelled','completed','rejected'\)/);
   assert.match(migration, /NOT NULL DEFAULT 'pending'/);
   assert.doesNotMatch(migration, /UPDATE\s+reservations|DELETE\s+FROM\s+reservations/i);
+});
+
+test("Online PayPal pending reservations are read-only for Manager approval and rejection", async () => {
+  reservation.booking_source = "online";
+  reservation.payment_method = "paypal";
+  assert.equal((await list()).data.reservations[0].can_review, false);
+  for (const status of ["approved", "rejected"]) {
+    const response = await change(status);
+    assert.equal(response.code, 409);
+    assert.equal(response.data.code, "ONLINE_PAYMENT_VERIFICATION_REQUIRED");
+  }
+  assert.equal(writes().length, 0);
+  assert.equal(reservation.status, "pending");
 });

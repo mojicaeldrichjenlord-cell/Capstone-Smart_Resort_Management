@@ -8,7 +8,7 @@ function mount(options={}){
  const row={id:17,reservation_code:"TEST-17",user_id:9,created_by:null,booking_source:"online",accommodation_total:1000,required_downpayment:500,paid_amount:0,remaining_balance:1000,payment_method:"paypal",payment_status:"pending",reservation_status:"pending",is_checked_in:0,checked_in_at:null,entrance_fee_paid:0,entrance_fee_collected:0,note:"",...options.row};
  const existing={id:1,reservation_id:17,provider:"paypal",paypal_order_id:"ORDER-1",paypal_order_status:"CREATED",paypal_capture_id:null,paypal_capture_status:null,amount:500,currency:"PHP",status:"pending",...options.transaction};
  const state={row,transactions:options.empty?[]:[existing,...(options.extraTransactions||[])]};
- const events=[],remote={create:0,get:0,capture:0},orders=new Map();
+ const events=[],diagnostics=[],remote={create:0,get:0,capture:0},orders=new Map();
  const amount=Number(existing.amount);
  function order(id,status="APPROVED",value=amount,currency="PHP"){
   const unit={amount:{value:String(value),currency_code:currency}};
@@ -62,10 +62,10 @@ function mount(options={}){
  const provider={
   async verifyPayPalWebhookSignature(){return !options.invalidSignature;},
   async createPayPalOrder(input){assert.equal(events.at(-1)==="release",false);remote.create++;events.push("provider-create");if(pause)await pause;const id="NEW-"+remote.create;const out=order(id,"CREATED",input.amount,input.currency);orders.set(id,out);return copy(out);},
-  async getPayPalOrder(id){remote.get++;events.push("provider-get");if(options.lookupFailure)throw Error("synthetic provider outage");const out=orders.get(id);assert.ok(out);return copy(out);},
-  async capturePayPalOrder(id,requestId){remote.capture++;events.push("provider-capture");assert.match(requestId,/^arvic-paypal-capture-17-/);if(pause)await pause;const before=orders.get(id);const out=order(id,"COMPLETED",options.badCaptureAmount??before.purchase_units[0].amount.value,before.purchase_units[0].amount.currency_code);orders.set(id,out);return copy(out);}
+  async getPayPalOrder(id){remote.get++;events.push("provider-get");if(options.lookupError)throw options.lookupError;if(options.lookupFailure)throw Error("synthetic provider outage");const out=orders.get(id);assert.ok(out);return copy(out);},
+  async capturePayPalOrder(id,requestId){remote.capture++;events.push("provider-capture");if(options.captureError)throw options.captureError;assert.match(requestId,/^arvic-paypal-capture-17-/);if(pause)await pause;const before=orders.get(id);const out=order(id,"COMPLETED",options.badCaptureAmount??before.purchase_units[0].amount.value,before.purchase_units[0].amount.currency_code);orders.set(id,out);return copy(out);}
  };
- const ctx={exports:{},process:{env:{PAYPAL_WEBHOOK_ID:"MOCK-WEBHOOK"}},console:{error(){}},require(n){if(n==="../../utils/reservationPaymentHold")return require("../utils/reservationPaymentHold");if(n==="../../config/db")return db;if(n==="../../services/paypalService")return provider;throw Error("unexpected dependency "+n);}};
+ const ctx={exports:{},process:{env:{PAYPAL_WEBHOOK_ID:"MOCK-WEBHOOK"}},console:{error(...args){diagnostics.push(args.join(" "));}},require(n){if(n==="../../utils/reservationPaymentHold")return require("../utils/reservationPaymentHold");if(n==="../../config/db")return db;if(n==="../../services/paypalService")return provider;throw Error("unexpected dependency "+n);}};
  vm.runInNewContext(source,ctx);
  async function invoke(kind,id="ORDER-1",action="status",owner=9){
   const res={status(n){this.code=n;return this;},json(body){this.body=body;events.push("response");return this;}};
@@ -76,7 +76,7 @@ function mount(options={}){
   const res={status(n){this.code=n;return this;},json(body){this.body=body;return this;}};
   await ctx.exports.handlePayPalWebhook({headers:{},body:{event_type:type,resource:type==="CHECKOUT.ORDER.APPROVED"?{id}:{supplementary_data:{related_ids:{order_id:id}}}}},res);return res;
  }
- return {state,events,remote,orders,order,create:()=>invoke("createOrderForReservation"),capture:id=>invoke("captureOrderForReservation",id),recover:(action="status",owner=9)=>invoke("recoverPayment","",action,owner),webhook};
+ return {state,events,diagnostics,remote,orders,order,create:()=>invoke("createOrderForReservation"),capture:id=>invoke("captureOrderForReservation",id),recover:(action="status",owner=9)=>invoke("recoverPayment","",action,owner),webhook};
 }
 test("QA-149D concurrent create is rejected while first checkout owns reservation; retry reuses order",async()=>{
  let release;const pause=new Promise(r=>release=r),h=mount({empty:true,pause});
@@ -202,4 +202,59 @@ test("Batch B verified void with authorization evidence cannot start a replaceme
  const h=mount({providerStatus:"VOIDED"});
  const order=h.order("ORDER-1","VOIDED");order.purchase_units[0].payments={authorizations:[{id:"AUTH-1"}]};h.orders.set("ORDER-1",order);
  assert.equal((await h.create()).code,409);assert.equal((await h.recover()).code,409);assert.equal(h.remote.create,0);
+});
+
+function missingPayPalOrder() {
+ return Object.assign(Error("The specified resource does not exist."),{
+  status:404,paypal:{name:"RESOURCE_NOT_FOUND",details:[{issue:"INVALID_RESOURCE_ID"}],debug_id:"test-debug-404",payer:{email:"do-not-log@example.invalid"},access_token:"do-not-log-token"}
+ });
+}
+test("hotfix: missing order returns review, never replacement or charge, before and after hold expiry",async()=>{
+ for(const payment_hold_due of [0,1]){
+  const h=mount({row:{booking_terms_version:holdVersion,payment_hold_due},lookupError:missingPayPalOrder()});
+  for(const action of ["status","continue"]){
+   const response=await h.recover(action);
+   assert.equal(response.code,200);
+   assert.equal(response.body.state,"review");
+   assert.match(response.body.message,/Do not pay again/);
+  }
+  assert.equal((await h.create()).code,409);
+  assert.equal((await h.capture()).code,409);
+  assert.equal(h.remote.create+h.remote.capture,0);
+  assert.equal(h.state.transactions[0].paypal_order_status,"CREATED");
+  assert.equal(h.state.row.paid_amount,0);
+  assert.equal(h.state.row.reservation_status,"pending");
+  const logs=h.diagnostics.join("\n");
+  assert.match(logs,/INVALID_RESOURCE_ID/);assert.match(logs,/test-debug-404/);
+  assert.doesNotMatch(logs,/do-not-log/);
+ }
+});
+test("hotfix: expired verified void is persisted, no charge or replacement",async()=>{
+ const h=mount({row:{booking_terms_version:holdVersion,payment_hold_due:1,reservation_status:"approved"},providerStatus:"VOIDED"});
+ const result=await h.recover("status");
+ assert.equal(result.body.state,"closed");
+ assert.equal(h.state.transactions[0].paypal_order_status,"VOIDED");
+ assert.equal(h.remote.create+h.remote.capture,0);
+});
+test("hotfix: expired void with provider/local payment evidence remains unresolved",async()=>{
+ for(const transaction of [{paid_at:"2026-12-01"}, {status:"paid"}, {paypal_capture_status:"PENDING"}]){
+  const h=mount({row:{booking_terms_version:holdVersion,payment_hold_due:1},providerStatus:"VOIDED",transaction});
+  assert.equal((await h.recover()).code,409);
+  assert.equal(h.state.transactions[0].paypal_order_status,"CREATED");
+  assert.equal(h.remote.capture,0);
+ }
+ const h=mount({row:{booking_terms_version:holdVersion,payment_hold_due:1},providerStatus:"VOIDED"});
+ const order=h.order("ORDER-1","VOIDED");order.purchase_units[0].payments={captures:[{id:"CAP"}]};h.orders.set("ORDER-1",order);
+ assert.equal((await h.recover()).code,409);
+ assert.equal(h.state.transactions[0].paypal_order_status,"CREATED");
+});
+test("hotfix: 422 capture failure returns customer-safe guidance and provider issue/debug log",async()=>{
+ const error=Object.assign(Error("provider validation"),{status:422,paypal:{name:"UNPROCESSABLE_ENTITY",details:[{issue:"PAYER_CANNOT_PAY"}],debug_id:"test-debug-422",payer:"do-not-log"}});
+ const h=mount({captureError:error});
+ const response=await h.capture();
+ assert.equal(response.code,422);assert.equal(response.body.code,"PAYMENT_PROVIDER_REJECTED");
+ assert.match(response.body.message,/Check Payment Status/);
+ assert.equal(h.state.row.paid_amount,0);assert.equal(h.state.transactions[0].paypal_capture_id,null);
+ assert.match(h.diagnostics.join(" "),/PAYER_CANNOT_PAY/);assert.match(h.diagnostics.join(" "),/test-debug-422/);
+ assert.doesNotMatch(h.diagnostics.join(" "),/do-not-log/);
 });

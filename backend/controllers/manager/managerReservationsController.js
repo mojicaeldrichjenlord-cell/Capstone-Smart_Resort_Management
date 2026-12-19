@@ -4,6 +4,11 @@
 // No cancellation, payment changes, check-in, checkout or account operations.
 const db = require("../../config/db");
 const { extractCustomerNote } = require("../../utils/customerBookingNote");
+// Online PayPal reservations follow provider verification, never staff review.
+function isOnlinePayPal(row) {
+  return String(row.booking_source || "").toLowerCase() === "online" &&
+    String(row.payment_method || "").toLowerCase() === "paypal";
+}
 const SEARCH_MAX_LENGTH = 80;
 const RESULT_LIMIT = 200;
 const VALID_FILTERS = new Set([
@@ -48,7 +53,7 @@ exports.listManagerReservations = async (req, res) => {
       SELECT
         r.id, r.reservation_code, r.booking_source,
         r.first_name, r.last_name, r.guest_count,
-        r.reservation_status AS status, r.payment_status,
+        r.reservation_status AS status, r.payment_status, r.payment_method, r.checked_in_at,
         COALESCE(r.is_checked_in, 0) AS is_checked_in,
         r.created_at, r.note,
         ri.check_in_date, ri.check_in_time,
@@ -79,6 +84,8 @@ exports.listManagerReservations = async (req, res) => {
         status: String(row.status || ""),
         payment_status: String(row.payment_status || ""),
         is_checked_in: Number(row.is_checked_in) === 1,
+        can_review: String(row.status || "").toLowerCase() === "pending" &&
+          Number(row.is_checked_in) === 0 && !row.checked_in_at && !isOnlinePayPal(row),
         check_in_date: row.check_in_date ?? null,
         check_in_time: row.check_in_time ?? null,
         check_out_date: row.check_out_date ?? null,
@@ -121,7 +128,7 @@ exports.reviewManagerReservation = async (req, res) => {
     // Re-check state before writing. Only 'pending' -> approved/rejected
     // is allowed; the guarded UPDATE also handles concurrent transitions.
     const [records] = await db.promise().query(
-      "SELECT id, reservation_status, COALESCE(is_checked_in,0) AS is_checked_in " +
+      "SELECT id, reservation_status, booking_source, payment_method, checked_in_at, COALESCE(is_checked_in,0) AS is_checked_in " +
       "FROM reservations WHERE id = ? LIMIT 1",
       [id],
     );
@@ -132,17 +139,24 @@ exports.reviewManagerReservation = async (req, res) => {
       });
     }
     if (String(current.reservation_status || "").toLowerCase() !== "pending" ||
-        Number(current.is_checked_in) !== 0) {
+        Number(current.is_checked_in) !== 0 || current.checked_in_at) {
       return res.status(409).json({
         success: false, code: "RESERVATION_NOT_PENDING",
         message: "Only pending, not-yet-checked-in reservations may be reviewed.",
       });
     }
 
+    if (isOnlinePayPal(current)) {
+      return res.status(409).json({
+        success:false,code:"ONLINE_PAYMENT_VERIFICATION_REQUIRED",
+        message:"Online PayPal reservations must follow verified payment. Staff approval or rejection is not available here.",
+      });
+    }
     const [result] = await db.promise().query(
       "UPDATE reservations SET reservation_status = ? " +
       "WHERE id = ? AND reservation_status = 'pending' " +
-      "AND COALESCE(is_checked_in,0) = 0",
+      "AND COALESCE(is_checked_in,0) = 0 AND checked_in_at IS NULL " +
+      "AND NOT (COALESCE(booking_source,'') = 'online' AND COALESCE(payment_method,'') = 'paypal')",
       [target, id],
     );
     if (Number(result.affectedRows) !== 1) {

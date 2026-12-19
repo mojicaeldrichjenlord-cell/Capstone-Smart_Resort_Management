@@ -21,7 +21,7 @@ function fixture(reservation=base,transactions=[],providerStatus="VOIDED",extraP
  const src=fs.readFileSync(path.join(__dirname,"../controllers/shared/paypalPaymentController.js"),"utf8");
  vm.runInNewContext(src+"\nmodule.exports.testHold={expireOnePaymentHold,canContinueOnlineCheckout};",{
   module,exports:module.exports,process:{env:{}},console:{warn(){},error(){}},
-  require(p){if(p.endsWith("/reservationPaymentHold"))return hold;if(p.endsWith("/config/db"))return {promise:()=>({getConnection:async()=>connection})};if(p.endsWith("/paypalService"))return {getPayPalOrder:async()=>{calls.push("provider");if(providerStatus==="ERROR")throw Error("provider unavailable");return {id:"ORDER-1",status:providerStatus,purchase_units:[{amount:{value:"4000.00",currency_code:"PHP"},payments:extraPayments}]};},capturePayPalOrder:async()=>{throw Error("worker must not charge");}};throw Error(p);}
+  require(p){if(p.endsWith("/reservationPaymentHold"))return hold;if(p.endsWith("/config/db"))return {promise:()=>({getConnection:async()=>connection})};if(p.endsWith("/paypalService"))return {getPayPalOrder:async()=>{calls.push("provider");if(providerStatus==="ERROR")throw Error("provider unavailable");if(providerStatus==="MISSING")throw Object.assign(Error("not found"),{status:404,paypal:{name:"RESOURCE_NOT_FOUND",details:[{issue:"INVALID_RESOURCE_ID"}],debug_id:"mock-debug"}});return {id:"ORDER-1",status:providerStatus,purchase_units:[{amount:{value:"4000.00",currency_code:"PHP"},payments:extraPayments}]};},capturePayPalOrder:async()=>{throw Error("worker must not charge");}};throw Error(p);}
  });
  return {calls,connection,...module.exports.testHold};
 }
@@ -58,4 +58,30 @@ test("REV-20 policy and cancelled history are conservative",()=>{
  assert.equal(hold.canReleaseHold(base,[tx]),false);
  assert.equal(hold.canReleaseHold(base,[{...tx,paypal_order_status:"VOIDED"}]),true);
  assert.equal(hold.isExpiredHistory({...base,reservation_status:"cancelled",note:hold.EXPIRATION_MARKER}),true);
+});
+
+test("hotfix: approved-but-unpaid expired holds follow the same strictly verified release rules",async()=>{
+ const approved={...base,reservation_status:"approved"};
+ for(const transactions of [[],[tx]]){
+  const f=fixture(approved,transactions,"VOIDED");
+  assert.equal(await f.expireOnePaymentHold(1),"expired");
+  assert.ok(f.calls.some(x=>x.includes("reservation_status IN ('pending','approved')")));
+ }
+ for(const status of ["MISSING","APPROVED","CREATED","ERROR"]){
+  const f=fixture(approved,[tx],status);
+  assert.equal(await f.expireOnePaymentHold(1),"review");
+  assert.ok(!f.calls.some(x=>x.includes("UPDATE reservations SET reservation_status='cancelled'")));
+ }
+ const paid=fixture({...approved,payment_status:"partially_paid",paid_amount:4000},[tx]);
+ assert.equal(await paid.expireOnePaymentHold(1),"unchanged");
+});
+test("hotfix: cancellation still fails closed for missing/unverified, succeeds with safe void or no transaction",async()=>{
+ for(const row of [{...base,reservation_status:"pending"},{...base,reservation_status:"approved"}]){
+  for(const t of [[tx],[{...tx,paypal_order_status:"VOIDED",paypal_capture_id:"CAP"}]]){
+   await assert.rejects(hold.assertCancellationPaymentSafe(row,{query:async()=>[t]}),e=>e.status===409);
+  }
+  for(const t of [[],[{...tx,paypal_order_status:"VOIDED"}]]){
+   await hold.assertCancellationPaymentSafe(row,{query:async()=>[t]});
+  }
+ }
 });

@@ -157,6 +157,9 @@ function renderBookingCard(booking) {
 
    const canCancelReservation = isCancellationAllowed(booking);
   const recoverable=canRecoverPayment(booking);
+  // Historical approved-but-unverified PayPal rows must not look paid.
+  const awaitingPayment=status==="approved"&&recoverable;
+  const badgeStatus=awaitingPayment?"pending":status;
   const id=Number(booking.id);
 
   return `
@@ -192,15 +195,15 @@ function renderBookingCard(booking) {
             ${escapeHtml(booking.room_name || "Accommodation")}
           </h3>
 
-          <span class="customer-booking-history-status" data-status="${escapeHtml(status)}" style="
+          <span class="customer-booking-history-status" data-status="${escapeHtml(badgeStatus)}" style="
             white-space:nowrap;
             padding:8px 12px;
             border-radius:999px;
             font-size:0.82rem;
             font-weight:800;
-            ${getStatusBadgeStyles(status)}
+            ${getStatusBadgeStyles(badgeStatus)}
           ">
-            ${booking.payment_hold_expired?"Hold Expired":formatReservationStatus(status)}
+            ${booking.payment_hold_expired?"Hold Expired":awaitingPayment?"Payment Verification":formatReservationStatus(status)}
           </span>
         </div>
 
@@ -752,10 +755,12 @@ function setupPaymentRecoveryDialog(){
    if(!response.ok||!data.success)throw Error(data.message||"Unable to verify payment. Do not pay again.");
    feedback.textContent=data.message||"Payment status checked.";
    if(data.paymentHoldSecondsRemaining!=null&&Number.isFinite(Number(data.paymentHoldSecondsRemaining)))b.holdDeadline=started+Math.max(0,Number(data.paymentHoldSecondsRemaining))*1000;
-   if(data.state==="confirmed"||data.state==="closed"){
+   if(data.state==="confirmed"||data.state==="closed"||data.state==="review"){
     paymentRecoveryConfirmed=true;go.hidden=true;d.querySelector("#mbPaymentAckRow").hidden=true;check.hidden=data.state==="confirmed";
+   }else if(data.state==="ready"||data.state==="approved"){
+    paymentRecoveryConfirmed=false;go.hidden=paymentHoldEnded(b);d.querySelector("#mbPaymentAckRow").hidden=go.hidden;
    }
-  }catch(error){feedback.textContent=error.message||"Unable to verify payment. Do not pay again.";ack.checked=false;go.disabled=true;}
+  }catch(error){feedback.textContent=error.message||"Unable to verify payment. Do not pay again.";ack.checked=false;go.disabled=true;paymentRecoveryConfirmed=true;go.hidden=true;d.querySelector("#mbPaymentAckRow").hidden=true;}
   finally{paymentRecoveryBusy=false;close.disabled=check.disabled=ack.disabled=false;go.disabled=!ack.checked||paymentRecoveryConfirmed;d.removeAttribute("aria-busy");refreshPaymentHoldTimers();}
  });
 }

@@ -22,8 +22,10 @@ function holdSecondsSql(alias="r"){
    DATE_ADD(${alias}.booking_terms_accepted_at, INTERVAL ${HOLD_MINUTES} MINUTE))) END ELSE NULL END`;
 }
 function isNewPolicy(row){return row?.booking_source==="online"&&row?.booking_terms_version===PAYMENT_HOLD_TERMS_VERSION;}
+// Include historical staff-approved unpaid holds; the same terminal-void
+// and zero-payment checks still apply before any availability is released.
 function isUnpaidHold(row){
- return isNewPolicy(row)&&row.payment_method==="paypal"&&row.reservation_status==="pending"&&
+ return isNewPolicy(row)&&row.payment_method==="paypal"&&["pending","approved"].includes(row.reservation_status)&&
   ["pending","unpaid"].includes(row.payment_status)&&row.paid_amount!=null&&Number(row.paid_amount)===0&&
   Number(row.is_checked_in||0)===0&&!row.checked_in_at;
 }
