@@ -1231,11 +1231,12 @@ exports.chatWithGemini = async (req, res) => {
     const clarificationLanguage = detectReplyLanguage(message) ||
       normalizeLanguageStyle(scopeContext.language_style) || "taglish";
     // Fetch the public snapshot once, only for recognized public questions.
+    const directPublicIntent = publicKnowledgeIntent(message,recentScopeTurns);
     const publicPolicyEnabled = !isExplicitlyUnrelated(originalGuestMessage) &&
-      (["english","tagalog","taglish"].includes(clarificationLanguage)||publicKnowledgeIntent(message)?.some(t=>t.kind==="discount"));
+      (["english","tagalog","taglish"].includes(clarificationLanguage)||directPublicIntent?.some(t=>["discount","policies","publishedPolicy"].includes(t.kind)));
     const publicClauses = splitGuestQuestions(message);
     const hasPublicIntent = publicPolicyEnabled &&
-      (publicKnowledgeIntent(message) || publicClauses.some(q => publicKnowledgeIntent(q)));
+      (directPublicIntent || publicClauses.some(q => publicKnowledgeIntent(q)));
     let currentPublicFacts = Object.create(null);
     if (hasPublicIntent) {
       try { currentPublicFacts = await readPublicKnowledge(db.promise()); }
@@ -1244,7 +1245,7 @@ exports.chatWithGemini = async (req, res) => {
     const publicPolicyResolver = hasPublicIntent ? q => {
       const intents = publicKnowledgeIntent(q);
       if (!intents) return null;
-      return {keys:intents.map(t=>"public:"+t.kind+":"+(t.type||"")+":"+(t.slots||[]).join("-")),
+      return {keys:intents.map(t=>"public:"+t.kind+":"+(t.id||t.type||"")+":"+(t.slots||[]).join("-")),
         answer:publicKnowledgeReply(intents,currentPublicFacts,clarificationLanguage)};
     } : undefined;
     // Preserve the primary route and exact cards, after checking full input scope.
@@ -1258,16 +1259,20 @@ exports.chatWithGemini = async (req, res) => {
       if(mixedPlan)message=mixedPlan.primary;
     }
     // Preserve existing compound accommodation routes and independently verified FAQs.
-    const publicIntent = hasPublicIntent && (mixedPlan || !publicClauses.length) && publicKnowledgeIntent(message);
+    const publicIntent = hasPublicIntent && (mixedPlan || !publicClauses.length) && (mixedPlan?publicKnowledgeIntent(message):directPublicIntent);
     const publicCombined = hasPublicIntent && !mixedPlan && publicClauses.length &&
       multiQuestionFaq(message,clarificationLanguage,recentScopeTurns,publicPolicyResolver);
     if (publicIntent || publicCombined) {
       const answer = publicCombined ? publicCombined.reply : publicKnowledgeReply(publicIntent,currentPublicFacts,clarificationLanguage);
-      return sendSuccess({success:true,mode:"database_public_policy",
+      const policyPayload={success:true,mode:"database_public_policy",
         inquiry_topic:publicCombined ? publicCombined.topics.join(",") : publicIntent.map(t=>t.kind).join(","),
         reply:answer,
         extracted_context:mergeContext(scopeContext,{language_style:clarificationLanguage}),
-        matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]});
+        matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]};
+      // Complete policy lists and heading answers already have their requested
+      // content, so don't append a generic offer to ask about unrelated amenities.
+      if(!mixedPlan&&!publicCombined&&publicIntent.some(t=>t.kind==="policies"||t.kind==="publishedPolicy"||t.amountOnly))return res.status(200).json(policyPayload);
+      return sendSuccess(policyPayload);
     }
     // Preserve explicit off-topic restrictions even for a recall-shaped message.
     const recallReply = !isExplicitlyUnrelated(message) &&
