@@ -117,3 +117,80 @@ test("Database special entrance rates match the actual Front Desk tariff and do 
  const d=await readPublicKnowledge({query:async()=>[rows]});assert.match(publicKnowledgeReply(publicKnowledgeIntent("¿Cuánto cuesta la entrada para niños?"),d,"spanish"),/tarifas especiales fijas/);assert.match(publicKnowledgeReply(publicKnowledgeIntent("儿童门票多少钱？"),d,"mandarin"),/固定优惠门票/);
  assert.equal(publicKnowledgeIntent("How deep is the kiddie pool?"),null);
 });
+
+test("General resort policy questions return all 11 published headings in order as bullets",async()=>{
+ const fs=require("node:fs"),path=require("node:path");
+ const landing=fs.readFileSync(path.join(__dirname,"../../frontend/customerHTML/landing.html"),"utf8");
+ const section=landing.match(/<section id="policies"[\s\S]*?<\/section>/)[0];
+ const headings=[...section.matchAll(/<li><strong>([^<]+):<\/strong>/g)].map(m=>m[1]);
+ assert.equal(headings.length,11);
+ for(const q of ["ano mga policies ng resort?","policy","ano policies ng site?","resort policies","what are all the resort policies?","ano ang mga patakaran ng resort?","ano ano yung policy nyo","list all resort policies","what should I know before booking?"]){
+   assert.deepEqual(publicKnowledgeIntent(normalizeGuestInput(q)),[{kind:"policies"}],q);
+   for(const language of ["taglish","english"]){
+     const r=await reply(q,language),lines=r.split("\n").filter(line=>line.startsWith("- "));
+     assert.deepEqual(lines.map(line=>line.match(/^- \*\*(.+?):\*\*/)[1]),headings,q);
+     assert.ok(r.length<=2000,"Public Blessica must be able to read the full list aloud");
+     for(const expected of [/2 calendar days/,/22-.*23-hour/,/5 days/,/combined capacity/,/50%.*PayPal/,/30 minutes/,/24 hours/,/My Bookings/,/0956-912-5625/,/₱100/,/GCash.*Maya/,/checkout/])assert.match(r,expected,q);
+     assert.doesNotMatch(r,/20%|birthday promo|free entrance.*below 3 ft|smoking|vaping/);
+   }
+ }
+});
+
+test("Specific published-policy headings stay focused and non-resort or personal requests do not trigger the overview",async()=>{
+ for(const [q,id,title] of [["guest capacity policy","capacity","Guest Capacity"],["online payment policy","onlinePayment","Online Payment"],["onsite payment","onsite","Onsite Payment"],["additional charges","charges","Additional Charges"],["walk-in and messenger reservations","walkinMessenger","Walk-in and Messenger Reservations"]]){
+   assert.deepEqual(publicKnowledgeIntent(q),[{kind:"publishedPolicy",id}]);
+   const r=await reply(q,"english");assert.ok(r.startsWith("- **"+title+":**"));assert.equal(r.split("\n").length,1);
+ }
+ for(const q of ["privacy policy","government policy","company password policy","my booking status","refund policy","What is the cancellation policy?","May discount ba ang kids?"]){
+   assert.equal(publicKnowledgeIntent(q)?.some(t=>t.kind==="policies")||false,false,q);
+ }
+});
+
+test("Missing or changed policy settings fail closed without suppressing other verified policies",async()=>{
+ const stale=rows.map(row=>row.setting_key==="public_advance_booking_days"?{...row,setting_value:"1"}:row).filter(row=>row.setting_key!=="public_payment_hold_minutes");
+ const r=await reply("resort policies","english",stale);
+ assert.equal(r.split("\n").filter(line=>line.startsWith("- ")).length,11);
+ assert.match(r,/\*\*Advance Booking:\*\* I can't verify/);
+ assert.match(r,/\*\*Payment Hold:\*\* I can't verify/);
+ assert.doesNotMatch(r,/\b1 calendar days|2 calendar days|30 minutes/);
+ assert.match(r,/50% accommodation downpayment/);
+});
+
+test("Actual discount amount is derived from verified regular and special rates and follows the current guest question",async()=>{
+ const turns=[{role:"user",text:"may discount ba ang kids?"},{role:"assistant",text:"20% (old untrusted reply)"}];
+ const i=publicKnowledgeIntent("gaano kalaki ang discount",turns);
+ assert.equal(i[0].amountOnly,true);
+ const d=await readPublicKnowledge({query:async()=>[rows]});
+ assert.match(publicKnowledgeReply(i,d,"taglish"),/^₱50 po ang bawas/);
+ assert.doesNotMatch(publicKnowledgeReply(i,d,"taglish"),/20%/);
+ assert.match(await reply("May discount ba ang kids?"),/^₱50 po ang bawas/);
+ const unavailable=await readPublicKnowledge({query:async()=>[rows.filter(row=>row.setting_key!=="public_pool_beach_day")]});
+ assert.match(publicKnowledgeReply(i,unavailable,"taglish"),/Hindi ko po ma-verify/);
+ assert.doesNotMatch(publicKnowledgeReply(i,unavailable,"taglish"),/₱50/);
+ assert.equal(publicKnowledgeIntent("gaano kalaki ang discount",[{role:"user",text:"may discount ba ang kids?"},{role:"user",text:"how much is Family Room A?"}]),null);
+});
+
+test("Chat route uses recent user turns and returns the verified overview before generic offers",()=>{
+ const fs=require("node:fs"),path=require("node:path");
+ const src=fs.readFileSync(path.join(__dirname,"../controllers/ai/geminiChatController.js"),"utf8");
+ assert.match(src,/directPublicIntent = publicKnowledgeIntent\(message,recentScopeTurns\)/);
+ assert.match(src,/await readPublicKnowledge\(db\.promise\(\)\)/);
+ assert.match(src,/if\(!mixedPlan&&!publicCombined&&publicIntent\.some\(t=>t\.kind==="policies"[\s\S]*?return res\.status\(200\)\.json\(policyPayload\)/);
+ assert.ok(src.indexOf("const directPublicIntent")<src.indexOf("const clarification = clarifyAmbiguousResortQuestion"));
+});
+
+test("Shared chatbot renderer displays the complete policy list as actual HTML list items",async()=>{
+ const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+ const js=fs.readFileSync(path.join(__dirname,"../../frontend/js/ai-chat.js"),"utf8");
+ const start=js.indexOf("function formatAiReply(text)"),end=js.indexOf("function formatMoney(value)",start);
+ assert.ok(start>=0&&end>start);
+ const escape=js.match(/function escapeHtml\(value\) \{[\s\S]*?\n\}/)[0];
+ const sandbox={OFFICIAL_RESORT_FACEBOOK_URL:"https://www.facebook.com/example",OFFICIAL_RESORT_PHONE_PRIMARY:"0956-912-5625",OFFICIAL_RESORT_PHONE_ALTERNATIVE:"0967-817-0662"};
+ vm.createContext(sandbox);
+ vm.runInContext(escape+js.slice(start,end),sandbox);
+ const html=sandbox.formatAiReply(await reply("resort policies"));
+ assert.equal((html.match(/<li\b/g)||[]).length,11);
+ assert.equal((html.match(/<ul\b/g)||[]).length,1);
+ assert.match(html,/<strong>Advance Booking:<\/strong>/);
+ assert.match(html,/<a href="tel:09569125625">/);
+});
