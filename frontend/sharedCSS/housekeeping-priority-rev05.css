@@ -1,0 +1,28 @@
+/* Compact, theme-aware status text; color is supplemental to visible labels. */
+.hk-staff-availability{margin:10px 0}
+.hk-staff-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:8px;max-height:175px;overflow:auto;overscroll-behavior:contain;padding:3px}
+.hk-staff-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 8px;border:1px solid #ccdedf;border-radius:9px;padding:9px 10px;background:#f6faf9;min-width:0}
+.hk-staff-card strong{font-size:.87rem;overflow-wrap:anywhere;color:#183348}.hk-staff-card small{grid-column:1/-1;color:#526879;font-size:.74rem;overflow-wrap:anywhere}
+.hk-rev05-priority,.hk-rev05-availability{display:inline-block;width:fit-content;max-width:100%;border:1px solid transparent;border-radius:999px;font-size:.74rem;font-weight:700;line-height:1.4;padding:3px 8px;white-space:nowrap}
+.hk-rev05-priority{margin:4px 0 0 5px;vertical-align:middle;background:#e9eef1;color:#425467}
+.hk-rev05-priority[data-priority="urgent"]{background:#ffebe8;color:#9b281f;border-color:#f6aca2}
+.hk-rev05-availability[data-availability="available"]{background:#dff5ea;color:#11643c;border-color:#afd9c3}
+.hk-rev05-availability[data-availability="assigned"]{background:#fff2d5;color:#81590b;border-color:#f1d79b}
+.hk-rev05-availability[data-availability="cleaning"]{background:#e3eefc;color:#265990;border-color:#b5d1f1}
+.hk-rev05-availability[data-availability="unknown"]{background:#e9eef1;color:#425467}
+.hk-my-availability{font-size:.86rem;line-height:1.5;padding:8px 10px;margin:8px 0;background:#e8f0f5;color:#274963;border:1px solid #bfd4e0;border-radius:8px;font-weight:650}
+.hk-my-availability[data-availability="available"]{background:#dff5ea;color:#11643c;border-color:#afd9c3}
+.hk-my-availability[data-availability="assigned"]{background:#fff2d5;color:#81590b;border-color:#f1d79b}
+.hk-my-availability[data-availability="cleaning"]{background:#e3eefc;color:#265990;border-color:#b5d1f1}
+.hk-start-blocked{display:block;font-size:.76rem;line-height:1.4;color:#805408;margin:4px 0}
+.hk-manager-layout .manager-row-actions .hk-priority-toggle{font-size:.78rem;white-space:nowrap}
+html[data-ops-theme="dark"] .hk-staff-card{background:#1e3443;border-color:#3a5761}
+html[data-ops-theme="dark"] .hk-staff-card strong{color:#e6f2f7}
+html[data-ops-theme="dark"] .hk-staff-card small{color:#b9d0db}
+html[data-ops-theme="dark"] .hk-rev05-priority[data-priority="normal"],html[data-ops-theme="dark"] .hk-rev05-availability[data-availability="unknown"]{background:#2b4153;color:#d7e3ee}
+html[data-ops-theme="dark"] .hk-rev05-priority[data-priority="urgent"]{background:#642e27;color:#ffd0ca;border-color:#9b5145}
+html[data-ops-theme="dark"] .hk-rev05-availability[data-availability="available"],html[data-ops-theme="dark"] .hk-my-availability[data-availability="available"]{background:#214738;color:#a8f0c6;border-color:#386950}
+html[data-ops-theme="dark"] .hk-rev05-availability[data-availability="assigned"],html[data-ops-theme="dark"] .hk-my-availability[data-availability="assigned"]{background:#624a1c;color:#ffe4aa;border-color:#8a6b33}
+html[data-ops-theme="dark"] .hk-rev05-availability[data-availability="cleaning"],html[data-ops-theme="dark"] .hk-my-availability[data-availability="cleaning"]{background:#253e5d;color:#c5e0ff;border-color:#4a6382}
+html[data-ops-theme="dark"] .hk-start-blocked{color:#ffe4aa}
+@media(max-width:520px){.hk-staff-list{grid-template-columns:1fr;max-height:190px}.hk-staff-card{padding:8px 9px}}

@@ -15,7 +15,8 @@
   <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
   <link rel="stylesheet" href="../sharedCSS/operations-compact-ui143d.css?v=20261205-ui153a" />
   <link rel="stylesheet" href="../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152" />
-</head>
+    <link rel="stylesheet" href="../sharedCSS/housekeeping-priority-rev05.css?v=20261222-rev05" />
+  </head>
 
   <body data-ops-ui143d="housekeeping">
     <a class="hk-skip" href="#mainContent">Skip to main content</a>
@@ -110,6 +111,7 @@
           </div>
           <button type="button" id="hkRefreshTasks" class="hk-action">Refresh My Tasks</button>
         </div>
+        <p id="hkMyAvailability" class="hk-my-availability" role="status" aria-live="polite">Checking workload…</p>
         <p id="hkTaskStatus" role="status" aria-live="polite" class="hk-status">Checking cleaning-task availability…</p>
         <!-- Only the assigned Housekeeping user can start or mark a task cleaned. -->
         <!-- Keep the cleaning status and action discoverable on narrow screens. -->
@@ -123,7 +125,7 @@
         <p class="permission-note">
           Workflow: Needs Cleaning → In Progress → Upload Photo Proof → Cleaned → Manager Photo Review → Verified Ready.
           One JPG, PNG or WebP photo (up to 2 MB after optimization) is required for each cleaning task.
-          Only your assigned tasks can be started or marked cleaned.
+          Only your assigned tasks can be started or marked cleaned. Urgent assignments appear first. One cleaning task may be in progress at a time.
           <strong>Verified Ready is not the same as accommodation booking availability.</strong>
         </p>
       </section>
@@ -153,7 +155,7 @@
     <script src="../sharedJS/housekeeping-loading-ui134h.js?v=20261130-ui134h"></script>
     <script src="../housekeepingJS/housekeepingDashboard.js?v=20261130-ui134h"></script>
     <script src="../sharedJS/action-confirm.js?v=20261130-ui140b3"></script>
-    <script src="../housekeepingJS/housekeepingTasks.js?v=20261216-batch-c"></script>
+    <script src="../housekeepingJS/housekeepingTasks.js?v=20261222-rev05"></script>
       <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>
 </html>

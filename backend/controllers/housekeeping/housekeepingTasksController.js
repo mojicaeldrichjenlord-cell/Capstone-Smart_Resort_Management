@@ -3,6 +3,7 @@
 // Task statuses are operational checks, NOT real-time room availability.
 const db = require("../../config/db");
 const {isFlexibleActiveColumn}=require("../../utils/housekeepingSchema");
+const {ACTIVE_SQL,workload,assertCanAssign,assertCanStart,parsePriority,withStaffWorkload}=require("../../utils/housekeepingWorkload");
 
 // All dates are interpreted as Philippine calendar days, never browser-local dates.
 const dayPattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -49,7 +50,9 @@ function versionFrom(body) {
 // Missing housekeeping_tasks means the approved migration has not been applied.
 // Return a useful 503 rather than leaking MySQL diagnostics into the UI.
 function sendError(res, error, label) {
-  if (error?.code === "ER_NO_SUCH_TABLE" || error?.errno === 1146 || (error?.code==="ER_BAD_FIELD_ERROR"&&/checked_out_at_utc/i.test(String(error.message||"")))) {
+  if(error?.status===409&&["STAFF_BUSY","STAFF_ALREADY_CLEANING","STAFF_UNAVAILABLE"].includes(error.code))return res.status(409).json({success:false,code:error.code,message:error.message});
+  if(["ER_LOCK_DEADLOCK","ER_LOCK_WAIT_TIMEOUT"].includes(error?.code))return res.status(409).json({success:false,code:"TASK_CHANGED",message:"Another task update is in progress. Refresh and try again."});
+  if (error?.code === "ER_NO_SUCH_TABLE" || error?.errno === 1146 || (error?.code==="ER_BAD_FIELD_ERROR"&&/checked_out_at_utc|priority/i.test(String(error.message||"")))) {
     return res.status(503).json({ success: false, code: "HOUSEKEEPING_MIGRATION_REQUIRED",
       message: "Cleaning tasks are not activated yet. Ask Admin to review the database migration." });
   }
@@ -68,6 +71,7 @@ function slim(row) {
     reservation_code: String(row.reservation_code || ""),
     task_date: String(row.task_date || "").slice(0,10),
     status: String(row.status || ""),
+    priority: parsePriority(row.priority)||"normal",
     version: Number(row.version),
     assigned_to: Number(row.assigned_to),
     assigned_name: String(row.assigned_name || ""),
@@ -82,7 +86,7 @@ function slim(row) {
 const taskListSql =
   "SELECT ht.id, ht.reservation_item_id, ht.accommodation_id, " +
   "a.name AS accommodation_name, r.reservation_code, " +
-  "DATE_FORMAT(ht.task_date,'%Y-%m-%d') AS task_date, ht.status, " +
+  "DATE_FORMAT(ht.task_date,'%Y-%m-%d') AS task_date, ht.status, ht.priority, " +
   "ht.version, ht.assigned_to, u.fullname AS assigned_name, " +
   "ht.verified_by, ht.started_at, ht.cleaned_at, ht.verified_at, " +
   "(SELECT 1 FROM housekeeping_cleaning_proofs hp WHERE hp.task_id=ht.id LIMIT 1) AS has_proof " +
@@ -105,6 +109,10 @@ const taskListWithoutProofSql = taskListSql.replace(
   "(SELECT 1 FROM housekeeping_cleaning_proofs hp WHERE hp.task_id=ht.id LIMIT 1) AS has_proof",
   "NULL AS has_proof"
 );
+const urgentOrder = "CASE WHEN ht.status IN "+ACTIVE_SQL+" AND ht.priority='urgent' THEN 0 WHEN ht.status IN "+ACTIVE_SQL+" THEN 1 ELSE 2 END";
+const workloadColumns="COALESCE(SUM(CASE WHEN ht.status='needs_cleaning' THEN 1 ELSE 0 END),0) AS assigned_count, "+
+  "COALESCE(SUM(CASE WHEN ht.status='in_progress' THEN 1 ELSE 0 END),0) AS cleaning_count, "+
+  "COALESCE(SUM(CASE WHEN ht.status='cleaned' THEN 1 ELSE 0 END),0) AS pending_review_count";
 async function queryTaskList(suffix, params) {
   try {
     const [rows] = await db.promise().query(taskListSql + suffix, params);
@@ -127,7 +135,7 @@ exports.listManagerHousekeepingTasks = async (req, res) => {
     const todayWhere="WHERE ((ht.task_date <= ? AND ht.status <> 'verified_ready') OR (ht.status='verified_ready' AND DATE(TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,NOW(),UTC_TIMESTAMP())+28800,ht.verified_at)) = ?)) ";
     const {rows,proof_setup_required}=await queryTaskList(
       (mode==="today"?todayWhere:"WHERE ht.task_date = ? ")+
-      "ORDER BY FIELD(ht.status,'needs_cleaning','in_progress','cleaned','verified_ready'), ht.id DESC LIMIT 200",
+      "ORDER BY "+urgentOrder+", FIELD(ht.status,'needs_cleaning','in_progress','cleaned','verified_ready'), ht.id DESC LIMIT 200",
       mode==="today"?[day,day]:[day]);
     return res.json({success:true,date:day,mode,tasks:rows.map(slim),limit:200,proof_setup_required});
   }catch(error){return sendError(res,error,"manager task list");}
@@ -141,10 +149,11 @@ exports.listMyHousekeepingTasks = async (req, res) => {
     const { rows, proof_setup_required } = await queryTaskList(
       "WHERE ht.assigned_to = ? AND " +
       "(ht.task_date = ? OR (ht.task_date < ? AND ht.status <> 'verified_ready')) " +
-      "ORDER BY ht.task_date ASC, ht.id ASC LIMIT 200",
+      "ORDER BY "+urgentOrder+", ht.task_date ASC, ht.id ASC LIMIT 200",
       [req.housekeepingUser.id, day, day]);
+    const [counts]=await db.promise().query("SELECT "+workloadColumns+" FROM housekeeping_tasks ht WHERE ht.assigned_to=?",[req.housekeepingUser.id]);
     return res.json({ success: true, date: day, tasks: rows.map(slim), limit: 200,
-      proof_setup_required,
+      availability:workload(counts[0]), proof_setup_required,
       note: "Includes outstanding older assignments; verified ready does not override booking availability." });
   } catch (error) { return sendError(res, error, "staff task list"); }
 };
@@ -153,11 +162,13 @@ exports.listMyHousekeepingTasks = async (req, res) => {
 exports.listHousekeepingStaff = async (_req, res) => {
   try {
     const [rows] = await db.promise().query(
-      "SELECT id, fullname FROM users WHERE LOWER(role) = 'housekeeping' " +
-      "AND account_status = 'active' AND is_verified = 1 ORDER BY fullname LIMIT 100");
+      "SELECT u.id,u.fullname,"+workloadColumns+" FROM users u "+
+      "LEFT JOIN housekeeping_tasks ht ON ht.assigned_to=u.id AND ht.status IN ('needs_cleaning','in_progress','cleaned') "+
+      "WHERE LOWER(u.role)='housekeeping' AND u.account_status='active' AND u.is_verified=1 "+
+      "GROUP BY u.id,u.fullname ORDER BY u.fullname,u.id LIMIT 100");
     return res.json({ success: true, staff: rows.map(x => ({
-      id: Number(x.id), fullname: String(x.fullname || ""),
-    })) });
+      id: Number(x.id), fullname: String(x.fullname || ""), ...workload(x),
+    })),limit:100 });
   } catch (error) { return sendError(res, error, "staff lookup"); }
 };
 
@@ -196,8 +207,9 @@ exports.listEligibleHousekeepingItems = async (req,res)=>{
 // duplicate active cleaning jobs, while allowing unlimited verified history.
 exports.createHousekeepingTask = async (req,res)=>{
   const body=req.body, accommodation=positiveId(body?.accommodation_id), assignee=positiveId(body?.assigned_to), day=body?.task_date;
-  if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).length!==3||!accommodation||!assignee||!dayValid(day))
-    return res.status(400).json({success:false,message:"Select one room or cottage, task date, and active Housekeeping staff."});
+  const priority=parsePriority(body?.priority===undefined?"normal":body.priority);
+  if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).some(k=>!["accommodation_id","assigned_to","task_date","priority"].includes(k))||!accommodation||!assignee||!dayValid(day)||!priority)
+    return res.status(400).json({success:false,message:"Select one room or cottage, task date, available Housekeeping staff and valid priority."});
   if(day!==manilaToday())return res.status(400).json({success:false,code:"SAME_DAY_TASK_ONLY",message:"New cleaning tasks can only be assigned for today (Philippine time)."});
   try{
     // Fail closed if REV-17 migration has not been applied.
@@ -206,11 +218,15 @@ exports.createHousekeepingTask = async (req,res)=>{
     // A partial migration must not allow duplicate active assignments.
     const [indexes]=await db.promise().query("SELECT INDEX_NAME FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='housekeeping_tasks' AND NON_UNIQUE=0 GROUP BY INDEX_NAME HAVING COUNT(*)=1 AND MAX(COLUMN_NAME)='active_accommodation_id'");
     if(!indexes.length)return res.status(503).json({success:false,code:"HOUSEKEEPING_MIGRATION_REQUIRED",message:"Flexible cleaning task unique index is required."});
-    const [result]=await db.promise().query(
-      "INSERT INTO housekeeping_tasks (reservation_item_id,accommodation_id,task_date,assigned_to,created_by) "+
-      "SELECT NULL,a.id,?,u.id,? FROM accommodations a JOIN accommodation_categories c ON c.id=a.category_id JOIN users u ON u.id=? "+
-      "WHERE a.id=? AND "+roomCategorySql+" AND LOWER(u.role)='housekeeping' AND u.account_status='active' AND u.is_verified=1 AND ?=DATE(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR))",
-      [day,req.managerUser.id,assignee,accommodation,day]);
+    const result=await withStaffWorkload(db.promise(),assignee,async(conn,tasks)=>{
+      assertCanAssign(tasks);
+      const [write]=await conn.query(
+        "INSERT INTO housekeeping_tasks (reservation_item_id,accommodation_id,task_date,assigned_to,created_by,priority) "+
+        "SELECT NULL,a.id,?,u.id,?,? FROM accommodations a JOIN accommodation_categories c ON c.id=a.category_id JOIN users u ON u.id=? "+
+        "WHERE a.id=? AND "+roomCategorySql+" AND LOWER(u.role)='housekeeping' AND u.account_status='active' AND u.is_verified=1 AND ?=DATE(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR))",
+        [day,req.managerUser.id,priority,assignee,accommodation,day]);
+      return write;
+    });
     if(Number(result.affectedRows)!==1)return res.status(409).json({success:false,code:"TASK_INELIGIBLE",message:"Room, staff, or active cleaning task changed. Refresh and select again."});
     return res.status(201).json({success:true,id:Number(result.insertId),message:"Cleaning task assigned. Booking availability is unchanged."});
   }catch(error){
@@ -229,18 +245,37 @@ exports.reassignHousekeepingTask = async (req, res) => {
     return res.status(400).json({ success: false, message: "Invalid task, assignee or version." });
   }
   try {
-    const [result] = await db.promise().query(
-      "UPDATE housekeeping_tasks ht JOIN users u ON u.id = ? " +
-      "SET ht.assigned_to = u.id, ht.version = ht.version + 1 " +
-      "WHERE ht.id = ? AND ht.version = ? AND ht.status = 'needs_cleaning' " +
-      "AND LOWER(u.role) = 'housekeeping' AND u.account_status = 'active' AND u.is_verified = 1",
-      [staff, id, version]);
+    const result=await withStaffWorkload(db.promise(),staff,async(conn,tasks)=>{
+      assertCanAssign(tasks,id);
+      const [write]=await conn.query(
+        "UPDATE housekeeping_tasks ht JOIN users u ON u.id = ? " +
+        "SET ht.assigned_to = u.id, ht.version = ht.version + 1 " +
+        "WHERE ht.id = ? AND ht.version = ? AND ht.status = 'needs_cleaning' " +
+        "AND LOWER(u.role) = 'housekeeping' AND u.account_status = 'active' AND u.is_verified = 1",
+        [staff, id, version]);
+      return write;
+    });
     if (Number(result.affectedRows) !== 1) {
       return res.status(409).json({ success: false, code: "TASK_CHANGED",
         message: "Task changed, is already underway, or staff is not active. Refresh." });
     }
     return res.json({ success: true, message: "Task reassigned successfully." });
   } catch (error) { return sendError(res, error, "reassign task"); }
+};
+
+// MANAGER: urgency is explicit and can be corrected while work is open.
+// It never preempts a staff assignment or updates reservation inventory.
+exports.setHousekeepingTaskPriority = async (req,res)=>{
+  const id=positiveId(req.params.id),priority=parsePriority(req.body?.priority),version=req.body?.version;
+  if(!id||!priority||!req.body||typeof req.body!=="object"||Array.isArray(req.body)||Object.keys(req.body).length!==2||
+    typeof version!=="number"||!Number.isSafeInteger(version)||version<0)return res.status(400).json({success:false,message:"Invalid task, priority or version."});
+  try{
+    const [result]=await db.promise().query(
+      "UPDATE housekeeping_tasks SET priority=?,version=version+1 WHERE id=? AND version=? AND status IN "+ACTIVE_SQL,
+      [priority,id,version]);
+    if(Number(result.affectedRows)!==1)return res.status(409).json({success:false,code:"TASK_CHANGED",message:"Task changed or is already completed. Refresh."});
+    return res.json({success:true,message:priority==="urgent"?"Urgent cleaning priority saved.":"Normal cleaning priority saved."});
+  }catch(error){return sendError(res,error,"change task priority");}
 };
 
 // ASSIGNED STAFF: Needs Cleaning -> In Progress; cannot start another staff's task.
@@ -250,11 +285,15 @@ exports.startHousekeepingTask = async (req, res) => {
     return res.status(400).json({ success: false, message: "Invalid task version." });
   }
   try {
-    const [result] = await db.promise().query(
-      "UPDATE housekeeping_tasks SET status = 'in_progress', started_at = NOW(), " +
-      "version = version + 1 WHERE id = ? AND assigned_to = ? " +
-      "AND status = 'needs_cleaning' AND version = ?",
-      [id, req.housekeepingUser.id, version]);
+    const result=await withStaffWorkload(db.promise(),req.housekeepingUser.id,async(conn,tasks)=>{
+      assertCanStart(tasks,id);
+      const [write]=await conn.query(
+        "UPDATE housekeeping_tasks SET status = 'in_progress', started_at = NOW(), " +
+        "version = version + 1 WHERE id = ? AND assigned_to = ? " +
+        "AND status = 'needs_cleaning' AND version = ?",
+        [id, req.housekeepingUser.id, version]);
+      return write;
+    });
     if (Number(result.affectedRows) !== 1) {
       return res.status(409).json({ success: false, code: "TASK_CHANGED",
         message: "Task is not assigned to you or was already updated. Refresh." });
@@ -293,11 +332,19 @@ exports.requestCleaningProofForLegacyTask = async (req,res) => {
   if (!id || version === null) return res.status(400).json({
     success:false,message:"Invalid task version."});
   try {
-    const [result] = await db.promise().query(
-      "UPDATE housekeeping_tasks ht SET ht.status='in_progress', ht.cleaned_at=NULL, " +
-      "ht.version=ht.version+1 WHERE ht.id=? AND ht.status='cleaned' AND ht.version=? " +
-      "AND NOT EXISTS (SELECT 1 FROM housekeeping_cleaning_proofs p WHERE p.task_id=ht.id)",
-      [id,version]);
+    const pool=db.promise();
+    const [current]=await pool.query("SELECT assigned_to FROM housekeeping_tasks WHERE id=? AND status='cleaned' AND version=?",[id,version]);
+    const assignee=positiveId(current[0]?.assigned_to);
+    if(!assignee)return res.status(409).json({success:false,code:"TASK_CHANGED",message:"Task changed. Refresh to review."});
+    const result=await withStaffWorkload(pool,assignee,async(conn,tasks)=>{
+      assertCanAssign(tasks);
+      const [write]=await conn.query(
+        "UPDATE housekeeping_tasks ht SET ht.status='in_progress', ht.cleaned_at=NULL, " +
+        "ht.version=ht.version+1 WHERE ht.id=? AND ht.status='cleaned' AND ht.version=? AND ht.assigned_to=? " +
+        "AND NOT EXISTS (SELECT 1 FROM housekeeping_cleaning_proofs p WHERE p.task_id=ht.id)",
+        [id,version,assignee]);
+      return write;
+    });
     if (!Number(result.affectedRows)) return res.status(409).json({
       success:false,code:"TASK_CHANGED",
       message:"Task changed or already has photo proof. Refresh to review."});

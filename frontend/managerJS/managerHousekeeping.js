@@ -7,6 +7,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const dayInput = document.getElementById("hkManagerDate");
   const eligible = document.getElementById("hkEligibleItem");
   const staffSelect = document.getElementById("hkAssignee");
+  const prioritySelect=document.getElementById("hkTaskPriority");
+  const staffRoster=document.getElementById("hkStaffRoster");
+  const staffSummary=document.getElementById("hkStaffSummary");
+  const staffSection=document.getElementById("hkStaffSection");
   const categoryFilter=document.getElementById("hkAccommodationCategory");
   let accommodationOptions=[];
   let assignmentReady=false;
@@ -40,7 +44,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if(next===busy)return;
     busy=next;
     if(next){
-      releaseBusy=window.ArvicManagerLoading.begin("housekeeping",{button:filter.querySelector('button[type="submit"]'),status:message,controls:[todayTab,historyTab,...statActions,dayInput,eligible,staffSelect,categoryFilter,statusFilter,createForm.querySelector('button[type="submit"]'),document.getElementById("hkProofClose"),document.getElementById("hkProofCancelBtn")],region:tbody,label});
+      releaseBusy=window.ArvicManagerLoading.begin("housekeeping",{button:filter.querySelector('button[type="submit"]'),status:message,controls:[todayTab,historyTab,...statActions,dayInput,eligible,staffSelect,prioritySelect,categoryFilter,statusFilter,...tbody.querySelectorAll("button,select"),createForm.querySelector('button[type="submit"]'),document.getElementById("hkProofClose"),document.getElementById("hkProofCancelBtn")],region:tbody,label});
     }else{
       releaseBusy?.();releaseBusy=null;syncAssignmentDate();if(mode==="today")drawCheckoutQueue();
     }
@@ -104,13 +108,13 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function syncAssignmentDate(){
     const isToday=mode==="today";
-    createForm.querySelector('button[type="submit"]').disabled=busy||!isToday||!assignmentReady;
+    createForm.querySelector('button[type="submit"]').disabled=busy||!isToday||!assignmentReady||!staff.some(person=>person.available===true);
     document.getElementById("hkAssignmentDateNote").textContent="New assignments are for "+today+" (Philippine time).";
   }
   function syncMode(){
     const daily=mode==="today";
     todayTab.setAttribute("aria-pressed",String(daily));historyTab.setAttribute("aria-pressed",String(!daily));
-    stats.hidden=!daily;priorityPanel.hidden=!daily;assignSection.hidden=!daily;historyDateWrap.hidden=daily;dateLabel.hidden=!daily;dayInput.required=!daily;
+    stats.hidden=!daily;priorityPanel.hidden=!daily;assignSection.hidden=!daily;staffSection.hidden=!daily;historyDateWrap.hidden=daily;dateLabel.hidden=!daily;dayInput.required=!daily;
     dateLabel.textContent="Today: "+today+" (Philippine time)";
     const verifiedOption=statusFilter.querySelector('option[value="verified_ready"]');verifiedOption.hidden=false;verifiedOption.disabled=false;verifiedOption.textContent=daily?"Verified today":"Verified";
     document.querySelector("#hkDateSection .hk-section-copy h2").textContent=daily?"Daily Cleaning Tasks":"Cleaning History";
@@ -144,7 +148,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const time=td(line,item.checkout_manila||"Recently checked out","Actual checkout (PH time)");time.className="hk-priority-time";
       const assign=document.createElement("button");assign.type="button";assign.className="hk-proof-view";assign.textContent="Assign";assign.disabled=busy;
       assign.setAttribute("aria-label","Assign priority cleaning for "+item.accommodation);
-      assign.addEventListener("click",()=>{if(busy||mode!=="today")return;categoryFilter.value=/room/i.test(item.category)?"room":"cottage";drawAccommodationOptions();eligible.value=String(item.accommodation_id);assignSection.querySelector("details").open=true;staffSelect.focus();});
+      assign.addEventListener("click",()=>{if(busy||mode!=="today")return;categoryFilter.value=/room/i.test(item.category)?"room":"cottage";drawAccommodationOptions();eligible.value=String(item.accommodation_id);prioritySelect.value="normal";assignSection.querySelector("details").open=true;staffSelect.focus();});
       td(line,"","Action").appendChild(assign);rows.appendChild(line);
     }
     table.appendChild(rows);checkoutList.appendChild(table);checkoutList.scrollTop=previousScroll;
@@ -162,14 +166,51 @@ document.addEventListener("DOMContentLoaded", () => {
     if([...eligible.options].some(o=>o.value===before&&!o.disabled))eligible.value=before;syncAssignmentDate();drawCheckoutQueue();
   }
   categoryFilter.addEventListener("change",drawAccommodationOptions);
-  // Reassignment is allowed only while the task is Needs Cleaning.
-  function staffDropdown(selected) {
-    const dropdown = document.createElement("select");
-    dropdown.setAttribute("aria-label", "Assigned Housekeeping staff");
-    for (const person of staff) {
-      dropdown.appendChild(option(person.fullname, person.id));
+  function availabilityLabel(person){
+    return person?.availability==="cleaning"?"Cleaning":person?.availability==="assigned"?"Assigned":person?.available===true?"Available":"Unavailable";
+  }
+  function priorityPill(value){
+    const badge=document.createElement("span");
+    badge.className="hk-rev05-priority";badge.dataset.priority=value==="urgent"?"urgent":"normal";
+    badge.textContent=value==="urgent"?"Urgent":"Normal";return badge;
+  }
+  function drawStaff(){
+    staffRoster.replaceChildren();
+    const available=staff.filter(person=>person.available===true).length;
+    staffSummary.textContent=available+" of "+staff.length+" active housekeeper(s) available"+(staff.length>=100?" (first 100 shown)":"")+".";
+    if(!staff.length){const note=document.createElement("p");note.textContent="No active verified Housekeeping accounts.";staffRoster.append(note);}
+    for(const person of staff){
+      const row=document.createElement("div");row.className="hk-staff-card";
+      const name=document.createElement("strong");name.textContent=person.fullname;
+      const badge=document.createElement("span");badge.className="hk-rev05-availability";badge.dataset.availability=person.availability||"unknown";badge.textContent=availabilityLabel(person);
+      const count=document.createElement("small");
+      count.textContent=person.active_task_count>0?person.active_task_count+" active task(s)":"No active assignments";
+      if(person.pending_review_count>0)count.textContent+=" · "+person.pending_review_count+" awaiting review";
+      row.append(name,badge,count);staffRoster.append(row);
     }
-    dropdown.value = String(selected);
+  }
+  function drawAssignmentStaff(){
+    const previous=staffSelect.value;
+    staffSelect.replaceChildren(option(staff.some(p=>p.available===true)?"Select an available staff member":"No available staff — refresh later",""));
+    for(const person of staff){
+      const opt=option(person.fullname+" — "+availabilityLabel(person),person.id);
+      opt.disabled=person.available!==true;staffSelect.appendChild(opt);
+    }
+    if([...staffSelect.options].some(o=>o.value===previous&&!o.disabled))staffSelect.value=previous;
+    drawStaff();
+  }
+  // Reassignment available only before work begins; disabled busy targets.
+  function staffDropdown(task) {
+    const dropdown=document.createElement("select");
+    dropdown.setAttribute("aria-label","Reassign Housekeeping staff");
+    const current=option((task.assigned_name||"Current staff")+" — current assignment",task.assigned_to);
+    dropdown.appendChild(current);
+    for(const person of staff){
+      if(person.id===task.assigned_to)continue;
+      const opt=option(person.fullname+" — "+availabilityLabel(person),person.id);
+      opt.disabled=person.available!==true;dropdown.appendChild(opt);
+    }
+    dropdown.value=String(task.assigned_to);
     return dropdown;
   }
   // Different statuses show different actions: Reassign, Verify, or read-only.
@@ -177,7 +218,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const chosen = statusFilter.value;
     const activeRows=mode==="today"?rows.filter(task=>task.status!=="verified_ready"):rows;
     const viewRows=mode==="today"&&dailyFocus==="verified_ready"?rows.filter(task=>task.status==="verified_ready"):activeRows;
-    const visible = dailyFocus==="verified_ready"&&mode==="today"?viewRows:chosen === "all" ? viewRows : viewRows.filter(task => task.status === chosen);
+    const visible = dailyFocus==="verified_ready"&&mode==="today"?viewRows:chosen==="all"?viewRows:chosen==="urgent"?viewRows.filter(task=>task.priority==="urgent"&&(mode==="history"||["needs_cleaning","in_progress"].includes(task.status))):viewRows.filter(task=>task.status===chosen);
     tbody.replaceChildren();
     if (!visible.length) {
       const tr = document.createElement("tr");
@@ -187,7 +228,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     for (const task of visible) {
       const tr = document.createElement("tr");
-      tr.dataset.status = task.status;
+      tr.dataset.status = task.status;tr.dataset.priority=task.priority||"normal";
       td(tr, task.accommodation, "Accommodation");
       td(tr, task.reservation_code || "Routine cleaning", "Reservation");
       const dateCell=td(tr, task.task_date, "Cleaning Date");
@@ -199,6 +240,7 @@ document.addEventListener("DOMContentLoaded", () => {
       badge.dataset.status = task.status;
       badge.textContent = String(task.status || "").replace(/_/g, " ");
       status.appendChild(badge);
+      status.appendChild(priorityPill(task.priority));
       const actions = td(tr, "", "Actions");
       const controls = document.createElement("div");
       controls.className = "manager-row-actions";
@@ -209,16 +251,18 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       } else if (task.status === "needs_cleaning") {
         assigned.replaceChildren();
-        const select = staffDropdown(task.assigned_to);
+        const select = staffDropdown(task);
         assigned.appendChild(select);
         const assign = document.createElement("button");
         assign.type = "button"; assign.className = "manager-inventory-edit";
         assign.textContent = "Reassign";
+        assign.disabled=true;
+        select.addEventListener("change",()=>{assign.disabled=busy||Number(select.value)===task.assigned_to||!staff.some(p=>p.id===Number(select.value)&&p.available===true);});
         assign.setAttribute("aria-label", "Reassign " + task.accommodation);
-        assign.addEventListener("click", () => perform(
+        assign.addEventListener("click", () => {if(!assign.disabled)perform(
           "tasks/" + task.id + "/assign",
           { assigned_to: Number(select.value), version: task.version },
-          "Reassign cleaning task for " + task.accommodation + "?"));
+          "Reassign cleaning task for " + task.accommodation + "?");});
         controls.appendChild(assign);
       } else if (task.status === "cleaned") {
         if (task.has_proof) {
@@ -237,7 +281,9 @@ document.addEventListener("DOMContentLoaded", () => {
           controls.appendChild(pending);
           const returnButton = document.createElement("button");
           returnButton.type = "button"; returnButton.className = "manager-inventory-edit";
-          returnButton.disabled = proofSetupRequired;
+          const ownerAvailable=staff.some(p=>p.id===task.assigned_to&&p.available===true);
+          returnButton.disabled=proofSetupRequired||!ownerAvailable;
+          if(!ownerAvailable&&!proofSetupRequired){pending.textContent="Photo needed — wait until assigned staff is available";}
           returnButton.textContent = "Request Photo";
           returnButton.addEventListener("click", () => perform(
             "tasks/" + task.id + "/request-proof", {version:task.version},
@@ -246,7 +292,15 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       } else {
         controls.textContent = task.status === "verified_ready" ?
-          "Verified" : "Awaiting staff";
+          "Verified" : "Cleaning in progress";
+      }
+      if(mode==="today"&&["needs_cleaning","in_progress"].includes(task.status)){
+        const next=task.priority==="urgent"?"normal":"urgent";
+        const priorityButton=document.createElement("button");priorityButton.type="button";priorityButton.className="manager-inventory-edit hk-priority-toggle";
+        priorityButton.textContent=next==="urgent"?"Set Urgent":"Set Normal";
+        priorityButton.setAttribute("aria-label",priorityButton.textContent+" for "+task.accommodation);
+        priorityButton.addEventListener("click",()=>perform("tasks/"+task.id+"/priority",{priority:next,version:task.version},"Set "+task.accommodation+" to "+next+" cleaning priority?"));
+        controls.appendChild(priorityButton);
       }
       actions.appendChild(controls);
       tbody.appendChild(tr);
@@ -373,10 +427,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if(daily){
         today=response[2].date;dayInput.max=today;
         staff=response[0].staff||[];
-        const previousStaff=staffSelect.value;
-        staffSelect.replaceChildren(option("Select an active staff member",""));
-        for(const person of staff)staffSelect.appendChild(option(person.fullname,person.id));
-        if([...staffSelect.options].some(o=>o.value===previousStaff))staffSelect.value=previousStaff;
+        drawAssignmentStaff();
         accommodationOptions=response[1].items||[];assignmentReady=true;drawAccommodationOptions();
       }
       const tasks=response[2].tasks||[];taskRows=tasks;
@@ -387,11 +438,11 @@ document.addEventListener("DOMContentLoaded", () => {
         }
       }
       syncMode();drawTasks(tasks);
-      message.textContent=(feedback?feedback+" ":"")+(daily?"Showing "+tasks.filter(item=>item.status!=="verified_ready").length+" current and outstanding task(s). Available for assignment: "+accommodationOptions.filter(item=>!item.active_task_id).length+".":"Showing "+tasks.length+" record(s) assigned on "+date+".")+
+      message.textContent=(feedback?feedback+" ":"")+(daily?"Showing "+tasks.filter(item=>item.status!=="verified_ready").length+" current and outstanding task(s). Available for assignment: "+accommodationOptions.filter(item=>!item.active_task_id).length+". Housekeepers available: "+staff.filter(person=>person.available===true).length+".":"Showing "+tasks.length+" record(s) assigned on "+date+".")+
         (tasks.length>=200?" Showing first 200 records.":"")+(proofSetupRequired?" Photo proof review is paused until the approved database migration is applied.":"");
     } catch (error) {
       assignmentReady=false;taskRows=[];drawTasks([]);
-      if(mode==="today"){accommodationOptions=[];eligible.replaceChildren(option("Refresh to load accommodations",""));for(const id of ["hkCountNeeds","hkCountProgress","hkCountReview","hkCountVerified"])document.getElementById(id).textContent="—";}
+      if(mode==="today"){staff=[];staffRoster.replaceChildren();staffSummary.textContent="Availability unavailable — refresh tasks.";staffSelect.replaceChildren(option("Refresh to load staff",""));accommodationOptions=[];eligible.replaceChildren(option("Refresh to load accommodations",""));for(const id of ["hkCountNeeds","hkCountProgress","hkCountReview","hkCountVerified"])document.getElementById(id).textContent="—";}
       message.textContent = (feedback ? feedback + " " : "") +
         error.message + " If migration is pending, the cleaning task module is not active yet.";
     } finally {
@@ -401,11 +452,11 @@ document.addEventListener("DOMContentLoaded", () => {
   // Version check stops one Manager action overwriting another's update.
   async function perform(path, body, confirmation) {
     if (busy) return;
-    const reassignment = path.endsWith("/assign");
+    const reassignment = path.endsWith("/assign"),priorityChange=path.endsWith("/priority");
     await window.ArvicConfirm.run({
-      title: reassignment ? "Reassign cleaning task?" : "Request cleaning photo?",
+      title: priorityChange?"Change cleaning priority?":reassignment?"Reassign cleaning task?":"Request cleaning photo?",
       message: confirmation + " Booking availability will not change.",
-      confirmLabel: reassignment ? "Reassign Task" : "Request Photo",
+      confirmLabel: priorityChange?"Save Priority":reassignment?"Reassign Task":"Request Photo",
       action: async () => {
         if (busy) throw new Error("Tasks are refreshing. Review the current task before retrying.");
         setBusy(true,"Saving Task...");
@@ -445,11 +496,12 @@ document.addEventListener("DOMContentLoaded", () => {
   createForm.addEventListener("submit", async event => {
     event.preventDefault();
     if (busy || mode!=="today" || !assignmentReady || !createForm.reportValidity()) return;
-    const body = {accommodation_id: Number(eligible.value), assigned_to: Number(staffSelect.value), task_date: today};
+    const body = {accommodation_id:Number(eligible.value),assigned_to:Number(staffSelect.value),task_date:today,priority:prioritySelect.value};
+    if(!staff.some(p=>p.id===body.assigned_to&&p.available===true))return;
     const chosen=accommodationOptions.find(x=>x.accommodation_id===body.accommodation_id);if(!chosen||chosen.active_task_id)return;
     await window.ArvicConfirm.run({
       title: "Assign cleaning task?",
-      message: "Assign cleaning for "+chosen.accommodation+" on "+body.task_date+". If occupied, coordinate with the guest before entry. Booking availability will not change.",
+      message: "Assign "+body.priority+" cleaning for "+chosen.accommodation+" on "+body.task_date+". If occupied, coordinate with the guest before entry. Booking availability will not change.",
       confirmLabel: "Assign Cleaning",
       action: async () => {
         if (busy||mode!=="today") throw new Error("Return to Today’s Tasks before assigning.");
@@ -461,7 +513,7 @@ document.addEventListener("DOMContentLoaded", () => {
             method: "POST",
             body: JSON.stringify(body),
           });
-          feedback = result.message;dailyFocus="";statusFilter.value="all";syncStatActions();
+          feedback = result.message;prioritySelect.value="normal";staffSelect.value="";dailyFocus="";statusFilter.value="all";syncStatActions();
         } catch (error) {
           feedback = error.message;
           throw error;
@@ -488,7 +540,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
       await refresh();
       // Refresh real checkout events when returning to this tab; avoid interrupting proof review or form selection.
-      const refreshIfIdle=()=>{if(!busy&&!proofDialog.open&&!createForm.contains(document.activeElement)&&!filter.contains(document.activeElement)&&document.visibilityState==="visible"&&mode==="today"&&!priorityPanel.contains(document.activeElement)&&!tbody.contains(document.activeElement))refresh();};
+      const refreshIfIdle=()=>{if(!busy&&!proofDialog.open&&!document.querySelector('dialog[open]')&&!createForm.contains(document.activeElement)&&!filter.contains(document.activeElement)&&document.visibilityState==="visible"&&mode==="today"&&!priorityPanel.contains(document.activeElement)&&!tbody.contains(document.activeElement))refresh();};
       window.addEventListener("focus",refreshIfIdle);
       window.setInterval(refreshIfIdle,30000);
     } catch (error) {

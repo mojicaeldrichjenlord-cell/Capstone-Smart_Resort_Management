@@ -9,6 +9,8 @@ document.addEventListener("DOMContentLoaded", () => {
   const refreshButton = document.getElementById("hkRefreshTasks");
   let busy = false;
   let proofSetupRequired = false;
+  let availability=null;
+  const availabilityStatus=document.getElementById("hkMyAvailability");
   const proofDialog=document.getElementById("hkStaffProofDialog");
   const proofTitle=document.getElementById("hkStaffProofTitle");
   const proofStatus=document.getElementById("hkStaffProofStatus");
@@ -133,13 +135,15 @@ document.addEventListener("DOMContentLoaded", () => {
     return el;
   }
   // Color is a visual hint; text status remains available for accessibility.
-  function statusBadge(tr, value) {
+  function statusBadge(tr, value, priority) {
     const td = document.createElement("td");
     const badge = document.createElement("span");
     badge.className = "hk-pill";
     badge.textContent = String(value || "").replace(/_/g, " ");
     badge.dataset.status = value;
     td.appendChild(badge);
+    const urgency=document.createElement("span");urgency.className="hk-rev05-priority";urgency.dataset.priority=priority==="urgent"?"urgent":"normal";
+    urgency.textContent=priority==="urgent"?"Urgent":"Normal";td.appendChild(urgency);
     td.dataset.label = "Cleaning Status";
     tr.appendChild(td);
   }
@@ -279,11 +283,11 @@ document.addEventListener("DOMContentLoaded", () => {
       tbody.appendChild(tr);
     }
     for (const task of tasks) {
-      const tr = document.createElement("tr");
+      const tr = document.createElement("tr");tr.dataset.priority=task.priority||"normal";tr.dataset.status=task.status;
       cell(tr, task.accommodation, "Accommodation");
       cell(tr, task.reservation_code || "Routine cleaning", "Reservation");
       cell(tr, task.task_date, "Cleaning Date");
-      statusBadge(tr, task.status);
+      statusBadge(tr, task.status,task.priority);
       const action = cell(tr, "", "Next Action");
       action.classList.add("hk-task-action-cell");
       if (task.status === "in_progress" && !proofSetupRequired) {
@@ -299,11 +303,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "hk-action";
-        button.textContent = label;
+        button.textContent=label;
+        button.disabled=endpoint==="start"&&(availability==null||Number(availability.cleaning_count)>0);
         button.setAttribute("aria-label", label + " " + task.accommodation);
+        if(button.disabled){const hint=document.createElement("small");hint.className="hk-start-blocked";hint.textContent=availability==null?"Refresh workload before starting.":"Finish the current cleaning task first.";action.appendChild(hint);}
         // Confirm, submit current version, and refresh to show conflicts or success.
         button.addEventListener("click", async () => {
-          if (busy) return;
+          if (busy||button.disabled||(endpoint==="start"&&(availability==null||Number(availability.cleaning_count)>0))) return;
           await window.ArvicConfirm.run({
             title: label + "?",
             message: endpoint === "start"
@@ -352,7 +358,11 @@ document.addEventListener("DOMContentLoaded", () => {
     status.textContent = "Loading assigned cleaning tasks…";
     try {
       const tasks = await request("tasks?date=" + encodeURIComponent(date.value));
-      proofSetupRequired = Boolean(tasks.proof_setup_required);
+      proofSetupRequired=Boolean(tasks.proof_setup_required);
+      availability=tasks.availability||null;
+      availabilityStatus.dataset.availability=availability?.availability||"unknown";
+      availabilityStatus.textContent=availability?.availability==="cleaning"?"Work status: Cleaning — finish the current task first.":availability?.availability==="assigned"?"Work status: Assigned — start your assigned task.":availability?.available===true?"Work status: Available for a new assignment.":"Work status unavailable — refresh tasks.";
+      if(Number(availability?.active_task_count)>1)availabilityStatus.textContent+=" Outstanding assignments: "+availability.active_task_count+" (finish one at a time).";
       draw(tasks.tasks || []);
       status.textContent = (feedback ? feedback + " " : "") +
         "Showing " + (tasks.tasks || []).length + " assigned task(s), including open backlog." +
@@ -360,6 +370,9 @@ document.addEventListener("DOMContentLoaded", () => {
           ? " Cleaning photo completion is paused until the database migration is approved."
           : "");
     } catch (error) {
+      availability=null;availabilityStatus.dataset.availability="unknown";availabilityStatus.textContent="Workload unavailable — refresh tasks.";
+      // Keep last shown proof/history but do not allow a stale start.
+      for(const button of tbody.querySelectorAll("button"))if(button.textContent==="Start Cleaning")button.disabled=true;
       status.textContent = (feedback ? feedback + " " : "") + error.message;
     } finally {
       setBusy(false);
@@ -368,4 +381,9 @@ document.addEventListener("DOMContentLoaded", () => {
   refreshButton.addEventListener("click", () => refresh());
   document.getElementById("hkScheduleFilters")?.addEventListener("submit", () => refresh());
   refresh();
+  // Refresh urgency and workload on idle visible tabs. Never close a photo
+  // upload/viewer, confirmation, or interrupt a task action just to poll.
+  const refreshIfIdle=()=>{if(!busy&&!document.hidden&&!document.querySelector("dialog[open]")&&!tbody.contains(document.activeElement)&&document.activeElement!==date)refresh();};
+  window.addEventListener("focus",refreshIfIdle);
+  window.setInterval(refreshIfIdle,20000);
 });

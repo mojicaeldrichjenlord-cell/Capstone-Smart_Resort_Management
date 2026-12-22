@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
   <link rel="stylesheet" href="../sharedCSS/operations-compact-ui143d.css?v=20261205-ui153" />
   <link rel="stylesheet" href="../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152" />
+  <link rel="stylesheet" href="../sharedCSS/housekeeping-priority-rev05.css?v=20261222-rev05" />
 </head>
 <body class="hk-manager-layout" data-ops-ui143d="manager">
 <a href="#mainContent" class="manager-skip-link">Skip to main content</a>
@@ -31,6 +32,7 @@
 <a href="managerReservations.html">Reservations</a>
 <a href="managerAccommodations.html">Accommodations</a>
 <a href="managerReports.html">Reports</a>
+<a href="managerConversations.html">Conversations</a>
 <a href="managerHousekeeping.html" aria-current="page">Housekeeping</a>
 <button type="button" id="logoutBtn">Logout</button>
 </nav>
@@ -65,6 +67,11 @@
 <p id="hkManagerMessage" role="status" aria-live="polite" class="manager-status">Verifying Manager account…</p>
 <p class="manager-list-note">Assign priority checkouts first, or select another accommodation. Verified tasks are saved in Cleaning History.</p>
 </section>
+<section class="manager-activity hk-staff-availability" id="hkStaffSection" aria-labelledby="hkStaffHeading">
+  <div class="hk-section-head"><div class="hk-section-copy"><h2 id="hkStaffHeading">Housekeeper Availability</h2><p id="hkStaffSummary" role="status">Checking current workload…</p></div></div>
+  <div id="hkStaffRoster" class="hk-staff-list" role="region" aria-label="Housekeeper workload" tabindex="0"></div>
+  <p class="manager-list-note">Assigned or cleaning staff cannot receive another task. Staff become available after marking Cleaned; Manager review remains separate.</p>
+</section>
 <!-- Create today-only routine tasks; assign verified staff. -->
 <section class="manager-activity" id="hkAssignSection">
 <details class="hk-manager-assign-details">
@@ -77,7 +84,9 @@
 <label for="hkEligibleItem">Accommodation
 <select id="hkEligibleItem" required><option value="">Select a room or cottage</option></select></label>
 <label for="hkAssignee">Housekeeping staff
-<select id="hkAssignee" required><option value="">Select an active staff member</option></select></label>
+<select id="hkAssignee" required><option value="">Select an available staff member</option></select></label>
+<label for="hkTaskPriority">Cleaning priority
+<select id="hkTaskPriority" required><option value="normal">Normal</option><option value="urgent">Urgent — clean as soon as possible</option></select></label>
 <button type="submit">Create Cleaning Task</button>
 </form>
 </details>
@@ -89,6 +98,7 @@
 <label for="hkManagerStatusFilter">Show tasks
 <select id="hkManagerStatusFilter">
 <option value="all">All tasks</option>
+<option value="urgent">Urgent assignments</option>
 <option value="cleaned">Awaiting review</option>
 <option value="in_progress">In progress</option>
 <option value="needs_cleaning">Needs cleaning</option>
@@ -125,6 +135,6 @@
 <!-- The script calls only signed Manager housekeeping endpoints. -->
 <script src="../sharedJS/action-confirm.js?v=20261130-ui140b3"></script>
     <script src="../sharedJS/manager-loading-ui134g.js?v=20261130-ui134g"></script>
-  <script src="../managerJS/managerHousekeeping.js?v=20261216-batch-c"></script>
+  <script src="../managerJS/managerHousekeeping.js?v=20261222-rev05"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body></html>
