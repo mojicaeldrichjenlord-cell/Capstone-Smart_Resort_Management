@@ -40,6 +40,8 @@ function limitAiPayload(kind) {
   };
 }
 router.post("/chat", limitAiPayload("chat"), aiRateGuard.middleware, attachPublicVoiceGrant, chatWithGemini);
+// Signed Customer history and role-protected staff inbox. Public chat remains separate.
+router.use("/conversations",require("./aiConversationRoutes"));
 // Browser-independent Filipina voice. Paid Azure synthesis requires a real,
 // signed-in customer token, so anonymous requests cannot consume Azure credits.
 router.get("/voice/status", voiceStatus);

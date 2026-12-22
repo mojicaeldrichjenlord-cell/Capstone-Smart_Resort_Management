@@ -45,6 +45,248 @@ document.addEventListener("DOMContentLoaded", () => {
   setupAiChat();
 });
 
+// REV-02: signed customers get durable server conversations; anonymous
+// landing visitors keep the existing in-memory AI-only interaction.
+const AI_THREAD_KEY="arvic_conversation_"+AI_ACCOUNT_SCOPE;
+const AI_EPOCH_KEY=AI_THREAD_KEY+"_epoch";
+let aiConversation=null,aiConversationCursor=0,aiConversationOldest=0;
+let aiConversationInitialized=false,aiConversationLoading=null,aiConversationSync=null;
+let aiConversationSelection=0,aiConversationRetry=null,aiConversationListMore=false,aiConversationListCursor=null;
+let aiConversationActionBusy=false;
+function aiConversationNonce(){
+  return typeof crypto.randomUUID==="function"?crypto.randomUUID():
+    ([1e7]+-1e3+-4e3+-8e3+-1e11).replace(/[018]/g,c=>(Number(c)^crypto.getRandomValues(new Uint8Array(1))[0]&15>>Number(c)/4).toString(16));
+}
+function aiConversationToken(){
+  const identity=window.ArvicAccountSession?.tabInfo()?.identity;
+  const token=sessionStorage.getItem("customerToken");
+  if(AI_IS_PUBLIC_LANDING||identity!==AI_ACCOUNT_SCOPE||!identity?.startsWith("customer:")||!/^cus1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token||""))
+    throw new Error("Please log in again to access your saved conversation.");
+  return token;
+}
+async function aiConversationApi(path,body){
+  const response=await fetch(AI_API_BASE+"/ai/conversations/customer"+path,{
+    method:body===undefined?"GET":"POST",cache:"no-store",
+    headers:{Authorization:"Bearer "+aiConversationToken(),Accept:"application/json",...(body===undefined?{}:{"Content-Type":"application/json"})},
+    ...(body===undefined?{}:{body:JSON.stringify(body)})
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||data.success!==true)throw Object.assign(new Error(data.message||"Conversation service is unavailable."),{status:response.status,code:data.code,data});
+  return data;
+}
+function aiConversationStatus(message){
+  const el=document.getElementById("aiConversationStatus");
+  if(el)el.textContent=message;
+}
+function aiConversationControlState(){
+  const thread=aiConversation;
+  const labels={ai:"AI Assistant is responding",waiting_staff:"Waiting for Front Desk — AI paused",staff:"Staff is responding — AI paused",closed:"Closed conversation — start a new chat to reply"};
+  aiConversationStatus(thread?labels[thread.mode]||"Conversation":"Your signed-in conversation is saved when you send a message.");
+  const toggle=document.getElementById("aiConversationStaffBtn");
+  if(toggle){
+    toggle.textContent=thread&&["waiting_staff","staff"].includes(thread.mode)?"Return to AI":"Chat with Staff";
+    toggle.disabled=aiConversationActionBusy||(!thread&&(aiMessageInFlight||Boolean(aiConversationLoading)))||thread?.mode==="closed";
+  }
+  const select=document.getElementById("aiConversationHistory");if(select)select.disabled=aiConversationActionBusy||aiMessageInFlight;
+  const newBtn=document.getElementById("aiNewChatBtn");if(newBtn)newBtn.disabled=aiConversationActionBusy||aiMessageInFlight;
+  const send=document.getElementById("aiSendBtn");
+  if(send&&!AI_IS_PUBLIC_LANDING){send.disabled=aiMessageInFlight||aiConversationActionBusy||thread?.mode==="closed";if(!aiMessageInFlight)send.textContent="Send";}
+}
+function aiApplyConversation(thread){
+  if(!thread?.id)return;
+  if(aiConversation&&aiConversation.id!==thread.id)return;
+  const previous=aiConversation;
+  aiConversation=thread;
+  // A human handoff is not AI context. On a fresh AI epoch, clear room
+  // selection and local structured context; the backend uses epoch history.
+  if(Number(sessionStorage.getItem(AI_EPOCH_KEY))!==Number(thread.ai_epoch)){
+    sessionStorage.removeItem(AI_CONTEXT_KEY);
+    sessionStorage.setItem(AI_EPOCH_KEY,String(thread.ai_epoch));
+  }
+  if(thread.mode!=="ai"&&previous?.mode!==thread.mode){
+    window.ArvicVoice?.stopConversation?.();
+    document.getElementById("aiQuickQuestions")?.remove();
+    document.getElementById("aiDynamicQuickReplies")?.remove();
+  }
+  aiConversationControlState();
+}
+function aiRenderServerMessage(row,save=true){
+  const role=row.sender_type==="customer"?"user":row.sender_type==="ai"?"assistant":row.sender_type==="staff"?"staff":"system";
+  return appendAiMessage(role,String(row.text||""),save,null,Number(row.id));
+}
+function aiConversationEarlierControl(show){
+  const el=document.getElementById("aiConversationOlderMessages");
+  if(el)el.hidden=!show;
+}
+async function aiConversationLoadThread(id){
+  const version=++aiConversationSelection;
+  const data=await aiConversationApi("/"+encodeURIComponent(id)+"/messages");
+  if(version!==aiConversationSelection)return;
+  const prior=Number(sessionStorage.getItem(AI_THREAD_KEY)),history=getStoredChatHistory();
+  const cachedIds=history.map(m=>Number(m.serverId)).filter(n=>Number.isSafeInteger(n)&&n>0);
+  const rows=Array.isArray(data.messages)?data.messages:[];
+  const maxCached=cachedIds.length?Math.max(...cachedIds):0;
+  const first=Number(rows[0]?.id||0),last=Number(rows.at(-1)?.id||0);
+  // Preserve local rich booking cards only when this tab's cached messages
+  // match the same server conversation. Other devices receive text history.
+  const matching=prior===Number(id)&&maxCached>0&&rows.some(r=>Number(r.id)===maxCached);
+  if(!matching){
+    saveChatHistory([]);sessionStorage.removeItem(AI_CONTEXT_KEY);clearChatMessagesUI();
+  }else restoreChatHistory();
+  aiConversation=data.thread;aiConversationCursor=matching?maxCached:0;
+  aiConversationOldest=matching?Math.min(...cachedIds):first;
+  sessionStorage.setItem(AI_THREAD_KEY,String(id));
+  if(!matching)sessionStorage.removeItem(AI_EPOCH_KEY);
+  aiApplyConversation(data.thread);
+  if(!rows.length&&!matching)restoreChatHistory();
+  if(rows.length){
+    document.getElementById("aiQuickQuestions")?.remove();
+    for(const row of rows){
+      if(Number(row.id)<=aiConversationCursor)continue;
+      aiRenderServerMessage(row);aiConversationCursor=Number(row.id);
+    }
+  }
+  aiConversationOldest=aiConversationOldest||first||last;
+  aiConversationEarlierControl(Boolean(data.has_more||matching&&first&&aiConversationOldest>first));
+  const historySelect=document.getElementById("aiConversationHistory");
+  if(historySelect)historySelect.value=String(id);
+  aiConversationRetry=null;
+}
+async function aiConversationList(append=false){
+  const data=await aiConversationApi(append&&aiConversationListCursor?"?before="+aiConversationListCursor:"");
+  const list=Array.isArray(data.threads)?data.threads:[];
+  const select=document.getElementById("aiConversationHistory");
+  if(select){
+    if(!append)select.replaceChildren(new Option("Conversation history",""));
+    select.querySelector('option[value="more"]')?.remove();
+    for(const thread of list){
+      if([...select.options].some(o=>o.value===String(thread.id)))continue;
+      const date=thread.updated_at?new Date(thread.updated_at).toLocaleString("en-PH",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
+      select.add(new Option("#"+thread.id+" · "+({ai:"AI",staff:"Staff",waiting_staff:"Waiting",closed:"Closed"})[thread.mode]+(date?" · "+date:""),String(thread.id)));
+    }
+    if(data.has_more)select.add(new Option("Load older conversations…","more"));
+    if(aiConversation)select.value=String(aiConversation.id);
+  }
+  aiConversationListMore=data.has_more===true;aiConversationListCursor=list.at(-1)?.id||null;
+  return list;
+}
+async function aiConversationInitialize(){
+  if(AI_IS_PUBLIC_LANDING||aiConversationInitialized)return;
+  if(aiConversationLoading)return aiConversationLoading;
+  aiConversationLoading=(async()=>{
+    const list=await aiConversationList();
+    const saved=Number(sessionStorage.getItem(AI_THREAD_KEY));
+    const preferred=list.find(t=>t.id===saved)||list.find(t=>t.mode!=="closed")||list[0];
+    if(preferred)await aiConversationLoadThread(preferred.id);
+    else{
+      sessionStorage.removeItem(AI_THREAD_KEY);sessionStorage.removeItem(AI_EPOCH_KEY);
+      // Do not import old browser-only transcripts into a staff-visible table.
+      saveChatHistory([]);sessionStorage.removeItem(AI_CONTEXT_KEY);restoreChatHistory();
+    }
+    aiConversationInitialized=true;
+    aiConversationControlState();
+  })().finally(()=>{aiConversationLoading=null;});
+  return aiConversationLoading;
+}
+async function aiConversationStart(replace){
+  const result=await aiConversationApi("/start",{replace,client_request_id:aiConversationNonce()});
+  await aiConversationList();
+  await aiConversationLoadThread(result.thread.id);
+  aiConversationInitialized=true;
+}
+async function aiConversationForSend(){
+  await aiConversationInitialize();
+  if(!aiConversation)await aiConversationStart(false);
+  if(aiConversation?.mode==="closed")throw new Error("This conversation is closed. Start a new chat.");
+  return aiConversation;
+}
+async function aiConversationSyncNow(force=false){
+  if(!aiConversation||(!force&&(aiMessageInFlight||aiConversationActionBusy)))return;
+  if(aiConversationSync)return aiConversationSync;
+  const id=aiConversation.id,version=aiConversationSelection;
+  aiConversationSync=(async()=>{
+    for(let i=0;i<3;i++){
+      const suffix=aiConversationCursor?"?after="+aiConversationCursor:"";
+      const data=await aiConversationApi("/"+id+"/messages"+suffix);
+      if(version!==aiConversationSelection||aiConversation?.id!==id)return;
+      aiApplyConversation(data.thread);
+      for(const row of data.messages||[]){
+        if(Number(row.id)<=aiConversationCursor)continue;
+        aiRenderServerMessage(row);aiConversationCursor=Number(row.id);
+        if(!aiConversationOldest)aiConversationOldest=aiConversationCursor;
+      }
+      // Initial fetch is the last page, not a forward-poll page.
+      if(!suffix){aiConversationEarlierControl(Boolean(data.has_more));break;}
+      if(!data.has_more)break;
+    }
+  })().finally(()=>{aiConversationSync=null;});
+  return aiConversationSync;
+}
+async function aiConversationOlder(){
+  if(!aiConversation||!aiConversationOldest||aiConversationActionBusy||aiMessageInFlight)return;
+  const id=aiConversation.id,version=aiConversationSelection;
+  const data=await aiConversationApi("/"+id+"/messages?before="+aiConversationOldest);
+  if(version!==aiConversationSelection||aiConversation.id!==id)return;
+  const messages=document.getElementById("aiChatMessages");if(!messages)return;
+  const scrollHeight=messages.scrollHeight,scrollTop=messages.scrollTop;
+  for(const row of [...(data.messages||[])].reverse()){
+    const element=aiRenderServerMessage(row,false);
+    if(element)messages.insertBefore(element,messages.firstChild);
+    aiConversationOldest=Number(row.id);
+  }
+  aiConversationEarlierControl(Boolean(data.has_more));
+  messages.scrollTop=scrollTop+Math.max(0,messages.scrollHeight-scrollHeight);
+}
+async function aiConversationAction(action){
+  if(aiConversationActionBusy)return;
+  aiConversationActionBusy=true;aiConversationControlState();
+  try{
+    await aiConversationInitialize();
+    if(!aiConversation)await aiConversationStart(false);
+    if(action==="resume_ai"&&aiConversation.mode==="staff"&&!confirm("Return to AI? Staff will no longer be able to reply until you request help again."))return;
+    const result=await aiConversationApi("/"+aiConversation.id+"/mode",{action});
+    aiApplyConversation(result.thread);
+    if(!aiMessageInFlight)await aiConversationSyncNow(true);
+  }catch(error){appendAiSystemNote(error.message,false);}
+  finally{aiConversationActionBusy=false;aiConversationControlState();}
+}
+async function aiConversationNew(){
+  if(aiMessageInFlight||aiConversationActionBusy)return;
+  if(!confirm("Start a new chat? Your current conversation will close, but you can still view it in Conversation history."))return;
+  aiConversationActionBusy=true;aiConversationControlState();
+  try{window.ArvicVoice?.stopConversation?.();await aiConversationStart(true);}
+  catch(error){appendAiSystemNote(error.message,false);}
+  finally{aiConversationActionBusy=false;aiConversationControlState();}
+}
+function setupAiConversationToolbar(){
+  if(AI_IS_PUBLIC_LANDING||document.getElementById("aiConversationToolbar"))return;
+  const messageArea=document.getElementById("aiChatMessages");if(!messageArea)return;
+  const toolbar=document.createElement("div");toolbar.id="aiConversationToolbar";
+  toolbar.style.cssText="padding:8px 12px;border-bottom:1px solid rgba(128,128,128,.28);display:grid;gap:5px;background:inherit;flex-shrink:0;font-size:12px;";
+  toolbar.innerHTML='<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><select id="aiConversationHistory" aria-label="Conversation history" style="min-width:0;flex:1;padding:6px;border:1px solid #9ca3af;border-radius:6px;color:inherit;background:inherit"><option value="">Conversation history</option></select><button type="button" id="aiConversationStaffBtn" style="border:1px solid #0f766e;border-radius:6px;padding:6px 9px;background:#0f766e;color:white;font-weight:600;cursor:pointer">Chat with Staff</button></div><div id="aiConversationStatus" role="status" style="font-weight:600">Saved chat and Staff assistance</div><small style="opacity:.8">Signed-in messages are saved and visible to authorized resort staff. Do not share passwords, card details or ID numbers in chat.</small><button type="button" hidden id="aiConversationOlderMessages" style="justify-self:start;border:0;background:transparent;color:inherit;text-decoration:underline;cursor:pointer">Load earlier messages</button>';
+  messageArea.parentNode.insertBefore(toolbar,messageArea);
+  const select=document.getElementById("aiConversationHistory");
+  select.addEventListener("change",async()=>{
+    if(aiMessageInFlight||aiConversationActionBusy)return;
+    const selected=select.value;
+    aiConversationActionBusy=true;aiConversationControlState();
+    try{
+      if(selected==="more"&&aiConversationListMore)await aiConversationList(true);
+      else if(selected)await aiConversationLoadThread(Number(selected));
+    }catch(error){appendAiSystemNote(error.message,false);}
+    finally{aiConversationActionBusy=false;aiConversationControlState();if(aiConversation)select.value=String(aiConversation.id);}
+  });
+  document.getElementById("aiConversationStaffBtn").addEventListener("click",()=>{
+    void aiConversationAction(["waiting_staff","staff"].includes(aiConversation?.mode)?"resume_ai":"request_staff");
+  });
+  document.getElementById("aiConversationOlderMessages").addEventListener("click",()=>{void aiConversationOlder().catch(e=>appendAiSystemNote(e.message,false));});
+  const open=()=>document.getElementById("aiChatWindow")?.classList.contains("show");
+  setInterval(()=>{
+    if(!open()||document.hidden||aiMessageInFlight||aiConversationActionBusy)return;
+    void aiConversationInitialize().then(()=>aiConversationSyncNow()).catch(e=>aiConversationStatus(e.message));
+  },4000);
+}
+
 function aiReplyForSurface(reply) {
   const text = String(reply || "");
   if (!AI_IS_PUBLIC_LANDING) return text;
@@ -66,7 +308,9 @@ function setupAiChat() {
   if (!toggleBtn || !chatWindow || !sendBtn || !input || !messages) return;
 
   restoreWindowState();
+  if (!AI_IS_PUBLIC_LANDING && !sessionStorage.getItem(AI_THREAD_KEY)) { saveChatHistory([]); sessionStorage.removeItem(AI_CONTEXT_KEY); }
   restoreChatHistory();
+  setupAiConversationToolbar();
   // Voice input and live conversation are initialized by ai-voice.js.
   // Warm up the browser voice list on public pages without opening a microphone.
   if (AI_IS_PUBLIC_LANDING) window.speechSynthesis?.getVoices?.();
@@ -74,6 +318,7 @@ function setupAiChat() {
   toggleBtn.addEventListener("click", () => {
     chatWindow.classList.toggle("show");
     if (!chatWindow.classList.contains("show")) stopActiveReadAloud();
+    else if(!AI_IS_PUBLIC_LANDING) void aiConversationInitialize().then(()=>aiConversationSyncNow()).catch(e=>aiConversationStatus(e.message));
   });
 
   if (closeBtn) {
@@ -91,6 +336,7 @@ function setupAiChat() {
 
   if (newChatBtn) {
     newChatBtn.addEventListener("click", () => {
+      if(!AI_IS_PUBLIC_LANDING){void aiConversationNew();return;}
       const confirmed = confirm(
         "Start a new chat? This will clear the current AI conversation."
       );
@@ -129,6 +375,21 @@ async function sendAiMessage(options = {}) {
   }
 
   aiMessageInFlight = true;
+  const signedChat=!AI_IS_PUBLIC_LANDING;
+  let secureThread=null,clientNonce=null,optimistic=null;
+  if(signedChat){
+    aiConversationControlState();
+    try{
+      const explicitContext=isAccommodationAction?getStoredAiContext():null;
+      secureThread=await aiConversationForSend();
+      if(explicitContext&&secureThread.mode==="ai")saveAiContext({...getStoredAiContext(),room_id:explicitContext.room_id,room_name:explicitContext.room_name});
+      clientNonce=aiConversationRetry?.threadId===secureThread.id&&aiConversationRetry.message===message
+        ? aiConversationRetry.nonce : aiConversationNonce();
+      aiConversationRetry={threadId:secureThread.id,message,nonce:clientNonce};
+    }catch(error){
+      aiMessageInFlight=false;aiConversationControlState();appendAiSystemNote(error.message,false);return null;
+    }
+  }
   const requestGeneration = aiPublicChatGeneration;
   // New broad recommendation requests must not stay locked to an older card.
   const freshSearch = !isAccommodationAction && isFreshAiAccommodationSearch(message, getStoredAiContext());
@@ -149,7 +410,7 @@ async function sendAiMessage(options = {}) {
   // Starter prompts are visual shortcuts only, never conversation memory.
   document.getElementById("aiQuickQuestions")?.remove();
   document.getElementById("aiDynamicQuickReplies")?.remove();
-  appendAiMessage("user", message);
+  optimistic=appendAiMessage("user", message,!signedChat);
   if (!isAccommodationAction && !isQuickReply) input.value = "";
 
   const storedContext = getStoredAiContext();
@@ -172,12 +433,16 @@ async function sendAiMessage(options = {}) {
     sendBtn.textContent = "Sending...";
     appendTypingIndicator();
 
-    const response = await fetch(`${AI_API_BASE}/ai/chat`, {
+    const response = await fetch(signedChat
+      ? `${AI_API_BASE}/ai/conversations/customer/${secureThread.id}/message`
+      : `${AI_API_BASE}/ai/chat`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        ...(signedChat?{Authorization:"Bearer "+aiConversationToken()}:{}),
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(signedChat?{...payload,client_request_id:clientNonce,conversation_epoch:secureThread.ai_epoch}:payload),
+      ...(signedChat?{cache:"no-store"}:{}),
     });
 
     if (AI_IS_PUBLIC_LANDING && requestGeneration !== aiPublicChatGeneration) return null;
@@ -186,6 +451,14 @@ async function sendAiMessage(options = {}) {
     const data = await response.json();
     if (AI_IS_PUBLIC_LANDING && requestGeneration !== aiPublicChatGeneration) return null;
 
+    if(signedChat){
+      optimistic?.remove();optimistic=null;
+      if(data.customer_message_id)aiConversationRetry=null;
+      if(data.thread)aiApplyConversation(data.thread);
+      // Durable server messages are rendered exactly once in server order.
+      // Never display a generated AI response after the mode has changed.
+      await aiConversationSyncNow(true);
+    }
     if (!response.ok) {
       const requestError = new Error(data.message || "Failed to get AI response.");
       requestError.status = response.status;
@@ -193,6 +466,8 @@ async function sendAiMessage(options = {}) {
       throw requestError;
     }
 
+    if(signedChat&&(["conversation_staff","conversation_duplicate","conversation_changed"].includes(data.mode)||
+        aiConversation?.mode!=="ai"||Number(aiConversation.ai_epoch)!==Number(data.thread?.ai_epoch)))return null;
     if (data.extracted_context) {
       const merged = mergeContext(getStoredAiContext(), data.extracted_context);
       if (data.mode === "verified_live_availability" || data.mode === "verified_preference_correction" || data.mode === "verified_budget_recommendation") {
@@ -243,7 +518,7 @@ async function sendAiMessage(options = {}) {
     // while signed-in customers see "View Details". Match the visible label
     // without changing backend recommendations or authentication behavior.
     const aiReply = aiReplyForSurface(data.reply || "No reply generated.");
-    appendAiMessage("assistant", aiReply, true, data.public_voice_grant);
+    if(!signedChat)appendAiMessage("assistant", aiReply, true, data.public_voice_grant);
     // AI-48: Backend requests a known safe booking or human handoff. Never
     // derive link destinations from model text or user-supplied URLs.
     if (data.handoff === "booking" || data.handoff === "human") {
@@ -273,6 +548,15 @@ async function sendAiMessage(options = {}) {
     if (AI_IS_PUBLIC_LANDING && requestGeneration !== aiPublicChatGeneration) return null;
     console.warn("AI chat request failed:", error.code || error.message);
     removeTypingIndicator();
+    if(signedChat){
+      optimistic?.remove();
+      try{await aiConversationSyncNow(true);}catch(_){}
+      // Signed conversations must never silently fabricate or store a local AI
+      // answer that the Front Desk cannot see. Retry with the same nonce.
+      if(aiConversationRetry&&input&&!isAccommodationAction&&!isQuickReply&&!input.value)input.value=message;
+      appendAiSystemNote(error.message||"Chat unavailable. Please retry or contact Front Desk.",false);
+      return null;
+    }
 
     if (["GEMINI_BUSY", "GEMINI_RATE_LIMIT", "AI_LOCAL_BUDGET", "AI_RATE_LIMIT"].includes(error.code)) {
       // Upstream demand/quota issues do not mean a room is unavailable.
@@ -319,6 +603,7 @@ async function sendAiMessage(options = {}) {
       aiMessageInFlight = false;
       sendBtn.disabled = false;
       sendBtn.textContent = "Send";
+      if(signedChat)aiConversationControlState();
     }
   }
 }
@@ -504,7 +789,7 @@ function restoreChatHistory() {
 
   history.forEach((item) => {
     if (item.type === "message") {
-      appendAiMessage(item.role, item.text, false);
+      appendAiMessage(item.role, item.text, false, null, item.serverId);
     } else if (item.type === "system") {
       appendAiSystemNote(item.text, false);
     } else if (item.type === "preview") {
@@ -757,12 +1042,19 @@ function detectOfflineLanguage(message, context = {}) {
   return context.language_style === "tagalog" ? "taglish" : context.language_style || "english";
 }
 
-function appendAiMessage(role, text, save = true, voiceGrant = null) {
+function appendAiMessage(role, text, save = true, voiceGrant = null, serverId = null) {
   const messages = document.getElementById("aiChatMessages");
   if (!messages) return;
 
   const wrapper = document.createElement("div");
   wrapper.className = `ai-message ${role}`;
+  if(serverId)wrapper.dataset.serverMessageId=String(serverId);
+  const label=document.createElement("div");
+  label.textContent=({user:"You",assistant:"AI Assistant",staff:"Staff",system:"System"})[role]||"System";
+  label.style.cssText="font-size:11px;font-weight:650;opacity:.8;margin:0 5px 3px;";
+  if(role==="staff")wrapper.style.cssText="align-self:flex-start;max-width:88%;display:flex;flex-direction:column;";
+  if(role==="system")wrapper.style.cssText="align-self:center;max-width:92%;font-size:12px;";
+  wrapper.appendChild(label);
 
   const bubble = document.createElement("div");
   bubble.className = "ai-bubble";
@@ -773,6 +1065,7 @@ function appendAiMessage(role, text, save = true, voiceGrant = null) {
     bubble.innerHTML = formatAiReply(text);
   } else {
     bubble.textContent = text;
+    if(role==="staff"){bubble.style.cssText="white-space:pre-wrap;background:rgba(13,148,136,.12);border:1px solid rgba(13,148,136,.45);";}
   }
 
   wrapper.appendChild(bubble);
@@ -789,8 +1082,10 @@ function appendAiMessage(role, text, save = true, voiceGrant = null) {
       type: "message",
       role,
       text,
+      ...(serverId?{serverId:Number(serverId)}:{}),
     });
   }
+  return wrapper;
 }
 
 // UI-46: The public landing concierge should stay uncluttered for English and
