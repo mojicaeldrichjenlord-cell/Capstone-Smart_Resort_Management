@@ -41,7 +41,17 @@ function safeConfig(env,confirmed=false) {
  if(!Number.isInteger(port)||port<1||port>65535)throw Error("Invalid QA_DB_PORT.");
  // Require separate, explicit approval after backup for DDL.
  if(confirmed&&env.QA_DB_CONFIRM!==database)throw Error("Set QA_DB_CONFIRM to the isolated database name only after making a backup.");
- return {host:host==="localhost"?"127.0.0.1":host,port,database,user,password:env.QA_DB_PASSWORD||"",dateStrings:true,connectionLimit:4,connectTimeout:5000,multipleStatements:false};
+ const config={host:host==="localhost"?"127.0.0.1":host,port,database,user,password:env.QA_DB_PASSWORD||"",dateStrings:true,connectionLimit:4,connectTimeout:5000,multipleStatements:false};
+ // The isolated MySQL 8.4 server uses caching_sha2_password. Trust its own
+ // generated CA instead of allowing unauthenticated RSA key retrieval.
+ const caPath=String(env.QA_DB_TLS_CA||"").trim();
+ if(caPath){
+  const ca=fs.readFileSync(caPath);
+  // Fail closed for an invalid CA file; never disable certificate verification.
+  new crypto.X509Certificate(ca);
+  config.ssl={ca,rejectUnauthorized:true,verifyIdentity:false};
+ }
+ return config;
 }
 function safeStatements(source) {
  // Our audited migrations contain line comments and simple, non-procedural DDL.

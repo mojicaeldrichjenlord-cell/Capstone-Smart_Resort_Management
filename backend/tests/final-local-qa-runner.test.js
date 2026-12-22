@@ -35,3 +35,20 @@ test("QA migration metadata distinguishes all absent, all present, partial and c
  for(const [k,v] of policy.settings)s.settings.set(k,v);
  assert.equal(migrationState(s,policy),"APPLIED");
 });
+
+test("QA runner supports a trusted local CA without allowing untrusted key retrieval",()=>{
+ const fs=require("node:fs"),os=require("node:os"),path=require("node:path"),tls=require("node:tls");
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"arvic-qa-ca-")),ca=path.join(dir,"ca.pem");
+ try{
+  fs.writeFileSync(ca,tls.rootCertificates[0]);
+  const config=safeConfig({...env,QA_DB_TLS_CA:ca});
+  assert.equal(config.ssl.rejectUnauthorized,true);
+  assert.equal(config.ssl.verifyIdentity,false);
+  assert.equal(config.ssl.ca.toString(),tls.rootCertificates[0]);
+  assert.equal(config.allowPublicKeyRetrieval,undefined);
+  assert.throws(()=>safeConfig({...env,QA_DB_HOST:"example.com",QA_DB_TLS_CA:ca}),/loopback/);
+  fs.writeFileSync(ca,"not a certificate");
+  assert.throws(()=>safeConfig({...env,QA_DB_TLS_CA:ca}));
+  assert.equal(safeConfig(env).ssl,undefined);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
