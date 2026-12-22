@@ -122,6 +122,13 @@ function configureFrontDeskManualPage() {
       label: "Guests",
       before: manualLink,
     });
+
+    addFrontDeskNavLink({
+      id: "frontDeskConversationsNav",
+      href: "../frontdeskHTML/frontdeskConversations.html",
+      label: "Conversations",
+      before: manualLink,
+    });
   }
 
   document

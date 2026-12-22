@@ -1,8 +1,42 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Customer Conversations | Arvic Resort</title><link rel="stylesheet" href="../sharedCSS/ai-conversation-inbox.css?v=20261222-rev02"></head>
-<body data-role="admin"><header><div><strong>Arvic Seaside Resort</strong><small>Admin · Customer Conversations</small></div><a href="admin.html">Back to Dashboard</a></header>
-<main><h1>Customer Conversations</h1><p class="muted">Signed-in customer chatbot history and Front Desk assistance.</p><p id="inboxStatus" role="status" aria-live="polite">Loading conversations…</p>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Admin Conversations | ArvicSeaside</title>
+<link rel="icon" type="image/png" href="../images/arvic-logo.png" />
+<script src="../sharedJS/admin-theme-ui153.js?v=20261205-ui153"></script>
+<link rel="stylesheet" href="../sharedCSS/global.css" />
+<link rel="stylesheet" href="../css/style.css" />
+<link rel="stylesheet" href="../adminCSS/admin-mobile-nav.css" />
+<link rel="stylesheet" href="../sharedCSS/logout-confirm.css" />
+<link rel="stylesheet" href="../adminCSS/admin-manager-tone.css?v=20261119-ui21" />
+<link rel="stylesheet" href="../adminCSS/admin-compact-ui143b.css?v=20261130-ui143b" />
+<link rel="stylesheet" href="../adminCSS/admin-dark-ui153.css?v=20261205-ui153" />
+<link rel="stylesheet" href="../sharedCSS/ai-conversation-inbox.css?v=20261223-nav" />
+</head>
+<body data-role="admin" class="has-fixed-navbar admin-manager-tone admin-compact-ui143b conversation-inbox-page">
+<header class="navbar">
+      <div class="logo">ArvicSeaside Admin</div>
+
+      <nav aria-label="Admin navigation">
+        <a href="admin.html">Dashboard</a>
+        <a href="admin-rooms.html">Accommodations</a>
+        <a href="admin-map-editor.html">Map Editor</a>
+        <a href="admin-reports.html">Reports</a>
+        <a href="admin-conversations.html" class="active-nav" aria-current="page">Conversations</a>
+        <!-- Administrator-only: staff directory, account status and secure password reset. -->
+        <a href="admin-staff.html">Staff Accounts</a>
+        <a href="admin-profile.html">Profile</a>
+        <a href="#" id="logoutBtn">Logout</a>
+      </nav>
+    </header>
+<main class="conversation-inbox" id="mainContent" tabindex="-1"><h1>Customer Conversations</h1><p class="muted">Signed-in customer chatbot history and Front Desk assistance.</p><p id="inboxStatus" role="status" aria-live="polite">Loading conversations…</p>
 <div class="workspace"><aside class="pane" aria-label="Conversation list"><div class="panel-head"><h2>Inbox</h2><div class="filters"><select id="threadFilter" aria-label="Conversation status"><option value="waiting_staff">Waiting for Staff</option><option value="staff">Staff active</option><option value="ai">AI Assistant</option><option value="closed">Closed</option><option value="all">All conversations</option></select><button class="button" id="refreshInbox" type="button">Refresh</button></div><input id="threadSearch" type="search" placeholder="Search loaded customers or conversation #" aria-label="Search loaded conversations"></div><div class="thread-list" id="threadList"></div><button class="button more" id="moreThreads" type="button" hidden>Load more conversations</button></aside>
 <section class="pane" aria-label="Conversation transcript"><div class="panel-head"><h2 id="threadTitle">Select a conversation</h2><div id="threadState"></div><p id="monitorNote" class="monitor" hidden>Read-only monitoring. Front Desk handles Staff replies.</p><div id="responderActions" class="actions" hidden><button id="takeover" class="button primary" type="button">Take over</button><button id="release" class="button" type="button">Release to queue</button><button id="resume" class="button" type="button">Return to AI</button></div></div><button class="button" id="olderMessages" type="button" hidden>Load earlier messages</button><p id="emptyThread" class="muted" hidden>No messages yet.</p><div id="messages" class="messages" role="log" aria-label="Conversation messages"></div><form id="replyForm" hidden><textarea id="staffReply" maxlength="2000" placeholder="Reply as Staff…" aria-label="Staff reply" required></textarea><button class="button primary" id="sendReply" type="submit">Send reply</button></form></section></div></main>
-<script src="../sharedJS/api-config.js?v=20261126-auth101"></script><script src="../sharedJS/ai-conversation-inbox.js?v=20261222-rev02"></script></body></html>
+<script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
+<script src="../sharedJS/ai-conversation-inbox.js?v=20261223-nav"></script>
+<script src="../adminJS/admin-mobile-nav.js"></script>
+<script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
+</body>
+</html>

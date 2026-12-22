@@ -102,6 +102,11 @@
     catch(e){status(e.message,true);try{await sync();}catch(_){}}
     finally{busy=false;controls();}
   }
+  $("logoutBtn")?.addEventListener("click", event => {
+    event.preventDefault();
+    window.ArvicAccountSession?.signOut();
+    window.location.replace("../authHTML/login.html");
+  });
   $("threadSearch").addEventListener("input",renderList);
   $("threadFilter").value=respond?"waiting_staff":"all";
   $("threadFilter").addEventListener("change",()=>{void list().catch(e=>status(e.message,true));});
