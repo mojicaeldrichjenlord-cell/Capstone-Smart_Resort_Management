@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
   <link rel="stylesheet" href="../sharedCSS/operations-compact-ui143d.css?v=20261205-ui153" />
   <link rel="stylesheet" href="../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152b" />
+<link rel="stylesheet" href="../sharedCSS/revision-report-analytics.css?v=20261222-rev04" />
 </head>
 <body data-ops-ui143d="manager">
 <a href="#mainContent" class="manager-skip-link">Skip to main content</a>
@@ -31,6 +32,7 @@
 <a href="managerAccommodations.html">Accommodations</a>
 <a href="managerReports.html" aria-current="page">Reports</a>
 <a href="managerHousekeeping.html">Housekeeping</a>
+<a href="managerConversations.html">Conversations</a>
 <button type="button" id="logoutBtn">Logout</button>
 </nav>
 </header>
@@ -57,16 +59,16 @@
 <section class="manager-report-section" aria-labelledby="managerSummaryHeading">
 <h2 id="managerSummaryHeading">Reservation Summary</h2>
 <div class="manager-grid manager-report-cards">
-<article><h3>Total Reservations</h3><strong id="reportTotal">—</strong><small>Bookings created in selected period</small></article>
-<article><h3>Pending / Approved</h3><strong id="reportPendingApproved">—</strong><small>Current statuses of those bookings</small></article>
-<article><h3>Completed</h3><strong id="reportCompleted">—</strong><small>Completed bookings created in period</small></article>
-<article><h3>Cancelled / Rejected</h3><strong id="reportClosed">—</strong><small>Current cancelled and rejected statuses</small></article>
-<article><h3>Booked Guests</h3><strong id="reportGuests">—</strong><small>Original booked guests, not actual footfall</small></article>
-<article><h3>Online / Manual</h3><strong id="reportSources">—</strong><small>Reservation source breakdown</small></article>
+<article class="rev04-clickable"><a class="rev04-card-link" href="#managerTrendDetails" aria-label="View Total Reservations"><span aria-hidden="true">↗</span></a><h3>Total Reservations</h3><strong id="reportTotal">—</strong><small>Bookings created in selected period</small></article>
+<article class="rev04-clickable"><a class="rev04-card-link" href="#managerStatusDetails" aria-label="View Pending / Approved"><span aria-hidden="true">↗</span></a><h3>Pending / Approved</h3><strong id="reportPendingApproved">—</strong><small>Current statuses of those bookings</small></article>
+<article class="rev04-clickable"><a class="rev04-card-link" href="#managerStatusDetails" aria-label="View Completed"><span aria-hidden="true">↗</span></a><h3>Completed</h3><strong id="reportCompleted">—</strong><small>Completed bookings created in period</small></article>
+<article class="rev04-clickable"><a class="rev04-card-link" href="#managerStatusDetails" aria-label="View Cancelled / Rejected"><span aria-hidden="true">↗</span></a><h3>Cancelled / Rejected</h3><strong id="reportClosed">—</strong><small>Current cancelled and rejected statuses</small></article>
+<article class="rev04-clickable"><a class="rev04-card-link" href="#managerGuestDetails" aria-label="View Booked Guests"><span aria-hidden="true">↗</span></a><h3>Booked Guests</h3><strong id="reportGuests">—</strong><small>Original booked guests, not actual footfall</small></article>
+<article class="rev04-clickable"><a class="rev04-card-link" href="#managerSourceDetails" aria-label="View Online / Manual"><span aria-hidden="true">↗</span></a><h3>Online / Manual</h3><strong id="reportSources">—</strong><small>Reservation source breakdown</small></article>
 </div>
 </section>
 <!-- Daily reservation creation events, not occupied nights. -->
-<section class="manager-activity" aria-labelledby="managerTrendHeading">
+<section class="manager-activity rev04-report-target" id="managerTrendDetails" tabindex="-1" aria-labelledby="managerTrendHeading">
 <h2 id="managerTrendHeading">Reservation Trend</h2>
 <p>Reservations created on dates with activity during the selected period. Days with no bookings are omitted from this chart.</p>
 <div id="managerTrend" class="manager-trend" aria-label="Reservation trend by date">No data yet.</div>
@@ -82,11 +84,17 @@
 </table>
 </div>
 </section>
+<section class="rev04-panel"><h2>Reservation Breakdown</h2><div class="rev04-graphs"><section class="rev04-graph" id="managerStatusDetails" tabindex="-1"><h3>Reservation Status</h3><p>Current status of reservations created in the period.</p><div id="managerStatusChart"></div></section><section class="rev04-graph" id="managerSourceDetails" tabindex="-1"><h3>Booking Sources</h3><p>Reservations created in the period.</p><div id="managerSourceChart"></div></section><section class="rev04-graph" id="managerGuestDetails" tabindex="-1"><h3>Booked Guest Activity</h3><p>Original guest counts on the dates bookings were created.</p><div id="managerGuestChart"></div></section></div></section>
+<section class="rev04-panel" id="rev04Operations" aria-labelledby="rev04OpsTitle">
+<h2 id="rev04OpsTitle">Housekeeping &amp; Customer Support</h2>
+<p>Cleaning tasks use scheduled task dates; conversation counts use creation dates. Current staff availability is live workload, independent of the date filter.</p>
+<div class="rev04-kpi-grid"><a class="rev04-kpi" href="#rev04CleaningDetails"><span>Cleaning Tasks</span><strong id="rev04CleaningTotal">—</strong><small>Scheduled in period ↗</small></a><a class="rev04-kpi" href="#rev04PriorityDetails"><span>Urgent Tasks</span><strong id="rev04UrgentTotal">—</strong><small>Scheduled in period ↗</small></a><a class="rev04-kpi" href="#rev04StaffDetails"><span>Available Housekeepers</span><strong id="rev04AvailableTotal">—</strong><small>Current workload ↗</small></a><a class="rev04-kpi" href="#rev04ConversationDetails"><span>Conversations</span><strong id="rev04ConversationTotal">—</strong><small>Signed-in threads created ↗</small></a><a class="rev04-kpi" href="#rev04MessageDetails"><span>Staff Replies</span><strong id="rev04StaffReplies">—</strong><small>Messages sent in period ↗</small></a></div><div class="rev04-graphs"><section class="rev04-graph" id="rev04CleaningDetails" tabindex="-1"><h3>Cleaning Task Status</h3><p>Current statuses of tasks scheduled in the selected period.</p><div id="rev04CleaningChart"></div></section><section class="rev04-graph" id="rev04PriorityDetails" tabindex="-1"><h3>Cleaning Priority</h3><p>Normal and urgent tasks (all statuses).</p><div id="rev04PriorityChart"></div></section><section class="rev04-graph" id="rev04StaffDetails" tabindex="-1"><h3>Housekeeper Availability</h3><p>Current workload across all dates, not attendance.</p><div id="rev04StaffChart"></div></section><section class="rev04-graph" id="rev04ConversationDetails" tabindex="-1"><h3>Conversation Status</h3><p>Current modes of signed-in threads created in the selected period.</p><div id="rev04ConversationChart"></div></section><section class="rev04-graph" id="rev04MessageDetails" tabindex="-1"><h3>Conversation Messages</h3><p>Messages sent during the period; anonymous/guest chats are not stored.</p><div id="rev04MessageChart"></div></section></div></section>
 <p class="manager-list-note">These operational reports show reservation activity and accommodation demand; revenue and payment reporting are restricted to Admin.</p>
 </main>
 <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
 <script src="../sharedJS/manager-loading-ui134g.js?v=20261130-ui134g"></script>
-  <script src="../managerJS/managerReports.js?v=20261130-ui134g"></script>
+  <script src="../sharedJS/revision-report-analytics.js?v=20261222-rev04"></script>
+<script src="../managerJS/managerReports.js?v=20261222-rev04"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>
 </html>

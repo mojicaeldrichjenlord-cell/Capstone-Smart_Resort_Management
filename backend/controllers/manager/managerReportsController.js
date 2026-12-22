@@ -1,6 +1,7 @@
 // Read-only operational Manager Reports. All financial statements, paid
 // charges and revenue data are Admin-only. No guest PII is returned.
 const db = require("../../config/db");
+const { reportPeriod } = require("../../utils/revisionReportAnalytics");
 
 const MAX_DAYS = 366;
 
@@ -54,8 +55,7 @@ exports.getManagerReports = async (req, res) => {
       message: "Manager report range must be 366 days or less.",
     });
   }
-  const toExclusive = dayText(addDay(to, 1));
-  const dates = [dayText(from), toExclusive];
+  const dates = reportPeriod(dayText(from), dayText(to)).utc;
   try {
     const [summaries] = await db.promise().query(
       "SELECT COUNT(*) AS total_reservations, " +
@@ -64,6 +64,7 @@ exports.getManagerReports = async (req, res) => {
       "COALESCE(SUM(CASE WHEN reservation_status = 'completed' THEN 1 ELSE 0 END),0) AS completed, " +
       "COALESCE(SUM(CASE WHEN reservation_status = 'cancelled' THEN 1 ELSE 0 END),0) AS cancelled, " +
       "COALESCE(SUM(CASE WHEN reservation_status = 'rejected' THEN 1 ELSE 0 END),0) AS rejected, " +
+      "COALESCE(SUM(CASE WHEN reservation_status = 'no_show' THEN 1 ELSE 0 END),0) AS no_show, " +
       "COALESCE(SUM(CASE WHEN LOWER(booking_source) = 'online' THEN 1 ELSE 0 END),0) AS online, " +
       "COALESCE(SUM(CASE WHEN LOWER(booking_source) = 'manual' THEN 1 ELSE 0 END),0) AS manual_reservations, " +
       "COALESCE(SUM(COALESCE(guest_count,0)),0) AS booked_guests " +
@@ -71,11 +72,11 @@ exports.getManagerReports = async (req, res) => {
       dates,
     );
     const [trendRows] = await db.promise().query(
-      "SELECT DATE_FORMAT(created_at, '%Y-%m-%d') AS date, COUNT(*) AS reservations, " +
+      "SELECT DATE_FORMAT(DATE_ADD(created_at, INTERVAL 8 HOUR), '%Y-%m-%d') AS date, COUNT(*) AS reservations, " +
       "COALESCE(SUM(COALESCE(guest_count,0)),0) AS booked_guests " +
       "FROM reservations WHERE created_at >= ? AND created_at < ? " +
-      "GROUP BY DATE_FORMAT(created_at, '%Y-%m-%d') " +
-      "ORDER BY DATE_FORMAT(created_at, '%Y-%m-%d') ASC",
+      "GROUP BY DATE_FORMAT(DATE_ADD(created_at, INTERVAL 8 HOUR), '%Y-%m-%d') " +
+      "ORDER BY DATE_FORMAT(DATE_ADD(created_at, INTERVAL 8 HOUR), '%Y-%m-%d') ASC",
       dates,
     );
     const [accommodationRows] = await db.promise().query(
@@ -100,7 +101,7 @@ exports.getManagerReports = async (req, res) => {
         total_reservations: count(s.total_reservations),
         pending: count(s.pending), approved: count(s.approved),
         completed: count(s.completed), cancelled: count(s.cancelled),
-        rejected: count(s.rejected), online: count(s.online),
+        rejected: count(s.rejected), no_show: count(s.no_show), online: count(s.online),
         manual: count(s.manual_reservations), booked_guests: count(s.booked_guests),
       },
       trends: trendRows.map(row => ({

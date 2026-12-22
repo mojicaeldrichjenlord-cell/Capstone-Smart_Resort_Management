@@ -13,6 +13,8 @@ let allBookings = [];
 // Paid charge aggregates are read independently of reservation creation dates.
 let paidChargeRows = [];
 let paidChargesLoaded = false;
+let revisionAnalytics = null;
+let bookingsLoaded = false;
 let bookingStatusChart = null;
 let bookingSourceChart = null;
 let popularRoomsChart = null;
@@ -243,6 +245,9 @@ async function fetchReports(url) {
   if(!release)return;
   try {
     hideReportError();
+    revisionAnalytics = null;
+    bookingsLoaded = false;
+    window.ArvicRevisionReports?.render(null);
 
     const adminToken = sessionStorage.getItem("adminToken");
     if (!adminToken) throw new Error("Admin session expired. Please log in again.");
@@ -255,7 +260,8 @@ async function fetchReports(url) {
       throw new Error(data.message || "Failed to load reports.");
     }
 
-    allBookings = Array.isArray(data) ? data : data.bookings || [];
+    allBookings = (Array.isArray(data) ? data : data.bookings || []).filter(booking => isDateWithinActiveRange(booking.created_at));
+    bookingsLoaded = true;
     paidChargeRows = [];
     paidChargesLoaded = false;
     try {
@@ -278,6 +284,22 @@ async function fetchReports(url) {
       showReportError("Reservation statistics loaded, but paid charges are unavailable: " +
         chargeError.message);
     }
+    try {
+      const query = new URLSearchParams({ from: activeStartDate, to: activeEndDate });
+      const revisionResponse = await fetch(`${API_BASE}/bookings/admin-report/revision-analytics?${query}`, {
+        headers: { Authorization: "Bearer " + adminToken }, cache: "no-store",
+      });
+      const revision = await revisionResponse.json();
+      if (!revisionResponse.ok || !revision.success) throw new Error(revision.message || "Revision analytics unavailable.");
+      revisionAnalytics = revision;
+    } catch (error) {
+      revisionAnalytics = null;
+      showReportError("Some financial or operational analytics are unavailable; no missing values are treated as zero.");
+    }
+    window.ArvicRevisionReports?.render(revisionAnalytics);
+    if (!revisionAnalytics?.finance || !revisionAnalytics?.operations) {
+      showReportError("Some report sections are unavailable. Review the unavailable labels before printing.");
+    }
     renderReports(allBookings);
     updatePrintReportMeta();
   } catch (error) {
@@ -285,6 +307,9 @@ async function fetchReports(url) {
 
     showReportError(error.message || "Something went wrong while loading reports.");
     allBookings = [];
+    bookingsLoaded = false;
+    revisionAnalytics = null;
+    window.ArvicRevisionReports?.render(null);
     paidChargeRows = [];
     paidChargesLoaded = false;
     renderReports([]);
@@ -321,6 +346,11 @@ function applyReportFilters() {
     if (startInput) startInput.value = startDate;
   }
 
+  if (!Number.isFinite(Date.parse(startDate)) || !Number.isFinite(Date.parse(endDate)) || (Date.parse(endDate) - Date.parse(startDate))/86400000 + 1 > 366) {
+    showReportError("Select a valid report range of 366 days or fewer.");
+    return;
+  }
+
   if (startDate > endDate) {
     showReportError("Start date cannot be later than end date.");
     return;
@@ -347,6 +377,7 @@ function renderReports(bookings) {
   renderGuestVolumeTrendChart(bookings);
   renderMonthlyCancellationChart(bookings);
 
+  if (salesByCategoryChart) salesByCategoryChart.rev04Unavailable = !revisionAnalytics?.finance;
   // Reports-20: read the just-rendered charts to produce compact empty states
   // and printer-friendly data tables. This never recalculates report totals.
   window.ArvicReportPresentation?.update(bookings, {
@@ -360,6 +391,21 @@ function renderReports(bookings) {
     guestVolumeTrendChart,
     monthlyCancellationChart,
   });
+  const estimateState=document.getElementById("rev04EstimateState");
+  if(estimateState) {
+    estimateState.hidden=!!revisionAnalytics?.finance;
+    estimateState.textContent=revisionAnalytics?.finance?"":"Collection estimate unavailable.";
+    const box=estimateState.closest(".chart-box");
+    if(!revisionAnalytics?.finance&&box) {
+      const empty=box.querySelector(".chart-empty-state");
+      if(empty)empty.hidden=true;
+    }
+  }
+  if (!bookingsLoaded) {
+    const empty=document.getElementById("reportEmptyOverview");
+    if(empty){empty.hidden=false;empty.textContent="Reservation data unavailable. Retry the report.";}
+  }
+
 }
 
 // ============================================================
@@ -371,11 +417,11 @@ function updateStats(bookings) {
   const totalBookings = bookings.length;
 
   const totalGuests = bookings.reduce((sum, booking) => {
-    return sum + Number(booking.guests || booking.guest_count || 0);
+    return sum + Number(booking.booked_guests ?? booking.guest_count ?? 0);
   }, 0);
 
   const onlineBookings = bookings.filter((booking) => {
-    return String(booking.booking_source || "online").toLowerCase() === "online";
+    return String(booking.booking_source || "").toLowerCase() === "online";
   }).length;
 
   const manualBookings = bookings.filter((booking) => {
@@ -392,9 +438,7 @@ function updateStats(bookings) {
     return status === "completed";
   }).length;
 
-  const moneyCollected = bookings.reduce((sum, booking) => {
-    return sum + calculateCollectedRevenueForReport(booking);
-  }, 0);
+  const moneyCollected = revisionAnalytics?.finance?.snapshot?.amount;
 
   setText("totalBookingsCount", totalBookings);
   setText("totalGuestsCount", totalGuests);
@@ -402,16 +446,21 @@ function updateStats(bookings) {
   setText("manualBookingsCount", manualBookings);
   setText("approvedBookingsCount", approvedBookings);
   setText("completedBookingsCount", completedBookings);
-  setText("totalRevenueAmount", `₱${formatMoney(moneyCollected)}`);
+  setText("totalRevenueAmount", moneyCollected == null ? "Unavailable" : `₱${formatMoney(moneyCollected)}`);
+  if (!bookingsLoaded) for (const id of ["totalBookingsCount","totalGuestsCount","onlineBookingsCount","manualBookingsCount","approvedBookingsCount","completedBookingsCount"]) setText(id,"Unavailable");
 
   if (paidChargesLoaded) {
     const summary = summarizePaidAdditionalCharges(bookings, paidChargeRows);
     setText("paidBookingChargesAmount", `₱${formatMoney(summary.totalPaid)}`);
-    setText("paidBedOverlapAmount", `₱${formatMoney(summary.alreadyCountedBed)}`);
+    setText("paidBedOverlapAmount", moneyCollected == null ? "Unavailable" : `₱${formatMoney(summary.alreadyCountedBed)}`);
+    const byType = new Map();
+    for (const row of paidChargeRows) byType.set(row.charge_name, (byType.get(row.charge_name)||0) + Number(row.amount||0));
+    window.ArvicRevisionReports?.draw("rev04ChargesChart", [...byType], value => `₱${formatMoney(value)}`);
   } else {
     // Do not display a combined estimate without the verified charge read.
     setText("paidBookingChargesAmount", "Unavailable");
     setText("paidBedOverlapAmount", "Unavailable");
+    window.ArvicRevisionReports?.draw("rev04ChargesChart", null);
   }
 }
 
@@ -421,10 +470,7 @@ function updateStats(bookings) {
 
 function renderBookingStatusChart(bookings) {
   const counts = {
-    approved: 0,
-    completed: 0,
-    cancelled: 0,
-    no_show: 0,
+    pending: 0, approved: 0, completed: 0, cancelled: 0, rejected: 0, no_show: 0, other: 0,
   };
 
   bookings.forEach((booking) => {
@@ -432,7 +478,7 @@ function renderBookingStatusChart(bookings) {
 
     if (Object.prototype.hasOwnProperty.call(counts, status)) {
       counts[status]++;
-    }
+    } else counts.other++;
   });
 
   const canvas = document.getElementById("bookingStatusChart");
@@ -445,17 +491,11 @@ function renderBookingStatusChart(bookings) {
   bookingStatusChart = new Chart(canvas, {
     type: "doughnut",
     data: {
-      labels: ["Approved", "Completed", "Cancelled", "No-Show"],
-      datasets: [
-        {
+      labels: ["Pending", "Approved", "Completed", "Cancelled", "Rejected", "No-show", "Other"],
+      datasets: [{
           label: "Reservations",
-          data: [counts.approved, counts.completed, counts.cancelled, counts.no_show],
-          backgroundColor: [
-            STATUS_COLORS.approved,
-            STATUS_COLORS.completed,
-            STATUS_COLORS.cancelled,
-            STATUS_COLORS.no_show,
-          ],
+          data: Object.values(counts),
+          backgroundColor: [STATUS_COLORS.pending, STATUS_COLORS.approved, STATUS_COLORS.completed, STATUS_COLORS.cancelled, STATUS_COLORS.rejected, STATUS_COLORS.no_show, REPORT_COLORS.graySoft],
           borderWidth: 0,
           hoverOffset: 5,
         },
@@ -474,16 +514,17 @@ function renderBookingSourceChart(bookings) {
   const sourceCounts = {
     Online: 0,
     Manual: 0,
+    Other: 0,
   };
 
   bookings.forEach((booking) => {
-    const source = String(booking.booking_source || "online").toLowerCase();
+    const source = String(booking.booking_source || "").toLowerCase();
 
     if (source === "manual") {
       sourceCounts.Manual += 1;
-    } else {
+    } else if (source === "online") {
       sourceCounts.Online += 1;
-    }
+    } else sourceCounts.Other += 1;
   });
 
   const canvas = document.getElementById("bookingSourceChart");
@@ -496,11 +537,11 @@ function renderBookingSourceChart(bookings) {
   bookingSourceChart = new Chart(canvas, {
     type: "doughnut",
     data: {
-      labels: ["Online", "Walk-in / Manual"],
+      labels: ["Online", "Walk-in / Manual", "Other"],
       datasets: [
         {
-          data: [sourceCounts.Online, sourceCounts.Manual],
-          backgroundColor: [REPORT_COLORS.blue, REPORT_COLORS.tealSoft],
+          data: [sourceCounts.Online, sourceCounts.Manual, sourceCounts.Other],
+          backgroundColor: [REPORT_COLORS.blue, REPORT_COLORS.tealSoft, REPORT_COLORS.gray],
           borderWidth: 0,
           hoverOffset: 5,
         },
@@ -516,11 +557,12 @@ function renderBookingSourceChart(bookings) {
 // ============================================================
 
 function renderPopularRoomsChart(bookings) {
-  const itemCounts = {};
-
-  bookings.forEach((booking) => {
-    const roomName = getAccommodationName(booking);
-    itemCounts[roomName] = (itemCounts[roomName] || 0) + 1;
+  const itemCounts = Object.create(null);
+  bookings.filter(isDemandBooking).forEach(booking => {
+    for (const item of booking.items || []) {
+      const name = item.accommodation_name || "Unknown accommodation";
+      itemCounts[name] = (itemCounts[name] || 0) + 1;
+    }
   });
 
   const sortedItems = Object.entries(itemCounts)
@@ -597,26 +639,9 @@ function renderPopularRoomsChart(bookings) {
 // Group the report's calculated collection estimates by accommodation category.
 // This chart is not a substitute for a transaction-ledger reconciliation.
 function renderSalesByCategoryChart(bookings) {
-  const categorySales = {
-    Rooms: 0,
-    Cottages: 0,
-    "Function Areas": 0,
-    Others: 0,
-  };
-
-  bookings.forEach((booking) => {
-    const category = getAccommodationCategory(booking);
-    const amount = calculateCollectedRevenueForReport(booking);
-
-    categorySales[category] = (categorySales[category] || 0) + amount;
-  });
-
-  const labels = Object.keys(categorySales).filter((label) => {
-    return Number(categorySales[label] || 0) > 0;
-  });
-
-  const finalLabels = labels.length ? labels : ["No data"];
-  const values = labels.length ? labels.map((label) => categorySales[label]) : [0];
+  const categories = revisionAnalytics?.finance?.snapshot?.categories || [];
+  const finalLabels = categories.length ? categories.map(c=>c.label) : ["No data"];
+  const values = categories.length ? categories.map(c=>Number(c.amount)) : [0];
 
   const canvas = document.getElementById("salesByCategoryChart");
   if (!canvas) return;
@@ -633,12 +658,7 @@ function renderSalesByCategoryChart(bookings) {
         {
           label: "Sales Value",
           data: values,
-          backgroundColor: [
-            REPORT_COLORS.blue,
-            REPORT_COLORS.tealSoft,
-            REPORT_COLORS.purple,
-            REPORT_COLORS.gray,
-          ],
+          backgroundColor: finalLabels.map((_,i)=>MINIMAL_PALETTE[i%MINIMAL_PALETTE.length]),
           borderWidth: 0,
           hoverOffset: 5,
         },
@@ -654,14 +674,14 @@ function renderSalesByCategoryChart(bookings) {
 // ============================================================
 
 function renderGuestsPerRoomChart(bookings) {
-  const guestTotals = {};
+  const guestTotals = Object.create(null);
 
-  bookings.forEach((booking) => {
-    const roomName = getAccommodationName(booking);
+  bookings.filter(isDemandBooking).forEach((booking) => {
+    const roomName = (booking.items || []).length > 1 ? "Mixed-accommodation bookings" : booking.items?.[0]?.accommodation_name || "Unknown accommodation";
 
     guestTotals[roomName] =
       (guestTotals[roomName] || 0) +
-      Number(booking.guests || booking.guest_count || 0);
+      Number(booking.booked_guests ?? booking.guest_count ?? 0);
   });
 
   const entries = Object.entries(guestTotals)
@@ -709,10 +729,9 @@ function renderSlotUsageChart(bookings) {
     Other: 0,
   };
 
-  bookings.forEach((booking) => {
-    const label = String(
-      booking.slot_label || booking.slot_type || "",
-    ).toLowerCase();
+  bookings.filter(isDemandBooking).forEach(booking => {
+    for (const item of booking.items || []) {
+    const label = String(item.slot_label || item.slot_type || "").toLowerCase();
 
     if (label.includes("day")) {
       slotCounts["Day Tour"] += 1;
@@ -727,6 +746,7 @@ function renderSlotUsageChart(bookings) {
       slotCounts["22/23 Hours"] += 1;
     } else {
       slotCounts.Other += 1;
+    }
     }
   });
 
@@ -782,7 +802,7 @@ function renderPeakReservationDaysChart(bookings) {
     const date = getBookingActivityDate(booking);
     if (!date) return;
 
-    const dayName = date.toLocaleDateString("en-US", { weekday: "long" });
+    const dayName = date.toLocaleDateString("en-US", { weekday: "long", timeZone:"UTC" });
     dayCounts[dayName] = (dayCounts[dayName] || 0) + 1;
   });
 
@@ -829,7 +849,7 @@ function renderGuestVolumeTrendChart(bookings) {
 
     const key = getTrendLabel(date);
     trendTotals[key] =
-      (trendTotals[key] || 0) + Number(booking.guests || booking.guest_count || 0);
+      (trendTotals[key] || 0) + Number(booking.booked_guests ?? booking.guest_count ?? 0);
   });
 
   const entries = Object.entries(trendTotals).sort((a, b) => {
@@ -1220,136 +1240,41 @@ function setDateInputsToToday() {
 }
 
 function getBookingActivityDate(booking) {
-  const value =
-    booking.check_in ||
-    booking.check_in_date ||
-    booking.reserved_at ||
-    booking.created_at;
-
-  if (!value) return null;
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return null;
-
-  return date;
+  const day = manilaReportDay(booking.created_at);
+  return day ? new Date(day + "T00:00:00Z") : null;
 }
-
 function getTrendLabel(date) {
-  if (!date) return "No date";
-
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
+  return date ? date.toISOString().slice(0,10) : "No date";
+}
+function isDemandBooking(booking) {
+  return !["cancelled","rejected"].includes(String(booking.status || "").toLowerCase());
 }
 
 // ============================================================
 // SECTION 23: Accommodation helpers
 // ============================================================
 
-function getAccommodationName(booking) {
-  return (
-    booking.room_name ||
-    booking.accommodation_name ||
-    booking.accommodation_list ||
-    "Unknown Accommodation"
-  );
-}
-
-function getAccommodationCategory(booking) {
-  const rawCategory = String(
-    booking.category ||
-      booking.accommodation_category ||
-      booking.room_category ||
-      booking.type ||
-      booking.accommodation_type ||
-      "",
-  ).toLowerCase();
-
-  const name = String(getAccommodationName(booking)).toLowerCase();
-  const combined = `${rawCategory} ${name}`;
-
-  if (
-    combined.includes("function") ||
-    combined.includes("hall") ||
-    combined.includes("pavilion") ||
-    combined.includes("event")
-  ) {
-    return "Function Areas";
-  }
-
-  if (
-    combined.includes("cottage") ||
-    combined.includes("shade") ||
-    combined.includes("kubo") ||
-    combined.includes("hut") ||
-    combined.includes("umbrella")
-  ) {
-    return "Cottages";
-  }
-
-  if (
-    combined.includes("room") ||
-    combined.includes("villa") ||
-    combined.includes("suite") ||
-    combined.includes("aircon") ||
-    combined.includes("non-aircon")
-  ) {
-    return "Rooms";
-  }
-
-  return "Others";
-}
-
-
 // ============================================================
 // SECTION 24: Revenue helpers
-// Counts collected money only:
-// - Downpayment/full payment on created date
-// - Remaining balance + entrance fee on check-in date
-// - Extra bed fee only after Mark Extra Bed Paid
+// Creation-date cohort helpers; actual provider captures and snapshot
+// collections are calculated independently by the signed Admin endpoint.
 // ============================================================
 
+function manilaReportDay(value) {
+  if (!value) return "";
+  const text=String(value);
+  const normalized=/^\d{4}-\d{2}-\d{2}$/.test(text)?text+"T00:00:00Z":text.replace(" ","T");
+  const date=new Date(/(?:Z|[+-]\d{2}:\d{2})$/i.test(normalized)?normalized:normalized+"Z");
+  if (!Number.isFinite(+date))return "";
+  return new Date(+date+8*3600000).toISOString().slice(0,10);
+}
 function isDateWithinActiveRange(value) {
-  if (!value || !activeStartDate || !activeEndDate) return false;
-
-  const dateText = String(value).slice(0, 10);
-  return dateText >= activeStartDate && dateText <= activeEndDate;
+  const day=manilaReportDay(value);
+  return !!day && day>=activeStartDate && day<=activeEndDate;
 }
-
 function isExtraBedPaid(booking) {
-  return (
-    Number(booking.extra_bed_paid || 0) === 1 ||
-    String(booking.extra_bed_paid || "").toLowerCase() === "true"
-  );
+  return Number(booking.extra_bed_paid || 0) === 1 || String(booking.extra_bed_paid || "").toLowerCase() === "true";
 }
-
-// Estimate revenue contribution for the active report range using stored booking snapshots and payment dates.
-// Treat this UI-derived estimate separately from audited net payment reports.
-function calculateCollectedRevenueForReport(booking) {
-  const createdInRange = isDateWithinActiveRange(booking.created_at);
-  const checkedInInRange = isDateWithinActiveRange(booking.checked_in_at);
-  const extraBedPaidInRange = isDateWithinActiveRange(booking.extra_bed_paid_at);
-
-  let amount = 0;
-
-  if (checkedInInRange) {
-    // Only use an amount explicitly recorded as paid. Booking price is not cash.
-    amount += Number(booking.paid_amount || 0);
-    amount += Number(booking.entrance_fee_collected || 0);
-  } else if (createdInRange) {
-    // Required downpayment is an obligation, NOT proof of payment.
-    amount += Number(booking.paid_amount || 0);
-  }
-
-  if (isExtraBedPaid(booking) && extraBedPaidInRange) {
-    amount += Number(booking.extra_bed_fee || 0);
-  }
-
-  return amount;
-}
-
 
 // Compare paid additional charges with the legacy extra-bed field.
 // Deduct an overlap ONLY for the same booking and the same report period.
@@ -1370,8 +1295,7 @@ function summarizePaidAdditionalCharges(bookings, rows) {
   let alreadyCountedBed = 0;
   for (const [id, amount] of bedsById) {
     const booking = byId.get(id);
-    if (!booking || !isExtraBedPaid(booking) ||
-        !isDateWithinActiveRange(booking.extra_bed_paid_at)) continue;
+    if (!booking || !isExtraBedPaid(booking) || String(booking.note||"").includes("[PAYPAL DEMO]")) continue;
     alreadyCountedBed += Math.min(amount, Math.max(0, Number(booking.extra_bed_fee || 0)));
   }
   return { totalPaid, alreadyCountedBed };

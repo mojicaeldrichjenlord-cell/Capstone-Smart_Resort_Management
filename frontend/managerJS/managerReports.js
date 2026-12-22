@@ -151,6 +151,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     loading = true;
     status.textContent = "Loading read-only reservation report…";
+    window.ArvicRevisionReports?.render(null);
     const button = form.querySelector('button[type="submit"]');
     const release=window.ArvicManagerLoading.begin("reports",{button,status,controls:[fromInput,toInput],label:"Generating Report..."});
     try {
@@ -159,9 +160,34 @@ document.addEventListener("DOMContentLoaded", () => {
       renderSummary(data);
       renderTrend(data);
       renderAccommodations(data);
+      const summary=data.summary;
+      window.ArvicRevisionReports?.draw("managerStatusChart", [
+        ["Pending",summary.pending],["Approved",summary.approved],["Completed",summary.completed],
+        ["Cancelled",summary.cancelled],["Rejected",summary.rejected],["No-show",summary.no_show],
+        ["Other", Math.max(0,summary.total_reservations-[summary.pending,summary.approved,summary.completed,summary.cancelled,summary.rejected,summary.no_show].reduce((a,b)=>a+Number(b||0),0))],
+      ]);
+      window.ArvicRevisionReports?.draw("managerSourceChart", [["Online",summary.online],["Manual",summary.manual],["Other",Math.max(0,summary.total_reservations-summary.online-summary.manual)]]);
+      // Keep long ranges compact by using a chronological 7-day bucket.
+      const guestDays = new Map();
+      for(const row of data.trends||[]) {
+        const offset=Math.floor((Date.parse(row.date)-Date.parse(data.period.from))/(7*86400000));
+        const label=data.period.days>45 ? "Week "+(offset+1) : row.date;
+        guestDays.set(label,(guestDays.get(label)||0)+Number(row.booked_guests||0));
+      }
+      window.ArvicRevisionReports?.draw("managerGuestChart",[...guestDays]);
+      let operationNote="";
+      try {
+        const extra=await request("reports/revision-analytics?"+query.toString());
+        window.ArvicRevisionReports?.render(extra);
+        if(!extra.operations)operationNote=" Additional analytics unavailable.";
+      } catch(error) { operationNote=" Additional analytics unavailable."; }
+
       status.textContent = "Report loaded for " + data.period.from +
-        " to " + data.period.to + " (" + data.period.days + " day(s)).";
+        " to " + data.period.to + " (" + data.period.days + " day(s))." + operationNote;
     } catch (error) {
+      for(const id of ["reportTotal","reportPendingApproved","reportCompleted","reportClosed","reportGuests","reportSources"])set(id,"Unavailable");
+      trend.textContent="Unavailable";table.replaceChildren();
+      for(const id of ["managerStatusChart","managerSourceChart","managerGuestChart"])window.ArvicRevisionReports?.draw(id,null);
       status.textContent = error.message || "Unable to load report.";
     } finally {
       loading = false;

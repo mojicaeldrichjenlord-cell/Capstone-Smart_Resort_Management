@@ -87,6 +87,16 @@
     resizeVisible();
   }
   for(const button of buttons)button.addEventListener("click",()=>select(button.dataset.reportSection));
+  for (const link of document.querySelectorAll("[data-report-jump]")) {
+    link.addEventListener("click", () => {
+      select(link.dataset.reportJump);
+      if (link.dataset.reportMetric) {
+        const metric=document.getElementById("reportActivityMetric");
+        if(metric){metric.value=link.dataset.reportMetric;metric.dispatchEvent(new Event("change"));}
+      }
+      // Native hash navigation then moves to the newly visible chart.
+    });
+  }
   for(const id of ["reportAccommodationMetric","reportActivityMetric"])document.getElementById(id)?.addEventListener("change",resizeVisible);
   const note=document.getElementById("reportAccountingNote");
   const noteButton=document.getElementById("reportNotesToggle");
@@ -108,5 +118,5 @@
   // The existing sun/moon toggle updates this exact attribute, including
   // cross-tab storage events. Redraw existing charts, no fetch or page reload.
   new MutationObserver(refreshTheme).observe(root,{attributes:true,attributeFilter:["data-admin-theme"]});
-  select(active);
+  select(location.hash === "#collectionCategoryDetails" ? "collections" : active);
 })();

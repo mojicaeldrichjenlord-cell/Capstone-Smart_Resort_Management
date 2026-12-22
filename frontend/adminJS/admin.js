@@ -314,6 +314,7 @@ async function loadBookings() {
     updateSummaryCards(allBookings);
     applyFilters();
   } catch (error) {
+    setText("todayRevenue","Unavailable");
     console.error(
       "loadBookings error:",
       error,
@@ -650,59 +651,19 @@ function isExtraBedPaid(booking) {
   );
 }
 
-function calculateTodayCollectedRevenue(
-  booking,
-  today,
-) {
-  const createdToday =
-    isDateToday(
-      booking.created_at,
-      today,
-    );
-
-  const checkedInToday =
-    isDateToday(
-      booking.checked_in_at,
-      today,
-    );
-
-  const extraBedPaidToday =
-    isDateToday(
-      booking.extra_bed_paid_at,
-      today,
-    );
-
-  let amount = 0;
-
-  if (checkedInToday) {
-    amount += Number(
-      booking.accommodation_total ||
-        booking.paid_amount ||
-        0,
-    );
-
-    amount += Number(
-      booking.entrance_fee_collected ||
-        0,
-    );
-  } else if (createdToday) {
-    amount += Number(
-      booking.paid_amount ||
-        booking.required_downpayment ||
-        0,
-    );
-  }
-
-  if (
-    isExtraBedPaid(booking) &&
-    extraBedPaidToday
-  ) {
-    amount += Number(
-      booking.extra_bed_fee || 0,
-    );
-  }
-
-  return amount;
+// REV04: this dashboard metric matches the report's booking-creation cohort.
+// Never substitute an obligation (required downpayment or accommodation price)
+// for a recorded payment. Demo captures credit nominal amounts, so exclude them.
+function calculateTodayCollectedRevenue(booking, today) {
+  if (!isDateToday(booking.created_at, today) ||
+      Number(booking.online_demo_capture) === 1 ||
+      String(booking.note || "").includes("[PAYPAL DEMO]")) return 0;
+  const positive = value => {
+    const n=Number(value||0);
+    return Number.isFinite(n) && n>0 ? Math.round(n*100) : 0;
+  };
+  return (positive(booking.paid_amount)+positive(booking.entrance_fee_collected)+
+    (isExtraBedPaid(booking)?positive(booking.extra_bed_fee):0))/100;
 }
 
 // ============================================================

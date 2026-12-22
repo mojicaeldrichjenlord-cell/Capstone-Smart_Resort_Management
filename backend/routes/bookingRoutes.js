@@ -55,6 +55,7 @@ const { limitEntranceIdScans, uploadEntranceId, recognizeEntranceId } = require(
 const { requireReceiptAuth } = require("../middleware/receiptAuth");
 const { requireOperationalBookingRead } = require("../middleware/operationalBookingReadAuth");
 const { getPaymentProofImage } = require("../controllers/shared/paymentProofController");
+const { getAdminRevisionAnalytics } = require("../controllers/admin/revisionAnalyticsController");
 const { getAdminReportPaidCharges } = require("../controllers/admin/adminReportPaidChargesController");
 const { getBookingReadiness } =
   require("../controllers/shared/bookingReadinessController");
@@ -287,6 +288,7 @@ router.get("/", requireOperationalBookingRead, getAllBookings);
 
 // Read-only Admin financial summary; permission checked before reading charge rows.
 router.get("/admin-report/paid-charges", requireAdminAuth, getAdminReportPaidCharges);
+router.get("/admin-report/revision-analytics", requireAdminAuth, getAdminRevisionAnalytics);
 
 // QA-151A: public catalog availability must not expose private stay schedules.
 // Extend mode reads an existing reservation item and requires signed Front Desk access.
@@ -439,3 +441,4 @@ router.post(
 );
 
 module.exports = router;
+

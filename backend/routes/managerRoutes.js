@@ -6,6 +6,7 @@ const {
 } = require("../controllers/manager/managerOverviewController");
 const { listManagerReservations, reviewManagerReservation } = require("../controllers/manager/managerReservationsController");
 const { listManagerAccommodations, updateManagerAccommodationOperations } = require("../controllers/manager/managerAccommodationsController");
+const { getManagerRevisionAnalytics } = require("../controllers/admin/revisionAnalyticsController");
 const { getManagerReports } = require("../controllers/manager/managerReportsController");
 
 // Every Manager route requires a signed Manager token with live role checks.
@@ -13,6 +14,7 @@ router.use(requireManagerAuth);
 router.get("/me", getManagerMe);
 router.get("/overview", getManagerOverview);
 router.get("/reports", getManagerReports);
+router.get("/reports/revision-analytics", getManagerRevisionAnalytics);
 router.get("/reservations", listManagerReservations);
 router.put("/reservations/:id/status", reviewManagerReservation);
 router.get("/accommodations", listManagerAccommodations);

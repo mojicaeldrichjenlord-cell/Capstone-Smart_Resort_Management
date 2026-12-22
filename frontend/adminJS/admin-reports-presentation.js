@@ -8,10 +8,10 @@
     ["bookingSourceChart", "Booking Channels", "count"],
     ["popularRoomsChart", "Most Booked Accommodations", "count"],
     ["salesByCategoryChart", "Estimated Collections by Category", "money"],
-    ["guestsPerRoomChart", "Estimated Guests per Accommodation", "count"],
+    ["guestsPerRoomChart", "Booked Guests by Accommodation Group", "count"],
     ["slotUsageChart", "Time Slot Usage", "count"],
     ["peakReservationDaysChart", "Peak Reservation Days", "count"],
-    ["guestVolumeTrendChart", "Estimated Guest Trend", "count"],
+    ["guestVolumeTrendChart", "Booked Guest Trend", "count"],
     ["monthlyCancellationChart", "Cancellation Outcomes", "count"],
   ];
 
@@ -59,11 +59,12 @@
     return element;
   }
 
-  function createPrintSection(title, rows, format) {
+  function createPrintSection(title, rows, format, unavailable=false) {
     const section = document.createElement("section");
     section.className = "print-data-section";
     appendText(section, "h3", title);
 
+    if(unavailable){appendText(section,"p","Data unavailable for this period.","print-empty-value");return section;}
     const meaningful = rows.filter(row => safeNumber(row.value) !== 0);
     if (!meaningful.length) {
       appendText(section, "p", "No recorded values for this period.", "print-empty-value");
@@ -158,7 +159,7 @@
             requestAnimationFrame(() => chart.resize());
           }
         }
-        groups.appendChild(createPrintSection(title, rows, format));
+        groups.appendChild(createPrintSection(title, rows, format, chart?.rev04Unavailable));
       }
       fragment.appendChild(groups);
     }

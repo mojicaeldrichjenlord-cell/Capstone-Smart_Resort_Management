@@ -40,6 +40,7 @@
   <link rel="stylesheet" href="../sharedCSS/action-loading.css?v=20261130-ui134c" />
   <link rel="stylesheet" href="../adminCSS/admin-dark-ui153.css?v=20261205-ui153" />
   <link rel="stylesheet" href="../adminCSS/admin-reports-final.css?v=20261207-reports-final-hero" />
+<link rel="stylesheet" href="../sharedCSS/revision-report-analytics.css?v=20261222-rev04" />
 </head>
 
   <body class="has-fixed-navbar reports-minimal-page admin-manager-tone admin-compact-ui143b">
@@ -95,7 +96,7 @@
         <p>
           By default, this page loads today only. Select a start and end date
           when administration needs monthly, yearly, or custom analytics for
-          printing and meetings.
+          printing and meetings (maximum 366 days). Booking/activity statistics use booking creation date; payment and task panels state their own date basis.
         </p>
 
         <div class="filter-grid">
@@ -131,26 +132,27 @@
          SUMMARY CARDS
       ======================================================= -->
       <section class="stats-grid" aria-label="Report summary">
-        <div class="stat-card">
+        <div class="stat-card rev04-clickable"><a class="rev04-card-link" href="#bookingOutcomeDetails" aria-label="View reservation outcomes" data-report-jump="overview"><span aria-hidden="true">↗</span></a>
           <h3>Total Reservations</h3>
           <p id="totalBookingsCount">0</p>
           <div class="report-kpi-detail"><span>Approved <strong id="approvedBookingsCount">0</strong></span><span>Completed <strong id="completedBookingsCount">0</strong></span></div>
           <div class="report-kpi-detail"><span>Online <strong id="onlineBookingsCount">0</strong></span><span>Walk-in / Manual <strong id="manualBookingsCount">0</strong></span></div>
           <div class="report-source-track" aria-hidden="true"><span id="reportOnlineBar"></span><span id="reportManualBar"></span></div>
         </div>
-        <div class="stat-card">
-          <h3>Estimated Guests</h3>
+        <div class="stat-card rev04-clickable"><a class="rev04-card-link" href="#guestActivityDetails" aria-label="View booked guest trend" data-report-jump="activity" data-report-metric="guestVolumeTrendChart"><span aria-hidden="true">↗</span></a>
+          <h3>Booked Guests</h3>
           <p id="totalGuestsCount">0</p>
         </div>
-        <div class="stat-card">
+        <div class="stat-card rev04-clickable"><a class="rev04-card-link" href="#collectionCategoryDetails" aria-label="View collection estimate by category" data-report-jump="collections"><span aria-hidden="true">↗</span></a>
           <h3>Booking Collections Estimate</h3>
+          <small>Current balances of bookings created in period; excludes demo.</small>
           <p id="totalRevenueAmount">₱0.00</p>
         </div>
-        <div class="stat-card report-breakdown-card" aria-label="Paid charge reconciliation">
+        <div class="stat-card report-breakdown-card rev04-clickable" aria-label="Paid charge reconciliation"><a class="rev04-card-link" href="#rev04ChargesDetails" aria-label="View paid additional charge breakdown"><span aria-hidden="true">↗</span></a>
           <h3>Paid Additional Charges</h3>
           <p id="paidBookingChargesAmount">Loading…</p>
-          <div class="report-breakdown-row"><span>Extra bed already counted</span><strong id="paidBedOverlapAmount">Loading…</strong></div>
-          <small class="report-breakdown-note">Paid charges in the selected period include extra beds; overlap is shown separately to avoid double-counting.</small>
+          <div class="report-breakdown-row"><span>Extra bed overlap in estimate</span><strong id="paidBedOverlapAmount">Loading…</strong></div>
+          <small class="report-breakdown-note">Paid charges by payment date; overlap with booking-cohort estimate shown separately. Do not add the cards.</small>
         </div>
       </section>
 
@@ -158,11 +160,7 @@
            disclaimer even though refund and correction cards are hidden. -->
       <div class="report-notes-control"><button type="button" id="reportNotesToggle" aria-expanded="false" aria-controls="reportAccountingNote">Financial reporting notes <span aria-hidden="true">▾</span></button><span>Estimates, not audited net revenue.</span></div>
       <p class="revenue-report-disclaimer" role="note" id="reportAccountingNote">
-        Collection figures are <strong>estimates from reservation payment snapshots</strong>,
-        not audited net revenue. Paid additional charges and possible duplicate extra-bed
-        amounts appear above. Refunds, payment corrections, and differences between
-        reservation and payment dates are <strong>not included in these displayed totals</strong>.
-        Check final receipts and dated payment records for accurate reconciliation.
+        Booking collection estimates are current gross recorded accommodation, entrance and paid extra-bed balances of reservations created in the selected period, excluding demo reservations. They are not cash received during those dates and are not additive with PayPal or paid charges. Cancelled reservations may retain recorded payments; manual booking refunds and corrections are not automatically deducted. Verified PayPal figures are gross provider captures by payment date, not net deposits or refunds. The demo capture is shown separately. Current discount records can overlap historical online ID claims. Do not add these figures together.
       </p>
 
       <!-- ======================================================
@@ -172,6 +170,7 @@
       <p id="adminReportLoading" class="action-loading-status" role="status" aria-live="polite" hidden>Loading report data...</p>
       <p id="reportEmptyOverview" class="report-empty-overview" role="status" hidden></p>
 
+      <div class="rev04-section-links"><a href="#rev04Finance">Payment &amp; Discounts ↓</a><a href="#rev04Operations">Housekeeping &amp; Support ↓</a></div>
       <nav class="report-section-tabs" aria-label="Report categories">
         <button type="button" data-report-section="overview" aria-pressed="true">Overview</button>
         <button type="button" data-report-section="accommodation" aria-pressed="false">Accommodation</button>
@@ -179,11 +178,11 @@
         <button type="button" data-report-section="collections" aria-pressed="false">Collections</button>
       </nav>
       <section class="chart-grid">
-        <div class="chart-box">
+        <div class="chart-box rev04-report-target" id="bookingOutcomeDetails" tabindex="-1">
           <div class="chart-header">
             <h2>Reservation Outcome Summary</h2>
             <p>
-              Shows approved, completed, cancelled and no-show reservations in the selected period. Pending, rejected and other statuses are excluded.
+              Current outcomes of reservations created in the selected period, including pending and rejected.
             </p>
           </div>
 
@@ -213,14 +212,14 @@
             <h2 id="reportAccommodationMetricTitle">Accommodation Performance</h2>
             <label for="reportAccommodationMetric">View metric</label>
             <select id="reportAccommodationMetric" class="report-chart-selector">
-              <option value="popularRoomsChart">Reservations</option>
-              <option value="guestsPerRoomChart">Estimated Guests</option>
+              <option value="popularRoomsChart">Booked Items</option>
+              <option value="guestsPerRoomChart">Booked Guests</option>
             </select>
           </div>
         <div class="chart-box report-chart-view" id="popularRoomsChartView">
           <div class="chart-header">
             <h2>Most Booked Accommodations</h2>
-            <p>Top accommodations based on reservation count.</p>
+            <p>Top accommodations by booked reservation items, excluding cancelled and rejected bookings.</p>
           </div>
 
           <div class="chart-canvas-wrap">
@@ -229,8 +228,8 @@
         </div>
         <div class="chart-box report-chart-view" id="guestsPerRoomChartView" hidden>
           <div class="chart-header">
-            <h2>Estimated Guests per Accommodation</h2>
-            <p>Estimated guest count grouped by accommodation.</p>
+            <h2>Booked Guests by Accommodation Group</h2>
+            <p>Original guest counts per reservation, grouped by one accommodation or a mixed-accommodation booking; not occupancy.</p>
           </div>
 
           <div class="chart-canvas-wrap">
@@ -239,12 +238,11 @@
         </div>
         </section>
 
-        <div class="chart-box">
+        <div class="chart-box rev04-report-target" id="collectionCategoryDetails" tabindex="-1">
           <div class="chart-header">
             <h2>Estimated Collections by Accommodation Category</h2>
             <p>
-              Compares estimated booking collections by category. Excludes
-              separately recorded paid booking charges and refunds.
+              Current gross balances of the booking creation cohort, excluding demo and separate charges. Mixed-category bookings appear once, in a separate group.
             </p>
           </div>
 
@@ -252,6 +250,7 @@
             <canvas id="salesByCategoryChart" role="img" aria-label="Chart data is listed below"></canvas>
           </div>
           <div class="report-donut-legend" id="salesByCategoryChartLegend" aria-label="Chart values and shares"></div>
+          <p id="rev04EstimateState" role="status" hidden></p>
         </div>
 
 
@@ -259,7 +258,7 @@
         <div class="chart-box">
           <div class="chart-header">
             <h2>Slot Usage</h2>
-            <p>Shows recorded reservation counts by slot type, not the percentage of available slots occupied.</p>
+            <p>Counts reservation items by slot type, not occupancy. Cancelled and rejected bookings are excluded.</p>
           </div>
 
           <div class="chart-canvas-wrap">
@@ -270,7 +269,7 @@
 
         <div class="chart-box">
           <div class="chart-header">
-            <h2>Monthly Cancellation Summary</h2>
+            <h2>Cancellation Summary</h2>
             <p>
               Compares approved/completed, cancelled and no-show reservations. Other statuses are excluded.
             </p>
@@ -282,7 +281,7 @@
           <div class="report-donut-legend" id="monthlyCancellationChartLegend" aria-label="Chart values and shares"></div>
         </div>
 
-        <section class="report-chart-group" aria-labelledby="reportActivityMetricTitle">
+        <section class="report-chart-group rev04-report-target" id="guestActivityDetails" tabindex="-1" aria-labelledby="reportActivityMetricTitle">
           <div class="report-chart-group-heading">
             <h2 id="reportActivityMetricTitle">Reservation &amp; Guest Activity</h2>
             <label for="reportActivityMetric">View metric</label>
@@ -295,7 +294,7 @@
           <div class="chart-header">
             <h2>Peak Reservation Days</h2>
             <p>
-              Shows which days get the most reservations, useful for staffing
+              Shows which days receive the most new reservations, useful for staffing
               and promo planning.
             </p>
           </div>
@@ -306,9 +305,9 @@
         </div>
         <div class="chart-box report-chart-view" id="guestVolumeTrendChartView" hidden>
           <div class="chart-header">
-            <h2>Estimated Guest Volume Trend</h2>
+            <h2>Booked Guest Volume Trend</h2>
             <p>
-              Shows how guest volume changes across the selected period.
+              Original guests on bookings created each day of the selected period, not actual attendance.
             </p>
           </div>
 
@@ -319,6 +318,15 @@
         </section>
       </section>
 
+
+<section class="rev04-panel" id="rev04Finance" aria-labelledby="rev04FinanceTitle">
+<h2 id="rev04FinanceTitle">Payment &amp; Discount Analytics</h2>
+<p>Completed PayPal captures are grouped by payment date. Demo transactions are separated from non-demo figures. These are gross captures, not net revenue.</p>
+<div class="rev04-kpi-grid"><a class="rev04-kpi" href="#rev04CaptureDetails"><span>Verified PayPal Captures</span><strong id="rev04PayPalAmount">—</strong><small>Non-demo gross ↗</small></a><a class="rev04-kpi" href="#rev04DemoDetails"><span>Demo PayPal Captures</span><strong id="rev04DemoAmount">—</strong><small>Actual provider amount ↗</small></a><a class="rev04-kpi" href="#rev04PaymentDetails"><span>Full Payments</span><strong id="rev04FullCount">—</strong><small>Non-demo captures ↗</small></a><a class="rev04-kpi" href="#rev04OnlineDiscountDetails"><span>Online ID Discount Guests</span><strong id="rev04OnlineDiscountGuests">—</strong><small>Non-demo captured claims ↗</small></a><a class="rev04-kpi" href="#rev04OnlineDiscountDetails"><span>Online Entrance Discounts</span><strong id="rev04OnlineDiscountAmount">—</strong><small>Original captured discount ↗</small></a></div><div class="rev04-graphs"><section class="rev04-graph" id="rev04CaptureDetails" tabindex="-1"><h3>Gross PayPal Captures</h3><p>Non-demo and demo shown separately; no refunds or processing fees are deducted.</p><div id="rev04CaptureAmounts"></div></section><section class="rev04-graph" id="rev04PaymentDetails" tabindex="-1"><h3>PayPal Payment Plans</h3><p>Count of non-demo completed captures by original payment plan.</p><div id="rev04PaymentChart"></div></section><section class="rev04-graph" id="rev04DemoDetails" tabindex="-1"><h3>Demo Payment Plans</h3><p>Designated demo captures; official receipt prices are not provider cash.</p><div id="rev04DemoChart"></div></section><section class="rev04-graph" id="rev04OnlineDiscountDetails" tabindex="-1"><h3>Online ID Claims</h3><p>Original Senior/PWD claims on captured full payments; includes cancelled after capture. Demo counts separated.</p><div id="rev04OnlineDiscountChart"></div><p>Demo nominal discounts: <strong id="rev04DemoDiscountAmount">—</strong></p></section><section class="rev04-graph" id="rev04AppliedDiscountDetails" tabindex="-1"><h3>Current Applied Discounts</h3><p>Current non-demo, non-cancelled/rejected bookings created in period. Includes Front Desk and online adjustments; not additive with original online claims.</p><div id="rev04AppliedDiscountChart"></div><p>Current discount amount: <strong id="rev04AppliedDiscountAmount">—</strong></p></section><section class="rev04-graph" id="rev04ChargesDetails" tabindex="-1"><h3>Paid Additional Charges</h3><p>Non-demo charges marked paid during the selected dates; not an extra amount to add to the collection estimate.</p><div id="rev04ChargesChart"></div></section></div></section>
+<section class="rev04-panel" id="rev04Operations" aria-labelledby="rev04OpsTitle">
+<h2 id="rev04OpsTitle">Housekeeping &amp; Customer Support</h2>
+<p>Cleaning tasks use scheduled task dates; conversation counts use creation dates. Current staff availability is live workload, independent of the date filter.</p>
+<div class="rev04-kpi-grid"><a class="rev04-kpi" href="#rev04CleaningDetails"><span>Cleaning Tasks</span><strong id="rev04CleaningTotal">—</strong><small>Scheduled in period ↗</small></a><a class="rev04-kpi" href="#rev04PriorityDetails"><span>Urgent Tasks</span><strong id="rev04UrgentTotal">—</strong><small>Scheduled in period ↗</small></a><a class="rev04-kpi" href="#rev04StaffDetails"><span>Available Housekeepers</span><strong id="rev04AvailableTotal">—</strong><small>Current workload ↗</small></a><a class="rev04-kpi" href="#rev04ConversationDetails"><span>Conversations</span><strong id="rev04ConversationTotal">—</strong><small>Signed-in threads created ↗</small></a><a class="rev04-kpi" href="#rev04MessageDetails"><span>Staff Replies</span><strong id="rev04StaffReplies">—</strong><small>Messages sent in period ↗</small></a></div><div class="rev04-graphs"><section class="rev04-graph" id="rev04CleaningDetails" tabindex="-1"><h3>Cleaning Task Status</h3><p>Current statuses of tasks scheduled in the selected period.</p><div id="rev04CleaningChart"></div></section><section class="rev04-graph" id="rev04PriorityDetails" tabindex="-1"><h3>Cleaning Priority</h3><p>Normal and urgent tasks (all statuses).</p><div id="rev04PriorityChart"></div></section><section class="rev04-graph" id="rev04StaffDetails" tabindex="-1"><h3>Housekeeper Availability</h3><p>Current workload across all dates, not attendance.</p><div id="rev04StaffChart"></div></section><section class="rev04-graph" id="rev04ConversationDetails" tabindex="-1"><h3>Conversation Status</h3><p>Current modes of signed-in threads created in the selected period.</p><div id="rev04ConversationChart"></div></section><section class="rev04-graph" id="rev04MessageDetails" tabindex="-1"><h3>Conversation Messages</h3><p>Messages sent during the period; anonymous/guest chats are not stored.</p><div id="rev04MessageChart"></div></section></div></section>
       <!-- Print uses readable data tables instead of printing oversized chart
            canvases; the numbers are derived from the SAME chart datasets. -->
       <section id="reportPrintDetails" class="report-print-details"
@@ -332,9 +340,10 @@
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../js/active-nav.js"></script>
     <script src="../sharedJS/admin-action-loading-ui134e.js?v=20261130-ui134e"></script>
-    <script src="../adminJS/admin-reports.js?v=20261130-ui134e"></script>
-    <script src="../adminJS/admin-reports-presentation.js?v=20261130-ui145"></script>
-    <script src="../adminJS/admin-reports-final.js?v=20261207-reports-final"></script>
+    <script src="../sharedJS/revision-report-analytics.js?v=20261222-rev04"></script>
+    <script src="../adminJS/admin-reports.js?v=20261222-rev04"></script>
+    <script src="../adminJS/admin-reports-presentation.js?v=20261222-rev04"></script>
+    <script src="../adminJS/admin-reports-final.js?v=20261222-rev04"></script>
     <script src="../adminJS/admin-mobile-nav.js"></script>
     <script src="../sharedJS/logout-confirm.js?v=20261126-auth98"></script>
   </body>

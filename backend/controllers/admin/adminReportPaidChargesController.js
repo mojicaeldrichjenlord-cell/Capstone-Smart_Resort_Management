@@ -2,6 +2,8 @@
 // Separate from reservations.paid_amount, which is a cumulative snapshot.
 "use strict";
 const db = require("../../config/db");
+const { reportPeriod } = require("../../utils/revisionReportAnalytics");
+const sessionBound = "TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,UTC_TIMESTAMP(),NOW()),CAST(? AS DATETIME))";
 
 // Prevent invalid dates and unbounded reporting queries.
 function parseDay(input) {
@@ -22,17 +24,19 @@ exports.getAdminReportPaidCharges = async (req, res) => {
   if ((to - from) / 86400000 + 1 > 366) {
     return res.status(400).json({ message: "Report range must be 366 days or less." });
   }
-  const endExclusive = new Date(to.getTime() + 86400000).toISOString().slice(0, 10);
+  const period = reportPeriod(req.query.from, req.query.to);
+  if (!period) return res.status(400).json({message:"Invalid report period."});
   try {
     // Charge payment date, not reservation creation date, determines the range.
     // Group records without exposing guest PII or charge notes.
     const [rows] = await db.promise().query(
-      "SELECT booking_id, LOWER(TRIM(charge_name)) AS charge_name, " +
-      "COALESCE(SUM(charge_amount),0) AS amount " +
-      "FROM booking_charges WHERE COALESCE(is_paid,0) = 1 " +
-      "AND paid_at >= ? AND paid_at < ? " +
-      "GROUP BY booking_id, LOWER(TRIM(charge_name)) ORDER BY booking_id",
-      [from.toISOString().slice(0, 10), endExclusive],
+      "SELECT bc.booking_id, LOWER(TRIM(bc.charge_name)) AS charge_name, " +
+      "COALESCE(SUM(bc.charge_amount),0) AS amount " +
+      "FROM booking_charges bc JOIN reservations r ON r.id=bc.booking_id WHERE COALESCE(bc.is_paid,0) = 1 " +
+      "AND COALESCE(r.online_demo_capture,0)=0 AND LOCATE('[PAYPAL DEMO]',COALESCE(r.note,''))=0 " +
+      "AND bc.paid_at >= " + sessionBound + " AND bc.paid_at < " + sessionBound + " " +
+      "GROUP BY bc.booking_id, LOWER(TRIM(bc.charge_name)) ORDER BY bc.booking_id",
+      period.utc,
     );
     // Entrance-fee overpayment history is separate from onsite charges.
     // 'refund' means value returned; 'correction' voids an erroneous receipt.
@@ -42,9 +46,9 @@ exports.getAdminReportPaidCharges = async (req, res) => {
       "COALESCE(SUM(amount),0) AS amount " +
       "FROM entrance_fee_reconciliations " +
       "WHERE LOWER(TRIM(reconciliation_type)) IN ('refund','correction') " +
-      "AND created_at >= ? AND created_at < ? " +
+      "AND created_at >= " + sessionBound + " AND created_at < " + sessionBound + " " +
       "GROUP BY LOWER(TRIM(reconciliation_type))",
-      [from.toISOString().slice(0, 10), endExclusive],
+      period.utc,
     );
     const entranceReconciliations = { refunds: 0, corrections: 0 };
     for (const row of reconciliationRows) {
