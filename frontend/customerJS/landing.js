@@ -39,36 +39,39 @@ const landingMenuToggle = document.getElementById("landingMenuToggle");
 const landingNavLinks = document.getElementById("landingNavLinks");
 
 if (landingMenuToggle && landingNavLinks) {
-  landingMenuToggle.addEventListener("click", () => {
-    landingNavLinks.classList.toggle("show");
-
-    const isMenuOpen = landingNavLinks.classList.contains("show");
-
-    landingMenuToggle.textContent = isMenuOpen ? "×" : "☰";
+  const mobileNavQuery = window.matchMedia("(max-width: 992px)");
+  const setMenuOpen = (open) => {
+    landingNavLinks.classList.toggle("show", open);
+    landingMenuToggle.textContent = open ? "×" : "☰";
+    landingMenuToggle.setAttribute("aria-expanded", String(open));
     landingMenuToggle.setAttribute(
       "aria-label",
-      isMenuOpen ? "Close navigation menu" : "Open navigation menu",
+      open ? "Close navigation menu" : "Open navigation menu",
     );
+  };
+
+  landingMenuToggle.addEventListener("click", () => {
+    setMenuOpen(!landingNavLinks.classList.contains("show"));
   });
-}
 
-/* ======================================================
-   CLOSE MOBILE NAV WHEN NAV LINK IS CLICKED
-   Purpose:
-   - Improves mobile user experience
-   - Automatically closes menu after selecting a section
-====================================================== */
+  // Preserve native anchor movement, the URL hash and the browser Back button.
+  landingNavLinks.querySelectorAll("a").forEach((link) => {
+    link.addEventListener("click", () => setMenuOpen(false));
+  });
 
-if (landingNavLinks && landingMenuToggle) {
-  const navLinks = landingNavLinks.querySelectorAll("a");
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && landingNavLinks.classList.contains("show")) {
+      setMenuOpen(false);
+      landingMenuToggle.focus();
+    }
+  });
 
-  navLinks.forEach((link) => {
-    link.addEventListener("click", () => {
-      landingNavLinks.classList.remove("show");
-      landingMenuToggle.textContent = "☰";
-      landingMenuToggle.setAttribute("aria-label", "Open navigation menu");
+  // Avoid reopening a stale menu after rotating or resizing a tablet.
+  if (typeof mobileNavQuery.addEventListener === "function") {
+    mobileNavQuery.addEventListener("change", (event) => {
+      if (!event.matches) setMenuOpen(false);
     });
-  });
+  }
 }
 
 /* ======================================================

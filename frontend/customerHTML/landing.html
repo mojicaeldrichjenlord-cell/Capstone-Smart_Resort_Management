@@ -33,7 +33,7 @@
       Purpose:
       - Loads landing-page-only styles
     ======================================================= -->
-    <link rel="stylesheet" href="../customerCSS/landing.css?v=20261130-ui132b" />
+    <link rel="stylesheet" href="../customerCSS/landing.css?v=20261222-rev06" />
     <!-- Stage UI-22: visual-only muted Customer theme, loaded last. -->
   <link rel="stylesheet" href="../customerCSS/customer-manager-tone.css?v=20261119-ui22" />
     <!-- UI-37: Reuse Customer chatbot visuals on the public landing page. -->
@@ -64,12 +64,15 @@
         class="landing-menu-toggle"
         type="button"
         aria-label="Open navigation menu"
+        aria-controls="landingNavLinks"
+        aria-expanded="false"
       >
         ☰
       </button>
 
-      <nav id="landingNavLinks" class="landing-nav-links">
+      <nav id="landingNavLinks" class="landing-nav-links" aria-label="Resort navigation">
         <a href="#about">About</a>
+        <a href="#resort-gallery">Resort Gallery</a>
         <a href="#facilities">Facilities</a>
         <a href="#policies">Policies</a>
         <a href="#location">Location</a>
@@ -154,10 +157,10 @@
           data-gallery-images="../images/pool1.jpg|../images/pool2.jpg"
         - Replace example image paths with your actual uploaded resort photos
       ======================================================= -->
-      <section class="landing-section showcase-section">
+      <section id="resort-gallery" class="landing-section showcase-section" aria-labelledby="resortGalleryHeading" tabindex="-1">
         <div class="section-title">
-          <span>Resort Showcase</span>
-          <h2>See the beauty of the resort before you book.</h2>
+          <span>Resort Gallery</span>
+          <h2 id="resortGalleryHeading">See the beauty of the resort before you book.</h2>
         </div>
 
         <div class="showcase-grid">
@@ -575,7 +578,7 @@
       - Reuses the current verified resort AI chat endpoint and safety guards
     ======================================================= -->
     <script src="../sharedJS/api-config.js?v=20261126-auth106"></script>
-    <script src="../customerJS/landing.js?v=20261127-ui130"></script>
+    <script src="../customerJS/landing.js?v=20261222-rev06"></script>
     <script src="../js/ai-chat.js?v=20261222-rev02"></script>
     <script src="../js/ai-chat-polish.js?v=20261126-ui96"></script>
   </body>
