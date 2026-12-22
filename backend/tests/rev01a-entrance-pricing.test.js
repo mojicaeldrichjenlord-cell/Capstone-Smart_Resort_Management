@@ -73,7 +73,7 @@ test("Migration is additive, versioned creation is explicit, history is not over
   assert.match(insert,/entrance_discount_policy,/);
   assert.match(insert,/entranceFeeCollected,\s*CURRENT_ENTRANCE_POLICY,\s*onlinePaymentType,\s*onlineAccommodationAmount,\s*onlineEntranceAmount,/);
   const bound = insert.match(/VALUES \(([^\n]+)\)/)[1];
-  assert.equal((bound.match(/\?/g) || []).length,28);
+  assert.equal((bound.match(/\?/g) || []).length,29);
   assert.match(source,/const entranceQuote = calculateEntranceQuote\(/);
 });
 

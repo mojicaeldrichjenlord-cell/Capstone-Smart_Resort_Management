@@ -21,7 +21,7 @@ test("payment page loads scoped minimalist stylesheet and preserves PayPal SDK e
   assert.ok(html.indexOf("booking-payment-minimal.css") > html.indexOf("booking-payment.css"));
   assert.match(html, /<paypal-button\s+id="paypalButton"\s+type="pay"\s+hidden/);
   assert.match(html, /<option value="paypal" selected>PayPal<\/option>/);
-  assert.match(html, /booking-payment\.js\?v=20261222-rev01b/);
+  assert.match(html, /booking-payment\.js\?v=20261222-rev01c/);
 });
 
 test("all payment and transaction IDs used by existing JS remain exactly once", () => {
@@ -101,7 +101,7 @@ test("neutral styles are scoped; legacy QR code and JS stay untouched", () => {
   assert.match(script, /setupPaymentForm\(\)/);
 });
 
-test("UI-138 terms are unchecked and PayPal is gated without changing amounts",()=>{assert.match(html,/id="bookingTermsAccepted"/);assert.doesNotMatch(html,/id="bookingTermsAccepted"[^>]*\schecked/);assert.match(html,/id="bookingTermsDialog"/);assert.match(script,/if \(isSubmittingReservation \|\| !bookingTermsAccepted\(\)\)/);assert.match(script,/terms_version: BOOKING_TERMS_VERSION/);assert.match(script,/button.hidden = !paypalReady \|\| !bookingTermsAccepted\(\)/);});
+test("UI-138 terms are unchecked and PayPal is gated without changing amounts",()=>{assert.match(html,/id="bookingTermsAccepted"/);assert.doesNotMatch(html,/id="bookingTermsAccepted"[^>]*\schecked/);assert.match(html,/id="bookingTermsDialog"/);assert.match(script,/if \(isSubmittingReservation \|\| !bookingTermsAccepted\(\)\)/);assert.match(script,/terms_version: BOOKING_TERMS_VERSION/);assert.match(script,/button.hidden = idScanBusy \|\| !paypalReady \|\| !bookingTermsAccepted\(\)/);});
 
 
 test("UI-137B only accommodation items scroll when the list exceeds its compact height", () => {
@@ -122,7 +122,7 @@ test("Checkout currency amounts never split across lines",()=>{
 
 test("REV-01B both payment options are visible and only a full booking includes the estimate",()=>{
  assert.match(html,/id="onlinePaymentType"/);assert.match(html,/<option value="downpayment" selected>/);
- assert.match(html,/<option value="full">/);assert.match(script,/currentCheckoutAmount = isFull \? accommodationTotal \+ entranceFee : downpayment/);
+ assert.match(html,/<option value="full">/);assert.match(script,/currentCheckoutAmount = isFull \? accommodationTotal \+ netEntranceFee : downpayment/);
  assert.match(script,/const onsiteEntrance = isFull \? 0 : entranceFee/);
  assert.match(script,/payment_type: getOnlinePaymentType\(\)/);
  assert.match(script,/getPendingDraftPaymentType\(\)/);
@@ -132,7 +132,7 @@ test("REV-01B both payment options are visible and only a full booking includes 
 test("REV-01B live UI calculation switches between 50% and full without double-counting entrance",()=>{
  const vm=require("node:vm");
  const nodes=new Map(), store=new Map();
- const node=id=>{if(!nodes.has(id))nodes.set(id,{value:"",textContent:"",innerHTML:"",disabled:false,checked:true,setAttribute(){}});return nodes.get(id);};
+ const node=id=>{if(!nodes.has(id))nodes.set(id,{value:"",textContent:"",innerHTML:"",disabled:false,checked:true,style:{},setAttribute(){}});return nodes.get(id);};
  const sandbox={document:{addEventListener(){},getElementById:node},sessionStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}};
  vm.createContext(sandbox);vm.runInContext(script,sandbox);
  vm.runInContext(`
@@ -150,7 +150,14 @@ test("REV-01B live UI calculation switches between 50% and full without double-c
  assert.equal(node("paymentDownpayment").textContent,"₱1,300.00");
  assert.equal(node("paymentRemaining").textContent,"₱0.00");
  assert.equal(node("paymentFrontDeskReminder").textContent,"₱0.00");
- assert.match(node("paymentEntranceLabel").textContent,/included online/);
+ assert.match(node("paymentEntranceLabel").textContent,/before discount/);
+ vm.runInContext('onlineIdClaims=[{kind:"senior",token:"synthetic",expiresAt:Date.now()+60000}]; renderDraftSummary()',sandbox);
+ assert.equal(node("paymentDownpayment").textContent,"₱1,240.00");
+ assert.equal(node("paymentDiscountAmount").textContent,"−₱60.00");
+ node("onlinePaymentType").value="downpayment";
+ vm.runInContext("renderDraftSummary()",sandbox);
+ assert.equal(node("paymentDownpayment").textContent,"₱500.00");
+ assert.equal(node("paymentDiscountRow").hidden,true);
  const sig=vm.runInContext('getPayPalDraftSignature("full")',sandbox);
  store.set("smartresort_paypal_pending_v1",JSON.stringify({bookingId:17,draftSignature:sig}));
  node("onlinePaymentType").value="downpayment";

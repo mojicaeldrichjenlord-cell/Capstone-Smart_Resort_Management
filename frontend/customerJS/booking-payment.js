@@ -66,6 +66,112 @@ function paymentHoldEnded(){return paymentHoldDeadline!=null && Date.now()>=paym
 function bookingTermsAccepted() {
   return document.getElementById("bookingTermsAccepted")?.checked === true;
 }
+let onlineIdClaims = [];
+let idScanBusy = false;
+function getChargeableIdGuests() {
+  if (!bookingDraft) return 0;
+  const guests = Number(bookingDraft.guest_count || 0);
+  return Math.max(0, guests - getTotalFreeEntrancePax(bookingDraft.items || [], guests));
+}
+function getIdDiscountPreview(entranceFee) {
+  const pending = getPendingDraftPaymentType() === "full" ? readPendingPayPalReservation() : null;
+  if (pending && Number.isFinite(pending.onlineDiscountAmount)) return pending.onlineDiscountAmount;
+  const chargeable = getChargeableIdGuests();
+  return chargeable ? Math.round(entranceFee / chargeable * Math.min(chargeable, onlineIdClaims.length) * .2 * 100) / 100 : 0;
+}
+function idStatus(message) {
+  const el = document.getElementById("discountIdStatus");
+  if (el) el.textContent = message;
+}
+function clearIdFiles() {
+  for (const id of ["discountIdFront","discountIdBack"]) {
+    const input = document.getElementById(id);
+    if (input) input.value = "";
+  }
+}
+function syncIdDiscountUI() {
+  const section = document.getElementById("onlineIdDiscountSection");
+  if (!section) return;
+  const full = getOnlinePaymentType() === "full";
+  section.hidden = !full;
+  section.style.display = full ? "" : "none";
+  const locked = Boolean(getPendingDraftPaymentType());
+  const disabled = !full || locked || idScanBusy || checkoutInitializing || isSubmittingReservation;
+  for (const id of ["discountIdFront","discountIdBack","discountIdConsent","scanDiscountId"]) {
+    const input = document.getElementById(id);
+    if (input) input.disabled = disabled;
+  }
+  const scan = document.getElementById("scanDiscountId");
+  if (scan) {
+    scan.disabled = disabled || onlineIdClaims.length >= getChargeableIdGuests();
+    scan.textContent = idScanBusy ? "Recognizing ID..." : "Recognize ID";
+  }
+  const list = document.getElementById("recognizedDiscountIds");
+  if (!list) return;
+  list.textContent = "";
+  if (locked) {
+    const pending = readPendingPayPalReservation();
+    list.textContent = "Payment already created. Recognized ID discounts: " + (Number(pending?.onlineClaimCount) || 0);
+    return;
+  }
+  onlineIdClaims.forEach((claim, index) => {
+    const row = document.createElement("div");
+    row.textContent = (claim.kind === "senior" ? "Senior citizen" : "PWD") + " ID " + (index + 1) + " recognized (20%) ";
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Remove";
+    remove.disabled = disabled;
+    remove.addEventListener("click", () => {
+      if (idScanBusy || isSubmittingReservation || getPendingDraftPaymentType()) return;
+      onlineIdClaims.splice(index, 1);
+      const terms = document.getElementById("bookingTermsAccepted");
+      if (terms) terms.checked = false;
+      renderDraftSummary();
+      syncBookingConsent();
+    });
+    row.appendChild(remove);
+    list.appendChild(row);
+  });
+}
+async function scanOnlineEntranceId() {
+  if (idScanBusy || isSubmittingReservation || getPendingDraftPaymentType() || getOnlinePaymentType() !== "full") return;
+  if (onlineIdClaims.length >= getChargeableIdGuests()) return idStatus("All chargeable guests already have a claim.");
+  const front = document.getElementById("discountIdFront")?.files?.[0];
+  const back = document.getElementById("discountIdBack")?.files?.[0];
+  if (!document.getElementById("discountIdConsent")?.checked) return idStatus("Please consent to ID processing first.");
+  if (![front,back].every(f => f && ["image/jpeg","image/png"].includes(f.type) && f.size <= 3*1024*1024))
+    return idStatus("Please upload clear front and back JPG/PNG photos, up to 3 MB each.");
+  onlineIdClaims = onlineIdClaims.filter(c => c.expiresAt > Date.now());
+  idScanBusy = true;
+  syncBookingConsent();
+  idStatus("Recognizing the front and back of the ID...");
+  try {
+    const form = new FormData();
+    form.append("front", front);
+    form.append("back", back);
+    form.append("payment_type", "full");
+    form.append("consent", "true");
+    form.append("existing_claims", JSON.stringify(onlineIdClaims.map(c => c.token)));
+    const response = await fetch(API_BASE + "/bookings/entrance-id/recognize", {
+      method:"POST", headers:{Authorization:getSignedCheckoutAuthorization(),Accept:"application/json"},body:form
+    });
+    const data = await safeReadJson(response);
+    if (!response.ok) throw new Error(data?.message || "ID recognition failed. Please try clearer photos.");
+    if (!data?.claim_token || !["senior","pwd"].includes(data.discount_type) || !Number.isFinite(data.expires_at))
+      throw new Error("ID recognition temporarily unavailable.");
+    onlineIdClaims.push({token:data.claim_token,kind:data.discount_type,expiresAt:data.expires_at});
+    const terms = document.getElementById("bookingTermsAccepted");
+    if (terms) terms.checked = false;
+    idStatus("ID recognized. The 20% entrance discount has been included in your estimate.");
+  } catch (error) {
+    idStatus(error.message || "Please try clearer photos or continue without the online discount.");
+  } finally {
+    clearIdFiles();
+    idScanBusy = false;
+    renderDraftSummary();
+    syncBookingConsent();
+  }
+}
 function getOnlinePaymentType() {
   return document.getElementById("onlinePaymentType")?.value === "full" ? "full" : "downpayment";
 }
@@ -89,14 +195,15 @@ function syncBookingConsent() {
   const note=document.getElementById("paymentReminderNote");
   if(note)note.disabled=isSubmittingReservation || checkoutInitializing;
   const paymentType = document.getElementById("onlinePaymentType");
-  if (paymentType) paymentType.disabled = isSubmittingReservation || checkoutInitializing || Boolean(getPendingDraftPaymentType());
+  if (paymentType) paymentType.disabled = isSubmittingReservation || checkoutInitializing || idScanBusy || Boolean(getPendingDraftPaymentType());
   if (button) {
-    button.hidden = !paypalReady || !bookingTermsAccepted() || paymentHoldEnded();
+    button.hidden = idScanBusy || !paypalReady || !bookingTermsAccepted() || paymentHoldEnded();
     button.setAttribute("aria-disabled", String(isSubmittingReservation || !bookingTermsAccepted() || paymentHoldEnded()));
   }
   if (hint) hint.hidden = bookingTermsAccepted();
   const placeholder = document.getElementById("paypalConsentPlaceholder");
   if (placeholder) placeholder.hidden = paypalReady && bookingTermsAccepted();
+  syncIdDiscountUI();
 }
 function setCheckoutBusy(value) {
   isSubmittingReservation = value;
@@ -141,11 +248,19 @@ document.addEventListener("DOMContentLoaded", async () => {
   renderDraftSummary();
   document.getElementById("onlinePaymentType")?.addEventListener("change", () => {
     restorePendingPaymentType();
+    if (getOnlinePaymentType() !== "full") {
+      onlineIdClaims = [];
+      clearIdFiles();
+      idStatus("");
+      const consent = document.getElementById("discountIdConsent");
+      if (consent) consent.checked = false;
+    }
     const terms = document.getElementById("bookingTermsAccepted");
     if (terms) terms.checked = false;
     renderDraftSummary();
     syncBookingConsent();
   });
+  document.getElementById("scanDiscountId")?.addEventListener("click",scanOnlineEntranceId);
   setupPaymentForm();
   document.getElementById("bookingTermsAccepted")?.addEventListener("change", syncBookingConsent);
   syncBookingConsent();
@@ -434,17 +549,25 @@ function renderDraftSummary() {
     })
     .join("");
 
-  const entranceFee = getEstimatedEntranceFee();
-  const downpayment = accommodationTotal * 0.5;
   const isFull = getOnlinePaymentType() === "full";
+  const pendingFull = isFull && getPendingDraftPaymentType() === "full" ? readPendingPayPalReservation() : null;
+  if (pendingFull && Number.isFinite(pendingFull.accommodationTotal)) accommodationTotal = pendingFull.accommodationTotal;
+  const entranceFee = pendingFull && Number.isFinite(pendingFull.estimatedEntranceFee) ? pendingFull.estimatedEntranceFee : getEstimatedEntranceFee();
+  const downpayment = accommodationTotal * 0.5;
+  const discount = isFull ? getIdDiscountPreview(entranceFee) : 0;
+  const netEntranceFee = Math.max(0, entranceFee - discount);
+  const discountRow = document.getElementById("paymentDiscountRow");
+  if (discountRow) { discountRow.hidden = !isFull; discountRow.style.display = isFull ? "" : "none"; }
+  const discountAmount = document.getElementById("paymentDiscountAmount");
+  if (discountAmount) discountAmount.textContent = "−₱" + formatMoney(discount);
   const remaining = isFull ? 0 : accommodationTotal - downpayment;
   const onsiteEntrance = isFull ? 0 : entranceFee;
   currentDownpaymentAmount = downpayment;
-  currentCheckoutAmount = isFull ? accommodationTotal + entranceFee : downpayment;
+  currentCheckoutAmount = isFull ? accommodationTotal + netEntranceFee : downpayment;
   const dueLabel = document.getElementById("paymentDueLabel");
   if (dueLabel) dueLabel.textContent = isFull ? "Full payment due now (100%)" : "Downpayment due now (50%)";
   const entranceLabel = document.getElementById("paymentEntranceLabel");
-  if (entranceLabel) entranceLabel.textContent = isFull ? "Estimated entrance fee (included online)" : "Estimated entrance fee (onsite)";
+  if (entranceLabel) entranceLabel.textContent = isFull ? "Estimated entrance fee before discount" : "Estimated entrance fee (onsite)";
   const copy = document.getElementById("paypalPaymentCopy");
   if (copy) copy.textContent = isFull
     ? "Pay the full accommodation price and estimated initial entrance fee now. Actual guest adjustments and additional charges are finalized onsite."
@@ -956,6 +1079,7 @@ function clearPendingPayPalReservation() {
 // Creates a reservation for PayPal checkout only if this draft has no matching pending one.
 // Stores the draft signature so a changed booking cannot silently reuse an older reservation.
 async function createPayPalReservationIfNeeded() {
+  if (idScanBusy) throw new Error("Please wait for ID recognition to finish.");
   if (!bookingTermsAccepted()) throw new Error("Please accept the booking terms and resort policies.");
   const user = JSON.parse(localStorage.getItem("user"));
 
@@ -995,11 +1119,13 @@ async function createPayPalReservationIfNeeded() {
     .getElementById("paymentReminderNote")
     ?.value.trim();
 
+  if (getOnlinePaymentType() === "full" && onlineIdClaims.some(c => c.expiresAt <= Date.now())) throw new Error("An ID claim expired. Remove it and scan the ID again before payment.");
   const payload = {
     ...bookingDraft,
     user_id: bookingDraft.user_id || user.id,
     payment_method: "paypal",
     payment_type: getOnlinePaymentType(),
+    discount_claim_tokens: getOnlinePaymentType() === "full" ? onlineIdClaims.map(c=>c.token) : [],
     terms_accepted: true,
     terms_version: BOOKING_TERMS_VERSION,
     proof_reference: "",
@@ -1044,8 +1170,14 @@ async function createPayPalReservationIfNeeded() {
     reservationCode,
     draftSignature: currentSignature,
     paymentType: getOnlinePaymentType(),
+    accommodationTotal: Number(data.accommodationTotal),
+    estimatedEntranceFee: Number(data.estimatedEntranceFee),
+    onlineDiscountAmount: Number(data.onlineDiscountAmount || 0),
+    onlineClaimCount: Number(data.onlineClaimCount || 0),
     createdAt: new Date().toISOString(),
   });
+  onlineIdClaims = [];
+  renderDraftSummary();
   syncBookingConsent();
 
   return {

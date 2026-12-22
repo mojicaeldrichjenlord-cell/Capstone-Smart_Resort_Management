@@ -1,5 +1,6 @@
 ﻿const db = require("../../config/db");
 const { getEntranceRates, storedEntrancePolicy } = require("../../utils/entrancePricing");
+const { onlineClaimCounts, validateStaffAdditionalClaims } = require("../../utils/entranceIdClaims");
 
 // ============================================================
 // STEP 3F-B2 + B3 PRICING CORRECTION: ENTRANCE FEE ADJUSTMENT / COLLECTION
@@ -147,6 +148,8 @@ async function getEntranceAdjustmentContext(
       entrance_fee_paid,
       entrance_fee_collected,
       entrance_discount_policy,
+      online_payment_type,
+      online_discount_amount,
       payment_status,
       remaining_balance,
       note,
@@ -165,6 +168,18 @@ async function getEntranceAdjustmentContext(
   }
 
   const reservation = reservationRows[0];
+  let onlineClaims = [];
+  if (reservation.online_payment_type === "full") {
+    const [claimRows] = await queryable.query(
+      "SELECT discount_type,person_hash,document_hash FROM reservation_online_discount_claims WHERE reservation_id=?",
+      [bookingId]
+    );
+    onlineClaims=claimRows.map(c=>({kind:c.discount_type,personHash:c.person_hash,documentHash:c.document_hash}));
+    // An allocated discount with missing identity claims must not be silently
+    // overwritten or duplicated through the manual adjustment endpoint.
+    if (Number(reservation.online_discount_amount||0)>0 && !onlineClaims.length)
+      throw Error("Online discount records require reconciliation.");
+  }
 
   const [itemRows] = await queryable.query(
     `
@@ -242,6 +257,8 @@ async function getEntranceAdjustmentContext(
     items: itemRows,
     entrance_type: entranceType,
     entrance_discount_policy: entranceRates.policy,
+    onlineClaims,
+    onlineCounts: onlineClaimCounts(onlineClaims,chargeableEntranceGuests),
     has_overnight_style: hasOvernight,
     // Backward-compatible alias used by the existing B2 frontend.
     entrance_rate_per_pax: adultEntranceRate,
@@ -344,6 +361,8 @@ function buildMeta(
   return {
     entrance_type: context.entrance_type,
     entrance_discount_policy: context.entrance_discount_policy,
+    online_recognized_counts: context.onlineCounts?.original || {senior:0,pwd:0,kid_free:0},
+    online_locked_counts: context.onlineCounts?.effective || {senior:0,pwd:0,kid_free:0},
     has_overnight_style: context.has_overnight_style,
     entrance_rate_per_pax: context.entrance_rate_per_pax,
     adult_entrance_rate_per_pax:
@@ -874,13 +893,6 @@ const upsertBookingDiscount = async (req, res) => {
     const totalQualifiedPax =
       seniorPax + pwdPax + kidSpecialPax;
 
-    if (totalQualifiedPax <= 0) {
-      return res.status(400).json({
-        message:
-          "Enter at least one Senior Citizen, PWD, or Kid special-rate guest before applying an entrance adjustment.",
-      });
-    }
-
     if (!discountNote) {
       return res.status(400).json({
         message: "Verification note is required.",
@@ -931,6 +943,10 @@ const upsertBookingDiscount = async (req, res) => {
       });
     }
 
+    if (totalQualifiedPax <= 0 && !context.onlineClaims.length) {
+      await connection.rollback();
+      return res.status(400).json({message:"Enter at least one Senior Citizen, PWD, or Kid special-rate guest before applying an entrance adjustment."});
+    }
     if (
       totalQualifiedPax >
       Number(context.chargeable_entrance_guests || 0)
@@ -941,6 +957,14 @@ const upsertBookingDiscount = async (req, res) => {
         message:
           "Total Senior/PWD/Kid special-rate pax cannot be greater than the chargeable entrance guest count after accommodation free-entrance inclusions.",
       });
+    }
+
+    try {
+      validateStaffAdditionalClaims(context.onlineClaims,context.onlineCounts.effective,
+        {senior:seniorPax,pwd:pwdPax,kid_free:kidSpecialPax},req.body.additional_claims);
+    } catch(error) {
+      await connection.rollback();
+      return res.status(error.status||400).json({message:error.status?error.message:"Unable to validate additional guest claims."});
     }
 
     const adultEntranceRate = Number(
@@ -1132,6 +1156,11 @@ const deleteBookingDiscount = async (req, res) => {
         message:
           "Entrance adjustments cannot be removed from cancelled, rejected, or completed reservations.",
       });
+    }
+
+    if(context.onlineClaims.length){
+      await connection.rollback();
+      return res.status(409).json({message:"Online discounts cannot be removed. Adjust additional guest quantities in the form; original online claims remain on record."});
     }
 
     const [result] = await connection.query(

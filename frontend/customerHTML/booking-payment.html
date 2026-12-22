@@ -218,6 +218,10 @@
                       <strong id="paymentEntranceFee">₱0.00</strong>
                     </div>
     
+                    <div class="payment-row" id="paymentDiscountRow" hidden style="display:none;">
+                      <span>Online entrance discount (20% per eligible guest)</span>
+                      <strong id="paymentDiscountAmount">−₱0.00</strong>
+                    </div>
                     <div class="payment-row">
                       <span>Estimated total due at resort</span>
                       <strong id="paymentFrontDeskReminder">₱0.00</strong>
@@ -257,6 +261,19 @@
                       <option value="full">100% — Accommodation and estimated entrance fee</option>
                     </select>
                   </div>
+                  <fieldset id="onlineIdDiscountSection" class="payment-form-group full-width" hidden style="border:1px solid #9ca3af;border-radius:8px;padding:12px;min-width:0;">
+                    <legend>Optional 20% entrance discount</legend>
+                    <p>For eligible senior citizens and PWDs only. Upload clear, readable front and back JPG/PNG photos (up to 3 MB each). One discount per chargeable guest. ID recognition does not verify authenticity.</p>
+                    <label for="discountIdFront">Front of ID</label>
+                    <input type="file" id="discountIdFront" accept="image/jpeg,image/png">
+                    <label for="discountIdBack">Back of ID</label>
+                    <input type="file" id="discountIdBack" accept="image/jpeg,image/png">
+                    <label style="font-weight:normal;"><input type="checkbox" id="discountIdConsent"> I consent to processing these ID images for entrance discount recognition. Images are not retained.</label>
+                    <button type="button" id="scanDiscountId">Recognize ID</button>
+                    <p id="discountIdStatus" role="status" aria-live="polite"></p>
+                    <div id="recognizedDiscountIds"></div>
+                    <p>You may continue without uploading an ID and request applicable adjustments at the Front Desk.</p>
+                  </fieldset>
                   <div class="payment-form-group full-width">
                     <label for="paymentReminderNote">
                       Optional Payment Note
@@ -438,7 +455,7 @@
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../sharedJS/consent.js?v=20261130-ui138"></script>
     <script src="../sharedJS/action-loading.js?v=20261130-ui134c"></script>
-  <script src="../customerJS/booking-payment.js?v=20261222-rev01b"></script>
+  <script src="../customerJS/booking-payment.js?v=20261222-rev01c"></script>
 
 
 

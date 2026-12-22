@@ -2431,6 +2431,8 @@ function closeEntranceAdjustmentModal(force=false) {
   if(force!==true&&window.ArvicFDLoading.isBusy("entrance-adjustment"))return;
   selectedEntranceAdjustmentBookingId =
     null;
+  const details = document.getElementById("additionalEntranceClaimDetails");
+  if (details) details.value = "";
 
   document
     .getElementById(
@@ -2550,6 +2552,8 @@ async function loadEntranceAdjustment() {
         ),
 
       entrance_discount_policy: meta.entrance_discount_policy || null,
+      online_recognized_counts: meta.online_recognized_counts || {},
+      online_locked_counts: meta.online_locked_counts || {},
 
       special_entrance_rate_per_pax:
         Number(
@@ -2781,6 +2785,20 @@ async function loadEntranceAdjustment() {
         latestNote;
     }
 
+    const original = currentEntranceAdjustmentMeta.online_recognized_counts;
+    const locked = currentEntranceAdjustmentMeta.online_locked_counts;
+    const hasOnline = Number(original.senior || 0) + Number(original.pwd || 0) > 0;
+    const notice = document.getElementById("onlineEntranceClaimNotice");
+    if (notice) {
+      notice.hidden = !hasOnline;
+      notice.textContent = hasOnline ? "Recognized online: " + original.senior + " senior, " + original.pwd + " PWD. Current locked counts: " + locked.senior + " senior, " + locked.pwd + " PWD. Enter total pax including these guests; only additional eligible guests may be adjusted." : "";
+    }
+    const section = document.getElementById("additionalEntranceClaimSection");
+    if (section) { section.hidden = !hasOnline; section.style.display = hasOnline ? "" : "none"; }
+    const details = document.getElementById("additionalEntranceClaimDetails");
+    if (details) details.value = "";
+    const remove = document.getElementById("removeEntranceAdjustmentBtn");
+    if (remove) remove.hidden = hasOnline;
     renderCurrentEntranceAdjustment(
       discounts,
     );
@@ -3320,9 +3338,9 @@ function validateEntranceAdjustmentInput() {
     values.pwdPax +
     values.kidFreePax;
 
-  if (
-    totalQualified <= 0
-  ) {
+  const original = currentEntranceAdjustmentMeta.online_recognized_counts || {};
+  const hasOnline = Number(original.senior || 0) + Number(original.pwd || 0) > 0;
+  if (totalQualified <= 0 && !hasOnline) {
     return {
       valid: false,
       message:
@@ -3363,10 +3381,30 @@ function validateEntranceAdjustmentInput() {
     };
   }
 
+  let additionalClaims = [];
+  if (hasOnline) {
+    const locked = currentEntranceAdjustmentMeta.online_locked_counts || {};
+    const expected = {senior:values.seniorPax-Number(locked.senior||0),
+      pwd:values.pwdPax-Number(locked.pwd||0),kid_free:values.kidFreePax};
+    if (Object.values(expected).some(n => n < 0))
+      return {valid:false,message:"Online discounts are locked. Only additional guests can be adjusted."};
+    const raw = document.getElementById("additionalEntranceClaimDetails")?.value || "";
+    const kinds = {senior:"senior",pwd:"pwd",kid:"kid_free"};
+    for (const line of raw.split(/\r?\n/).filter(x=>x.trim())) {
+      const [type,fullName,birthDate,idNumber,...extra] = line.split("|").map(x=>x.trim());
+      const kind = kinds[type.toLowerCase()];
+      if (!kind || !fullName || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate||"") || (kind!=="kid_free"&&!idNumber) || extra.length)
+        return {valid:false,message:"Enter each additional guest using the shown name, birthdate and ID format."};
+      additionalClaims.push({kind,fullName,birthDate,idNumber});
+    }
+    for (const kind of Object.keys(expected)) if (additionalClaims.filter(c=>c.kind===kind).length!==expected[kind])
+      return {valid:false,message:"Additional guest details must match the additional qualified pax."};
+  }
   return {
     valid: true,
     values,
     note,
+    additionalClaims,
   };
 }
 
@@ -3449,6 +3487,7 @@ async function saveEntranceAdjustmentRequest() {
 
               discount_note:
                 validation.note,
+              additional_claims: validation.additionalClaims || [],
             }),
         },
       );
@@ -3511,6 +3550,8 @@ async function saveEntranceAdjustmentRequest() {
 // ------------------------------------------------------------
 
 async function removeEntranceAdjustment() {
+  const online = currentEntranceAdjustmentMeta.online_recognized_counts || {};
+  if (Number(online.senior || 0) + Number(online.pwd || 0) > 0) { showMessage("Online discounts cannot be removed. Adjust only additional eligible guests.", "error"); return; }
   if (
     !selectedEntranceAdjustmentBookingId
   ) {

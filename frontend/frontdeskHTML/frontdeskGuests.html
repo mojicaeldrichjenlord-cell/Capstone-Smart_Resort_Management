@@ -375,6 +375,7 @@
           </div>
         </div>
 
+        <p id="onlineEntranceClaimNotice" hidden role="status"></p>
         <div class="entrance-adjustment-input-grid">
           <div class="entrance-adjustment-form-group">
             <label for="entranceSeniorPaxInput">Senior Citizen Pax</label>
@@ -387,7 +388,7 @@
               value="0"
             />
 
-            <small>Uses the official Kid/Senior/PWD fixed entrance rate.</small>
+            <small>Uses the entrance discount policy saved for this reservation.</small>
           </div>
 
           <div class="entrance-adjustment-form-group">
@@ -401,7 +402,7 @@
               value="0"
             />
 
-            <small>Uses the official Kid/Senior/PWD fixed entrance rate.</small>
+            <small>Uses the entrance discount policy saved for this reservation.</small>
           </div>
 
           <div class="entrance-adjustment-form-group">
@@ -416,11 +417,16 @@
             />
 
             <small>
-              Uses the official Kid/Senior/PWD fixed entrance rate.
+              Uses the entrance discount policy saved for this reservation.
             </small>
           </div>
         </div>
 
+        <div id="additionalEntranceClaimSection" class="entrance-adjustment-form-group" hidden>
+          <label for="additionalEntranceClaimDetails">Additional eligible guest details</label>
+          <textarea id="additionalEntranceClaimDetails" autocomplete="off" placeholder="Senior | Full Name | YYYY-MM-DD | ID number"></textarea>
+          <small>One line per additional guest: Senior or PWD | Full name | YYYY-MM-DD | ID number. For Kid, use Kid | Full name | YYYY-MM-DD. Do not re-enter guests already recognized online. Details are checked against the booked claims and are not retained.</small>
+        </div>
         <div class="entrance-adjustment-form-group">
           <label for="entranceAdjustmentNoteInput">Verification Note</label>
 
@@ -430,7 +436,7 @@
           ></textarea>
 
           <small>
-            Required. Record how Front Desk verified each Senior/PWD/Kid
+            Required. Do not enter names, birthdates or ID numbers here. Record how Front Desk verified each additional Senior/PWD/Kid
             special-rate guest.
           </small>
         </div>
@@ -1030,7 +1036,7 @@
     <script src="../sharedJS/frontdesk-cancellation-rev01.js?v=20261210-rev01"></script>
     <script src="../sharedJS/action-confirm.js?v=20261130-ui140b2"></script>
     <script src="../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f"></script>
-  <script src="../frontdeskJS/frontdeskGuests.js?v=20261216-batch-d"></script>
+  <script src="../frontdeskJS/frontdeskGuests.js?v=20261222-rev01c"></script>
     <script src="../frontdeskJS/frontdeskStay.js?v=20261216-batch-d"></script>
     <!-- Customer-style availability labels for every Front Desk Add Accommodation slot. -->
     <script src="../frontdeskJS/frontdeskAddSlotAvailability.js"></script>

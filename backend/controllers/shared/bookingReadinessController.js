@@ -11,8 +11,9 @@ const required = Object.freeze({
     "first_name", "last_name", "contact_no", "guest_count",
     "accommodation_total", "required_downpayment", "paid_amount",
     "remaining_balance", "payment_method", "payment_status",
-    "reservation_status", "is_checked_in", "reserved_at", "entrance_discount_policy", "online_payment_type", "online_accommodation_amount", "online_entrance_amount", "online_demo_capture"
+    "reservation_status", "is_checked_in", "reserved_at", "entrance_discount_policy", "online_payment_type", "online_accommodation_amount", "online_entrance_amount", "online_demo_capture", "online_discount_amount"
   ],
+  reservation_online_discount_claims: ["claim_id", "reservation_id", "discount_type", "person_hash", "document_hash"],
   reservation_items: [
     "reservation_id", "accommodation_id", "slot_type",
     "check_in_date", "check_in_time", "check_out_date", "check_out_time",
@@ -46,7 +47,7 @@ function summarizeReadiness(columnRows = [], env = {}, database = "") {
     if (absent.length) missing[table] = absent;
   }
   const has = (...tables) => tables.every(table => !missing[table]);
-  const coreTablesReady = has("reservations", "reservation_items", "accommodations", "users");
+  const coreTablesReady = has("reservations", "reservation_items", "accommodations", "users", "reservation_online_discount_claims");
   const transactionReady = has("payment_transactions");
   const proofStorageReady = has("reservation_payment_proofs");
   const gatewayConfigured = Boolean(String(env.PAYPAL_CLIENT_ID || "").trim() &&

@@ -1,5 +1,6 @@
 const { findOverlappingDraftItems } = require("../../utils/reservationOverlap");
 const { CURRENT_ENTRANCE_POLICY, getEntranceRates, calculateEntranceQuote } = require("../../utils/entrancePricing");
+const { claimsForReservation, saveOnlineClaims } = require("../../utils/entranceIdClaims");
 const { extractCustomerNote } = require("../../utils/customerBookingNote");
 const { hasValidNameParts, NAME_ERROR } = require("../../utils/guestInputValidation");
 ﻿// ============================================================
@@ -1254,13 +1255,21 @@ async function createReservation({
 
   // New reservations are versioned; actual onsite adjustments and the future
   // full online payment flow share this authoritative regular-rate calculation.
-  const entranceQuote = calculateEntranceQuote({
+  const quoteInputs = {
     entranceType: cleanEntranceType,
     hasOvernight: hasOvernightStyle,
     guestCount: totalGuests,
     includedFreeEntrancePax: totalFreeEntrancePax,
     policy: CURRENT_ENTRANCE_POLICY,
+  };
+  const baseEntranceQuote = calculateEntranceQuote(quoteInputs);
+  const onlineClaims = claimsForReservation({
+    tokens: body.discount_claim_tokens,
+    userId: Number(user_id),
+    fullPayment: !isManualReservation && cleanPaymentType === "full",
+    chargeableGuests: baseEntranceQuote.chargeableGuests,
   });
+  const entranceQuote = calculateEntranceQuote({...quoteInputs,eligibleGuestCount:onlineClaims.length});
   const chargeableEntranceGuests = entranceQuote.chargeableGuests;
   const estimatedEntranceFee = entranceQuote.grossEntranceFee;
 
@@ -1269,6 +1278,7 @@ async function createReservation({
   const onlinePaymentType = !isManualReservation && cleanPaymentType === "full" ? "full" : "downpayment";
   const onlineAccommodationAmount = onlinePaymentType === "full" ? accommodationTotal : 0;
   const onlineEntranceAmount = onlinePaymentType === "full" ? entranceQuote.netEntranceFee : 0;
+  const onlineDiscountAmount = onlinePaymentType === "full" ? entranceQuote.discountAmount : 0;
   const onlineCheckoutAmount = onlinePaymentType === "full"
     ? onlineAccommodationAmount + onlineEntranceAmount : requiredDownpayment;
 
@@ -1412,6 +1422,7 @@ async function createReservation({
   } else {
     // Customer online checkout is PayPal-only.
     noteParts.push("Online Payment Method: PayPal");
+    if (onlineClaims.length) noteParts.push(`Online ID recognition: ${onlineClaims.length} eligible chargeable guest(s), entrance discount PHP ${onlineDiscountAmount.toFixed(2)}; authenticity not verified.`);
     noteParts.push(onlinePaymentType === "full"
       ? `PayPal Intended Full Payment: ₱${onlineCheckoutAmount.toFixed(2)} (accommodation plus entrance estimate)`
       : `PayPal Required Downpayment: ₱${requiredDownpayment.toFixed(2)} (50% of accommodation total)`);
@@ -1471,9 +1482,10 @@ async function createReservation({
         online_payment_type,
         online_accommodation_amount,
         online_entrance_amount,
+        online_discount_amount,
         reserved_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
       `,
       [
         reservationCode,
@@ -1504,10 +1516,13 @@ async function createReservation({
         onlinePaymentType,
         onlineAccommodationAmount,
         onlineEntranceAmount,
+        onlineDiscountAmount,
       ],
     );
 
     const reservationId = reservationResult.insertId;
+    // Reservation, recognized identities and the discount amount commit together.
+    await saveOnlineClaims(connection,reservationId,onlineClaims,entranceQuote);
     if (source === "online") {
       await connection.query("UPDATE reservations SET booking_terms_version = ?, booking_terms_accepted_at = UTC_TIMESTAMP() WHERE id = ?", [BOOKING_TERMS_VERSION, reservationId]);
     }
@@ -1574,6 +1589,8 @@ async function createReservation({
       chargeableEntranceGuests,
       onlinePaymentType,
       onlineEntranceAmount,
+      onlineDiscountAmount,
+      onlineClaimCount: onlineClaims.length,
       onlineCheckoutAmount,
       isCheckedIn: Boolean(isCheckedIn),
       paymentMethod: cleanPaymentMethod.toLowerCase(),
@@ -1625,6 +1642,8 @@ exports.createBooking = async (req, res) => {
       requiredDownpayment: result.requiredDownpayment,
       onlinePaymentType: result.onlinePaymentType,
       onlineEntranceAmount: result.onlineEntranceAmount,
+      onlineDiscountAmount: result.onlineDiscountAmount,
+      onlineClaimCount: result.onlineClaimCount,
       onlineCheckoutAmount: result.onlineCheckoutAmount,
       paymentHoldSecondsRemaining: 1800,
       accommodationTotal: result.accommodationTotal,
@@ -1750,6 +1769,7 @@ exports.getUserBookings = async (req, res) => {
         r.online_payment_type,
         r.online_accommodation_amount,
         r.online_entrance_amount,
+        r.online_discount_amount,
         r.online_demo_capture,
         (${holdSecondsSql("r")}) AS payment_hold_seconds_remaining,
 

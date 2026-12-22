@@ -51,6 +51,7 @@ const { requireAdminAuth } = require("../middleware/adminAuth");
 const { requireManagerAuth } = require("../middleware/managerAuth");
 const { cancelBeforeCheckIn, readCancellation } = require("../controllers/frontdesk/frontdeskCancellationController");
 const { requireCustomerAuth } = require("../middleware/customerAuth");
+const { limitEntranceIdScans, uploadEntranceId, recognizeEntranceId } = require("../controllers/shared/entranceIdController");
 const { requireReceiptAuth } = require("../middleware/receiptAuth");
 const { requireOperationalBookingRead } = require("../middleware/operationalBookingReadAuth");
 const { getPaymentProofImage } = require("../controllers/shared/paymentProofController");
@@ -242,6 +243,9 @@ async function validatePaymentProofImage(req, res, next) {
 ====================================================== */
 
 // Customer online reservation flow is unchanged.
+// Authenticated, rate-limited, memory-only ID recognition. No file is persisted.
+router.post("/entrance-id/recognize", requireCustomerAuth, limitEntranceIdScans, uploadEntranceId, recognizeEntranceId);
+
 router.post(
   "/",
   // Authenticate before storing any uploaded payment proof.
