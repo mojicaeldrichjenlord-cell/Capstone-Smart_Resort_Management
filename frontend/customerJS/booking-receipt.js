@@ -112,6 +112,7 @@ async function loadReceipt() {
 
     const status = String(booking.status || "pending").toLowerCase();
     const paymentStatus = String(booking.payment_status || "pending").toLowerCase();
+    const isDemoReceipt = Number(booking.online_demo_capture) === 1;
 
     const guestName = booking.fullname || buildFullName(booking) || "N/A";
     const totalGuests = Number(booking.guests || booking.guest_count || 0);
@@ -272,6 +273,10 @@ async function loadReceipt() {
         </header>
 
         <div class="receipt-content">
+          ${isDemoReceipt ? `<section class="receipt-reminder" role="note">
+            <strong>CAPSTONE DEMO ONLY — simulated booking amounts</strong>
+            <p>${booking.demo_capture_amount != null ? "Actual verified PayPal capture: ₱"+formatMoney(booking.demo_capture_amount)+"." : "Actual capture amount unavailable; verify with the resort."} The booking amounts below represent the simulated workflow and are not proof of full collection.</p>
+          </section>` : ""}
           <section class="receipt-section">
             <h3>Reservation Details</h3>
 
@@ -312,6 +317,7 @@ async function loadReceipt() {
             shouldShowFinalDetails
               ? renderFinalPaymentSummary({
                   accommodationTotal,
+                  isDemoReceipt,
                   paidAmount,
                   remainingBalance,
                   estimatedEntranceFee,
@@ -335,6 +341,7 @@ async function loadReceipt() {
                 })
               : renderSimplePaymentSummary({
                   accommodationTotal,
+                  isDemoReceipt,
                   paidAmount,
                   remainingBalance,
                   estimatedEntranceFee,
@@ -498,12 +505,13 @@ function renderAdditionalChargeRows(charges) {
 function renderAccommodationItem(item) {
   return `
     <div class="receipt-item">
-      <strong>${escapeHtml(item.accommodation_name || "Accommodation")}</strong>
+      <strong>${escapeHtml(item.receipt_catalog_name || item.accommodation_name || "Accommodation")}</strong>
       ${escapeHtml(item.category_name || "-")} • ${escapeHtml(item.slot_label || "-")}<br>
       Check-in: ${escapeHtml(formatDateOnly(item.check_in_date))} • ${escapeHtml(formatTime(item.check_in_time))}<br>
       Check-out: ${escapeHtml(formatDateOnly(item.check_out_date))} • ${escapeHtml(formatTime(item.check_out_time))}<br>
       Stay Duration: ${escapeHtml(formatItemStayDuration(item))}<br>
       Price: ₱${formatMoney(item.item_price)}
+      ${item.receipt_amenities ? `<br>Amenities / inclusions: ${escapeHtml(item.receipt_amenities)}${Number(item.receipt_catalog_snapshot)!==1?" (current catalog)":""}` : ""}
     </div>
   `;
 }
@@ -529,7 +537,7 @@ function renderSimplePaymentSummary(data) {
       <h3>Payment Summary</h3>
 
       ${amountRow("Accommodation Total", data.accommodationTotal)}
-      ${amountRow("Downpayment Paid", data.paidAmount)}
+      ${amountRow(data.isDemoReceipt?"Simulated Downpayment Credit":"Downpayment Paid", data.paidAmount)}
       ${amountRow("Remaining Balance", data.remainingBalance)}
       ${amountRow("Entrance Fee Estimate", data.estimatedEntranceFee)}
       ${renderEntranceAdjustmentRows(data.entranceAdjustments || [])}
@@ -549,7 +557,7 @@ function renderFinalPaymentSummary(data) {
       <h3>Final Payment Details</h3>
 
       ${amountRow("Accommodation Total", data.accommodationTotal)}
-      ${amountRow("Accommodation Paid", data.paidAmount)}
+      ${amountRow(data.isDemoReceipt?"Simulated Accommodation Credit":"Accommodation Paid", data.paidAmount)}
       ${amountRow("Remaining Balance", data.remainingBalance)}
 
       ${
@@ -566,7 +574,7 @@ function renderFinalPaymentSummary(data) {
           `
       }
 
-      ${amountRow("Entrance Fee Collected", data.entranceFeeCollected)}
+      ${amountRow(data.isDemoReceipt?"Recorded Entrance Credit (Demo)":"Entrance Fee Collected", data.entranceFeeCollected)}
       ${textRow(
         "Entrance Fee Status",
         data.entranceFeePaid ? "Collected" : "To collect onsite",
@@ -618,7 +626,7 @@ function renderFinalPaymentSummary(data) {
           : ""
       }
 
-      ${amountRow("Total Collected", data.finalTotalCollected)}
+      ${amountRow(data.isDemoReceipt?"Recorded Workflow Total (Demo)":"Total Collected", data.finalTotalCollected)}
       ${amountRow("Remaining To Collect Onsite", data.finalOnsiteReminder)}
     </section>
   `;

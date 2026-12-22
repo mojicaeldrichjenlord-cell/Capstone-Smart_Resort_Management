@@ -744,6 +744,7 @@ async function getAccommodationsMapByIds(ids) {
       c.name AS category_name,
       a.name,
       a.description,
+      a.amenities,
       a.max_capacity,
       a.free_entrance_pax,
       a.image,
@@ -794,6 +795,9 @@ async function getReservationItems(reservationId) {
       ri.item_price,
       COALESCE(ri.stay_duration, 1) AS stay_duration,
       a.name AS accommodation_name,
+      COALESCE(ri.receipt_catalog_name,a.name) AS receipt_catalog_name,
+      CASE WHEN ri.receipt_catalog_name IS NULL THEN a.amenities ELSE ri.receipt_catalog_amenities END AS receipt_amenities,
+      (ri.receipt_catalog_name IS NOT NULL) AS receipt_catalog_snapshot,
       a.image,
       a.map_label,
       a.max_capacity,
@@ -1215,6 +1219,9 @@ async function createReservation({
       check_out_time: slotConfig.end_time,
       stay_duration: stayDuration,
       item_price: slotConfig.price * stayDuration,
+      receipt_catalog_name: String(accommodation.name || "Accommodation").slice(0,255),
+      receipt_catalog_amenities: String(accommodation.amenities || ""),
+      receipt_catalog_description: String(accommodation.description || ""),
     };
 
     if (isScheduleWindowAlreadyEnded(newReservationItem)) {
@@ -1556,9 +1563,12 @@ async function createReservation({
           check_in_time,
           check_out_date,
           check_out_time,
-          item_price
+          item_price,
+          receipt_catalog_name,
+          receipt_catalog_amenities,
+          receipt_catalog_description
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `,
         [
           reservationId,
@@ -1571,6 +1581,9 @@ async function createReservation({
           item.check_out_date,
           item.check_out_time,
           item.item_price,
+          item.receipt_catalog_name,
+          item.receipt_catalog_amenities,
+          item.receipt_catalog_description,
         ],
       );
     }
@@ -1981,6 +1994,8 @@ exports.getBookingReceipt = async (req, res) => {
         r.required_downpayment,
         r.paid_amount,
         r.remaining_balance,
+        r.online_payment_type,
+        r.online_demo_capture,
         r.is_checked_in,
         r.checked_in_at,
         r.entrance_fee_paid,
@@ -2061,6 +2076,17 @@ exports.getBookingReceipt = async (req, res) => {
       return res.status(404).json({ message: "Reservation receipt not found." });
     }
 
+    // A demo plan credits simulated booking amounts; the actual verified
+    // provider capture remains separate. Do not return financial details to
+    // anyone who has failed the receipt ownership/role checks above.
+    booking.demo_capture_amount = null;
+    if (Number(booking.online_demo_capture) === 1) {
+      const [captureRows] = await db.promise().query(
+        "SELECT MAX(amount) AS capture_amount FROM payment_transactions WHERE reservation_id=? AND provider='paypal' AND payment_purpose='reservation_payment' AND status='paid' AND currency='PHP' AND UPPER(paypal_capture_status)='COMPLETED' AND NULLIF(TRIM(paypal_capture_id),'') IS NOT NULL AND paid_at IS NOT NULL HAVING COUNT(*)=1",
+        [id]
+      );
+      booking.demo_capture_amount = captureRows[0]?.capture_amount ?? null;
+    }
     const items = await getReservationItems(id);
 
     /* ======================================================
@@ -3712,3 +3738,4 @@ exports.requestBookingModification = async (req, res) => {
     message: "No Reschedule Policy: Reservation dates and time slots cannot be changed after booking. If eligible, cancel and make a new reservation subject to availability and the cancellation and refund policies.",
   });
 };
+

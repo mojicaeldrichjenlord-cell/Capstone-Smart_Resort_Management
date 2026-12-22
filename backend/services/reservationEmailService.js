@@ -2,17 +2,30 @@
 const db=require("../config/db");
 const axios=require("axios");
 const {buildReservationEmail}=require("../utils/reservationEmailTemplate");
-const {buildReservationReceiptAttachment}=require("../utils/reservationEmailReceiptDocx");
+const {buildReservationReceiptAttachment}=require("../utils/reservationEmailReceiptPdf");
 const VALID_CAPTURE="p.provider='paypal' AND p.payment_purpose='reservation_payment' AND p.status='paid' AND p.currency='PHP' AND UPPER(p.paypal_capture_status)='COMPLETED' AND NULLIF(TRIM(p.paypal_capture_id),'') IS NOT NULL AND p.paid_at IS NOT NULL";
-const verifiedJoin=" JOIN (SELECT p.reservation_id,MAX(p.amount) AS capture_amount,MAX(p.paid_at) AS paid_at FROM payment_transactions p WHERE "+VALID_CAPTURE+" GROUP BY p.reservation_id HAVING COUNT(*)=1) v ON v.reservation_id=r.id ";
+const verifiedJoin=" JOIN (SELECT p.reservation_id,MAX(p.amount) AS capture_amount,MAX(p.paypal_capture_id) AS capture_id,MAX(p.paid_at) AS paid_at FROM payment_transactions p WHERE "+VALID_CAPTURE+" GROUP BY p.reservation_id HAVING COUNT(*)=1) v ON v.reservation_id=r.id ";
 const dateJoin=" JOIN (SELECT reservation_id,MIN(check_in_date) AS arrival_date,MIN(TIMESTAMP(check_in_date,check_in_time)) AS arrival_at FROM reservation_items GROUP BY reservation_id HAVING COUNT(*)=COUNT(check_in_date) AND COUNT(*)=COUNT(check_in_time)) d ON d.reservation_id=r.id ";
-const eligible=" r.booking_source='online' AND r.reservation_status='approved' AND r.payment_method='paypal' AND r.payment_status IN ('partially_paid','paid') AND COALESCE(r.is_checked_in,0)=0 AND r.checked_in_at IS NULL AND u.is_verified=1 AND u.account_status='active' AND LOWER(u.role)='customer' AND NULLIF(TRIM(u.email),'') IS NOT NULL AND v.capture_amount>0 AND ABS(v.capture_amount-r.required_downpayment)<0.01 AND r.paid_amount>=v.capture_amount AND COALESCE(r.note,'') NOT LIKE '%[PAYPAL DEMO]%' AND d.arrival_at>DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR) ";
+// required_downpayment remains the 50% baseline even for full bookings.
+const fullIntent="r.online_payment_type='full'";
+const expectedCapture="(CASE WHEN "+fullIntent+" THEN r.online_accommodation_amount+r.online_entrance_amount ELSE r.required_downpayment END)";
+const expectedAccommodation="(CASE WHEN "+fullIntent+" THEN r.online_accommodation_amount ELSE r.required_downpayment END)";
+const noDemo="COALESCE(r.online_demo_capture,0)=0 AND COALESCE(r.note,'') NOT LIKE '%[PAYPAL DEMO]%'";
+const realPayment="("+noDemo+" AND ABS(v.capture_amount-"+expectedCapture+")<0.01)";
+const explicitDemo="(r.online_demo_capture=1 AND COALESCE(r.note,'') LIKE '%[PAYPAL DEMO]%' AND r.user_id=? AND v.capture_amount=1.00)";
+const baseEligible=" r.booking_source='online' AND r.reservation_status='approved' AND r.payment_method='paypal' AND r.payment_status IN ('partially_paid','paid') AND COALESCE(r.is_checked_in,0)=0 AND r.checked_in_at IS NULL AND u.is_verified=1 AND u.account_status='active' AND LOWER(u.role)='customer' AND NULLIF(TRIM(u.email),'') IS NOT NULL AND v.capture_amount>0 AND "+expectedCapture+">0 AND r.paid_amount>="+expectedAccommodation+" AND (NOT ("+fullIntent+") OR (r.entrance_fee_paid=1 AND r.entrance_fee_collected>=r.online_entrance_amount)) AND d.arrival_at>DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR) ";
 const from=" FROM reservations r JOIN users u ON u.id=r.user_id "+verifiedJoin+dateJoin;
 // Explicit cancellations are recorded atomically by the three cancellation handlers.
 // Automatic payment-hold expiry never sets this timestamp. No old records are backfilled.
 const cancellationFrom=" FROM reservations r JOIN users u ON u.id=r.user_id ";
 const cancellationEligible=" r.booking_source='online' AND r.reservation_status='cancelled' AND r.explicit_cancelled_at_utc IS NOT NULL AND COALESCE(r.is_checked_in,0)=0 AND r.checked_in_at IS NULL AND u.is_verified=1 AND u.account_status='active' AND LOWER(u.role)='customer' AND NULLIF(TRIM(u.email),'') IS NOT NULL AND COALESCE(r.note,'') NOT LIKE '%[PAYPAL DEMO]%' ";
-function scope(kind){return kind==="cancellation"?{from:cancellationFrom,eligible:cancellationEligible}:{from,eligible};}
+function scope(kind,config){
+ if(kind==="cancellation")return {from:cancellationFrom,eligible:cancellationEligible+" AND COALESCE(r.online_demo_capture,0)=0 ",params:[]};
+ // Demo notifications are separately opt-in, never inferred from a small capture.
+ // Only the configured account and the existing verified capture may qualify.
+ const demo=Number.isSafeInteger(config.demoUserId)&&config.demoUserId>0;
+ return {from,eligible:baseEligible+" AND ("+realPayment+(demo?" OR "+explicitDemo:"")+") ",params:demo?[config.demoUserId]:[]};
+}
 const paidUtc="TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,NOW(),UTC_TIMESTAMP()),v.paid_at)";
 const tomorrow="DATE_ADD(DATE(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR)),INTERVAL 1 DAY)";
 function readConfig(env=process.env){
@@ -36,7 +49,14 @@ function readConfig(env=process.env){
   siteUrl=local.replace(/\/$/,"");
  }
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sender))throw Error("BOOKING_EMAIL_FROM (or existing EMAIL_FROM/EMAIL_USER) must be the verified Brevo sender address");
- return {activation:raw.slice(0,19).replace("T"," "),apiKey,sender,dbName,mode,siteUrl,testRecipient:testDb?testRecipient:null,senderName:env.BOOKING_EMAIL_FROM_NAME||env.EMAIL_FROM_NAME||"Arvic Seaside Beach Resort and Hotel"};
+ let demoUserId=null;
+ if(env.BOOKING_EMAIL_INCLUDE_DEMO==="true"){
+  const id=Number(env.PAYPAL_DEMO_USER_ID),amount=Number(env.PAYPAL_DEMO_AMOUNT||1);
+  if(!["1","true","yes","on"].includes(String(env.PAYPAL_DEMO_MODE||"").trim().toLowerCase())||
+     !Number.isSafeInteger(id)||id<=0||amount!==1)throw Error("Demo receipt email requires enabled PayPal demo mode, designated account and PHP 1.00 demo amount");
+  demoUserId=id;
+ }
+ return {activation:raw.slice(0,19).replace("T"," "),apiKey,sender,dbName,mode,siteUrl,testRecipient:testDb?testRecipient:null,demoUserId,senderName:env.BOOKING_EMAIL_FROM_NAME||env.EMAIL_FROM_NAME||"Arvic Seaside Beach Resort and Hotel"};
 }
 function notificationCutoff(config,kind){
  if(kind==="cancellation")return {sql:"r.explicit_cancelled_at_utc>=CAST(? AS DATETIME) AND r.explicit_cancelled_at_utc<=UTC_TIMESTAMP()",params:[config.activation]};
@@ -45,11 +65,11 @@ function notificationCutoff(config,kind){
  throw Error("INVALID_NOTIFICATION_KIND");
 }
 async function discover(pool,config,kind){
- const {sql:cutoff,params}=notificationCutoff(config,kind);
+ const {sql:cutoff,params:cutoffParams}=notificationCutoff(config,kind);
+ const rule=scope(kind,config),params=[...rule.params,...cutoffParams];
  const restriction=config.testRecipient?" AND LOWER(TRIM(u.email))=? ":"";
  if(config.testRecipient)params.push(config.testRecipient);
  params.push(kind);
- const rule=scope(kind);
  const [rows]=await pool.query("SELECT r.id "+rule.from+" WHERE "+rule.eligible+" AND "+cutoff+restriction+" AND NOT EXISTS (SELECT 1 FROM reservation_email_notifications n WHERE n.reservation_id=r.id AND n.kind=?) ORDER BY r.id LIMIT 50",params);
  for(const row of rows)await pool.query("INSERT INTO reservation_email_notifications (reservation_id,kind,status,created_at_utc) VALUES (?,?,'pending',UTC_TIMESTAMP()) ON DUPLICATE KEY UPDATE id=id",[row.id,kind]);
 }
@@ -66,18 +86,18 @@ async function processJob(pool,config,job,deliver=sendBrevo){
  if(claim.affectedRows!==1)return;
  try{
   const {sql:cutoff,params:cutoffParams}=notificationCutoff(config,job.kind);
-  const params=[job.reservation_id,...cutoffParams];
-  const rule=scope(job.kind);
-  const fields=job.kind==="cancellation"?"r.id,r.reservation_code,r.first_name,r.last_name,u.email":"r.id,r.reservation_code,r.first_name,r.last_name,r.guest_count,r.accommodation_total,r.remaining_balance,v.capture_amount,u.email";
+  const rule=scope(job.kind,config);
+  const params=[...rule.params,job.reservation_id,...cutoffParams];
+  const fields=job.kind==="cancellation"?"r.id,r.reservation_code,r.first_name,r.last_name,u.email":"r.id,r.user_id,r.reservation_code,r.first_name,r.middle_name,r.last_name,r.guest_count,r.accommodation_total,r.required_downpayment,r.paid_amount,r.remaining_balance,r.estimated_entrance_fee,r.entrance_fee_paid,r.entrance_fee_collected,r.online_payment_type,r.online_accommodation_amount,r.online_entrance_amount,r.online_discount_amount,r.online_demo_capture,(COALESCE(r.note,'') LIKE '%[PAYPAL DEMO]%') AS demo_audited,v.capture_amount,v.capture_id,u.email";
   const [rows]=await pool.query("SELECT "+fields+" "+rule.from+" WHERE "+rule.eligible+" AND r.id=? AND "+cutoff,params);
   const row=rows[0],recipient=String(row?.email||"").trim().toLowerCase();
   if(rows.length!==1||!row||!/^\S+@\S+\.\S+$/.test(recipient)||(config.testRecipient&&recipient!==config.testRecipient)){
    await finish(pool,job.id,"skipped","NOT_ELIGIBLE");return;
   }
-  const [items]=job.kind==="cancellation"?[[]]:await pool.query("SELECT a.name AS accommodation_name,ri.check_in_date,ri.check_in_time,ri.check_out_date,ri.check_out_time FROM reservation_items ri JOIN accommodations a ON a.id=ri.accommodation_id WHERE ri.reservation_id=? ORDER BY ri.check_in_date,ri.check_in_time,ri.id",[row.id]);
-  const options={siteUrl:config.siteUrl,isTest:config.mode==="test"};
+  const [items]=job.kind==="cancellation"?[[]]:await pool.query("SELECT COALESCE(ri.receipt_catalog_name,a.name) AS accommodation_name,CASE WHEN ri.receipt_catalog_name IS NULL THEN a.amenities ELSE ri.receipt_catalog_amenities END AS amenities,CASE WHEN ri.receipt_catalog_name IS NULL THEN a.description ELSE ri.receipt_catalog_description END AS description,(ri.receipt_catalog_name IS NOT NULL) AS catalog_snapshot,ri.item_price,ri.slot_label,DATE_FORMAT(ri.check_in_date,'%Y-%m-%d') AS check_in_date,TIME_FORMAT(ri.check_in_time,'%H:%i:%s') AS check_in_time,DATE_FORMAT(ri.check_out_date,'%Y-%m-%d') AS check_out_date,TIME_FORMAT(ri.check_out_time,'%H:%i:%s') AS check_out_time FROM reservation_items ri LEFT JOIN accommodations a ON a.id=ri.accommodation_id WHERE ri.reservation_id=? ORDER BY ri.check_in_date,ri.check_in_time,ri.id",[row.id]);
+  const options={siteUrl:config.siteUrl,isTest:config.mode==="test",demoUserId:config.demoUserId??null};
   const template=buildReservationEmail(job.kind,row,items,options);
-  // A document is sent only to the already verified recipient, only for
+  // A PDF is sent only to the already verified recipient, only for
   // captured-payment confirmation/reminder jobs. Cancellation is not a receipt.
   if(job.kind!=="cancellation"){
    template.attachment=[await buildReservationReceiptAttachment(row,items,options)];
