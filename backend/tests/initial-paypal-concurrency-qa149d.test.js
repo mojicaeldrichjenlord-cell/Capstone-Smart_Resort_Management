@@ -47,10 +47,12 @@ function mount(options={}){
     if(/^UPDATE reservations SET required_downpayment = \?, paid_amount/.test(sql)){
      if(failWrite){failWrite=false;throw Error("synthetic reservation write failure");}
      Object.assign(tx.row,{required_downpayment:p[0],paid_amount:p[1],remaining_balance:p[2],payment_status:p[3],reservation_status:p[4]});
+     if(sql.includes("entrance_fee_collected = ?")){tx.row.entrance_fee_collected=p[5];tx.row.entrance_fee_paid=1;}
      if(sql.includes("is_checked_in = 1")){tx.row.is_checked_in=1;tx.row.checked_in_at="synthetic";}
      events.push("record-reservation");return [{affectedRows:1}];
     }
     if(/^UPDATE reservations SET required_downpayment = \? WHERE/.test(sql)){tx.row.required_downpayment=p[0];return [{affectedRows:1}];}
+    if(/^UPDATE reservations SET online_demo_capture = 1/.test(sql)){tx.row.online_demo_capture=1;tx.row.note=p[0];return [{affectedRows:1}];}
     throw Error("Unexpected mock SQL: "+sql);
    },
    async commit(){assert.ok(locked);Object.assign(state,tx);started=false;events.push("commit");},
@@ -65,7 +67,7 @@ function mount(options={}){
   async getPayPalOrder(id){remote.get++;events.push("provider-get");if(options.lookupError)throw options.lookupError;if(options.lookupFailure)throw Error("synthetic provider outage");const out=orders.get(id);assert.ok(out);return copy(out);},
   async capturePayPalOrder(id,requestId){remote.capture++;events.push("provider-capture");if(options.captureError)throw options.captureError;assert.match(requestId,/^arvic-paypal-capture-17-/);if(pause)await pause;const before=orders.get(id);const out=order(id,"COMPLETED",options.badCaptureAmount??before.purchase_units[0].amount.value,before.purchase_units[0].amount.currency_code);orders.set(id,out);return copy(out);}
  };
- const ctx={exports:{},process:{env:{PAYPAL_WEBHOOK_ID:"MOCK-WEBHOOK"}},console:{error(...args){diagnostics.push(args.join(" "));}},require(n){if(n==="../../utils/reservationPaymentHold")return require("../utils/reservationPaymentHold");if(n==="../../config/db")return db;if(n==="../../services/paypalService")return provider;throw Error("unexpected dependency "+n);}};
+ const ctx={exports:{},process:{env:{PAYPAL_WEBHOOK_ID:"MOCK-WEBHOOK",...options.env}},console:{error(...args){diagnostics.push(args.join(" "));}},require(n){if(n==="../../utils/reservationPaymentHold")return require("../utils/reservationPaymentHold");if(n==="../../config/db")return db;if(n==="../../services/paypalService")return provider;throw Error("unexpected dependency "+n);}};
  vm.runInNewContext(source,ctx);
  async function invoke(kind,id="ORDER-1",action="status",owner=9){
   const res={status(n){this.code=n;return this;},json(body){this.body=body;events.push("response");return this;}};
@@ -257,4 +259,67 @@ test("hotfix: 422 capture failure returns customer-safe guidance and provider is
  assert.equal(h.state.row.paid_amount,0);assert.equal(h.state.transactions[0].paypal_capture_id,null);
  assert.match(h.diagnostics.join(" "),/PAYER_CANNOT_PAY/);assert.match(h.diagnostics.join(" "),/test-debug-422/);
  assert.doesNotMatch(h.diagnostics.join(" "),/do-not-log/);
+});
+
+const fullRow={online_payment_type:"full",online_accommodation_amount:1000,online_entrance_amount:300,online_demo_capture:0};
+test("REV-01B full order uses accommodation plus frozen entrance, not 50%",async()=>{
+ const h=mount({empty:true,row:fullRow});const a=await h.create();
+ assert.equal(a.code,201);assert.equal(a.body.paymentFlow,"customer_online_full");assert.equal(a.body.amount,"1300.00");
+ assert.equal(h.state.transactions[0].amount,1300);
+ assert.equal(h.state.row.paid_amount,0);assert.equal(h.state.row.entrance_fee_collected,0);
+ const result=await h.capture(a.body.orderId);
+ assert.equal(result.code,409,"Unapproved order must not be charged");
+});
+test("REV-01B full capture atomically splits one actual capture and never auto-checks in",async()=>{
+ const h=mount({row:fullRow,transaction:{amount:1300}});const a=await h.capture();
+ assert.equal(a.code,200);assert.equal(a.body.amount,"1300.00");assert.equal(a.body.capturedAmount,"1300.00");
+ assert.equal(h.state.row.paid_amount,1000);assert.equal(h.state.row.remaining_balance,0);
+ assert.equal(h.state.row.entrance_fee_collected,300);assert.equal(h.state.row.entrance_fee_paid,1);
+ assert.equal(h.state.row.payment_status,"paid");assert.equal(h.state.row.reservation_status,"approved");assert.equal(h.state.row.is_checked_in,0);
+ assert.equal(h.state.row.required_downpayment,500);
+ assert.equal(h.state.transactions[0].amount,1300);assert.equal(h.remote.capture,1);
+ const replay=await h.capture();assert.equal(replay.code,200);assert.equal(h.remote.capture,1);
+ assert.equal(h.state.row.entrance_fee_collected,300);
+});
+test("REV-01B full recovery displays full amount and finalizes existing order",async()=>{
+ const h=mount({row:fullRow,transaction:{amount:1300}});
+ const status=await h.recover();assert.equal(status.code,200);assert.equal(status.body.amount,"1300.00");assert.equal(status.body.state,"approved");
+ const a=await h.recover("continue");assert.equal(a.code,200);assert.equal(a.body.state,"confirmed");assert.equal(h.remote.capture,1);assert.equal(h.remote.create,0);
+});
+test("REV-01B signed webhook full capture replays without duplicate collection",async()=>{
+ const h=mount({row:fullRow,transaction:{amount:1300}});
+ const a=await h.webhook();assert.equal(a.code,200);assert.equal(h.state.row.entrance_fee_collected,300);assert.equal(h.remote.capture,1);
+ const b=await h.webhook("PAYMENT.CAPTURE.COMPLETED");assert.equal(b.code,200);assert.equal(h.remote.capture,1);assert.equal(h.state.row.entrance_fee_collected,300);
+});
+test("REV-01B invalid amount/currency or incomplete allocations fail closed",async()=>{
+ const h=mount({row:fullRow,transaction:{amount:500}});assert.equal((await h.capture()).code,409);assert.equal(h.remote.capture,0);
+ for(const online_entrance_amount of [null,-10,"",1.123]){
+  const bad=mount({empty:true,row:{...fullRow,online_entrance_amount}});
+  assert.equal((await bad.create()).code,409);assert.equal(bad.remote.create,0);
+ }
+ const bad=mount({row:{...fullRow,entrance_fee_collected:10},transaction:{amount:1300}});
+ assert.equal((await bad.capture()).code,409);assert.equal(bad.remote.capture,0);
+});
+test("REV-01B zero chargeable entrance full payment still pays accommodation only",async()=>{
+ const h=mount({row:{...fullRow,online_entrance_amount:0},transaction:{amount:1000}});
+ assert.equal((await h.capture()).code,200);assert.equal(h.state.row.paid_amount,1000);assert.equal(h.state.row.entrance_fee_collected,0);assert.equal(h.state.row.entrance_fee_paid,1);
+});
+test("REV-01B designated demo webhook validates actual PHP 1 and flags simulated booking credit",async()=>{
+ const env={PAYPAL_DEMO_MODE:"true",PAYPAL_DEMO_USER_ID:"9",PAYPAL_DEMO_AMOUNT:"1"};
+ const h=mount({env,row:fullRow,transaction:{amount:1}});
+ const a=await h.webhook();assert.equal(a.code,200);assert.equal(h.state.transactions[0].amount,1);
+ assert.equal(h.state.row.online_demo_capture,1);assert.equal(h.state.row.paid_amount,1000);assert.equal(h.state.row.entrance_fee_collected,300);
+ assert.match(h.state.row.note,/Actual PayPal capture: PHP 1.00; workflow credited official reservation payment: PHP 1300.00/);
+ const replay=await h.capture();assert.equal(replay.code,200);assert.equal(replay.body.amount,"1300.00");assert.equal(replay.body.capturedAmount,"1.00");assert.equal(h.remote.capture,1);
+ const other=mount({empty:true,env:{...env,PAYPAL_DEMO_USER_ID:"99"},row:fullRow});
+ const b=await other.create();assert.equal(b.code,201);assert.equal(b.body.demoPayment,false);assert.equal(b.body.chargeAmount,"1300.00");assert.equal(other.state.transactions[0].amount,1300);
+});
+test("REV-01B real full capture cannot be confirmed by a PHP 1 underpayment",async()=>{
+ const h=mount({row:fullRow,transaction:{amount:1300},badCaptureAmount:1});
+ assert.notEqual((await h.capture()).code,200);assert.equal(h.state.row.paid_amount,0);assert.equal(h.state.row.entrance_fee_collected,0);assert.equal(h.state.row.reservation_status,"pending");
+});
+
+test("REV-01B frozen accommodation amount prevents pre-capture price mutation",async()=>{
+ const h=mount({row:{...fullRow,accommodation_total:1200},transaction:{amount:1300}});
+ assert.equal((await h.capture()).code,409);assert.equal(h.remote.capture,0);
 });

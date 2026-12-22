@@ -11,7 +11,7 @@ const required = Object.freeze({
     "first_name", "last_name", "contact_no", "guest_count",
     "accommodation_total", "required_downpayment", "paid_amount",
     "remaining_balance", "payment_method", "payment_status",
-    "reservation_status", "is_checked_in", "reserved_at", "entrance_discount_policy"
+    "reservation_status", "is_checked_in", "reserved_at", "entrance_discount_policy", "online_payment_type", "online_accommodation_amount", "online_entrance_amount", "online_demo_capture"
   ],
   reservation_items: [
     "reservation_id", "accommodation_id", "slot_type",

@@ -71,9 +71,9 @@ test("Migration is additive, versioned creation is explicit, history is not over
   assert.doesNotMatch(migration,/^\s*(UPDATE|DELETE|DROP|TRUNCATE)\s/im);
   const insert = source.slice(source.indexOf("INSERT INTO reservations ("),source.indexOf("const reservationId = reservationResult.insertId;"));
   assert.match(insert,/entrance_discount_policy,/);
-  assert.match(insert,/entranceFeeCollected,\s*CURRENT_ENTRANCE_POLICY,/);
+  assert.match(insert,/entranceFeeCollected,\s*CURRENT_ENTRANCE_POLICY,\s*onlinePaymentType,\s*onlineAccommodationAmount,\s*onlineEntranceAmount,/);
   const bound = insert.match(/VALUES \(([^\n]+)\)/)[1];
-  assert.equal((bound.match(/\?/g) || []).length,25);
+  assert.equal((bound.match(/\?/g) || []).length,28);
   assert.match(source,/const entranceQuote = calculateEntranceQuote\(/);
 });
 

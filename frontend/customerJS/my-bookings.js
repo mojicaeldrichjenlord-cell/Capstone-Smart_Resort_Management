@@ -254,9 +254,11 @@ function renderBookingCard(booking) {
           <div><strong>Payment Method:</strong> ${formatPaymentMethod(paymentMethod)}</div>
           <div><strong>Payment Status:</strong> ${recoverable?"Pending verification":formatPaymentStatus(paymentStatus)}</div>
           <div><strong>Accommodation Total:</strong> ₱${formatMoney(booking.accommodation_total)}</div>
-          <div><strong>Required Down Payment:</strong> ₱${formatMoney(booking.required_downpayment)}</div>
-          <div><strong>Recorded Paid Amount:</strong> ₱${formatMoney(booking.paid_amount)}</div>
-          <div><strong>Remaining Balance:</strong> ₱${formatMoney(booking.remaining_balance)}</div>
+          <div><strong>${booking.online_payment_type==="full"?"Required Full Payment":"Required Down Payment"}:</strong> ₱${formatMoney(booking.online_payment_type==="full"?Number(booking.online_accommodation_amount||0)+Number(booking.online_entrance_amount||0):booking.required_downpayment)}</div>
+          <div><strong>Recorded Accommodation Payment:</strong> ₱${formatMoney(booking.paid_amount)}</div>
+          ${booking.online_payment_type==="full"?`<div><strong>Initial Entrance Payment:</strong> ₱${formatMoney(booking.entrance_fee_collected)}</div>`:""}
+          ${Number(booking.online_demo_capture)===1?'<div><strong>Demo booking:</strong> simulated workflow credit, not a full real payment.</div>':""}
+          <div><strong>Remaining Accommodation Balance:</strong> ₱${formatMoney(booking.remaining_balance)}</div>
         </div>
 
         ${recoverable&&booking.holdDeadline!=null?`<p class="mb-hold-note" data-payment-hold="${id}">${escapeHtml(paymentHoldText(booking))}</p>`:""}
@@ -731,7 +733,7 @@ function setupPaymentRecoveryDialog(){
   const id=Number(button.dataset.paymentRecovery),b=paymentBookings.get(id);if(!canRecoverPayment(b))return;
   paymentRecoveryId=id;paymentRecoveryConfirmed=false;ack.checked=false;go.disabled=true;close.disabled=false;check.disabled=false;check.hidden=false;
   d.querySelector("#mbPaymentTitle").textContent=paymentHoldEnded(b)?"Check Payment Status":"Continue Payment";
-  d.querySelector("#mbPaymentReference").textContent="Reservation "+String(b.reservation_code||"#"+id)+" • Required 50% downpayment: ₱"+formatMoney(b.required_downpayment);
+  d.querySelector("#mbPaymentReference").textContent="Reservation "+String(b.reservation_code||"#"+id)+(b.online_payment_type==="full"?" • Required full payment: ₱":" • Required 50% downpayment: ₱")+formatMoney(b.online_payment_type==="full"?Number(b.online_accommodation_amount||0)+Number(b.online_entrance_amount||0):b.required_downpayment);
   go.hidden=paymentHoldEnded(b);d.querySelector("#mbPaymentAckRow").hidden=go.hidden;feedback.textContent="";
   d.showModal();
  });

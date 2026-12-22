@@ -28,6 +28,8 @@ document.addEventListener("DOMContentLoaded",()=>{
   if(holdClock){holdClock.textContent="";tickHold();}
   reference.textContent="Reservation "+String(data.reservationCode||"#"+id);
   amount.textContent=Number.isFinite(Number(data.amount))?"₱"+Number(data.amount).toLocaleString("en-PH",{minimumFractionDigits:2,maximumFractionDigits:2}):"—";
+  const label=document.getElementById("recoveryPaymentLabel");
+  if(label)label.textContent=data.paymentFlow==="customer_online_full"?"Required full accommodation + initial entrance payment (100%)":"Required accommodation downpayment (50%)";
   state=data.state;
   status.textContent=data.message||"Payment status checked.";
   sync();

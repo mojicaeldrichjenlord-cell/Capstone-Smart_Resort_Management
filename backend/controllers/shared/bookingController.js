@@ -985,7 +985,7 @@ async function createReservation({
   }
 
   if (!isManualReservation) {
-    if (cleanPaymentType !== "downpayment") throw { status: 400, message: "Online reservations require a 50% accommodation downpayment." };
+    if (!["downpayment", "full"].includes(cleanPaymentType)) throw { status: 400, message: "Select 50% downpayment or 100% payment." };
     const onlinePaymentMethod = cleanPaymentMethod.toLowerCase();
 
     /*
@@ -1265,6 +1265,12 @@ async function createReservation({
   const estimatedEntranceFee = entranceQuote.grossEntranceFee;
 
   const requiredDownpayment = accommodationTotal * 0.5;
+  // Server-validated price snapshot, separate from later onsite guest charges.
+  const onlinePaymentType = !isManualReservation && cleanPaymentType === "full" ? "full" : "downpayment";
+  const onlineAccommodationAmount = onlinePaymentType === "full" ? accommodationTotal : 0;
+  const onlineEntranceAmount = onlinePaymentType === "full" ? entranceQuote.netEntranceFee : 0;
+  const onlineCheckoutAmount = onlinePaymentType === "full"
+    ? onlineAccommodationAmount + onlineEntranceAmount : requiredDownpayment;
 
   // Payment-state rules:
   // - Customer online: PayPal only; stays pending until automated capture.
@@ -1406,14 +1412,16 @@ async function createReservation({
   } else {
     // Customer online checkout is PayPal-only.
     noteParts.push("Online Payment Method: PayPal");
-    noteParts.push(
-      `PayPal Required Downpayment: ₱${requiredDownpayment.toFixed(2)} (50% of accommodation total)`,
-    );
+    noteParts.push(onlinePaymentType === "full"
+      ? `PayPal Intended Full Payment: ₱${onlineCheckoutAmount.toFixed(2)} (accommodation plus entrance estimate)`
+      : `PayPal Required Downpayment: ₱${requiredDownpayment.toFixed(2)} (50% of accommodation total)`);
     noteParts.push(
       "Online Reservation Payment Status: Pending PayPal approval and capture.",
     );
     noteParts.push(
-      "Entrance fee is excluded from the PayPal downpayment and will be finalized onsite.",
+      onlinePaymentType === "full"
+        ? "Estimated initial entrance fee is included in PayPal full payment; actual guest adjustments and additional charges are finalized onsite."
+        : "Entrance fee is excluded from the PayPal downpayment and will be finalized onsite.",
     );
   }
 
@@ -1460,9 +1468,12 @@ async function createReservation({
         entrance_fee_paid,
         entrance_fee_collected,
         entrance_discount_policy,
+        online_payment_type,
+        online_accommodation_amount,
+        online_entrance_amount,
         reserved_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
       `,
       [
         reservationCode,
@@ -1490,6 +1501,9 @@ async function createReservation({
         entranceFeePaid,
         entranceFeeCollected,
         CURRENT_ENTRANCE_POLICY,
+        onlinePaymentType,
+        onlineAccommodationAmount,
+        onlineEntranceAmount,
       ],
     );
 
@@ -1558,13 +1572,18 @@ async function createReservation({
       accommodationTotal,
       totalFreeEntrancePax,
       chargeableEntranceGuests,
+      onlinePaymentType,
+      onlineEntranceAmount,
+      onlineCheckoutAmount,
       isCheckedIn: Boolean(isCheckedIn),
       paymentMethod: cleanPaymentMethod.toLowerCase(),
       message: isManualReservation
         ? isManualPayPal
           ? "Manual reservation created successfully. Continue to PayPal before recording the reservation as paid or checked in."
           : "Manual reservation created successfully."
-        : "Reservation created successfully. Continue to PayPal to pay the required 50% accommodation downpayment.",
+        : onlinePaymentType === "full"
+          ? "Reservation created successfully. Continue to PayPal for full accommodation and estimated entrance payment."
+          : "Reservation created successfully. Continue to PayPal to pay the required 50% accommodation downpayment.",
     };
   } catch (error) {
     await connection.rollback();
@@ -1604,6 +1623,9 @@ exports.createBooking = async (req, res) => {
       reservationCode: result.reservationCode,
       paymentMethod: result.paymentMethod,
       requiredDownpayment: result.requiredDownpayment,
+      onlinePaymentType: result.onlinePaymentType,
+      onlineEntranceAmount: result.onlineEntranceAmount,
+      onlineCheckoutAmount: result.onlineCheckoutAmount,
       paymentHoldSecondsRemaining: 1800,
       accommodationTotal: result.accommodationTotal,
       estimatedEntranceFee: result.estimatedEntranceFee,
@@ -1725,6 +1747,10 @@ exports.getUserBookings = async (req, res) => {
         r.created_at,
         (${cancellationSecondsSql("r")}) AS cancellation_seconds_remaining,
         r.booking_terms_version,
+        r.online_payment_type,
+        r.online_accommodation_amount,
+        r.online_entrance_amount,
+        r.online_demo_capture,
         (${holdSecondsSql("r")}) AS payment_hold_seconds_remaining,
 
         first_item.slot_label,

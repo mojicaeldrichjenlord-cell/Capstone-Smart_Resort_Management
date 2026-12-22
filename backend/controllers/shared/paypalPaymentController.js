@@ -6,15 +6,15 @@
 // PHASE 2 scope:
 // - Expose the public PayPal Client ID to the frontend.
 // - Create/reuse a PayPal Sandbox Order for an EXISTING reservation.
-// - Customer-account online reservations: PayPal 50% accommodation downpayment.
+// - Customer-account online reservations: 50% accommodation downpayment or 100% accommodation + saved initial entrance.
 // - Front Desk Facebook/Messenger PayPal: 50% or full accommodation payment,
 //   based on the reservation intent saved by bookingController.
 // - Front Desk Walk-in PayPal: full accommodation payment.
 // - The backend, not the browser, determines the official amount.
 // - Capture only after PayPal reports APPROVED/COMPLETED.
 // - Walk-in PayPal is checked in only AFTER successful capture.
-// - Entrance fee and later onsite/additional charges remain outside this
-//   initial-reservation PayPal controller.
+// - Only full online payment includes the frozen initial entrance allocation.
+//   Later onsite changes and additional charges remain separate.
 // - Front Desk remaining-balance PayPal collection will use a separate
 //   collection flow so initial-reservation logic stays auditable.
 // ============================================================
@@ -76,8 +76,8 @@ function isPayPalDemoReservation(reservation) {
   }
 
   return (
-    Number(reservation?.user_id || 0) ===
-    PAYPAL_DEMO_USER_ID
+    normalizeStatus(reservation?.booking_source) === "online" &&
+    Number(reservation?.user_id || 0) === PAYPAL_DEMO_USER_ID
   );
 }
 
@@ -117,6 +117,10 @@ async function getReservationForPayPal(reservationId, connection) {
         checked_in_at,
         entrance_fee_paid,
         entrance_fee_collected,
+        online_payment_type,
+        online_accommodation_amount,
+        online_entrance_amount,
+        online_demo_capture,
         booking_terms_version, booking_terms_accepted_at,
         (booking_terms_accepted_at IS NOT NULL AND booking_terms_accepted_at<=UTC_TIMESTAMP()) AS hold_start_valid,
         ${holdDueSql("reservations")} AS payment_hold_due,
@@ -176,6 +180,37 @@ function buildPayPalPaymentPlan(reservation) {
   const requiredDownpayment = calculateRequiredDownpayment(reservation);
 
   if (bookingSource === "online") {
+    // Old rows predate explicit checkout intent and retain the 50% plan.
+    const onlineType = reservation.online_payment_type ?? "downpayment";
+    if (onlineType === "full") {
+      const entranceAmount = Number(reservation.online_entrance_amount);
+      const originalAccommodationAmount = Number(reservation.online_accommodation_amount);
+      if (reservation.online_accommodation_amount == null ||
+          !Number.isFinite(originalAccommodationAmount) || originalAccommodationAmount <= 0 ||
+          Math.abs(originalAccommodationAmount - toMoney(originalAccommodationAmount)) > 0.000001 ||
+          reservation.online_entrance_amount == null ||
+          String(reservation.online_entrance_amount).trim() === "" ||
+          !Number.isFinite(entranceAmount) || entranceAmount < 0 ||
+          !Number.isFinite(accommodationTotal) || accommodationTotal <= 0 ||
+          Math.abs(entranceAmount - toMoney(entranceAmount)) > 0.000001) {
+        throw paymentConflict("The saved full-payment entrance allocation is invalid. Contact Front Desk.");
+      }
+      return {
+        flow: "customer_online_full",
+        label: "Customer Online - 100% Payment",
+        amount: toMoney(originalAccommodationAmount + entranceAmount),
+        description: `Full accommodation and initial entrance payment for ${reservation.reservation_code}`,
+        paymentStatusAfterCapture: "paid",
+        reservationStatusAfterCapture: "approved",
+        paidAmountAfterCapture: originalAccommodationAmount,
+        remainingBalanceAfterCapture: 0,
+        entranceAmountAfterCapture: toMoney(entranceAmount),
+        shouldCheckInAfterCapture: false,
+      };
+    }
+    if (onlineType !== "downpayment" || Number(reservation.online_entrance_amount || 0) !== 0) {
+      throw paymentConflict("The saved checkout intent is invalid. Contact Front Desk.");
+    }
     return {
       flow: "customer_online_downpayment",
       label: "Customer Online - 50% Downpayment",
@@ -355,6 +390,14 @@ function validateReservationForPayPalOrder(reservation) {
   }
 
   const paymentPlan = buildPayPalPaymentPlan(reservation);
+  if (paymentPlan.flow === "customer_online_full" &&
+      Math.abs(accommodationTotal - paymentPlan.paidAmountAfterCapture) > 0.009) {
+    throw paymentConflict("Accommodation amount changed after checkout was created. Contact Front Desk.");
+  }
+  if (paymentPlan.flow === "customer_online_full" &&
+      (Number(reservation.entrance_fee_collected || 0) !== 0 || Number(reservation.entrance_fee_paid || 0) !== 0)) {
+    throw paymentConflict("Entrance payment already exists. Contact Front Desk instead of paying again.");
+  }
 
   if (!Number.isFinite(paymentPlan.amount) || paymentPlan.amount <= 0) {
     const error = new Error(
@@ -691,6 +734,7 @@ exports.createOrderForReservation = lockedPaymentOperation(async (req, reservati
         orderId: reusableOrder.paypalOrder.id,
         orderStatus: reusableOrder.paypalOrder.status,
         amount: officialPaymentAmount.toFixed(2),
+        chargeAmount: paypalChargeAmount.toFixed(2),
         demoPayment: isDemoPayment,
         currency: PAYPAL_CURRENCY,
         paymentFlow: paymentPlan.flow,
@@ -796,6 +840,7 @@ exports.createOrderForReservation = lockedPaymentOperation(async (req, reservati
       orderId: paypalOrder.id,
       orderStatus: paypalOrder.status,
       amount: officialPaymentAmount.toFixed(2),
+      chargeAmount: paypalChargeAmount.toFixed(2),
       demoPayment: isDemoPayment,
       currency: PAYPAL_CURRENCY,
       paymentFlow: paymentPlan.flow,
@@ -1081,6 +1126,21 @@ async function finalizeSuccessfulPayPalCapture({
             reservation.id,
           ],
         );
+      } else if (paymentPlan.flow === "customer_online_full") {
+        // One verified capture; two internal allocations. Keep paid_amount as
+        // accommodation money and entrance_fee_collected as entrance money.
+        // The existing transaction stores actual provider capture, including
+        // a clearly marked designated-account demo capture when enabled.
+        await connection.query(
+          `UPDATE reservations
+           SET required_downpayment = ?, paid_amount = ?, remaining_balance = ?,
+               payment_method = 'paypal', payment_status = ?, reservation_status = ?,
+               entrance_fee_collected = ?, entrance_fee_paid = 1
+           WHERE id = ?`,
+          [requiredDownpayment, paymentPlan.paidAmountAfterCapture,
+           paymentPlan.remainingBalanceAfterCapture, paymentPlan.paymentStatusAfterCapture,
+           paymentPlan.reservationStatusAfterCapture, paymentPlan.entranceAmountAfterCapture, reservation.id],
+        );
       } else {
         /*
           Customer online and Facebook/Messenger:
@@ -1121,7 +1181,8 @@ async function finalizeSuccessfulPayPalCapture({
       await connection.query(
         `
           UPDATE reservations
-          SET note = CASE
+          SET online_demo_capture = 1,
+              note = CASE
             WHEN note LIKE '%[PAYPAL DEMO]%'
               THEN note
             ELSE CONCAT_WS(
@@ -1149,6 +1210,7 @@ async function finalizeSuccessfulPayPalCapture({
         capture.status ||
         "COMPLETED",
       amount: officialPaymentAmount.toFixed(2),
+      capturedAmount: expectedAmount.toFixed(2),
       demoPayment: isDemoPayment,
       currency: PAYPAL_CURRENCY,
       paymentFlow: paymentPlan.flow,
@@ -1299,6 +1361,7 @@ async function captureExistingOrder(req, reservation, connection) {
         captureId: transaction.paypal_capture_id,
         captureStatus: transaction.paypal_capture_status,
         amount: toMoney(paymentPlan.amount).toFixed(2),
+        capturedAmount: toMoney(transaction.amount).toFixed(2),
         demoPayment: isDemoPayment,
         currency: PAYPAL_CURRENCY,
         paymentFlow: paymentPlan.flow,
@@ -1390,9 +1453,11 @@ async function captureExistingOrder(req, reservation, connection) {
     const successMessage =
       result.paymentFlow === "customer_online_downpayment"
         ? "PayPal downpayment captured successfully. Reservation is confirmed."
-        : result.paymentFlow === "frontdesk_walkin_full"
-          ? "Walk-in PayPal payment captured successfully. Reservation is approved and the guest is checked in."
-          : "Front Desk PayPal payment captured successfully. Reservation is approved.";
+        : result.paymentFlow === "customer_online_full"
+          ? "PayPal full payment captured successfully. Reservation is confirmed."
+          : result.paymentFlow === "frontdesk_walkin_full"
+            ? "Walk-in PayPal payment captured successfully. Reservation is approved and the guest is checked in."
+            : "Front Desk PayPal payment captured successfully. Reservation is approved.";
 
     return reply(200, {
       success: true,
@@ -1480,7 +1545,7 @@ const recoveryOperation=lockedPaymentOperation(async(req,reservation,connection)
     return reply(404,{success:false,message:"Reservation not found."});
   const action=req.body?.action;
   if(!["status","continue"].includes(action))return reply(400,{success:false,message:"Invalid recovery action."});
-  const id=Number(reservation.id), base={success:true,reservationId:id,reservationCode:reservation.reservation_code,amount:calculateRequiredDownpayment(reservation).toFixed(2),currency:PAYPAL_CURRENCY,paymentHoldSecondsRemaining:reservation.payment_hold_seconds_remaining??null};
+  const id=Number(reservation.id), base={success:true,reservationId:id,reservationCode:reservation.reservation_code,amount:toMoney(buildPayPalPaymentPlan(reservation).amount).toFixed(2),paymentFlow:buildPayPalPaymentPlan(reservation).flow,currency:PAYPAL_CURRENCY,paymentHoldSecondsRemaining:reservation.payment_hold_seconds_remaining??null};
   if(!["pending","approved"].includes(normalizeStatus(reservation.reservation_status))||Number(reservation.is_checked_in)||reservation.checked_in_at)
     return reply(200,{...base,state:"closed",message:"This reservation is no longer eligible for online payment. Contact Front Desk for assistance."});
   const latest=await findLatestPayPalTransaction(id,connection);
@@ -1488,7 +1553,7 @@ const recoveryOperation=lockedPaymentOperation(async(req,reservation,connection)
   if(latest && normalizeStatus(latest.paypal_capture_status)==="completed" && latest.paypal_capture_id){
     if(normalizeStatus(latest.status)!=="paid"||toMoney(reservation.paid_amount)<=0||!["paid","partially_paid"].includes(normalizeStatus(reservation.payment_status)))
       throw paymentConflict("Recorded capture needs reconciliation. Do not pay again.");
-    return reply(200,{...base,state:"confirmed",message:"Your downpayment has already been recorded. Do not pay again."});
+    return reply(200,{...base,state:"confirmed",message:"Your payment has already been recorded. Do not pay again."});
   }
   if(latest&&isSafelyDeclinedTransaction({...latest,provider:"paypal"})&&reservation.paid_amount!=null&&Number(reservation.paid_amount)===0&&["pending","unpaid"].includes(normalizeStatus(reservation.payment_status))){
     await markDeclinedReservationUnpaid(id,connection);

@@ -21,7 +21,7 @@ test("payment page loads scoped minimalist stylesheet and preserves PayPal SDK e
   assert.ok(html.indexOf("booking-payment-minimal.css") > html.indexOf("booking-payment.css"));
   assert.match(html, /<paypal-button\s+id="paypalButton"\s+type="pay"\s+hidden/);
   assert.match(html, /<option value="paypal" selected>PayPal<\/option>/);
-  assert.match(html, /booking-payment\.js\?v=20261209-checkout-fix1/);
+  assert.match(html, /booking-payment\.js\?v=20261222-rev01b/);
 });
 
 test("all payment and transaction IDs used by existing JS remain exactly once", () => {
@@ -37,7 +37,7 @@ test("all payment and transaction IDs used by existing JS remain exactly once", 
   }
   assert.match(script, /currentDownpaymentAmount\s*=\s*downpayment/);
   assert.match(script, /const downpayment = accommodationTotal \* 0\.5/);
-  assert.match(script, /formatMoney\(remaining \+ entranceFee\)/);
+  assert.match(script, /formatMoney\(remaining \+ onsiteEntrance\)/);
   assert.match(script, /paypalButton\.addEventListener\("click"/);
 });
 
@@ -118,4 +118,43 @@ test("UI-137B only accommodation items scroll when the list exceeds its compact 
 
 test("Checkout currency amounts never split across lines",()=>{
  assert.match(css,/\.customer-payment-page :is\(\.payment-row,\.paypal-amount-row\) > strong\s*\{[^}]*flex: 0 0 auto;[^}]*white-space: nowrap;[^}]*overflow-wrap: normal;/);
+});
+
+test("REV-01B both payment options are visible and only a full booking includes the estimate",()=>{
+ assert.match(html,/id="onlinePaymentType"/);assert.match(html,/<option value="downpayment" selected>/);
+ assert.match(html,/<option value="full">/);assert.match(script,/currentCheckoutAmount = isFull \? accommodationTotal \+ entranceFee : downpayment/);
+ assert.match(script,/const onsiteEntrance = isFull \? 0 : entranceFee/);
+ assert.match(script,/payment_type: getOnlinePaymentType\(\)/);
+ assert.match(script,/getPendingDraftPaymentType\(\)/);
+ assert.match(script,/data\.demoPayment/);
+});
+
+test("REV-01B live UI calculation switches between 50% and full without double-counting entrance",()=>{
+ const vm=require("node:vm");
+ const nodes=new Map(), store=new Map();
+ const node=id=>{if(!nodes.has(id))nodes.set(id,{value:"",textContent:"",innerHTML:"",disabled:false,checked:true,setAttribute(){}});return nodes.get(id);};
+ const sandbox={document:{addEventListener(){},getElementById:node},sessionStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}};
+ vm.createContext(sandbox);vm.runInContext(script,sandbox);
+ vm.runInContext(`
+  bookingDraft={user_id:9,guest_count:2,entrance_type:"pool_beach",items:[{accommodation_id:1,slot_type:"night",check_in_date:"2026-12-28"}]};
+  getAccommodationById=()=>({name:"Fixture",category_name:"Room",max_capacity:4,free_entrance_pax:1});
+  getSlotOptions=()=>[{value:"night",price:1000,label:"Night",start:"19:00:00",end:"05:00:00"}];
+  updateQrPlaceholder=()=>{};
+ `,sandbox);
+ node("onlinePaymentType").value="downpayment";
+ vm.runInContext("renderDraftSummary()",sandbox);
+ assert.equal(node("paymentDownpayment").textContent,"₱500.00");
+ assert.equal(node("paymentFrontDeskReminder").textContent,"₱800.00");
+ node("onlinePaymentType").value="full";
+ vm.runInContext("renderDraftSummary()",sandbox);
+ assert.equal(node("paymentDownpayment").textContent,"₱1,300.00");
+ assert.equal(node("paymentRemaining").textContent,"₱0.00");
+ assert.equal(node("paymentFrontDeskReminder").textContent,"₱0.00");
+ assert.match(node("paymentEntranceLabel").textContent,/included online/);
+ const sig=vm.runInContext('getPayPalDraftSignature("full")',sandbox);
+ store.set("smartresort_paypal_pending_v1",JSON.stringify({bookingId:17,draftSignature:sig}));
+ node("onlinePaymentType").value="downpayment";
+ vm.runInContext("restorePendingPaymentType(); syncBookingConsent()",sandbox);
+ assert.equal(node("onlinePaymentType").value,"full");
+ assert.equal(node("onlinePaymentType").disabled,true);
 });
