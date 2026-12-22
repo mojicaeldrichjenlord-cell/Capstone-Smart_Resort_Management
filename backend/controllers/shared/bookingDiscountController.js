@@ -1,4 +1,5 @@
 ﻿const db = require("../../config/db");
+const { getEntranceRates, storedEntrancePolicy } = require("../../utils/entrancePricing");
 
 // ============================================================
 // STEP 3F-B2 + B3 PRICING CORRECTION: ENTRANCE FEE ADJUSTMENT / COLLECTION
@@ -15,7 +16,9 @@
 // - Keep special-rate adjustments separate from booking charges.
 // - Prevent special-rate pax from exceeding the chargeable
 //   entrance guest count after room free-entrance inclusions.
-// - OFFICIAL ENTRANCE PRICING SOURCE OF TRUTH:
+// - RATE POLICY: new reservations apply 20% of regular entrance; pre-revision
+//   reservations retain their original fixed-50 rate policy and saved amounts.
+// - REGULAR/SPECIAL LEGACY ENTRANCE RATES:
 //     Pool & Beach Adult: Day â‚±250 / Overnight â‚±300
 //     Pool & Beach Kid/Senior/PWD: Day â‚±200 / Overnight â‚±250
 //     Beach Only Adult: Day â‚±150 / Overnight â‚±200
@@ -45,16 +48,6 @@
 
 const MONEY_EPSILON = 0.005;
 
-const ENTRANCE_RATES = {
-  pool_beach: {
-    day: { adult: 250, special: 200 },
-    overnight: { adult: 300, special: 250 },
-  },
-  beach_only: {
-    day: { adult: 150, special: 100 },
-    overnight: { adult: 200, special: 150 },
-  },
-};
 
 function toNumber(value, fallback = 0) {
   const num = Number(value);
@@ -119,22 +112,6 @@ function hasOvernightStyleFromItems(items) {
   });
 }
 
-function getEntranceRates(entranceType, hasOvernight) {
-  const type =
-    String(entranceType || "pool_beach").toLowerCase() ===
-    "beach_only"
-      ? "beach_only"
-      : "pool_beach";
-
-  const period = hasOvernight ? "overnight" : "day";
-  const rates = ENTRANCE_RATES[type][period];
-
-  return {
-    adult: Number(rates.adult || 0),
-    special: Number(rates.special || 0),
-  };
-}
-
 // Calculate the amount removed from regular adult entrance fees for qualified guests.
 // The discount is the difference between adult and special rates times qualified pax.
 function calculateSpecialRateAdjustment(
@@ -169,6 +146,7 @@ async function getEntranceAdjustmentContext(
       estimated_entrance_fee,
       entrance_fee_paid,
       entrance_fee_collected,
+      entrance_discount_policy,
       payment_status,
       remaining_balance,
       note,
@@ -206,9 +184,11 @@ async function getEntranceAdjustmentContext(
 
   const entranceType = getEntranceTypeFromNote(reservation.note);
   const hasOvernight = hasOvernightStyleFromItems(itemRows);
+  const pricingPolicy = storedEntrancePolicy(reservation.entrance_discount_policy);
   const entranceRates = getEntranceRates(
     entranceType,
     hasOvernight,
+    pricingPolicy,
   );
   const adultEntranceRate = entranceRates.adult;
   const specialEntranceRate = entranceRates.special;
@@ -261,18 +241,15 @@ async function getEntranceAdjustmentContext(
     reservation,
     items: itemRows,
     entrance_type: entranceType,
+    entrance_discount_policy: entranceRates.policy,
     has_overnight_style: hasOvernight,
     // Backward-compatible alias used by the existing B2 frontend.
     entrance_rate_per_pax: adultEntranceRate,
     adult_entrance_rate_per_pax: adultEntranceRate,
     special_entrance_rate_per_pax: specialEntranceRate,
     special_rate_adjustment_per_pax: specialRateDifference,
-    // Dynamic ratio kept only for the older live-preview helper.
-    // The new companion frontend renders the official fixed rates.
-    senior_pwd_discount_rate:
-      adultEntranceRate > 0
-        ? specialRateDifference / adultEntranceRate
-        : 0,
+    // New-policy rows use 20%; historical rows retain the legacy rate.
+    senior_pwd_discount_rate: entranceRates.discountRate,
     booked_guest_count: bookedGuestCount,
     actual_guest_count: actualGuestCount,
     has_verified_actual_guest_count: hasVerifiedActualGuestCount,
@@ -366,6 +343,7 @@ function buildMeta(
 
   return {
     entrance_type: context.entrance_type,
+    entrance_discount_policy: context.entrance_discount_policy,
     has_overnight_style: context.has_overnight_style,
     entrance_rate_per_pax: context.entrance_rate_per_pax,
     adult_entrance_rate_per_pax:

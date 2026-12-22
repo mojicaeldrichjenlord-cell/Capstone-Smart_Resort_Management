@@ -11,7 +11,7 @@ const required = {
   reservations: ["id","reservation_code","user_id","created_by","booking_source",
     "first_name","last_name","contact_no","guest_count","accommodation_total",
     "required_downpayment","paid_amount","remaining_balance","payment_method",
-    "payment_status","reservation_status","is_checked_in","reserved_at"],
+    "payment_status","reservation_status","is_checked_in","reserved_at","entrance_discount_policy"],
   reservation_items: ["reservation_id","accommodation_id","slot_type","check_in_date",
     "check_in_time","check_out_date","check_out_time","item_price","stay_duration"],
   accommodations: ["id","name","status","day_price","overnight_price"],
@@ -86,4 +86,12 @@ test("Route is staff-only and no code disables normal reservation or payment wri
   assert.match(route,/router.post\(\s*"\/walk-in",\s*requireFrontDeskAuth/);
   assert.match(controller,/INFORMATION_SCHEMA\.COLUMNS/);
   assert.doesNotMatch(controller,/\b(?:INSERT|UPDATE|DELETE|TRUNCATE|DROP|ALTER)\s+(?:TABLE\s+)?(?:reservations|reservation_items|payment_transactions)/i);
+});
+
+test("REV-01A missing versioned pricing policy blocks booking readiness before migration",()=>{
+  const r=summarizeReadiness(rowsFor([{table:"reservations",column:"entrance_discount_policy"}]),sandbox);
+  assert.equal(r.checks.customerBookingDatabase,false);
+  assert.equal(r.checks.customerPayPal,false);
+  assert.equal(r.checks.frontDeskWalkInCash,false);
+  assert.deepEqual(r.missing.reservations,["entrance_discount_policy"]);
 });

@@ -74,6 +74,7 @@ let currentEntranceAdjustmentMeta = {
   has_overnight_style: false,
   entrance_rate_per_pax: 0,
   adult_entrance_rate_per_pax: 0,
+  entrance_discount_policy: null,
   special_entrance_rate_per_pax: 0,
   special_rate_adjustment_per_pax: 0,
   senior_pwd_discount_rate: 0.2,
@@ -2548,6 +2549,8 @@ async function loadEntranceAdjustment() {
             0,
         ),
 
+      entrance_discount_policy: meta.entrance_discount_policy || null,
+
       special_entrance_rate_per_pax:
         Number(
           meta
@@ -3228,9 +3231,13 @@ function updateEntranceAdjustmentPreview() {
           0,
       );
 
+    const isPercentPolicy = currentEntranceAdjustmentMeta.entrance_discount_policy === "percent_20_v1";
+    const percentage = Number(currentEntranceAdjustmentMeta.senior_pwd_discount_rate || 0) * 100;
     const baseMessage =
-      `Qualified special-rate pax: ${totalQualified} / ${chargeableGuests} chargeable entrance guests. ` +
-      `The current special entrance rate is ₱${formatMoney(specialRate)} per qualified Senior/PWD/Kid guest.`;
+      `Qualified discount pax: ${totalQualified} / ${chargeableGuests} chargeable entrance guests. ` +
+      (isPercentPolicy
+        ? `${percentage}% entrance fee discount per qualified Senior/PWD/Kid guest. Discounted rate: ₱${formatMoney(specialRate)}.`
+        : `This reservation retains its original special entrance rate of ₱${formatMoney(specialRate)} per qualified guest.`);
 
     const policySavedAdjustmentInvalid =
       Boolean(

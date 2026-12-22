@@ -1,4 +1,5 @@
 const { findOverlappingDraftItems } = require("../../utils/reservationOverlap");
+const { CURRENT_ENTRANCE_POLICY, getEntranceRates, calculateEntranceQuote } = require("../../utils/entrancePricing");
 const { extractCustomerNote } = require("../../utils/customerBookingNote");
 const { hasValidNameParts, NAME_ERROR } = require("../../utils/guestInputValidation");
 ﻿// ============================================================
@@ -216,13 +217,7 @@ async function generateReservationCode(connection) {
 // Purpose: Handles the get entrance rate part of this file.
 // ============================================================
 function getEntranceRate(entranceType, hasOvernight) {
-  const type = String(entranceType || "pool_beach").toLowerCase();
-
-  if (type === "beach_only") {
-    return hasOvernight ? 200 : 150;
-  }
-
-  return hasOvernight ? 300 : 250;
+  return getEntranceRates(entranceType, hasOvernight).adult;
 }
 
 
@@ -1257,14 +1252,17 @@ async function createReservation({
     totalGuests,
   );
 
-  const chargeableEntranceGuests = Math.max(
-    totalGuests - totalFreeEntrancePax,
-    0,
-  );
-
-  const estimatedEntranceFee =
-    getEntranceRate(cleanEntranceType, hasOvernightStyle) *
-    chargeableEntranceGuests;
+  // New reservations are versioned; actual onsite adjustments and the future
+  // full online payment flow share this authoritative regular-rate calculation.
+  const entranceQuote = calculateEntranceQuote({
+    entranceType: cleanEntranceType,
+    hasOvernight: hasOvernightStyle,
+    guestCount: totalGuests,
+    includedFreeEntrancePax: totalFreeEntrancePax,
+    policy: CURRENT_ENTRANCE_POLICY,
+  });
+  const chargeableEntranceGuests = entranceQuote.chargeableGuests;
+  const estimatedEntranceFee = entranceQuote.grossEntranceFee;
 
   const requiredDownpayment = accommodationTotal * 0.5;
 
@@ -1461,9 +1459,10 @@ async function createReservation({
         checked_in_at,
         entrance_fee_paid,
         entrance_fee_collected,
+        entrance_discount_policy,
         reserved_at
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
       `,
       [
         reservationCode,
@@ -1490,6 +1489,7 @@ async function createReservation({
         checkedInAtSql,
         entranceFeePaid,
         entranceFeeCollected,
+        CURRENT_ENTRANCE_POLICY,
       ],
     );
 
