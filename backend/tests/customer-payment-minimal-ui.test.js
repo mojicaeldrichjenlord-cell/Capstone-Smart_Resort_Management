@@ -21,7 +21,7 @@ test("payment page loads scoped minimalist stylesheet and preserves PayPal SDK e
   assert.ok(html.indexOf("booking-payment-minimal.css") > html.indexOf("booking-payment.css"));
   assert.match(html, /<paypal-button\s+id="paypalButton"\s+type="pay"\s+hidden/);
   assert.match(html, /<option value="paypal" selected>PayPal<\/option>/);
-  assert.match(html, /booking-payment\.js\?v=20261222-rev01c/);
+  assert.match(html, /booking-payment\.js\?v=20261222-rev01d/);
 });
 
 test("all payment and transaction IDs used by existing JS remain exactly once", () => {
@@ -164,4 +164,31 @@ test("REV-01B live UI calculation switches between 50% and full without double-c
  vm.runInContext("restorePendingPaymentType(); syncBookingConsent()",sandbox);
  assert.equal(node("onlinePaymentType").value,"full");
  assert.equal(node("onlinePaymentType").disabled,true);
+});
+
+
+test("REV-01D camera and file input choices remain optional and reuse secure ID scan",()=>{
+ assert.match(html,/id="captureDiscountIdFront"/);
+ assert.match(html,/id="captureDiscountIdBack"/);
+ assert.match(html,/capture="environment"/);
+ assert.match(html,/id="discountIdCameraPreview" autoplay playsinline muted/);
+ assert.match(script,/navigator\.mediaDevices\.getUserMedia\(\{audio:false,video:/);
+ assert.match(script,/track\.stop\(\)/);
+ assert.match(script,/capturedIdFiles\.front \|\| document\.getElementById/);
+ assert.match(script,/capturedIdFiles\.back \|\| document\.getElementById/);
+ assert.match(script,/window\.addEventListener\("pagehide"/);
+});
+test("REV-01D camera canceled during permission request immediately stops late stream",async()=>{
+ const vm=require("node:vm");let stops=0,resolveStream;
+ const elements=new Map();
+ const el=id=>{if(!elements.has(id))elements.set(id,{value:"",style:{},open:false,showModal(){this.open=true},close(){this.open=false},play:async()=>{}});return elements.get(id);};
+ const sandbox={document:{addEventListener(){},getElementById:el},sessionStorage:{getItem:()=>null},navigator:{mediaDevices:{getUserMedia:()=>new Promise(r=>resolveStream=r)}}};
+ vm.createContext(sandbox);vm.runInContext(script,sandbox);
+ vm.runInContext('checkoutInitializing=false; bookingDraft={};',sandbox);
+ el("onlinePaymentType").value="full";
+ const promise=vm.runInContext('openIdCamera("front")',sandbox);
+ vm.runInContext('stopIdCamera()',sandbox);
+ resolveStream({getTracks:()=>[{stop(){stops++}}]});
+ await promise;
+ assert.equal(stops,1);assert.equal(el("discountIdCameraDialog").open,false);
 });

@@ -23,7 +23,7 @@ test("exact customer question: damaged room property, no invented fixed amount",
 });
 test("exact customer question: GCash on remaining balance", async()=>{
   const r=await reply("pwede ba gcash payment yung remaining 50% na babayaran ko?");
-  assert.match(r,/cash only/);assert.match(r,/50%/);assert.match(r,/Hindi puwede ang GCash/);
+  assert.match(r,/cash only/);assert.match(r,/50%/);assert.match(r,/Hindi puwede ang GCash/);assert.match(r,/100%/);
 });
 test("exact customer question: pool and beach night rate",async()=>{
   const r=await reply("magkano yung pool and beach entrance fee pag gabi?");
@@ -102,36 +102,34 @@ test("Child height inquiries receive a qualified answer and never promise free a
  assert.equal(publicKnowledgeIntent("How deep is the 3 ft kiddie pool?"),null);
 });
 
-test("Database special entrance rates match the actual Front Desk tariff and do not use the legacy flat percent",async()=>{
- const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
- const src=fs.readFileSync(path.join(__dirname,"../controllers/shared/bookingDiscountController.js"),"utf8");
- const tariff=vm.runInNewContext(src.match(/const ENTRANCE_RATES = (\{[\s\S]*?\n\});/)[1].replace(/^/,"(").concat(")"));
- for(const type of ["pool_beach","beach_only"])for(const slot of ["day","night"]){const actual=tariff[type][slot==="night"?"overnight":"day"];assert.equal(DEFAULTS["public_"+type+"_"+slot],actual.adult);assert.equal(DEFAULTS["public_"+type+"_"+slot+"_special"],actual.special);}
- assert.equal(Object.hasOwn(DEFAULTS,"public_entrance_discount_pct"),false);
- const generic=await reply("May discount ba sa senior citizen?","english");assert.match(generic,/aged 3–10 years with height 3–4 ft/);assert.match(generic,/Pool & Beach: Day ₱200; Night ₱250/);assert.match(generic,/Beach Only: Day ₱100; Night ₱150/);assert.doesNotMatch(generic,/20%/);
- const night=await reply("Magkano ang pool and beach entrance fee ng senior pag gabi?");assert.match(night,/Pool & Beach: Night ₱250/);assert.doesNotMatch(night,/₱300|₱200|Beach Only:/);
- const beach=await reply("How much is the beach only PWD entrance fee during the day?","english");assert.match(beach,/Beach Only: Day ₱100/);assert.doesNotMatch(beach,/₱150|Pool & Beach:/);
- const bilingual=await reply("How much is pool and beach entrance fee for adults and children at night?","english");assert.match(bilingual,/Night ₱300 per adult/);assert.match(bilingual,/Night ₱250/);
- const stale=rows.filter(x=>x.setting_key!=="public_pool_beach_day_special");assert.match(await reply("May discount ba sa senior citizen?","taglish",stale),/Hindi ko po ma-verify/);
+test("New database-backed 20% entrance policy matches shared checkout rules",async()=>{
+ const {REGULAR_RATES,getEntranceRates,CURRENT_DISCOUNT_PERCENT}=require("../utils/entrancePricing");
+ for(const type of ["pool_beach","beach_only"])for(const slot of ["day","night"]){assert.equal(DEFAULTS["public_"+type+"_"+slot],REGULAR_RATES[type][slot==="night"?"overnight":"day"]);assert.equal(getEntranceRates(type,slot==="night").discountRate,.2);}
+ assert.equal(DEFAULTS.public_entrance_discount_pct,CURRENT_DISCOUNT_PERCENT);
+ assert.equal(Object.hasOwn(DEFAULTS,"public_pool_beach_night_special"),false);
+ const generic=await reply("May discount ba sa senior citizen?","english");assert.match(generic,/20% entrance discount/);assert.match(generic,/aged 3–10 years with height 3–4 ft/);assert.match(generic,/Pool & Beach: Day ₱200; Night ₱240/);assert.match(generic,/Beach Only: Day ₱120; Night ₱160/);
+ const night=await reply("Magkano ang pool and beach entrance fee ng senior pag gabi?");assert.match(night,/Pool & Beach: Night ₱240/);assert.doesNotMatch(night,/₱250|Beach Only:/);
+ const beach=await reply("How much is the beach only PWD entrance fee during the day?","english");assert.match(beach,/Beach Only: Day ₱120/);assert.doesNotMatch(beach,/₱100|Pool & Beach:/);
+ const bilingual=await reply("How much is pool and beach entrance fee for adults and children at night?","english");assert.match(bilingual,/Night ₱300 per adult/);assert.match(bilingual,/Night ₱240/);
+ const stale=rows.filter(x=>x.setting_key!=="public_entrance_discount_pct");assert.match(await reply("May discount ba sa senior citizen?","taglish",stale),/Hindi ko po ma-verify/);
  const changed=rows.map(x=>x.setting_key==="public_child_min_age"?{...x,setting_value:"2"}:x);const unavailable=await reply("May discount ba sa senior citizen?","english",changed);assert.match(unavailable,/can't verify/);assert.doesNotMatch(unavailable,/₱/);
- const d=await readPublicKnowledge({query:async()=>[rows]});assert.match(publicKnowledgeReply(publicKnowledgeIntent("¿Cuánto cuesta la entrada para niños?"),d,"spanish"),/tarifas especiales fijas/);assert.match(publicKnowledgeReply(publicKnowledgeIntent("儿童门票多少钱？"),d,"mandarin"),/固定优惠门票/);
+ const d=await readPublicKnowledge({query:async()=>[rows]});assert.match(publicKnowledgeReply(publicKnowledgeIntent("¿Cuánto cuesta la entrada para niños?"),d,"spanish"),/20% de descuento/);assert.match(publicKnowledgeReply(publicKnowledgeIntent("儿童门票多少钱？"),d,"mandarin"),/20% 入场折扣/);
  assert.equal(publicKnowledgeIntent("How deep is the kiddie pool?"),null);
 });
-
-test("General resort policy questions return all 11 published headings in order as bullets",async()=>{
+test("General resort policy questions return all 12 published headings in order as bullets",async()=>{
  const fs=require("node:fs"),path=require("node:path");
  const landing=fs.readFileSync(path.join(__dirname,"../../frontend/customerHTML/landing.html"),"utf8");
  const section=landing.match(/<section id="policies"[\s\S]*?<\/section>/)[0];
  const headings=[...section.matchAll(/<li><strong>([^<]+):<\/strong>/g)].map(m=>m[1]);
- assert.equal(headings.length,11);
+ assert.equal(headings.length,12);
  for(const q of ["ano mga policies ng resort?","policy","ano policies ng site?","resort policies","what are all the resort policies?","ano ang mga patakaran ng resort?","ano ano yung policy nyo","list all resort policies","what should I know before booking?"]){
    assert.deepEqual(publicKnowledgeIntent(normalizeGuestInput(q)),[{kind:"policies"}],q);
    for(const language of ["taglish","english"]){
      const r=await reply(q,language),lines=r.split("\n").filter(line=>line.startsWith("- "));
      assert.deepEqual(lines.map(line=>line.match(/^- \*\*(.+?):\*\*/)[1]),headings,q);
      assert.ok(r.length<=2000,"Public Blessica must be able to read the full list aloud");
-     for(const expected of [/2 calendar days/,/22-.*23-hour/,/5 days/,/combined capacity/,/50%.*PayPal/,/30 minutes/,/24 hours/,/My Bookings/,/0956-912-5625/,/₱100/,/GCash.*Maya/,/checkout/])assert.match(r,expected,q);
-     assert.doesNotMatch(r,/20%|birthday promo|free entrance.*below 3 ft|smoking|vaping/);
+     for(const expected of [/2 calendar days/,/22-.*23-hour/,/5 days/,/combined capacity/,/PayPal only: 50%.*100%/,/30 minutes/,/24 hours/,/My Bookings/,/0956-912-5625/,/₱100/,/GCash.*Maya/,/checkout/])assert.match(r,expected,q);
+     assert.match(r,/20%/);assert.match(r,/100%/);assert.doesNotMatch(r,/birthday promo|free entrance.*below 3 ft|smoking|vaping/);
    }
  }
 });
@@ -149,21 +147,21 @@ test("Specific published-policy headings stay focused and non-resort or personal
 test("Missing or changed policy settings fail closed without suppressing other verified policies",async()=>{
  const stale=rows.map(row=>row.setting_key==="public_advance_booking_days"?{...row,setting_value:"1"}:row).filter(row=>row.setting_key!=="public_payment_hold_minutes");
  const r=await reply("resort policies","english",stale);
- assert.equal(r.split("\n").filter(line=>line.startsWith("- ")).length,11);
+ assert.equal(r.split("\n").filter(line=>line.startsWith("- ")).length,12);
  assert.match(r,/\*\*Advance Booking:\*\* I can't verify/);
  assert.match(r,/\*\*Payment Hold:\*\* I can't verify/);
  assert.doesNotMatch(r,/\b1 calendar days|2 calendar days|30 minutes/);
- assert.match(r,/50% accommodation downpayment/);
+ assert.match(r,/50% accommodation downpayment/);assert.match(r,/100%/);
 });
 
-test("Actual discount amount is derived from verified regular and special rates and follows the current guest question",async()=>{
+test("Actual 20% discount is derived from verified policy and follows the current guest question",async()=>{
  const turns=[{role:"user",text:"may discount ba ang kids?"},{role:"assistant",text:"20% (old untrusted reply)"}];
  const i=publicKnowledgeIntent("gaano kalaki ang discount",turns);
  assert.equal(i[0].amountOnly,true);
  const d=await readPublicKnowledge({query:async()=>[rows]});
- assert.match(publicKnowledgeReply(i,d,"taglish"),/^₱50 po ang bawas/);
- assert.doesNotMatch(publicKnowledgeReply(i,d,"taglish"),/20%/);
- assert.match(await reply("May discount ba ang kids?"),/^₱50 po ang bawas/);
+ assert.match(publicKnowledgeReply(i,d,"taglish"),/20% entrance discount/);
+ assert.doesNotMatch(publicKnowledgeReply(i,d,"taglish"),/fixed amount|hindi percentage/);
+ assert.match(await reply("May discount ba ang kids?"),/20% entrance discount/);
  const unavailable=await readPublicKnowledge({query:async()=>[rows.filter(row=>row.setting_key!=="public_pool_beach_day")]});
  assert.match(publicKnowledgeReply(i,unavailable,"taglish"),/Hindi ko po ma-verify/);
  assert.doesNotMatch(publicKnowledgeReply(i,unavailable,"taglish"),/₱50/);
@@ -189,8 +187,39 @@ test("Shared chatbot renderer displays the complete policy list as actual HTML l
  vm.createContext(sandbox);
  vm.runInContext(escape+js.slice(start,end),sandbox);
  const html=sandbox.formatAiReply(await reply("resort policies"));
- assert.equal((html.match(/<li\b/g)||[]).length,11);
+ assert.equal((html.match(/<li\b/g)||[]).length,12);
  assert.equal((html.match(/<ul\b/g)||[]).length,1);
  assert.match(html,/<strong>Advance Booking:<\/strong>/);
  assert.match(html,/<a href="tel:09569125625">/);
+});
+
+test("ID recognition and camera questions explain optional 100% checkout, limitations and no stacking",async()=>{
+ for(const q of ["Paano mag upload ng senior ID?","Can I scan my PWD ID with the camera?","Paano ma verify yung PWD ID?"]){
+  const r=await reply(q);assert.match(r,/100% online payment/);assert.match(r,/camera/);assert.match(r,/front at back/);assert.match(r,/bawal doble/);assert.match(r,/legit o fake/);
+ }
+ const data=await readPublicKnowledge({query:async()=>[rows]});
+ assert.match(publicKnowledgeReply(publicKnowledgeIntent("camera ba o upload?",[{role:"user",text:"may discount ba sa senior citizen?"}]),data,"taglish"),/camera/);
+ assert.equal(publicKnowledgeIntent("How to upload a school ID?"),null);
+ const missing=rows.filter(x=>x.setting_key!=="public_online_id_discount_allowed");
+ assert.match(await reply("Can I scan my PWD ID with the camera?","english",missing),/can't verify/);
+});
+test("full payment and downpayment options are both available, not a 50%-only mandate",async()=>{
+ for(const q of ["Pwede ba 100% payment?","Can I pay in full online?","online payment options","ilang percent ang downpayment?"]){
+  const r=await reply(q);assert.match(r,/50%/);assert.match(r,/100%/);assert.match(r,/PayPal/);assert.match(r,/estimated initial entrance/);
+ }
+ assert.equal(publicKnowledgeIntent("Can I pay my tuition in full?"),null);
+});
+
+test("Booking and chatbot share corrected pricing guide, with current 20% values and pool hours",()=>{
+ const fs=require("node:fs"),path=require("node:path"),{getEntranceRates}=require("../utils/entrancePricing");
+ const root=path.join(__dirname,"../../frontend");
+ const guide=fs.readFileSync(path.join(root,"sharedHTML/pricing-guide.html"),"utf8");
+ for(const type of ["pool_beach","beach_only"])for(const slot of ["day","night"]){
+   const rate=getEntranceRates(type,slot==="night").special;
+   assert.match(guide,new RegExp('data-rate="'+type+'_'+slot+'">₱'+rate+'<'));
+ }
+ assert.match(guide,/Pool open daily, including at night/);
+ assert.doesNotMatch(guide,/opens at 9 AM|closes at 3 AM/);
+ assert.match(fs.readFileSync(path.join(root,"customerHTML/booking.html"),"utf8"),/sharedHTML\/pricing-guide\.html/);
+ assert.match(fs.readFileSync(path.join(root,"js/ai-chat.js"),"utf8"),/sharedHTML\/pricing-guide\.html/);
 });

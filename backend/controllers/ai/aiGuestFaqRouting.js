@@ -1,3 +1,4 @@
+const {fullPaymentNote}=require("./aiOnlinePaymentPolicy");
 "use strict";
 // Narrow property FAQs only. No transaction amounts, no write operations.
 const clean=v=>String(v||"").normalize("NFKC").toLowerCase().trim().replace(/[?!.]+$/,"");
@@ -11,7 +12,7 @@ function onlineBalanceMethodQuestion(message,turns=[]){
  const prior=Array.isArray(turns)?turns.filter(x=>x?.role==="user").slice(-2).reverse().find(x=>/\b(?:online|website|paypal|facebook|messenger|walk[ -]?in)\b/i.test(x.text||"")):null;
  return Boolean(prior&&/\b(?:online|website|paypal)\b/i.test(prior.text)&&!/\b(?:facebook|messenger|walk[ -]?in)\b/i.test(prior.text));
 }
-function onlineBalanceMethodReply(language="english"){
+function legacyDownpaymentBalanceReply(language="english"){
  return ({
   english:"For website bookings, the remaining 50% of the accommodation price must be paid in cash at the Front Desk. GCash and Maya are not accepted for this remaining balance. Entrance fees are separate. Would you like to know how online booking works?",
   taglish:"Cash po ang bayad sa remaining 50% ng online booking, personally sa Front Desk. Hindi puwede ang GCash o Maya para sa remaining balance na ito. Separate po ang entrance fees. Gusto niyo po bang malaman kung paano mag-book online?",
@@ -23,6 +24,7 @@ function onlineBalanceMethodReply(language="english"){
 }
 // Unconfirmed facility details must not trigger random accommodation cards.
 // Named room amenities and multi-topic questions stay with their existing DB-grounded handlers.
+function onlineBalanceMethodReply(language) { return legacyDownpaymentBalanceReply(language)+"\n"+fullPaymentNote(language); }
 function unconfirmedPropertyDetail(message){
  const q=clean(message);
  if(!q||q.length>230||/\b(?:family|single|double)\s+room\b|\b(?:nipa hut|shade)\s+\d+\b|\b(?:recommend|suggest|compare|reserve|refund|booking status|downpayment)\b/i.test(q))return null;

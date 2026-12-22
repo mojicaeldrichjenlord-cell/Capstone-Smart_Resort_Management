@@ -1,15 +1,16 @@
 "use strict";
 const {isUnderThreeEntranceInquiry,confirmedGuestFactsBody}=require("../controllers/ai/aiConfirmedGuestFacts");
+const {REGULAR_RATES,CURRENT_DISCOUNT_PERCENT,getEntranceRates}=require("../utils/entrancePricing");
 
 // Public resort facts only. Existing resort_settings is numeric; these keys
 // are intentionally separate from staff-adjustable extra guest pricing.
 // The baseline values mirror the deployed booking/payment rules. If a value
 // drifts from those rules, do not advertise a conflicting policy or fee.
 const DEFAULTS = Object.freeze({
-  public_pool_beach_day: 250,
-  public_pool_beach_night: 300,
-  public_beach_only_day: 150,
-  public_beach_only_night: 200,
+  public_pool_beach_day: REGULAR_RATES.pool_beach.day,
+  public_pool_beach_night: REGULAR_RATES.pool_beach.overnight,
+  public_beach_only_day: REGULAR_RATES.beach_only.day,
+  public_beach_only_night: REGULAR_RATES.beach_only.overnight,
   public_damage_responsibility: 1,
   public_onsite_balance_cash_only: 1,
   public_online_downpayment_pct: 50,
@@ -18,11 +19,10 @@ const DEFAULTS = Object.freeze({
   public_manual_refund: 1,
   public_payment_hold_minutes: 30,
   public_advance_booking_days: 2,
-  // These mirror the existing Front Desk fixed special rates, not a flat percent.
-  public_pool_beach_day_special: 200,
-  public_pool_beach_night_special: 250,
-  public_beach_only_day_special: 100,
-  public_beach_only_night_special: 150,
+  // New policy keys; legacy fixed-rate settings are retained in the DB but no longer advertised.
+  public_entrance_discount_pct: CURRENT_DISCOUNT_PERCENT,
+  public_online_full_payment_pct: 100,
+  public_online_id_discount_allowed: 1,
   public_child_min_age: 3,
   public_child_max_age: 10,
   public_child_min_height_ft: 3,
@@ -103,7 +103,8 @@ function publicKnowledgeIntent(message,recentTurns=[]) {
     const prior=previous&&publicKnowledgeIntent(previous.text);
     const special=prior?.find(t=>t.kind==="discount");
     if(special)return [{...special,amountOnly:true}];
-    if(prior?.some(t=>t.kind==="policies"||(t.kind==="publishedPolicy"&&t.id==="onsite")))return [{kind:"discount",type:"both",slots:["day","night"],amountOnly:true}];
+    if(prior?.some(t=>t.kind==="policies"||t.kind==="idDiscount"||(t.kind==="publishedPolicy"&&["onsite","discount"].includes(t.id))))return [{kind:"discount",type:"both",slots:["day","night"],amountOnly:true}];
+    if(!previous)return [{kind:"discount",type:"both",slots:["day","night"],amountOnly:true}];
   }
   if (isPolicyOverviewQuestion(q)) return [{kind:"policies"}];
   // The section headings are also valid standalone questions. Answer the
@@ -111,7 +112,7 @@ function publicKnowledgeIntent(message,recentTurns=[]) {
   const heading=q.replace(/[?!.]+$/g,"").replace(/\bpo\b/g," ").replace(/\s+/g," ").trim()
     .replace(/^(?:(?:what (?:is|are)|ano|anong|tell me about|explain)\s+)(?:(?:the|ang|yung|mga)\s+)*/i,"")
     .replace(/\s+(?:policy|rules|nyo|niyo|ninyo)$/i,"");
-  const headings={"advance booking":"advance","stay schedule":"schedule","guest capacity":"capacity","online payment":"onlinePayment","30-minute payment hold":"hold","30 minute payment hold":"hold","no reschedule":"reschedule","24-hour cancellation":"cancel","24 hour cancellation":"cancel","refund":"refund","onsite payment":"onsite","on-site payment":"onsite","walk-in and messenger reservations":"walkinMessenger","walk in and messenger reservations":"walkinMessenger","additional charges":"charges"};
+  const headings={"advance booking":"advance","stay schedule":"schedule","guest capacity":"capacity","online payment":"onlinePayment","entrance discount":"discount","id discount":"discount","30-minute payment hold":"hold","30 minute payment hold":"hold","no reschedule":"reschedule","24-hour cancellation":"cancel","24 hour cancellation":"cancel","refund":"refund","onsite payment":"onsite","on-site payment":"onsite","walk-in and messenger reservations":"walkinMessenger","walk in and messenger reservations":"walkinMessenger","additional charges":"charges"};
   // Existing explicit refund questions still use their original route.
   if(Object.hasOwn(headings,heading)&&heading!=="refund")return [{kind:"publishedPolicy",id:headings[heading]}];
   const topics = [];
@@ -121,14 +122,23 @@ function publicKnowledgeIntent(message,recentTurns=[]) {
   const namedProperty = /\b(?:family room|single room|double room|function area|pavilion|cottage|kubo|accommodation|room)\b/.test(q);
   const freeOrDiscount = /\b(?:free|libre|included|inclusion|kasama|discount|pwd|senior|kids|children|bata|birthday)\b/.test(q);
   const facility = /\b(?:pool|beach|swimming|dagat)\b/.test(q);
-  // Special-rate questions use the existing fixed Front Desk tariff, never a
-  // percentage calculation. Detect qualified groups in each supported language.
+  // New bookings use the shared 20% entrance policy. Detect eligible groups in supported languages.
   const qualifiedGuest=/\b(?:pwd|senior(?: citizens?)?|kids?|children|child|bata|batang|disabilit(?:y|ies)|disabled|personas? con discapacidad|niñ[oa]s?|adultos? mayores?)\b/iu.test(q)||/儿童|小孩|孩子|老人|长者|老年人|残疾|残障/u.test(q);
   const discountCue=/\b(?:discounts?|special rates?|reduced rates?|off|descuentos?|tarifas? especiales?)\b/iu.test(q)||/优惠|折扣|特价|减免/u.test(q);
   const spanishOrChineseFee=/\b(?:cu[aá]nto|entrada|precio|tarifa|costo)\b/iu.test(q)||/门票|入场费|价格|多少钱|收费/u.test(q);
   const birthdayInquiry=/\b(?:birthday|celebrant|kaarawan|cumpleaños)\b/iu.test(q)||/生日/u.test(q);
   const explicitFlatPercent=/\b20\s*%\s*(?:discount|off)\b/i.test(q);
   const specialIntent=!birthdayInquiry && ((qualifiedGuest && (entrance||amount||discountCue||spanishOrChineseFee||/\b(?:eligible|eligibility|height|age|edad|altura)\b/.test(q)) && (!namedProperty||entrance||spanishOrChineseFee)) || (entrance&&discountCue) || explicitFlatPercent);
+  const idCue=/\b(?:id\b|ids\b|identity card|identification card)/i.test(q);
+  const photoCue=/\b(?:upload|picture|photo|camera|scan|recogniz\w*|verif\w*|front|back|kuha|kunan|larawan|litrato|paano|how|fake|peke|legit|doble|duplicate)\b/i.test(q);
+  const priorId=(Array.isArray(recentTurns)?recentTurns:[]).filter(t=>t?.role==="user").at(-1);
+  const idContext=priorId&&publicKnowledgeIntent(priorId.text)?.some(t=>["idDiscount","discount"].includes(t.kind));
+  if (!birthdayInquiry && ((idCue&&(qualifiedGuest||discountCue||/\b(?:booking|entrance|100\s*%)/i.test(q))&&(photoCue||discountCue)) ||
+      (idContext&&photoCue&&/\b(?:id|camera|upload|scan|front|back|picture|photo|fake|peke|doble)\b/i.test(q)))) topics.push({kind:"idDiscount"});
+  const onlineChoice=!namedProperty && !/\b(?:facebook|messenger|walk[ -]?in|loan|tuition|bill|installment|shopping|subscription)\b/i.test(q) &&
+    ((/\b(?:online|website|paypal)\b/i.test(q) && /\b(?:payment options?|payment methods?|full payment|pay in full|bayad nang buo|buong bayad|pay half)\b|(?:100|50)\s*%/i.test(q)) ||
+      (/\b(?:full payment|pay in full|pay full|bayad nang buo|buong bayad)\b|100\s*%/i.test(q) && /\b(?:pwede|puwede|can|allowed|option|booking|reservation|need|required|kailangan|pay|payment)\b/i.test(q)));
+  if (onlineChoice&&!topics.some(t=>t.kind==="idDiscount")&&!/\b(?:my|aking|status)\s+(?:payment|booking|reservation)\b/i.test(q)) topics.push({kind:"onlineOptions"});
   const wantsAdult=/\b(?:adults?|regular rate|standard rate|adultos?)\b/iu.test(q)||/成人/u.test(q);
   const chooseEntrance=()=>{
     const beachOnly=/\b(?:beach\s*(?:only|lang|lamang)|dagat\s*(?:lang|lamang)|only\s+(?:the\s+)?beach|solo\s+(?:la\s+)?playa)\b/iu.test(q)||/仅海滩|只去海滩/u.test(q);
@@ -163,7 +173,7 @@ function publicKnowledgeIntent(message,recentTurns=[]) {
   if (/\b(?:downpayment|down payment|deposit|paunang bayad)\b/.test(q) &&
       /\b(?:percentage|percent|ilang percent|ilang porsyento|50\s*%|how much|magkano|required|kailangan)\b/.test(q) &&
       !namedProperty && !/₱|\b(?:php|pesos?)\s*\d/.test(q) && !/\b(?:facebook|messenger|walk[ -]?in)\b/.test(q)) topics.push({kind:"downpayment"});
-  if (specialIntent && !succeedingDay && !isUnderThreeEntranceInquiry(q)) topics.push({kind:"discount",...chooseEntrance()});
+  if (specialIntent && !succeedingDay && !isUnderThreeEntranceInquiry(q) && !topics.some(t=>t.kind==="idDiscount")) topics.push({kind:"discount",...chooseEntrance()});
   if (/\bwalk[ -]?in\b/.test(q) && /\b(?:cash|gcash|maya|payment|pay|bayad|magbayad|deposit|full|same.day|today|tomorrow|advance|how|paano|pwede|puwede)\b/.test(q) &&
       !/\b(?:available|availability|vacancy)\b/.test(q)) topics.push({kind:"walkin"});
   if (/\b(?:facebook|messenger)\b/.test(q) && /\b(?:reservation|booking|reserve|book|payment|pay|gcash|maya|bayad|deposit|downpayment|down payment)\b/.test(q)) topics.push({kind:"messenger"});
@@ -190,27 +200,29 @@ function publishedPoliciesReply(data,language,only) {
   const s=(english,taglish)=>en?english:taglish;
   const entries=[
     ["advance","Advance Booking",["public_advance_booking_days"],
-      ()=>s(`Book online at least ${data.public_advance_booking_days} calendar days in advance (PH time), subject to accommodation/slot availability.`,`Online booking at least ${data.public_advance_booking_days} calendar days in advance (PH time), subject sa accommodation/slot availability.`)],
+      ()=>s(`Online: at least ${data.public_advance_booking_days} calendar days ahead (PH time), subject to availability.`,`Online: at least ${data.public_advance_booking_days} calendar days ahead (PH time), subject sa availability.`)],
     ["schedule","Stay Schedule",["public_fixed_schedule","public_extended_max_days"],
-      ()=>s(`Fixed Day Tour/Night check-in/out; extended 22- or 23-hour slots allow up to ${data.public_extended_max_days} days, depending on accommodation category.`,`Fixed Day Tour/Night check-in/out; extended 22- o 23-hour slots hanggang ${data.public_extended_max_days} days, depende sa accommodation category.`)],
+      ()=>s(`Fixed Day Tour/Night slots; extended 22- or 23-hour slots up to ${data.public_extended_max_days} days by category.`,`Fixed Day Tour/Night slots; extended 22- o 23-hour slots hanggang ${data.public_extended_max_days} days by category.`)],
     ["capacity","Guest Capacity",["public_combined_capacity_limit"],
-      ()=>s("Online guest count must not exceed selected accommodations' combined capacity; Front Desk assesses onsite adjustments/charges.","Online guests hindi lalampas sa combined capacity ng selected accommodations; Front Desk assesses onsite adjustments/charges.")],
-    ["onlinePayment","Online Payment",["public_online_downpayment_pct","public_paypal_capture_required"],
-      ()=>s(`${data.public_online_downpayment_pct}% accommodation downpayment via PayPal only; automatically confirmed upon capture, no proof upload.`,`${data.public_online_downpayment_pct}% accommodation downpayment via PayPal only; automatic confirmation upon capture, no proof upload.`)],
+      ()=>s("Online guests must fit combined capacity; Front Desk assesses onsite adjustments/charges.","Online guests: combined capacity limit; Front Desk assesses onsite adjustments/charges.")],
+    ["onlinePayment","Online Payment",["public_online_downpayment_pct","public_online_full_payment_pct","public_paypal_capture_required"],
+      ()=>s("PayPal only: 50% accommodation downpayment OR 100% accommodation + estimated initial entrance. Confirmed after capture; no payment proof upload.","PayPal only: 50% accommodation downpayment O 100% accommodation + estimated initial entrance. Confirmed after capture; no payment proof upload.")],
+    ["discount","Entrance Discount",["public_entrance_discount_pct","public_online_id_discount_allowed","public_online_full_payment_pct","public_child_min_age","public_child_max_age","public_child_min_height_ft","public_child_max_height_ft"],
+      ()=>s("20% entrance only per eligible chargeable guest after complimentary entrance: Senior/PWD, kids 3–10 yrs and 3–4 ft. 100% online: optional Senior/PWD front/back ID upload/camera; no authenticity verification. Manual/child: Front Desk. No stacking.","20% entrance lang kada eligible chargeable guest after complimentary entrance: Senior/PWD, bata 3–10 yrs at 3–4 ft. 100% online: optional Senior/PWD front/back ID upload/camera; hindi verified ang authenticity. Manual/bata: Front Desk. Bawal doble.")],
     ["hold","30-Minute Payment Hold",["public_payment_hold_minutes"],
-      ()=>s(`Accommodation/slot held for ${data.public_payment_hold_minutes} minutes after reservation creation. Pay before expiry; check My Bookings before retry if unresolved. Expired unpaid holds release only if no unresolved payment.`,`Accommodation/slot held for ${data.public_payment_hold_minutes} minutes after reservation creation. Pay before expiry; check My Bookings bago mag-retry kung unresolved. Expired unpaid hold releases kung walang unresolved payment.`)],
+      ()=>s(`Held for ${data.public_payment_hold_minutes} minutes from creation. Pay before expiry. Check My Bookings before retry; unpaid holds release only when no unresolved payment.`,`Held for ${data.public_payment_hold_minutes} minutes mula creation. Pay before expiry. Check My Bookings bago retry; unpaid hold releases kung walang unresolved payment.`)],
     ["reschedule","No Reschedule Policy",["public_no_reschedule","public_manual_refund"],
-      ()=>s("Booked dates/slots cannot change. Eligible cancellation and new booking subject to availability; no automatic refund or transfer.","Hindi mababago ang booked dates/slots. Eligible cancellation at bagong booking subject sa availability; walang automatic refund/transfer.")],
+      ()=>s("No date/slot changes. Eligible cancellation/rebooking subject to availability; no automatic refund/transfer.","Bawal date/slot changes. Eligible cancellation/rebooking subject sa availability; walang automatic refund/transfer.")],
     ["cancel","24-Hour Cancellation Policy",["public_cancellation_hours"],
-      ()=>s(`Eligible online cancellations only within ${data.public_cancellation_hours} hours of booking via My Bookings, before scheduled check-in and if not checked in. Verify unresolved payments first.`,`Eligible online cancellation only within ${data.public_cancellation_hours} hours mula booking sa My Bookings, bago scheduled check-in at kung hindi pa checked in. Verify unresolved payments first.`)],
+      ()=>s(`Cancel eligible bookings via My Bookings within ${data.public_cancellation_hours} hours of booking, before scheduled check-in and if not checked in. Verify unresolved payments.`,`Eligible cancellation sa My Bookings within ${data.public_cancellation_hours} hours mula booking, bago scheduled check-in at kung hindi pa checked in. Verify unresolved payments.`)],
     ["refund","Refund Policy",["public_manual_refund"],
-      ()=>s("Manual review under resort policy; not automatic or guaranteed. Official Facebook page or call 0956-912-5625 / 0967-817-0662.","Manual review ayon sa resort policy; hindi automatic o guaranteed. Official Facebook page o call 0956-912-5625 / 0967-817-0662.")],
+      ()=>s("Manual review; not automatic or guaranteed. Official Facebook page or call 0956-912-5625 / 0967-817-0662.","Manual review; hindi automatic o guaranteed. Official Facebook page o call 0956-912-5625 / 0967-817-0662.")],
     ["onsite","Onsite Payment",["public_onsite_balance_cash_only","public_succeeding_day_entrance_fee"],
-      ()=>s(`Remaining accommodation balance: cash only at Front Desk. Entrance fees separate from downpayment; estimates, discounts/guest adjustments finalized onsite. Succeeding pool/beach days may cost ₱${data.public_succeeding_day_entrance_fee}/guest/day, subject to assessment.`,`Remaining accommodation balance: cash only sa Front Desk. Entrance fees separate sa downpayment; estimates, discounts/guest adjustments finalized onsite. Succeeding pool/beach days: possible ₱${data.public_succeeding_day_entrance_fee}/guest/day, subject sa assessment.`)],
+      ()=>s(`Remaining accommodation: cash only at Front Desk. 50%: entrance onsite; 100%: initial entrance estimate included. Onsite adjustments; later pool/beach days may cost ₱${data.public_succeeding_day_entrance_fee}/guest/day.`,`Remaining accommodation: cash only sa Front Desk. 50%: entrance onsite; 100%: initial entrance estimate included. Onsite adjustments; later pool/beach days may cost ₱${data.public_succeeding_day_entrance_fee}/guest/day.`)],
     ["walkinMessenger","Walk-in and Messenger Reservations",["public_walkin_same_day_only","public_walkin_full_payment_pct","public_walkin_cash_wallet_allowed","public_messenger_initial_dp_pct","public_messenger_full_payment_allowed","public_wallet_reference_proof_required","public_onsite_balance_cash_only"],
-      ()=>s(`Same-day walk-ins subject to availability, full payment: cash/GCash/Maya. Staff-handled Messenger: GCash/Maya for ${data.public_messenger_initial_dp_pct}% downpayment or full payment; valid reference and proof required.`,`Same-day walk-in subject sa availability, full payment: cash/GCash/Maya. Staff-handled Messenger: GCash/Maya para sa ${data.public_messenger_initial_dp_pct}% downpayment o full payment; valid reference at proof required.`)],
+      ()=>s(`Same-day walk-ins (availability): full cash/GCash/Maya. Staff Messenger: GCash/Maya ${data.public_messenger_initial_dp_pct}% downpayment or full payment; wallet reference/proof required.`,`Same-day walk-in (availability): full cash/GCash/Maya. Staff Messenger: GCash/Maya ${data.public_messenger_initial_dp_pct}% downpayment o full payment; wallet reference/proof required.`)],
     ["charges","Additional Charges",["public_damage_responsibility","public_combined_capacity_limit","public_onsite_balance_cash_only"],
-      ()=>s("Staff assesses damaged/missing items, stained sheets/towels, extra guests and other charges. Settle all balances, entrance fees and charges before checkout.","Staff ang mag-a-assess ng damaged/missing items, stained sheets/towels, extra guests at other charges. Settle all balances, entrance fees at charges bago checkout.")],
+      ()=>s("Staff assesses damage, missing items, stained sheets/towels, extra guests, other charges. Settle balances/fees before checkout.","Staff assesses damage, missing items, stained sheets/towels, extra guests, other charges. Settle balances/fees bago checkout.")],
   ];
   const lines=entries.filter(e=>!only||e[0]===only).map(([,title,keys,body])=>{
     const verified=keys.every(key=>Object.hasOwn(data,key));
@@ -237,7 +249,7 @@ function publicKnowledgeReply(intents, data, language) {
         const rates = types.map(type => (type === "pool_beach" ? "Pool & Beach" : "Beach Only") + ": " +
           t.slots.map(slot => (slot === "day" ? "Day" : "Night")+" ₱"+Number(data["public_"+type+"_"+slot]).toLocaleString("en-PH")+
             (en ? " per adult" : " bawat adult")).join("; "));
-        out.push(rates.join(". ") + ". " + s("Entrance fees are separate from accommodation; final guest counts and eligible discounts are verified onsite.", "Separate po ang entrance fee sa accommodation. Sa Front Desk ive-verify ang actual guests at eligible discounts."));
+        out.push(rates.join(". ") + ". " + s("Entrance charges are separate from accommodation; 100% online payment includes the estimated initial entrance. Front Desk finalizes onsite adjustments.", "Separate po ang entrance fee sa accommodation; kasama ang estimated initial entrance sa 100% online payment. Front Desk ang magfi-finalize ng onsite adjustments."));
         break;
       }
       case "succeedingEntrance": add(["public_succeeding_day_entrance_fee"],"Use of the pool or beach on succeeding days may incur an additional entrance fee of ₱"+data.public_succeeding_day_entrance_fee+" per guest per day, subject to resort assessment. Front Desk confirms the actual charge onsite.","Sa succeeding days ng stay, maaaring may additional entrance fee na ₱"+data.public_succeeding_day_entrance_fee+" per guest per day kapag gagamit ng pool o beach, subject sa resort assessment. Front Desk po ang magko-confirm ng actual charge.");break;
@@ -245,37 +257,42 @@ function publicKnowledgeReply(intents, data, language) {
       case "messenger": add(["public_messenger_initial_dp_pct","public_messenger_full_payment_allowed","public_wallet_reference_proof_required","public_onsite_balance_cash_only"],"Facebook/Messenger reservations are handled by resort staff. Initial payment can be "+data.public_messenger_initial_dp_pct+"% downpayment or full accommodation payment via GCash or Maya with valid reference and proof. Any remaining accommodation balance is paid in cash at Front Desk; entrance fees are separate.","Resort staff po ang humahandle ng Facebook/Messenger reservations. Puwede ang initial "+data.public_messenger_initial_dp_pct+"% downpayment o full payment via GCash o Maya, may valid transaction reference at payment proof. Cash po sa Front Desk ang remaining accommodation balance, kung meron; hiwalay ang entrance fees.");break;
       case "schedule": add(["public_fixed_schedule","public_extended_max_days"],"Day Tour and Night check-in/out slots are fixed. Depending on accommodation category, extended 22- or 23-hour slots support up to "+data.public_extended_max_days+" days, subject to availability. Check the selected accommodation's available schedule.","Fixed po ang Day Tour at Night check-in/out slots. Depende sa accommodation category, ang extended 22- o 23-hour slots ay hanggang "+data.public_extended_max_days+" days, subject to availability. I-check po ang available schedule ng accommodation.");break;
       case "capacity": add(["public_combined_capacity_limit"],"Online guest count cannot exceed the combined capacity of the selected accommodations. Front Desk assesses any permitted onsite guest adjustments and applicable charges.","Hindi po puwedeng lumampas ang online guest count sa combined capacity ng selected accommodations. Front Desk ang mag-a-assess ng anumang allowed onsite guest adjustments at applicable charges.");break;
-      case "confirmation": add(["public_paypal_capture_required","public_online_downpayment_pct"],"An online booking is automatically confirmed only after the successful PayPal capture of the required "+data.public_online_downpayment_pct+"% accommodation downpayment. No payment proof upload is required for online PayPal. Check My Bookings for actual reservation status.","Automatic lang po ang online booking confirmation matapos ang successful PayPal capture ng required "+data.public_online_downpayment_pct+"% accommodation downpayment. Hindi kailangan mag-upload ng payment proof sa online PayPal. I-check ang actual status sa My Bookings.");break;
+      case "confirmation": add(["public_paypal_capture_required","public_online_downpayment_pct","public_online_full_payment_pct"],"An online booking is automatically confirmed only after successful PayPal capture of the chosen 50% downpayment or full payment. No payment proof upload is required. Check My Bookings for actual status.","Automatic lang po ang online booking confirmation matapos ang successful PayPal capture ng piniling 50% downpayment o full payment. Walang payment proof upload. I-check ang actual status sa My Bookings.");break;
       case "damage": add(["public_damage_responsibility"],"Yes. Guests are responsible for damaged, missing or stained resort property. Staff assesses applicable charges, which are settled before check-out. The exact amount depends on the assessment.","Opo. Responsible po ang guests sa nasira, nawala o namantsahang resort property. Resort staff ang mag-a-assess ng applicable charges, na ise-settle bago mag-check-out. Depende po sa assessment ang exact amount.");break;
-      case "balance": add(["public_onsite_balance_cash_only","public_online_downpayment_pct"],"For website reservations, the remaining "+(100-data.public_online_downpayment_pct)+"% accommodation balance must be paid in cash at Front Desk. GCash and Maya are not accepted for that balance. Entrance fees are separate.","Para sa online reservations, cash only po ang remaining "+(100-data.public_online_downpayment_pct)+"% accommodation balance sa Front Desk. Hindi puwede ang GCash o Maya para rito. Separate po ang entrance fees.");break;
+      case "balance": add(["public_onsite_balance_cash_only","public_online_downpayment_pct","public_online_full_payment_pct"],"With the 50% website downpayment, the remaining 50% of accommodation is cash only at Front Desk. GCash and Maya are not accepted for that balance; entrance is separate. With 100% online payment, accommodation and estimated initial entrance are already included; only adjustments/charges, if any, remain onsite.","Kung 50% downpayment ang pinili, cash only po ang remaining 50% accommodation balance sa Front Desk. Hindi puwede ang GCash o Maya para rito; separate ang entrance. Sa 100% online payment, kasama na ang accommodation at estimated initial entrance; onsite adjustments/charges na lang kung meron.");break;
       case "reschedule": add(["public_no_reschedule"],"No rescheduling is allowed after booking. Dates and booked time slots cannot be changed. If eligible, cancel and make a new reservation subject to availability; payments are not automatically transferred or refunded.","Hindi po allowed ang reschedule pagkatapos mag-book. Hindi mababago ang reservation date o time slot. Kung eligible, puwedeng mag-cancel at mag-book ulit subject to availability; hindi automatic ang payment transfer o refund.");break;
       case "cancel": add(["public_cancellation_hours","public_manual_refund"],(t.after?"No. ":"")+"You may cancel an eligible pending or approved reservation in My Bookings within "+data.public_cancellation_hours+" hours of booking, before scheduled check-in begins and if you have not checked in. Unresolved PayPal payments must first be verified. Cancellation does not automatically issue a refund.",(t.after?"Hindi na po. ":"")+"Puwede pong i-cancel ang eligible pending o approved reservation sa My Bookings within "+data.public_cancellation_hours+" hours mula sa booking, bago scheduled check-in at kung hindi pa naka-check-in. Kapag unverified ang PayPal payment, kailangang ma-verify muna. Hindi automatic ang refund.");break;
       case "refund": add(["public_manual_refund"],"Refunds are reviewed manually, not automatically issued upon cancellation, and are not guaranteed. Contact the official resort Facebook page or call 0956-912-5625 / 0967-817-0662 with your reservation and payment details.","Manual po ang refund review; hindi automatic o guaranteed pag nag-cancel. Mag-message sa official resort Facebook page o tumawag sa 0956-912-5625 / 0967-817-0662 dala ang reservation at payment details.");break;
       case "hold": add(["public_payment_hold_minutes"],"The PayPal payment hold lasts "+data.public_payment_hold_minutes+" minutes. If expired, check the existing payment status before making a new booking; unresolved payments must be reconciled before the accommodation is released.","May "+data.public_payment_hold_minutes+"-minute payment hold po. Kapag expired, i-check muna ang existing PayPal payment status bago mag-book ulit; kailangan ma-reconcile muna ang unresolved payment bago ma-release ang accommodation.");break;
       case "advance": add(["public_advance_booking_days"],"Online reservations require at least "+data.public_advance_booking_days+" calendar days of advance booking, subject to availability.","At least "+data.public_advance_booking_days+" calendar days in advance po ang online booking, subject to availability.");break;
-      case "downpayment": add(["public_online_downpayment_pct","public_onsite_balance_cash_only"],"Online reservations require "+data.public_online_downpayment_pct+"% of the final accommodation total through PayPal. The remaining accommodation balance is cash only at Front Desk; entrance fees are separate.","Required po ang "+data.public_online_downpayment_pct+"% downpayment ng final accommodation total via PayPal. Cash only po ang remaining accommodation balance sa Front Desk; separate ang entrance fees.");break;
+      case "downpayment":
+      case "onlineOptions": {
+        if(!has("public_online_downpayment_pct","public_online_full_payment_pct","public_onsite_balance_cash_only","public_paypal_capture_required")){out.push(unavailable);break;}
+        out.push(s("- **50% downpayment:** Pay half of accommodation via PayPal; remaining accommodation in cash and entrance onsite.\n- **100% full payment:** Pay full accommodation + estimated initial entrance via PayPal. Only onsite adjustments/other charges may remain.\n- Confirmation follows successful capture; final amount is shown on the payment page.","- **50% downpayment:** Kalahati ng accommodation via PayPal; remaining accommodation cash sa Front Desk at entrance onsite.\n- **100% full payment:** Buong accommodation + estimated initial entrance via PayPal. Onsite adjustments/other charges na lang kung meron.\n- Automatic confirmation kapag successful ang capture; final amount sa payment page."));break;
+      }
+      case "idDiscount": {
+        if(!has("public_entrance_discount_pct","public_online_full_payment_pct","public_online_id_discount_allowed")){out.push(unavailable);break;}
+        out.push(s("- **20% entrance discount:** For each recognized eligible chargeable Senior Citizen or PWD guest, if you choose 100% online payment.\n- On the payment page, upload or take clear front and back JPG/PNG ID photos (up to 3 MB each), consent, then recognize the ID. Name, ID number and birth date must be readable.\n- One discount per person; no stacking. Recognition cannot verify whether an ID is genuine.\n- If unclear or unavailable, retake the photos or continue without online discount. Front Desk still handles eligible manual adjustments, including children.","- **20% entrance discount:** Para sa bawat recognized eligible chargeable Senior Citizen o PWD kapag 100% online payment ang pinili.\n- Sa payment page, mag-upload o gumamit ng camera para sa malinaw na front at back JPG/PNG ID photos (hanggang 3 MB bawat isa), mag-consent, at i-recognize ang ID. Dapat mabasa ang name, ID number at birth date.\n- Isang discount lang kada tao; bawal doble. Hindi garantisadong nave-verify kung legit o fake ang ID.\n- Kung malabo o unavailable, kumuha ulit ng larawan o magpatuloy nang walang online discount. Available pa rin ang manual adjustments sa Front Desk, kasama ang qualified children."));break;
+      }
       case "underThree": out.push(confirmedGuestFactsBody(["underThree"],en?"english":"taglish"));break;
       case "discount": {
         const types=t.type==="both"||!t.type?["pool_beach","beach_only"]:[t.type];
         const slots=t.slots||["day","night"];
         const baseKeys=types.flatMap(type=>slots.map(slot=>"public_"+type+"_"+slot));
-        const keys=baseKeys.flatMap(key=>[key,key+"_special"]);
         const criteriaKeys=["public_child_min_age","public_child_max_age","public_child_min_height_ft","public_child_max_height_ft"];
         const spanish=language==="spanish",mandarin=language==="mandarin";
         const localized=(english,taglish,es,zh)=>spanish?es:mandarin?zh:s(english,taglish);
-        if(!has(...keys,...criteriaKeys)){
-          out.push(localized("I can't verify the current special entrance rate or eligibility in the resort records. Please confirm with Front Desk.","Hindi ko po ma-verify ang current special entrance rate o eligibility sa resort records. Pa-confirm po muna sa Front Desk.","No puedo verificar la tarifa especial ni los requisitos actuales en los registros del resort. Consulte con recepción.","我目前无法核实度假村记录中的优惠入场费或资格。请向前台确认。"));break;
+        if(!has(...baseKeys,...criteriaKeys,"public_entrance_discount_pct")){
+          out.push(localized("I can't verify the current entrance discount or eligibility in the resort records. Please confirm with Front Desk.","Hindi ko po ma-verify ang current entrance discount o eligibility sa resort records. Pa-confirm po muna sa Front Desk.","No puedo verificar el descuento ni los requisitos actuales. Consulte con recepción.","我目前无法核实入场优惠或资格。请向前台确认。"));break;
         }
-        const rateLines=types.map(type=>localized(type==="pool_beach"?"Pool & Beach":"Beach Only",type==="pool_beach"?"Pool & Beach":"Beach Only",type==="pool_beach"?"Piscina y playa":"Solo playa",type==="pool_beach"?"泳池和海滩":"仅海滩")+": "+
-          slots.map(slot=>localized(slot==="day"?"Day":"Night",slot==="day"?"Day":"Night",slot==="day"?"Día":"Noche",slot==="day"?"白天":"夜间")+" ₱"+Number(data["public_"+type+"_"+slot+"_special"]).toLocaleString("en-PH")).join("; "));
+        const pct=data.public_entrance_discount_pct;
         const ages=data.public_child_min_age+"–"+data.public_child_max_age;
         const heights=data.public_child_min_height_ft+"–"+data.public_child_max_height_ft;
-        const deductions=[...new Set(baseKeys.map(key=>Math.max(0,Number(data[key])-Number(data[key+"_special"]))))];
-        const fixed=deductions.length===1?"₱"+deductions[0].toLocaleString("en-PH"):null;
-        const saving=fixed?localized(fixed+" is deducted from the regular entrance fee per qualified guest. ",fixed+" po ang bawas sa regular entrance fee bawat qualified guest. ","Se descuentan "+fixed+" de la entrada normal por persona elegible. ","每位符合条件的游客可从普通门票中减免 "+fixed+"。 "):"";
-        if(t.amountOnly&&fixed){out.push(saving+localized("It is a fixed amount, not a percentage or an accommodation discount. Front Desk confirms eligibility onsite.","Fixed amount po ito, hindi percentage o accommodation discount. Sa Front Desk po ive-verify ang eligibility.","Es un importe fijo, no un porcentaje ni descuento de alojamiento. Recepción confirma la elegibilidad.","这是固定金额，不是百分比或住宿折扣。前台现场核实资格。"));break;}
-        out.push(saving+localized("Qualified senior citizens, PWD guests and children aged "+ages+" years with height "+heights+" ft have fixed special entrance rates, not a flat percentage discount. ","May fixed special entrance rates po para sa qualified senior citizens, PWD at batang "+ages+" years old na "+heights+" ft ang height; hindi flat percentage ang discount. ","Los adultos mayores, las personas con discapacidad y los niños de "+ages+" años con altura de "+heights+" pies que cumplan los requisitos tienen tarifas especiales fijas de entrada, no un porcentaje uniforme. ","符合条件的老年人、残障人士和年龄 "+ages+" 岁且身高 "+heights+" 英尺的儿童适用固定优惠门票，而非统一百分比折扣。")+
-          rateLines.join(". ")+". "+localized("Rates are per eligible guest and apply to entrance only, not accommodation. Front Desk verifies eligibility and chargeable guests onsite.","Per eligible guest po ito, entrance fee lang at hindi accommodation. Sa Front Desk ive-verify ang eligibility at chargeable guests onsite.","Las tarifas son por persona elegible y corresponden solo a la entrada, no al alojamiento. Recepción confirma la elegibilidad y los visitantes sujetos a cobro.","以上为每位符合条件的游客的入场费，不包含住宿。前台现场核实资格及需付费的游客。"));
+        const intro=localized("**"+pct+"% entrance discount** per eligible chargeable guest (senior citizen, PWD, or child aged "+ages+" years with height "+heights+" ft). Entrance only, not accommodation.", "**"+pct+"% entrance discount** po bawat eligible chargeable guest (Senior Citizen, PWD, o batang "+ages+" years old na "+heights+" ft ang height). Entrance fee lang, hindi accommodation.", "**"+pct+"% de descuento en la entrada** por persona elegible: adultos mayores, personas con discapacidad y niños de "+ages+" años con altura de "+heights+" pies. No aplica al alojamiento.", "**"+pct+"% 入场折扣**，适用于符合条件的老人、残障游客和年龄 "+ages+" 岁且身高 "+heights+" 英尺的儿童。不适用于住宿。");
+        const lines=types.map(type=>"- "+localized(type==="pool_beach"?"Pool & Beach":"Beach Only",type==="pool_beach"?"Pool & Beach":"Beach Only",type==="pool_beach"?"Piscina y playa":"Solo playa",type==="pool_beach"?"泳池和海滩":"仅海滩")+": "+
+          slots.map(slot=>localized(slot==="day"?"Day":"Night",slot==="day"?"Day":"Night",slot==="day"?"Día":"Noche",slot==="day"?"白天":"夜间")+" ₱"+getEntranceRates(type,slot==="night").special.toLocaleString("en-PH")).join("; "));
+        const rules=localized("One discount per person; complimentary entrance applies first. With 100% online payment, eligible Senior/PWD ID photos can be uploaded or captured; other eligible discounts are handled at Front Desk.","Isang discount lang kada tao; complimentary entrance muna. Sa 100% online payment, puwedeng i-upload o kunan ang Senior/PWD ID; ibang eligible discounts sa Front Desk.","Un descuento por persona; primero se aplica la entrada incluida. Con pago completo en línea se pueden cargar fotos de identificación de adultos mayores o personas con discapacidad; otros descuentos se gestionan en recepción.","每人仅享一次优惠，先扣除免费入场名额。全额在线付款可上传老人或残障证件照片，其他优惠由前台处理。");
+        out.push(intro+(t.amountOnly?"":"\n"+lines.join("\n"))+"\n- "+rules);
         break;
       }
       case "parking": add(["public_free_parking"],"Parking is free for all vehicle types.","Libre po ang parking para sa lahat ng sasakyan.");break;

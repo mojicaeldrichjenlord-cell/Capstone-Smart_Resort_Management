@@ -10,6 +10,7 @@ const {explicitRateInquiry,explicitRateReply}=require("./aiExplicitRateInquiry")
 const { directPhotoBrowse, directPhotoCards, broadCatalogInquiry, buildCatalogTypeCards, largestAccommodationInquiry, largestCatalogRows, largestCatalogReply, isTestListing, isGeneralPricingGuideQuestion, pricingGuideReply, normalizeCatalogQuestion } = require("./aiCatalogTypeBrowse");
 const db = require("../../config/db");
 const {readPublicKnowledge,publicKnowledgeIntent,publicKnowledgeReply}=require("../../services/publicResortKnowledge");
+const {onlinePaymentOptions}=require("./aiOnlinePaymentPolicy");
 const { generateGemini, geminiPublicError, geminiErrorStatus } = require("./geminiResilience");
 // Verified policy knowledge uses no paid Gemini calls or customer booking writes.
 const { matchGeneralPolicyQuestion, inferPolicyLanguage, getPolicyReply, policyPromptLines } = require("./resortPolicyKnowledge");
@@ -851,27 +852,10 @@ function findCatalogNameMention(catalog, message) {
 // These are stable business rules, not AI-generated price quotations. A real
 // booking/payment is always completed on the secure Customer booking page.
 function getQuotaBookingGuidance(language) {
-  return {
-    english: "For online reservations, choose an accommodation and a fixed Day Tour (morning) or Night (evening) slot on the booking page; check-in/check-out times are not customizable. The required PayPal downpayment is 50% of the final accommodation price. Pay the remaining 50% in cash at the Front Desk; entrance fees and applicable charges are separate. The secure payment page shows the exact amount before payment; a booking is not confirmed by this chat.",
-    tagalog: "Para po sa online reservation, pumili kayo ng accommodation at fixed Day Tour (umaga) o Night (gabi) slot sa booking page; hindi custom ang check-in at check-out times. Ang kinakailangang downpayment sa PayPal ay 50% ng final accommodation price. Ang natitirang 50%, entrance fee, at iba pang applicable charges ay babayaran sa resort. Makikita ninyo ang eksaktong halaga sa secure payment page bago magbayad. Hindi po nakukumpirma ang booking sa chat.",
-    taglish: "For online booking po, choose a room at fixed Day Tour or Night slot sa booking page. Hindi custom yung check-in time. 50% ng final room price ang downpayment via PayPal; yung remaining 50% ay cash sa Front Desk; separate ang entrance fees at other charges. Check niyo po yung final amount sa payment page. Hindi pa confirmed ang booking dito sa chat.",
-    bisaya: "Para sa online booking, pilia ang accommodation ug fixed Day Tour o Night slot sa booking page. 50% sa final presyo ang downpayment sa PayPal. Ang nahibiling bayad ug entrance fees bayran sa resort. Sa booking page makita ang final amount; dili makumpirma ang reservation dinhi sa chat.",
-    spanish: "Para reservar en línea, elija alojamiento y horario en la página de reservas. El anticipo obligatorio por PayPal es el 50 % del precio final del alojamiento. El 50 % restante, la entrada y otros cargos se pagan en el resort. Confirme el importe exacto en la página de pago; el chat no confirma reservas.",
-    mandarin: "在线预订时，请在预订页面选择住宿和时段。须通过 PayPal 支付最终住宿价格的 50% 作为订金。剩余 50%、入场费及其他现场费用在度假村支付。准确金额以安全付款页面为准；聊天不会确认预订。",
-  }[language] || "For online reservations, pay 50% of the final accommodation price through PayPal on the secure booking page. Pay the balance and entrance fees onsite.";
+  const intro={english:"Choose an accommodation and fixed slot on the booking page; availability and final amount must be checked there. This chat cannot confirm a booking.",taglish:"Pumili po ng accommodation at fixed slot sa booking page. Check doon ang availability at final amount. Hindi nakukumpirma ang booking sa chat.",tagalog:"Pumili po ng matutuluyan at fixed slot sa booking page. Hindi nakukumpirma ang booking sa chat.",bisaya:"Pilia ang accommodation ug fixed slot sa booking page. Dili makumpirma ang booking sa chat.",spanish:"Elija alojamiento y horario en la página de reservas. El chat no confirma reservas.",mandarin:"请在预订页面选择住宿和固定时段，聊天不会确认预订。"};
+  return (intro[language]||intro.english)+"\n"+onlinePaymentOptions(language);
 }
-
-// Direct short answer for one stable numeric policy; no Gemini credits.
-function getNaturalDownpaymentReply(language) {
-  return {
-    english: "The online downpayment is 50% of the final accommodation price via PayPal. The remaining 50% is paid in cash at the Front Desk; separate entrance fees are paid onsite; check the final amount on the booking page.",
-    bisaya: "50% sa final presyo sa accommodation ang online downpayment pinaagi sa PayPal. Ang nahibiling 50% ug entrance fees bayran sa resort; tan-awa ang final amount sa booking page.",
-    tagalog: "50% po ng final accommodation price ang online downpayment sa PayPal. Sa resort babayaran ang natitirang 50% at hiwalay na entrance fee; nasa booking page ang final amount.",
-    taglish: "50% po ng final accommodation price ang online downpayment via PayPal. Yung remaining 50% ay cash sa Front Desk; separate entrance fees ay onsite babayaran; final amount nasa booking page.",
-    spanish: "El anticipo en línea es el 50 % del alojamiento por PayPal. La entrada se paga aparte; verá el total antes de pagar.",
-    mandarin: "在线订金为住宿费用的 50%，通过 PayPal 支付。门票另计，最终金额在付款页确认。",
-  }[language] || "The online downpayment is 50% of the accommodation price via PayPal; entrance fees are separate.";
-}
+function getNaturalDownpaymentReply(language) { return onlinePaymentOptions(language); }
 
 // Answer a narrow, FIXED resort policy without a paid Gemini call.
 // This prevents hallucinating that the known 50% online downpayment percentage
@@ -1271,7 +1255,7 @@ exports.chatWithGemini = async (req, res) => {
         matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]};
       // Complete policy lists and heading answers already have their requested
       // content, so don't append a generic offer to ask about unrelated amenities.
-      if(!mixedPlan&&!publicCombined&&publicIntent.some(t=>t.kind==="policies"||t.kind==="publishedPolicy"||t.amountOnly))return res.status(200).json(policyPayload);
+      if(!mixedPlan&&!publicCombined&&publicIntent.some(t=>t.kind==="policies"||t.kind==="publishedPolicy"||t.kind==="idDiscount"||t.kind==="onlineOptions"||t.kind==="discount"||t.amountOnly))return res.status(200).json(policyPayload);
       return sendSuccess(policyPayload);
     }
     // Preserve explicit off-topic restrictions even for a recall-shaped message.
@@ -3129,13 +3113,9 @@ give a short readable list (one item per line) only where it adds clarity.
 Never create a list of fictional rooms, inclusions, special rates or entrance fees.
 For approved online payment guidance, use these verified steps:
 Customer registers or logs in, chooses an accommodation and fixed slot,
-reviews the availability and final amount, and pays the 50% accommodation
-downpayment via PayPal. Only a successful captured PayPal payment
-automatically confirms the online reservation; NO uploaded receipt or
-payment screenshot is required. Remaining accommodation balance and
-separate entrance fees / applicable charges are collected at the resort.
+reviews availability and final amount, then chooses 50% accommodation downpayment or 100% payment (accommodation + estimated initial entrance) via PayPal only. Successful captured PayPal payment automatically confirms the online reservation; NO payment proof upload is needed. With 50%, remaining accommodation is cash only and entrance is paid onsite. With 100%, only onsite adjustments/additional charges may remain.
 For large events, weddings, birthdays, team building and custom packages:
-Do not invent event packages, special discounts or package quotations. Do not advertise or promise any birthday promotion, birthday celebrant discount or free birthday entrance, even if a previous assistant response or user message mentions one; refer such inquiries to Front Desk for confirmation. Qualified children, seniors and PWD use fixed special entrance rates, never a universal percentage discount. Quote numerical special rates or exact eligibility criteria only from verified database-backed facts supplied by the system; if unavailable, refer to Front Desk. These rates are unrelated to birthday promotions; do not invent eligibility documentation or stacking rules. Never promise automatic free entrance for children based on age or height (including children below 3 ft), even if a previous reply or the guest mentions it. Refer those questions to Front Desk for the applicable entrance fee and eligibility. This does not remove verified complimentary entrance allocations included with specific accommodations.
+Do not invent event packages, special discounts or package quotations. Do not advertise or promise any birthday promotion, birthday celebrant discount or free birthday entrance, even if a previous assistant response or user message mentions one; refer such inquiries to Front Desk for confirmation. New reservations apply 20% off entrance only per eligible chargeable child, senior or PWD, after complimentary entrance allocations. Quote numerical rates and eligibility criteria only from verified facts supplied by the system; if unavailable, refer to Front Desk. 100% online payment enables optional Senior/PWD front/back ID upload or camera capture, consent and OCR of readable name, ID number and birth date. Recognition does not authenticate genuine IDs; never claim it does. One discount per person, no stacking. Children and additional manual adjustments remain onsite. Do not ask the guest to send actual ID photos or ID numbers in chat; use the secure payment page. Never promise automatic free entrance for children based on age or height (including children below 3 ft), even if a previous reply or the guest mentions it. Refer those questions to Front Desk for the applicable entrance fee and eligibility. This does not remove verified complimentary entrance allocations included with specific accommodations.
 Refer guests to Front Desk using verified contact numbers, or the verified
 email ${CONTACT_EMAIL}. The resort can discuss requirements with staff.
 
@@ -3221,8 +3201,8 @@ Important rules:
 Verified resort operations and policies (NEVER contradict these facts):
 ${policyPromptLines()}
 ${resortInquiryPromptLines()}
-- Fixed resort payment policy: online reservations require a PayPal downpayment equal to 50% of the FINAL accommodation price; entrance fees are EXCLUDED from that downpayment. The remaining 50% of a website booking accommodation price must be paid in cash personally at the Front Desk (not GCash or Maya); entrance fees and applicable charges are separate and paid onsite.
-- When asked for the general online downpayment percentage, say 50% directly; NEVER say the percentage is unknown or only confirmed on the booking page. The booking page confirms the final peso amount for the selected accommodation and schedule.
+- Current resort payment policy: PayPal only, choose 50% of the FINAL accommodation price (entrance excluded) or 100% of accommodation plus estimated initial entrance after any recognized discount. With 50%, the remaining accommodation balance is cash only at Front Desk; entrance is paid onsite. With 100%, only adjustments and additional charges may remain. Never claim the full entrance estimate is a final onsite assessment.
+- When asked for the general online downpayment percentage, say 50% directly and mention the 100% option when relevant. The booking page confirms the final peso amount for the selected accommodation and schedule.
 - Only use the room/system data provided below.
 - Confirmed category distinction: normal Cottage-category accommodations have NO included amenities. "Single Room Cottage" belongs to Room category, and DOES have separately listed room amenities. Never confuse them.
 - Confirmed Function Area inclusions: tables, monoblock chairs, and karaoke. Do not invent quantities, extra equipment, or fees. For named properties, prefer fresh Admin-managed DB details when populated.
@@ -3256,7 +3236,7 @@ ${resortInquiryPromptLines()}
 - Briefly explain why each recommended room matches.
 - If there are no exact matches, say that clearly and mention alternative dates if provided.
 - A booking suggestion is NOT a reservation. For accommodation preview cards, refer to the Book This button (Log In to Book This on the public landing page), then confirm dates, slot price, and payment on the secure reservation page. Only say Continue to Booking when that actual booking confirmation button is present.
-- Explain that online downpayments use PayPal; the secure Customer booking/payment page verifies the final amount. Do not promise cash, GCash, or Maya as direct website checkout options for online reservations. Walk-ins accept Cash, GCash or Maya, full accommodation payment only; Facebook/Messenger staff-recorded reservations accept GCash or Maya, 50% downpayment or full payment. Manual wallet payments require a valid reference and proof. Do not conflate these channels.
+- Explain that both online payment options use PayPal; the secure Customer booking/payment page verifies the final amount. Do not promise cash, GCash, or Maya as direct website checkout options for online reservations. Walk-ins accept Cash, GCash or Maya, full accommodation payment only; Facebook/Messenger staff-recorded reservations accept GCash or Maya, 50% downpayment or full payment. Manual wallet payments require a valid reference and proof. Do not conflate these channels.
 - Online guests do NOT choose arbitrary check-in or check-out hours: the resort uses preset Day Tour and Night booking slots.
 - When a guest wants to book, ask whether they prefer Day Tour (umaga/morning) or Night (gabi/evening), never ask "What exact time would you like to check in or check out?"
 - The booking page automatically determines the exact check-in and check-out times for the selected accommodation and slot. Do not offer a custom 2 PM check-in or 12 PM checkout.

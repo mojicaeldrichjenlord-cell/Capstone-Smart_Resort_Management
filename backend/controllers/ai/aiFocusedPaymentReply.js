@@ -1,4 +1,5 @@
 "use strict";
+const {onlinePaymentOptions,fullPaymentNote}=require("./aiOnlinePaymentPolicy");
 
 // Payment questions are NOT accommodation searches. Resolve all prices from
 // fresh DB rows; never compute a payable total from prior chat or photo cards.
@@ -47,7 +48,7 @@ const PAYMENT_OPTION_QUESTIONS={
 const PAYMENT_CHANNELS={
   english:{
     intro:"Our payment methods depend on how you book.",
-    online:"Online booking: Pay a 50% accommodation downpayment through PayPal only. Your booking is automatically confirmed once payment succeeds. Pay the remaining 50% in cash at Front Desk; entrance fees are separate.",
+    online:onlinePaymentOptions("english"),
     walkin:"Walk-in: Cash, GCash, or Maya. Full accommodation payment is made at the resort for same-day reservations, subject to availability.",
     facebook:"Facebook/Messenger reservation: GCash or Maya, with a choice of 50% accommodation downpayment or full accommodation payment. Any remaining accommodation balance and separate entrance fees are paid at the resort.",
     proof:"For manual GCash or Maya payments, a valid transaction reference and payment proof are required.",
@@ -55,7 +56,7 @@ const PAYMENT_CHANNELS={
   },
   taglish:{
     intro:"Depende po sa paraan ng pag-book ang payment options natin.",
-    online:"Online booking: 50% accommodation downpayment via PayPal only. Automatic ang booking confirmation kapag successful ang payment. Cash po sa Front Desk ang remaining 50%; separate ang entrance fees.",
+    online:onlinePaymentOptions("taglish"),
     walkin:"Walk-in: Cash, GCash, or Maya. Full payment po ng accommodation sa resort para sa same-day reservations, depende sa availability.",
     facebook:"Facebook/Messenger reservation: GCash or Maya, puwedeng 50% downpayment o full payment ng accommodation. Sa resort po babayaran ang remaining balance, kung meron, at separate entrance fees.",
     proof:"Para sa manual GCash o Maya payments, kailangan po ng valid transaction reference at payment proof.",
@@ -63,7 +64,7 @@ const PAYMENT_CHANNELS={
   },
   tagalog:{
     intro:"Depende po sa paraan ng pag-book ang mga puwedeng gamitin sa pagbabayad.",
-    online:"Online booking: PayPal lang po para sa 50% na paunang bayad ng accommodation. Automatic na makukumpirma ang booking kapag matagumpay ang bayad. Cash po sa Front Desk ang natitirang 50%; hiwalay ang entrance fees.",
+    online:onlinePaymentOptions("tagalog"),
     walkin:"Walk-in: Cash, GCash, o Maya. Buong bayad po ng accommodation sa resort para sa same-day reservation, depende sa availability.",
     facebook:"Facebook/Messenger reservation: GCash o Maya. Puwedeng magbayad ng 50% o buong halaga ng accommodation. Sa resort babayaran ang natitirang balanse, kung meron, at hiwalay na entrance fees.",
     proof:"Kailangan po ng valid transaction reference at payment proof para sa manual GCash o Maya payments.",
@@ -71,7 +72,7 @@ const PAYMENT_CHANNELS={
   },
   bisaya:{
     intro:"Ang payment options magdepende sa paagi sa pag-book.",
-    online:"Online booking: 50% accommodation downpayment pinaagi sa PayPal ra. Automatic ang confirmation kung successful ang payment. Cash sa Front Desk ang nahibiling 50%; lahi ang entrance fees.",
+    online:onlinePaymentOptions("bisaya"),
     walkin:"Walk-in: Cash, GCash, o Maya. Full accommodation payment sa resort para sa same-day reservation, depende sa availability.",
     facebook:"Facebook/Messenger reservation: GCash o Maya, 50% downpayment o full accommodation payment. Ang nahibiling balance ug entrance fees bayran sa resort.",
     proof:"Kinahanglan ang valid transaction reference ug payment proof para sa manual GCash o Maya payment.",
@@ -79,7 +80,7 @@ const PAYMENT_CHANNELS={
   },
   spanish:{
     intro:"Los métodos de pago dependen del tipo de reserva.",
-    online:"Reserva en línea: anticipo del 50 % del alojamiento solo por PayPal. La reserva se confirma automáticamente tras el pago exitoso. El 50 % restante se paga en efectivo en recepción; la entrada es aparte.",
+    online:onlinePaymentOptions("spanish"),
     walkin:"Sin reserva previa: efectivo, GCash o Maya. Pago completo del alojamiento en el resort para reservas del mismo día, sujeto a disponibilidad.",
     facebook:"Reserva por Facebook/Messenger: GCash o Maya, con anticipo del 50 % o pago completo del alojamiento. El saldo pendiente y las entradas se pagan en el resort.",
     proof:"Los pagos manuales por GCash o Maya requieren una referencia válida y comprobante de pago.",
@@ -87,7 +88,7 @@ const PAYMENT_CHANNELS={
   },
   mandarin:{
     intro:"付款方式取决于您的预订渠道。",
-    online:"在线预订：仅通过 PayPal 支付住宿费用的50%作为订金，付款成功后自动确认。剩余50%住宿费须在前台付现金；入场费另计。",
+    online:onlinePaymentOptions("mandarin"),
     walkin:"当天到店预订：视房源情况而定，可在度假村使用现金、GCash 或 Maya 支付全额住宿费。",
     facebook:"Facebook/Messenger 预订：可通过 GCash 或 Maya 支付50%住宿订金或全额住宿费。剩余住宿费及单独的入场费在度假村支付。",
     proof:"手动 GCash 或 Maya 付款需要有效的交易编号和付款凭证。",
@@ -242,7 +243,7 @@ function asksFullVsPartialPayment(message) {
   return /\b(?:full\s+(?:amount|payment|price)|pay\s+in\s+full|entire\s+(?:amount|payment)|pay\s+(?:it\s+)?all|pay\s+everything|pay\s+(?:just\s+|only\s+)?(?:part|half)|part\s+of\s+it|partial\s+payment|pay\s+(?:a\s+)?portion|half\s+first|balance\s+later|pay\s+everything\s+now|pay\s+upfront\s+in\s+full|kalahati\s+muna|buong\s+bayad|bayad\s+ng\s+buo|bayaran\s+(?:ang\s+)?lahat|pwede\s+bang\s+kalahati)\b/iu.test(text);
 }
 
-function paymentReply(message, context, room, language = "taglish") {
+function paymentEstimateReply(message, context, room, language = "taglish") {
   const stay = getPaymentStayKind(message, context);
   // AI-54: The deposit on a single standard slot is determinable without
   // a Day/Night choice ONLY when BOTH live DB-listed rates are identical.
@@ -404,6 +405,9 @@ function paymentReply(message, context, room, language = "taglish") {
   return intro + " Pay the online downpayment via PayPal on the booking/payment page. Successful PayPal capture automatically confirms the reservation; no screenshot upload is required. The remaining accommodation balance, separate entrance fees and applicable charges are paid at the resort. Final price and slot availability must be checked on the booking page.";
 }
 
+function paymentReply(message,context,room,language="taglish") {
+  return paymentEstimateReply(message,context,room,language)+"\n\n"+fullPaymentNote(language);
+}
 module.exports = {
   isGeneralPaymentOptionsQuestion, generalPaymentOptionsReply, resolvePaymentOptionChoice, matchPaymentChannelQuestion, paymentChannelReply,
   isRoomPaymentInquiry, resolvePaymentRoom, getPaymentStayKind,

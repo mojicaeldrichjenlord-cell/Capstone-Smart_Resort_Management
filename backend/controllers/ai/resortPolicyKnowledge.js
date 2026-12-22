@@ -1,3 +1,4 @@
+const {entrancePaymentNote,onlinePaymentOptions}=require("./aiOnlinePaymentPolicy");
 // STAGE 85-B: verified resort policy facts and conservative FAQ matching.
 // These answers are intentionally data-independent, never booking confirmations.
 // Based on current implemented policies. For customer-specific transactions,
@@ -29,9 +30,9 @@ const POLICY_FACTS = Object.freeze({
   rescheduling: "No rescheduling is allowed after booking. Customers cannot change reservation dates or booked time slots. Only eligible cancellations and a new booking subject to availability are allowed; refunds are reviewed manually and payments are not automatically transferred. Staff onsite adjustments and stay extensions are separate.",
   cancellation: "Customers may cancel their own pending/approved reservations in My Bookings within 24 hours of making the booking and before scheduled check-in begins, provided they have not checked in. Front Desk handles checked-in reservations. Cancelling does not automatically reverse any payment.",
   refund: `Automated refunds and dispute decisions are outside the current system scope. Management handles refund requests manually and determines eligibility according to resort policy and verified payment records. Do not promise a refund or quote an amount. After explaining the manual process, suggest contacting the resort using its official Facebook page (${OFFICIAL_RESORT_FACEBOOK_URL}), Front Desk (${OFFICIAL_RESORT_PHONE_PRIMARY}), or alternative number (${OFFICIAL_RESORT_PHONE_ALTERNATIVE}).`,
-  entrance: "Entrance fees are separate from the 50% online accommodation downpayment. The booking page may show an estimate; actual entrance fees, guest adjustments and applicable verified discounts are finalized and collected onsite by Front Desk. Do not quote a fixed entrance price.",
+  entrance: entrancePaymentNote("english")+" Eligible chargeable guests receive 20% off entrance only under the current booking policy; use verified rates and criteria. One discount per person. Senior/PWD ID recognition is optional with 100% payment and does not verify authenticity.",
   walkin: "Front Desk can create same-day manual walk-in reservations. Full accommodation payment is handled onsite for walk-ins using Cash, GCash or Maya. Actual slots and charges must be checked before confirming. Facebook/Messenger manual reservations accept GCash or Maya with 50% accommodation downpayment or full payment. Manual wallet payments require valid transaction reference and proof. Entrance fees are separate.",
-  booking: "Customer online reservations require at least two calendar days ahead in Asia/Manila, fixed slot validation, and a 50% accommodation downpayment through PayPal only. Successful capture confirms the booking. The remaining 50% accommodation balance from website bookings is paid in cash at Front Desk only (not GCash or Maya); separate entrance fees are paid onsite. The AI provides information and preliminary suggestions only; it cannot confirm or pay for bookings.",
+  booking: "Customer online reservations require at least two calendar days ahead in Asia/Manila and fixed slot validation. "+onlinePaymentOptions("english")+" The AI provides information and suggestions only; it cannot confirm or pay for bookings.",
   schedule: "Customer booking uses preset Day Tour and Night slots rather than custom check-in or checkout times. Rooms: Day 7 AM-5 PM, Night 7 PM-5 AM; cottages/huts/shades: Day 6 AM-5 PM, Night 6 PM-5 AM; pavilions/function areas: Day 8 AM-6 PM, Night 8 PM-6 AM. Day/Night 22- or 23-hour extended slots are separate fixed options by category. The secure booking page shows final times and availability.",
 });
 
@@ -53,11 +54,11 @@ const ANSWERS = Object.freeze({
   },
   cancellationRefund: CANCELLATION_REFUND_GUIDANCE,
   entrance: {
-    english: "The entrance fee is separate from the accommodation downpayment. The booking page shows an estimate, while Front Desk finalizes entrance fees, guest adjustments and applicable discounts onsite. Please check your booking details for the estimate; I cannot quote one fixed entrance price.",
-    tagalog: "Hiwalay po ang entrance fee sa accommodation downpayment. Estimate lang po ang nasa booking page. Sa Front Desk po malalaman ang final entrance fee batay sa actual guests at applicable discounts. Pakitingnan po ang estimate sa booking details.",
-    taglish: "Separate po ang entrance fee sa accommodation downpayment. Estimate lang po ang nasa booking page; Front Desk ang magfi-finalize ng entrance fee, actual guests at applicable discounts onsite. Please check your booking details po.",
-    spanish: "La entrada se cobra por separado del anticipo del alojamiento. El importe mostrado al reservar es una estimación; recepción confirma cargos y descuentos aplicables al llegar.",
-    mandarin: "入场费不包含在住宿订金中。预订页面显示的为预估金额，前台会在现场根据实际人数和适用优惠确定费用。",
+    english: entrancePaymentNote("english"),
+    tagalog: entrancePaymentNote("tagalog"),
+    taglish: entrancePaymentNote("taglish"),
+    spanish: entrancePaymentNote("spanish"),
+    mandarin: entrancePaymentNote("mandarin"),
   },
   walkin: {
     english: "Yes, Front Desk can assist with same-day walk-in reservations. The accommodation is subject to availability, and full accommodation payment is handled onsite by Cash, GCash or Maya. Please contact Front Desk to confirm the slot and charges.",
@@ -99,9 +100,9 @@ const NATURAL_POLICY_REPLIES = Object.freeze({
     taglish: "Fixed Day Tour at Night slots po tayo, hindi custom ang check-in time. Rooms: 7 AM-5 PM o 7 PM-5 AM; cottages/huts/shades: 6 AM-5 PM o 6 PM-5 AM; function areas: 8 AM-6 PM o 8 PM-6 AM. May separate extended slots din. Exact options po sa booking page.",
   },
   entrance: {
-    english: "Entrance fees are separate from the accommodation downpayment. The booking page shows an estimate; Front Desk confirms the final entrance amount onsite.",
-    tagalog: "Hiwalay po ang entrance fee sa 50% accommodation downpayment. Estimate muna ang nasa booking page; sa Front Desk po ang final amount.",
-    taglish: "Separate po ang entrance fee sa 50% accommodation downpayment. Estimate muna sa booking page; Front Desk po ang magko-confirm onsite.",
+    english: entrancePaymentNote("english"),
+    tagalog: entrancePaymentNote("tagalog"),
+    taglish: entrancePaymentNote("taglish"),
   },
   walkin: {
     english: "Yes, Front Desk handles same-day walk-ins, subject to availability. Full accommodation payment is settled onsite by Cash, GCash or Maya; please confirm the slot with Front Desk.",
