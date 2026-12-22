@@ -4,7 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "start": "node scripts/start.js",
+    "setup:local": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File ../scripts/setup-local-qa.ps1",
+    "start:production": "node server.js"
   },
   "keywords": [],
   "author": "",

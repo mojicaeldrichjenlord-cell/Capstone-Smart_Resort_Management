@@ -18,6 +18,21 @@
 6. The runner checks migration checksums/order, baseline InnoDB tables, active-accommodation guard, email idempotency, schema and indexes; then actual SQL with rollback-only synthetic ID/chat records, real staff row-lock serialization, real report query aggregates, and (if an existing verified PayPal capture fixture exists) actual demo-vs-nominal allocation using temporary rollback-only updates. Missing fixtures are BLOCKED, not PASS. It never starts the app or invokes external services. Share only RESULT and PASS/FAIL/BLOCKED lines.
 7. Run original plus new automated checks from repo root with `node --test` (or `cd backend; node --test` to scope backend). The tests use mocks; read the summary. Configure the *application's local environment separately* using localhost DB values; never copy production credentials into it. Disable booking email/real payments during initial UI checks.
 
+## Convenient Windows localhost startup (same isolated QA gate)
+
+One-time setup: stop the manual MySQL 3308 console and offline backend/frontend launcher with Ctrl+C (wait for MySQL shutdown complete). Stop any running VS Code Live Server before starting the new backend. From the repo root:
+
+```powershell
+cd backend
+npm run setup:local
+```
+
+Confirm `arvic_qa_20261222`. Approve the Windows UAC request to register the **separate** automatic-start `ArvicResortQA` service with the existing data directory and port 3308. It runs as LocalService and never initializes, restores, migrates, or changes the default MySQL/MariaDB service. After a verified TLS read-only check, the local root password is retained as a Windows DPAPI-encrypted SecureString outside Git in the current user's LocalAppData; the production password is not needed. Do not share the credential file. Rerun setup if the local password changes. An existing VS Code settings file is preserved; configure Live Server host `127.0.0.1`, port `5500`, and root `/frontend` if necessary.
+
+Daily testing: from `backend`, run `npm start`. It starts only the protected QA API (5000) on Windows; use **Go Live** on `frontend/customerHTML/landing.html` and open `http://127.0.0.1:5500/customerHTML/landing.html`. If Live Server uses the repository root, its URL may include `/frontend/`. Only use loopback URLs for this test. Ctrl+C stops Node only; MySQL remains running. The existing provider restrictions, TLS CA, disabled event scheduler, and actual dedicated data-directory check remain enforced. No production fallback when credentials or connection fail. Normal Render production runtime keeps its previous server entry point; `npm run start:production` is the explicit production entry point and **must not be used for local QA**.
+
+This convenience flow is an alternative to the original launcher below. It does not perform actual provider or database migrations. If the service is blocked or files differ, stop and inspect the error; do not initialize or change the existing data.
+
 ## Phase B — end-to-end localhost acceptance matrix
 
 Initial offline UI/role run on the dedicated Windows instance: `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-isolated-browser-qa.ps1`. This launcher requires the local CA, port 3308, exact QA schema, and disabled MySQL event scheduler. It ignores the normal .env, clears inherited provider credentials, blocks outgoing backend HTTP calls, disables booking-email and hold workers, binds both servers to loopback (API 5000, frontend 5500), and uses new local session keys on each launch. Open `http://127.0.0.1:5500/`. Stop with Ctrl+C, keep MySQL running. Use synthetic test accounts and IDs only. The initial launcher is NOT a live provider test: controlled sandbox PayPal, OCR, AI/voice and mail tests require a separate safe test setup and explicit authorization before any real provider calls.
