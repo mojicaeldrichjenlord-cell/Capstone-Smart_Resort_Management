@@ -19,6 +19,8 @@
 7. Run original plus new automated checks from repo root with `node --test` (or `cd backend; node --test` to scope backend). The tests use mocks; read the summary. Configure the *application's local environment separately* using localhost DB values; never copy production credentials into it. Disable booking email/real payments during initial UI checks.
 
 ## Phase B — end-to-end localhost acceptance matrix
+
+Initial offline UI/role run on the dedicated Windows instance: `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-isolated-browser-qa.ps1`. This launcher requires the local CA, port 3308, exact QA schema, and disabled MySQL event scheduler. It ignores the normal .env, clears inherited provider credentials, blocks outgoing backend HTTP calls, disables booking-email and hold workers, binds both servers to loopback (API 5000, frontend 5500), and uses new local session keys on each launch. Open `http://127.0.0.1:5500/`. Stop with Ctrl+C, keep MySQL running. Use synthetic test accounts and IDs only. The initial launcher is NOT a live provider test: controlled sandbox PayPal, OCR, AI/voice and mail tests require a separate safe test setup and explicit authorization before any real provider calls.
 All checks use controlled test accounts/data and isolated schema. Mark PASS only after seeing expected result; keep screenshots/logs for failures, no passwords/ID images.
 
 | ID | Scope | Acceptance checks |
