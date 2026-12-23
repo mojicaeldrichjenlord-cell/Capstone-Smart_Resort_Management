@@ -137,7 +137,7 @@
   <link rel="stylesheet" href="../sharedCSS/consent.css?v=20261130-ui138b" />
   <link rel="stylesheet" href="../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06" />
   <link rel="stylesheet" href="../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e" />
-  <link rel="stylesheet" href="../customerCSS/booking-payment-id-ui.css?v=20261223-rev01f" />
+  <link rel="stylesheet" href="../customerCSS/booking-payment-id-ui.css?v=20261223-rev01g" />
 </head>
 
   <body class="customer-payment-page customer-manager-tone" data-customer-compact="booking-payment">
@@ -301,6 +301,7 @@
                         <div class="discount-id-photo-grid">
                           <div class="discount-id-photo-tile" id="discountIdFrontTile" data-ready="false">
                             <div class="discount-id-tile-heading"><strong>Front of ID</strong><small id="discountIdFrontState">Required</small></div>
+                            <img class="discount-id-photo-preview" id="discountIdFrontPhotoPreview" alt="Uploaded front of selected guest ID" hidden draggable="false">
                             <div class="discount-id-photo-status"><span class="discount-id-card-icon" aria-hidden="true"></span><small id="discountIdFrontCaptureStatus" aria-live="polite">No photo</small></div>
                             <input type="file" id="discountIdFront" accept="image/jpeg,image/png" aria-label="Upload front of ID" hidden>
                             <div class="discount-id-tile-actions">
@@ -310,6 +311,7 @@
                           </div>
                           <div class="discount-id-photo-tile" id="discountIdBackTile" data-ready="false">
                             <div class="discount-id-tile-heading"><strong>Back of ID</strong><small id="discountIdBackState">Required</small></div>
+                            <img class="discount-id-photo-preview" id="discountIdBackPhotoPreview" alt="Uploaded back of selected guest ID" hidden draggable="false">
                             <div class="discount-id-photo-status"><span class="discount-id-card-icon" aria-hidden="true"></span><small id="discountIdBackCaptureStatus" aria-live="polite">No photo</small></div>
                             <input type="file" id="discountIdBack" accept="image/jpeg,image/png" aria-label="Upload back of ID" hidden>
                             <div class="discount-id-tile-actions">
@@ -534,7 +536,7 @@
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../sharedJS/consent.js?v=20261130-ui138"></script>
     <script src="../sharedJS/action-loading.js?v=20261130-ui134c"></script>
-  <script src="../customerJS/booking-payment.js?v=20261223-rev01f"></script>
+  <script src="../customerJS/booking-payment.js?v=20261223-rev01g"></script>
 
 
 

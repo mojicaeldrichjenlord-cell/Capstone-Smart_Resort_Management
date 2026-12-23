@@ -80,11 +80,53 @@ let nativeCameraSide = null;
 let idCameraShot = null;
 let idCameraShotUrl = null;
 let idEntryOpen = true;
+// Only the currently selected guest has live image URLs. Photos remain in
+// memory only and are never written to localStorage/sessionStorage.
+const idPhotoPreviews={front:{file:null,url:null},back:{file:null,url:null}};
 function getIdFile(side) {
   return capturedIdFiles[side];
 }
 function validIdPhoto(file) {
   return Boolean(file && ["image/jpeg","image/png"].includes(file.type) && file.size <= 3*1024*1024);
+}
+function clearIdPhotoPreview(side) {
+  const entry=idPhotoPreviews[side];
+  if(entry.url && typeof URL!=="undefined")URL.revokeObjectURL(entry.url);
+  entry.file=null;
+  entry.url=null;
+  const suffix=side==="front"?"Front":"Back";
+  const image=document.getElementById("discountId"+suffix+"PhotoPreview");
+  const tile=document.getElementById("discountId"+suffix+"Tile");
+  if(image){image.hidden=true;image.removeAttribute?.("src");}
+  tile?.setAttribute?.("data-preview","false");
+}
+function clearIdPhotoPreviews() {
+  for(const side of ["front","back"])clearIdPhotoPreview(side);
+}
+function renderIdPhotoPreview(side) {
+  const file=getIdFile(side);
+  const suffix=side==="front"?"Front":"Back";
+  const image=document.getElementById("discountId"+suffix+"PhotoPreview");
+  const tile=document.getElementById("discountId"+suffix+"Tile");
+  const entry=idPhotoPreviews[side];
+  if(!image || !validIdPhoto(file) || idScanBusy || !idEntryOpen ||
+      !idGuestDrafts.includes(capturedIdFiles) || getOnlinePaymentType()!=="full" ||
+      getPendingDraftPaymentType()){
+    clearIdPhotoPreview(side);
+    return;
+  }
+  if(entry.file===file && entry.url)return;
+  clearIdPhotoPreview(side);
+  if(typeof URL==="undefined" || typeof URL.createObjectURL!=="function")return;
+  try {
+    entry.url=URL.createObjectURL(file);
+    entry.file=file;
+    image.src=entry.url;
+    image.hidden=false;
+    tile?.setAttribute?.("data-preview","true");
+  } catch (_) {
+    clearIdPhotoPreview(side);
+  }
 }
 function idCaptureStatus(side,message) {
   const el = document.getElementById(side === "front" ? "discountIdFrontCaptureStatus" : "discountIdBackCaptureStatus");
@@ -95,6 +137,7 @@ function idCaptureStatus(side,message) {
   const tile = document.getElementById("discountId"+suffix+"Tile");
   if (state) state.textContent = ready ? "Ready" : "Required";
   tile?.setAttribute?.("data-ready", String(ready));
+  renderIdPhotoPreview(side);
   syncIdEntryReadiness();
 }
 function releaseIdCameraStream() {
@@ -241,6 +284,13 @@ function retakeIdCameraPhoto() {
 function setupIdCamera() {
   for(const side of ["front","back"]) {
     const suffix=side==="front"?"Front":"Back";
+    document.getElementById("discountId"+suffix+"PhotoPreview")?.addEventListener("error",()=>{
+      if(!idPhotoPreviews[side].url)return;
+      clearIdPhotoPreview(side);
+      const status=document.getElementById("discountId"+suffix+"CaptureStatus");
+      if(status)status.textContent="Preview unavailable";
+      idStatus("The "+side+" photo could not be previewed. Try another JPG/PNG image.","error");
+    });
     document.getElementById("captureDiscountId"+suffix)?.addEventListener("click",()=>openIdCamera(side));
     document.getElementById("uploadDiscountId"+suffix)?.addEventListener("click",()=>{
       const input=document.getElementById("discountId"+suffix);
@@ -330,6 +380,7 @@ function hasUnrecognizedIdPhotos() {
     idGuestDrafts.some(draft=>draft.front || draft.back);
 }
 function refreshIdEditor() {
+  clearIdPhotoPreviews();
   nativeCameraSide=null;
   for (const id of ["discountIdFront","discountIdBack"]) {
     const input=document.getElementById(id);
@@ -433,6 +484,7 @@ function syncIdDiscountUI() {
   const disabled = idControlsDisabled();
   const limit=idGuestLimit();
   const roomForMore=onlineIdClaims.length<limit;
+  if(!full || locked || !roomForMore || !idEntryOpen || idScanBusy)clearIdPhotoPreviews();
   const entry=document.getElementById("discountIdEntry");
   const editor=document.getElementById("discountIdGuestEditor");
   const actions=document.getElementById("discountIdBatchActions");
@@ -501,6 +553,7 @@ async function scanOnlineEntranceId() {
   const generation=++idScanGeneration;
   const drafts=[...idGuestDrafts];
   idScanBusy = true;
+  clearIdPhotoPreviews();
   resetIdProcessingConsent();
   syncBookingConsent();
   let success=0,failed=0,paused=false;

@@ -237,3 +237,97 @@ test("REV01F navigation during recognition discards staged files and ignores del
  assert.equal(run("idGuestDrafts.length"),0);
  assert.equal(run("capturedIdFiles.front"),null);
 });
+
+test("REV01G photo preview markup is scoped, uncropped, initially hidden and has no remote image URL",()=>{
+ for(const side of ["Front","Back"]){
+   const tag=html.match(new RegExp('<img[^>]*id="discountId'+side+'PhotoPreview"[^>]*>'))?.[0];
+   assert.ok(tag);assert.match(tag,/\bhidden\b/);assert.doesNotMatch(tag,/\bsrc=/);
+   assert.equal(html.split('id="discountId'+side+'PhotoPreview"').length-1,1);
+ }
+ assert.match(css,/\.discount-id-photo-preview\s*\{[\s\S]*?object-fit:contain/);
+ assert.match(css,/\.discount-id-photo-preview\[hidden\]\s*\{\s*display:none !important/);
+});
+test("REV01G file upload displays selected front and back previews and replaces only the changed side",()=>{
+ const {node,run,urls,revoked,requests}=fixture();
+ run("setupIdCamera();refreshIdEditor();syncBookingConsent()");
+ const front=node("discountIdFront");
+ front.files=[new File(["synthetic-front"],"original-front.jpg",{type:"image/jpeg"})];
+ front.dispatchEvent({type:"change"});
+ const frontImage=node("discountIdFrontPhotoPreview"),backImage=node("discountIdBackPhotoPreview");
+ assert.equal(frontImage.hidden,false);assert.equal(frontImage.src,"blob:synthetic-1");
+ assert.equal(backImage.hidden,true);
+ run('setCapturedIdFile("back",new File(["synthetic-back"],"back.png",{type:"image/png"}))');
+ assert.equal(backImage.hidden,false);assert.equal(backImage.src,"blob:synthetic-2");
+ front.files=[new File(["replacement"],"replacement.jpg",{type:"image/jpeg"})];
+ front.dispatchEvent({type:"change"});
+ assert.equal(frontImage.src,"blob:synthetic-3");
+ assert.equal(backImage.src,"blob:synthetic-2");
+ assert.deepEqual(revoked,["blob:synthetic-1"]);
+ assert.deepEqual(urls.map(f=>f.name),["original-front.jpg","back.png","replacement.jpg"]);
+ assert.equal(requests.length,0);
+});
+test("REV01G approved camera photo appears in its tile, while abandoning a retake preserves the original",async()=>{
+ const {node,run,revoked}=fixture();
+ run("refreshIdEditor()");
+ await run('openIdCamera("front")');
+ run("takeIdCameraPhoto()");
+ const image=node("discountIdFrontPhotoPreview");
+ assert.equal(image.hidden,true);
+ run("useIdCameraPhoto()");
+ assert.equal(image.hidden,false);
+ assert.equal(image.src,"blob:synthetic-2");
+ assert.deepEqual(revoked,["blob:synthetic-1"]);
+ await run('openIdCamera("front")');run("takeIdCameraPhoto();stopIdCamera()");
+ assert.equal(image.src,"blob:synthetic-2");
+ assert.deepEqual(revoked,["blob:synthetic-1","blob:synthetic-3"]);
+});
+test("REV01G changing guest, removing guest and clearing checkout revoke previews without mixing photos",()=>{
+ const {node,run,urls,revoked,store}=fixture();
+ run("setupIdCamera();syncBookingConsent()");preparePair(run,1);
+ const front=node("discountIdFrontPhotoPreview"),back=node("discountIdBackPhotoPreview");
+ assert.equal(front.src,"blob:synthetic-1");assert.equal(back.src,"blob:synthetic-2");
+ node("addDiscountIdGuest").click();
+ assert.equal(front.hidden,true);assert.equal(back.hidden,true);
+ assert.deepEqual(revoked,["blob:synthetic-1","blob:synthetic-2"]);
+ preparePair(run,2);
+ assert.equal(urls[2].name,"front-2.jpg");
+ run("selectIdGuestDraft(idGuestDrafts[0])");
+ assert.equal(front.src,"blob:synthetic-5");assert.equal(back.src,"blob:synthetic-6");
+ assert.equal(urls[4].name,"front-1.jpg");assert.equal(urls[5].name,"back-1.png");
+ run("removeIdGuestDraft(capturedIdFiles)");
+ assert.equal(urls[6].name,"front-2.jpg");
+ run("clearIdFiles(false)");
+ assert.equal(front.hidden,true);assert.equal(back.hidden,true);
+ assert.equal(front.src,"");assert.equal(back.src,"");
+ assert.equal(revoked.length,urls.length);
+ assert.equal(store.size,0);
+});
+test("REV01G recognition revokes preview before upload and never recreates it for a recognized pair",async()=>{
+ let reply;
+ const {node,run,store,requests,urls,revoked}=fixture(()=>new Promise(resolve=>{reply=resolve;}));
+ store.set("customerToken","cus1.synthetic.signature");
+ run("setupIdCamera();syncBookingConsent()");preparePair(run,1);
+ node("discountIdConsent").checked=true;
+ const pending=run("scanOnlineEntranceId()");
+ assert.equal(requests.length,1);
+ assert.equal(node("discountIdFrontPhotoPreview").hidden,true);
+ assert.equal(node("discountIdBackPhotoPreview").hidden,true);
+ assert.deepEqual(revoked,["blob:synthetic-1","blob:synthetic-2"]);
+ reply(recognized(1));await pending;
+ assert.equal(run("onlineIdClaims.length"),1);
+ assert.equal(run("capturedIdFiles.front"),null);
+ assert.equal(urls.length,2);
+});
+
+test("REV01G preview error falls back safely and non-full checkout releases remaining previews",()=>{
+ const {node,run,revoked}=fixture();
+ run("setupIdCamera();syncBookingConsent()");preparePair(run,1);
+ const front=node("discountIdFrontPhotoPreview"),back=node("discountIdBackPhotoPreview");
+ front.dispatchEvent({type:"error"});
+ assert.equal(front.hidden,true);assert.equal(front.src,"");
+ assert.equal(node("discountIdFrontCaptureStatus").textContent,"Preview unavailable");
+ assert.equal(back.hidden,false);
+ node("onlinePaymentType").value="downpayment";run("syncBookingConsent()");
+ assert.equal(back.hidden,true);assert.equal(back.src,"");
+ assert.deepEqual(revoked,["blob:synthetic-1","blob:synthetic-2"]);
+});

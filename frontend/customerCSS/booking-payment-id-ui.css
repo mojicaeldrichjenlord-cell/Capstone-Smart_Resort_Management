@@ -193,3 +193,18 @@ html[data-customer-theme="dark"] body.customer-payment-page {
 .customer-payment-page .discount-id-no-charge { margin:0; padding:10px; background:var(--id-soft); border:1px solid var(--id-border); border-radius:8px; color:var(--id-accent); font-size:.8rem; line-height:1.5; }
 .customer-payment-page .discount-id-unrecognized-hint { margin:8px 0 0; }
 .customer-payment-page .discount-id-queue-panel .discount-id-add { border-style:dashed; color:var(--id-accent); font-weight:750; }
+
+/* REV-01G: show the actual selected guest's full, uncropped ID photos. */
+.customer-payment-page .discount-id-photo-preview {
+  display:block; width:100%; height:clamp(105px, 15vw, 150px);
+  object-fit:contain; object-position:center; border-radius:7px;
+  background:var(--id-subtle); border:1px solid var(--id-border);
+}
+.customer-payment-page .discount-id-photo-preview[hidden] { display:none !important; }
+.customer-payment-page .discount-id-photo-tile[data-preview="true"] .discount-id-photo-status {
+  min-height:0; padding:3px 0; background:transparent;
+}
+.customer-payment-page .discount-id-photo-tile[data-preview="true"] .discount-id-card-icon { display:none; }
+@media(max-width:360px) {
+  .customer-payment-page .discount-id-photo-preview { height:145px; }
+}
