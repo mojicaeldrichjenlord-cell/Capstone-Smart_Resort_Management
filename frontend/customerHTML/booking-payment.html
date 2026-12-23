@@ -137,7 +137,7 @@
   <link rel="stylesheet" href="../sharedCSS/consent.css?v=20261130-ui138b" />
   <link rel="stylesheet" href="../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06" />
   <link rel="stylesheet" href="../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e" />
-  <link rel="stylesheet" href="../customerCSS/booking-payment-id-ui.css?v=20261223-rev01e" />
+  <link rel="stylesheet" href="../customerCSS/booking-payment-id-ui.css?v=20261223-rev01f" />
 </head>
 
   <body class="customer-payment-page customer-manager-tone" data-customer-compact="booking-payment">
@@ -284,9 +284,20 @@
                       <span class="discount-id-disclosure-action" id="onlineIdDiscountToggleText">Hide <span aria-hidden="true">▴</span></span>
                     </button>
                     <div id="onlineIdDiscountBody" class="discount-id-body">
-                      <p class="discount-id-help">Add both sides of an eligible guest's ID. JPG/PNG · up to 3 MB each. One discount per chargeable guest.</p>
+                      <p id="discountIdUploadHelp" class="discount-id-help">Add both sides of each eligible guest's ID. JPG/PNG · up to 3 MB each. One discount per chargeable guest.</p>
+                      <p id="discountIdNoCharge" class="discount-id-no-charge" hidden>All guests are covered by free entrance. ID upload is not required.</p>
+                      <div id="discountIdQueuePanel" class="discount-id-queue-panel">
+                        <div class="discount-id-queue-header">
+                          <strong>Guest IDs</strong>
+                          <small id="discountIdGuestCount" role="status">0 recognized</small>
+                        </div>
+                        <div id="discountIdGuestDrafts" class="discount-id-draft-list" aria-label="Guest ID photo slots"></div>
+                        <button type="button" id="addDiscountIdGuest" class="discount-id-button discount-id-add">+ Add Guest ID</button>
+                      </div>
                       <div id="recognizedDiscountIds" class="discount-id-claims" aria-live="polite"></div>
                       <div id="discountIdEntry" class="discount-id-entry">
+                        <div id="discountIdGuestEditor" class="discount-id-guest-editor">
+                        <p id="activeDiscountIdGuest" class="discount-id-editor-heading">Guest 1 • ID photos</p>
                         <div class="discount-id-photo-grid">
                           <div class="discount-id-photo-tile" id="discountIdFrontTile" data-ready="false">
                             <div class="discount-id-tile-heading"><strong>Front of ID</strong><small id="discountIdFrontState">Required</small></div>
@@ -307,10 +318,13 @@
                             </div>
                           </div>
                         </div>
-                        <label class="discount-id-consent"><input type="checkbox" id="discountIdConsent"> <span>I consent to processing these ID images for entrance discount recognition. Images are not retained.</span></label>
-                        <button type="button" id="scanDiscountId" class="discount-id-button discount-id-primary discount-id-recognize" disabled>Recognize ID</button>
+                        </div>
                       </div>
-                      <button type="button" id="addDiscountIdGuest" class="discount-id-button discount-id-add" hidden>+ Add another eligible guest</button>
+                      <div id="discountIdBatchActions" class="discount-id-batch-actions">
+                        <label class="discount-id-consent"><input type="checkbox" id="discountIdConsent"> <span>I consent to processing all prepared ID images for entrance discount recognition. Images are not retained.</span></label>
+                        <button type="button" id="scanDiscountId" class="discount-id-button discount-id-primary discount-id-recognize" disabled>Recognize ID</button>
+                        <p id="discountIdUnrecognizedHint" class="discount-id-help discount-id-unrecognized-hint" hidden>Recognize prepared IDs or remove unfinished guests to continue to payment. Only recognized IDs affect the total.</p>
+                      </div>
                       <p id="discountIdStatus" class="discount-id-status" role="status" aria-live="polite"></p>
                       <p class="discount-id-help discount-id-footer">ID recognition does not verify authenticity. You may continue without uploading an ID and request applicable adjustments at the Front Desk.</p>
                     </div>
@@ -520,7 +534,7 @@
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../sharedJS/consent.js?v=20261130-ui138"></script>
     <script src="../sharedJS/action-loading.js?v=20261130-ui134c"></script>
-  <script src="../customerJS/booking-payment.js?v=20261223-rev01e"></script>
+  <script src="../customerJS/booking-payment.js?v=20261223-rev01f"></script>
 
 
 

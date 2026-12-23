@@ -68,7 +68,11 @@ function bookingTermsAccepted() {
 }
 let onlineIdClaims = [];
 let idScanBusy = false;
-let capturedIdFiles = {front:null,back:null};
+let capturedIdFiles = {guest:1,front:null,back:null};
+let idGuestDrafts = [capturedIdFiles];
+let nextIdGuest = 2;
+let idScanGeneration = 0;
+const MAX_ONLINE_ID_CLAIMS=100; // Mirrors the server's entranceIdClaims limit.
 let idCameraStream = null;
 let idCameraSide = null;
 let idCameraGeneration = 0;
@@ -77,7 +81,7 @@ let idCameraShot = null;
 let idCameraShotUrl = null;
 let idEntryOpen = true;
 function getIdFile(side) {
-  return capturedIdFiles[side] || document.getElementById(side === "front" ? "discountIdFront" : "discountIdBack")?.files?.[0];
+  return capturedIdFiles[side];
 }
 function validIdPhoto(file) {
   return Boolean(file && ["image/jpeg","image/png"].includes(file.type) && file.size <= 3*1024*1024);
@@ -134,18 +138,22 @@ function stopIdCamera(closeDialog=true) {
   if(closeDialog && dialog?.open) dialog.close();
 }
 function setCapturedIdFile(side,file) {
+  if(idControlsDisabled() || !idGuestDrafts.includes(capturedIdFiles))return false;
   if (!["front","back"].includes(side) || !validIdPhoto(file)) {
     idStatus("Use a clear JPG/PNG photo up to 3 MB. You can also upload a photo.", "error");
     return false;
   }
   capturedIdFiles[side]=file;
+  capturedIdFiles.rejected=false;
+  resetIdProcessingConsent();
   const input=document.getElementById(side==="front"?"discountIdFront":"discountIdBack");
   if(input)input.value="";
   idCaptureStatus(side,"Photo captured");
+  syncBookingConsent();
   return true;
 }
 async function openIdCamera(side) {
-  if (getOnlinePaymentType()!=="full" || getPendingDraftPaymentType() || isSubmittingReservation || idScanBusy) return;
+  if (idControlsDisabled() || !idEntryOpen || !idGuestDrafts.includes(capturedIdFiles)) return;
   stopIdCamera();
   const dialog=document.getElementById("discountIdCameraDialog");
   const video=document.getElementById("discountIdCameraPreview");
@@ -223,7 +231,7 @@ function useIdCameraPhoto() {
   if(!side || !idCameraShot || getOnlinePaymentType()!=="full" || getPendingDraftPaymentType() || isSubmittingReservation || idScanBusy)return;
   if(setCapturedIdFile(side,idCameraShot)) {
     stopIdCamera();
-    idStatus("Photo added. Recognize the ID when both sides and consent are ready.");
+    idStatus("Photo added. Prepare both sides of each ID, then recognize.");
   }
 }
 function retakeIdCameraPhoto() {
@@ -239,15 +247,19 @@ function setupIdCamera() {
       if(input && !input.disabled)input.click();
     });
     document.getElementById("discountId"+suffix)?.addEventListener("change",e=>{
-      capturedIdFiles[side]=null;
       const file=e.target.files?.[0];
-      if(file && !validIdPhoto(file)) {
-        e.target.value="";
+      e.target.value="";
+      if(idControlsDisabled() || !idGuestDrafts.includes(capturedIdFiles) || !file)return;
+      if(!validIdPhoto(file)) {
         idStatus("Use a clear JPG/PNG photo up to 3 MB.", "error");
-      } else if(file) {
-        idStatus("");
+        return;
       }
-      idCaptureStatus(side,validIdPhoto(getIdFile(side)) ? "Photo uploaded" : "");
+      capturedIdFiles[side]=file;
+      capturedIdFiles.rejected=false;
+      resetIdProcessingConsent();
+      idStatus("");
+      idCaptureStatus(side,"Photo uploaded");
+      syncBookingConsent();
     });
   }
   document.getElementById("takeDiscountIdPhoto")?.addEventListener("click",takeIdCameraPhoto);
@@ -260,25 +272,16 @@ function setupIdCamera() {
     const body=document.getElementById("onlineIdDiscountBody");
     if(body)setIdDiscountExpanded(body.hidden);
   });
-  document.getElementById("addDiscountIdGuest")?.addEventListener("click",()=>{
-    if(idControlsDisabled() || onlineIdClaims.length>=getChargeableIdGuests())return;
-    clearIdFiles();
-    const consent=document.getElementById("discountIdConsent");
-    if(consent)consent.checked=false;
-    idEntryOpen=true;
-    idStatus("");
-    syncIdDiscountUI();
-    document.getElementById("uploadDiscountIdFront")?.focus?.();
-  });
+  document.getElementById("addDiscountIdGuest")?.addEventListener("click",addIdGuestDraft);
   const dialog=document.getElementById("discountIdCameraDialog");
   dialog?.addEventListener("cancel",e=>{e.preventDefault();stopIdCamera();});
   dialog?.addEventListener("close",()=>{if(!dialog.open)stopIdCamera(false);});
   document.getElementById("discountIdNativeCamera")?.addEventListener("change",e=>{
     const side=nativeCameraSide;nativeCameraSide=null;
-    if(side && getOnlinePaymentType()==="full" && !getPendingDraftPaymentType())setCapturedIdFile(side,e.target.files?.[0]);
+    if(side && !idControlsDisabled() && idGuestDrafts.includes(capturedIdFiles) && e.target.files?.[0])setCapturedIdFile(side,e.target.files[0]);
     e.target.value="";
   });
-  window.addEventListener("pagehide",()=>{stopIdCamera();clearIdFiles();});
+  window.addEventListener("pagehide",()=>{stopIdCamera();clearIdFiles(false);onlineIdClaims=[];});
 }
 function getChargeableIdGuests() {
   if (!bookingDraft) return 0;
@@ -298,14 +301,106 @@ function idStatus(message,kind="info") {
     el.setAttribute?.("data-status",kind);
   }
 }
-function clearIdFiles() {
-  capturedIdFiles={front:null,back:null};
+function resetIdProcessingConsent(resetTerms=true) {
+  const consent=document.getElementById("discountIdConsent");
+  if(consent)consent.checked=false;
+  const terms=document.getElementById("bookingTermsAccepted");
+  if(terms && resetTerms)terms.checked=false;
+}
+function clearIdFiles(withBlank=true,resetTerms=true) {
+  idScanGeneration++;
+  for(const draft of idGuestDrafts){draft.front=null;draft.back=null;}
+  idGuestDrafts=[];
+  nextIdGuest=1;
+  capturedIdFiles={guest:nextIdGuest++,front:null,back:null};
+  if(withBlank)idGuestDrafts.push(capturedIdFiles);
+  idEntryOpen=withBlank;
+  idScanBusy=false;
+  resetIdProcessingConsent(resetTerms);
+  refreshIdEditor();
+}
+function idGuestLimit() {
+  return Math.min(MAX_ONLINE_ID_CLAIMS,getChargeableIdGuests());
+}
+function readyIdDraft(draft) {
+  return validIdPhoto(draft.front) && validIdPhoto(draft.back);
+}
+function hasUnrecognizedIdPhotos() {
+  return getOnlinePaymentType()==="full" && !getPendingDraftPaymentType() &&
+    idGuestDrafts.some(draft=>draft.front || draft.back);
+}
+function refreshIdEditor() {
   nativeCameraSide=null;
   for (const id of ["discountIdFront","discountIdBack"]) {
-    const input = document.getElementById(id);
-    if (input) input.value = "";
+    const input=document.getElementById(id);
+    if(input)input.value="";
   }
-  idCaptureStatus("front","");idCaptureStatus("back","");
+  const heading=document.getElementById("activeDiscountIdGuest");
+  if(heading)heading.textContent="Guest "+capturedIdFiles.guest+" • ID photos";
+  for(const side of ["front","back"])idCaptureStatus(side,validIdPhoto(getIdFile(side))?"Photo added":"");
+}
+function selectIdGuestDraft(draft) {
+  if(idControlsDisabled() || !idGuestDrafts.includes(draft))return;
+  stopIdCamera();
+  capturedIdFiles=draft;
+  idEntryOpen=true;
+  refreshIdEditor();
+  if(draft.rejected)idStatus("Guest "+draft.guest+": "+(draft.rejectionMessage || "Please add new photos."),"error");
+  else idStatus("");
+  syncIdDiscountUI();
+  document.getElementById("uploadDiscountIdFront")?.focus?.();
+}
+function addIdGuestDraft() {
+  if(idControlsDisabled() || onlineIdClaims.length+idGuestDrafts.length>=idGuestLimit())return;
+  const draft={guest:nextIdGuest++,front:null,back:null};
+  idGuestDrafts.push(draft);
+  resetIdProcessingConsent();
+  idStatus("");
+  selectIdGuestDraft(draft);
+  syncBookingConsent();
+}
+function removeIdGuestDraft(draft) {
+  if(idControlsDisabled() || !idGuestDrafts.includes(draft))return;
+  stopIdCamera();
+  draft.front=null;draft.back=null;
+  idGuestDrafts=idGuestDrafts.filter(item=>item!==draft);
+  if(capturedIdFiles===draft){
+    capturedIdFiles=idGuestDrafts[0] || {guest:nextIdGuest,front:null,back:null};
+    refreshIdEditor();
+  }
+  idEntryOpen=idGuestDrafts.length>0;
+  resetIdProcessingConsent();
+  idStatus("");
+  syncBookingConsent();
+  document.getElementById("addDiscountIdGuest")?.focus?.();
+}
+function renderIdGuestDrafts() {
+  const rows=document.getElementById("discountIdGuestDrafts");
+  const count=document.getElementById("discountIdGuestCount");
+  if(count)count.textContent=onlineIdClaims.length+" recognized · "+idGuestLimit()+" maximum";
+  if(!rows)return;
+  rows.textContent="";
+  for(const draft of idGuestDrafts){
+    const row=document.createElement("div");
+    row.className="discount-id-draft-row";
+    const edit=document.createElement("button");
+    edit.type="button";
+    edit.className="discount-id-draft-select";
+    edit.setAttribute("aria-pressed",String(draft===capturedIdFiles));
+    edit.disabled=idControlsDisabled();
+    edit.textContent="Guest "+draft.guest+" · "+(readyIdDraft(draft)?"Ready":draft.front || draft.back?"1 of 2 photos":draft.rejected?"Needs new photos":"No photos");
+    if(draft.rejected && draft.rejectionMessage)edit.title=draft.rejectionMessage;
+    edit.addEventListener("click",()=>selectIdGuestDraft(draft));
+    const remove=document.createElement("button");
+    remove.type="button";
+    remove.className="discount-id-remove";
+    remove.textContent="Remove";
+    remove.disabled=idControlsDisabled();
+    remove.setAttribute("aria-label","Remove unrecognized guest "+draft.guest);
+    remove.addEventListener("click",()=>removeIdGuestDraft(draft));
+    row.appendChild(edit);row.appendChild(remove);
+    rows.appendChild(row);
+  }
 }
 function setIdDiscountExpanded(expanded) {
   const body=document.getElementById("onlineIdDiscountBody");
@@ -321,10 +416,11 @@ function idControlsDisabled() {
 function syncIdEntryReadiness() {
   const scan=document.getElementById("scanDiscountId");
   if(!scan)return;
-  const ready=validIdPhoto(getIdFile("front")) && validIdPhoto(getIdFile("back")) &&
+  const ready=idGuestDrafts.length>0 && idGuestDrafts.every(readyIdDraft) &&
     document.getElementById("discountIdConsent")?.checked === true;
-  scan.disabled=idControlsDisabled() || !idEntryOpen || !ready || onlineIdClaims.length>=getChargeableIdGuests();
-  scan.textContent=idScanBusy?"Recognizing ID...":"Recognize ID";
+  const count=idGuestDrafts.length;
+  scan.disabled=idControlsDisabled() || !ready || onlineIdClaims.length+count>idGuestLimit();
+  scan.textContent=idScanBusy?"Recognizing IDs...":count>1?"Recognize "+count+" IDs":"Recognize ID";
   scan.setAttribute?.("aria-busy",String(idScanBusy));
 }
 function syncIdDiscountUI() {
@@ -335,15 +431,29 @@ function syncIdDiscountUI() {
   section.style.display = full ? "" : "none";
   const locked = Boolean(getPendingDraftPaymentType());
   const disabled = idControlsDisabled();
-  const roomForMore=onlineIdClaims.length<getChargeableIdGuests();
+  const limit=idGuestLimit();
+  const roomForMore=onlineIdClaims.length<limit;
   const entry=document.getElementById("discountIdEntry");
+  const editor=document.getElementById("discountIdGuestEditor");
+  const actions=document.getElementById("discountIdBatchActions");
+  const help=document.getElementById("discountIdUploadHelp");
+  const noCharge=document.getElementById("discountIdNoCharge");
+  const queue=document.getElementById("discountIdQueuePanel");
   const add=document.getElementById("addDiscountIdGuest");
+  const unfinished=document.getElementById("discountIdUnrecognizedHint");
+  if(unfinished)unfinished.hidden=!hasUnrecognizedIdPhotos();
+  if(help)help.hidden=locked || !limit;
+  if(noCharge)noCharge.hidden=locked || limit>0;
+  if(queue)queue.hidden=locked || !limit;
   if(entry)entry.hidden=locked || !roomForMore || !idEntryOpen;
-  if(add){add.hidden=locked || !roomForMore || idEntryOpen;add.disabled=disabled;}
+  if(editor)editor.hidden=!idEntryOpen;
+  if(actions)actions.hidden=locked || !roomForMore || !idGuestDrafts.length;
+  if(add){add.hidden=locked || !limit;add.disabled=disabled || onlineIdClaims.length+idGuestDrafts.length>=limit;}
   for (const id of ["discountIdFront","discountIdBack","discountIdConsent","captureDiscountIdFront","captureDiscountIdBack","uploadDiscountIdFront","uploadDiscountIdBack"]) {
     const input = document.getElementById(id);
     if (input) input.disabled = disabled || !roomForMore || !idEntryOpen;
   }
+  if(!locked && limit)renderIdGuestDrafts();
   syncIdEntryReadiness();
   const list = document.getElementById("recognizedDiscountIds");
   if (!list) return;
@@ -367,7 +477,7 @@ function syncIdDiscountUI() {
     remove.addEventListener("click", () => {
       if (idScanBusy || isSubmittingReservation || getPendingDraftPaymentType()) return;
       onlineIdClaims.splice(index, 1);
-      if(!onlineIdClaims.length)idEntryOpen=true;
+      // Remove only the signed claim; new photos are added explicitly with Add Guest ID.
       idStatus("");
       const terms = document.getElementById("bookingTermsAccepted");
       if (terms) terms.checked = false;
@@ -380,46 +490,86 @@ function syncIdDiscountUI() {
   });
 }
 async function scanOnlineEntranceId() {
-  if (idScanBusy || isSubmittingReservation || getPendingDraftPaymentType() || getOnlinePaymentType() !== "full") return;
-  if (onlineIdClaims.length >= getChargeableIdGuests()) return idStatus("All chargeable guests already have a claim.", "error");
-  const front = capturedIdFiles.front || document.getElementById("discountIdFront")?.files?.[0];
-  const back = capturedIdFiles.back || document.getElementById("discountIdBack")?.files?.[0];
+  if (idControlsDisabled()) return;
   if (!document.getElementById("discountIdConsent")?.checked) return idStatus("Please consent to ID processing first.", "error");
-  if (![front,back].every(f => f && ["image/jpeg","image/png"].includes(f.type) && f.size <= 3*1024*1024))
-    return idStatus("Please upload clear front and back JPG/PNG photos, up to 3 MB each.", "error");
+  if (!idGuestDrafts.length || !idGuestDrafts.every(readyIdDraft))
+    return idStatus("Add both JPG/PNG photos for every guest ID, or remove unfinished guests.", "error");
   onlineIdClaims = onlineIdClaims.filter(c => c.expiresAt > Date.now());
+  if (onlineIdClaims.length+idGuestDrafts.length>idGuestLimit())
+    return idStatus("The number of IDs exceeds the chargeable guest or online claim limit.", "error");
+  stopIdCamera();
+  const generation=++idScanGeneration;
+  const drafts=[...idGuestDrafts];
   idScanBusy = true;
+  resetIdProcessingConsent();
   syncBookingConsent();
-  idStatus("Recognizing the front and back of the ID...");
+  let success=0,failed=0,paused=false;
   try {
-    const form = new FormData();
-    form.append("front", front);
-    form.append("back", back);
-    form.append("payment_type", "full");
-    form.append("consent", "true");
-    form.append("existing_claims", JSON.stringify(onlineIdClaims.map(c => c.token)));
-    const response = await fetch(API_BASE + "/bookings/entrance-id/recognize", {
-      method:"POST", headers:{Authorization:getSignedCheckoutAuthorization(),Accept:"application/json"},body:form
-    });
-    const data = await safeReadJson(response);
-    if (!response.ok) throw new Error(data?.message || "ID recognition failed. Please try clearer photos.");
-    if (!data?.claim_token || !["senior","pwd"].includes(data.discount_type) || !Number.isFinite(data.expires_at))
-      throw new Error("ID recognition temporarily unavailable.");
-    onlineIdClaims.push({token:data.claim_token,kind:data.discount_type,expiresAt:data.expires_at});
-    const terms = document.getElementById("bookingTermsAccepted");
-    if (terms) terms.checked = false;
-    idEntryOpen=false;
-    idStatus("ID recognized. The 20% entrance discount has been included in your estimate.", "success");
-  } catch (error) {
-    idEntryOpen=true;
-    idStatus(error.message || "Please try clearer photos or continue without the online discount.", "error");
-  } finally {
-    clearIdFiles();
-    const consent=document.getElementById("discountIdConsent");
-    if(consent)consent.checked=false;
-    idScanBusy = false;
-    renderDraftSummary();
-    syncBookingConsent();
+    const authorization=getSignedCheckoutAuthorization();
+    // Use the existing signed, single-pair endpoint sequentially. Every request
+    // includes all earlier recognized claims, so duplicate-person rules still apply.
+    for(let i=0;i<drafts.length;i++){
+      if(generation!==idScanGeneration)return;
+      const draft=drafts[i];
+      if(onlineIdClaims.some(claim=>claim.expiresAt<=Date.now())){
+        paused=true;idStatus("Recognition paused. An earlier ID claim expired. Remove it and scan again.","error");break;
+      }
+      idStatus("Recognizing ID "+(i+1)+" of "+drafts.length+" (Guest "+draft.guest+")...");
+      try{
+        const form = new FormData();
+        form.append("front", draft.front);
+        form.append("back", draft.back);
+        form.append("payment_type", "full");
+        form.append("consent", "true");
+        form.append("existing_claims", JSON.stringify(onlineIdClaims.map(c => c.token)));
+        const response=await fetch(API_BASE+"/bookings/entrance-id/recognize",{
+          method:"POST",headers:{Authorization:authorization,Accept:"application/json"},body:form
+        });
+        const data=await safeReadJson(response);
+        if(generation!==idScanGeneration)return;
+        if(!response.ok){
+          // Only a rejected photo pair is cleared. Rate limits, authentication or
+          // provider failures pause the batch with unprocessed photos in memory.
+          if(response.status===400 || response.status===409){
+            draft.front=null;draft.back=null;
+            draft.rejected=true;
+            draft.rejectionMessage=String(data?.message || "ID not recognized.").slice(0,240);
+            failed++;
+            idStatus("Guest "+draft.guest+": "+(data?.message || "ID not recognized."),"error");
+            continue;
+          }
+          paused=true;
+          idStatus("Recognition paused after "+success+" ID(s). "+(data?.message || "Please try again later."),"error");
+          break;
+        }
+        if(!data?.claim_token || !["senior","pwd"].includes(data.discount_type) || !Number.isFinite(data.expires_at)){
+          paused=true;
+          idStatus("Recognition paused. ID recognition is temporarily unavailable.","error");
+          break;
+        }
+        onlineIdClaims.push({token:data.claim_token,kind:data.discount_type,expiresAt:data.expires_at});
+        draft.front=null;draft.back=null;
+        idGuestDrafts=idGuestDrafts.filter(item=>item!==draft);
+        success++;
+      }catch(error){
+        if(generation!==idScanGeneration)return;
+        paused=true;
+        idStatus("Recognition paused after "+success+" ID(s). Please try again later.","error");
+        break;
+      }
+    }
+    if(!paused)idStatus(failed?success+" recognized; "+failed+" ID(s) need new photos. Select the unfinished guest to retry or remove.":success+" ID(s) recognized. The 20% entrance discount has been included in your estimate.",failed?"error":"success");
+  }catch(error){
+    if(generation===idScanGeneration)idStatus(error.message || "Recognition temporarily unavailable.","error");
+  }finally{
+    if(generation===idScanGeneration){
+      capturedIdFiles=idGuestDrafts[0] || {guest:nextIdGuest,front:null,back:null};
+      idEntryOpen=idGuestDrafts.length>0;
+      idScanBusy=false;
+      refreshIdEditor();
+      renderDraftSummary();
+      syncBookingConsent();
+    }
   }
 }
 function getOnlinePaymentType() {
@@ -461,19 +611,19 @@ function syncBookingConsent() {
   const terms = document.getElementById("bookingTermsAccepted");
   const button = document.getElementById("paypalButton");
   const hint = document.getElementById("bookingConsentHint");
-  if (terms) terms.disabled = isSubmittingReservation || checkoutInitializing;
+  if (terms) terms.disabled = isSubmittingReservation || checkoutInitializing || idScanBusy;
   const note=document.getElementById("paymentReminderNote");
   if(note)note.disabled=isSubmittingReservation || checkoutInitializing;
   const paymentType = document.getElementById("onlinePaymentType");
   if (paymentType) paymentType.disabled = isSubmittingReservation || checkoutInitializing || idScanBusy || Boolean(getPendingDraftPaymentType());
   syncPaymentOptionCards();
   if (button) {
-    button.hidden = idScanBusy || !paypalReady || !bookingTermsAccepted() || paymentHoldEnded();
-    button.setAttribute("aria-disabled", String(isSubmittingReservation || !bookingTermsAccepted() || paymentHoldEnded()));
+    button.hidden = idScanBusy || hasUnrecognizedIdPhotos() || !paypalReady || !bookingTermsAccepted() || paymentHoldEnded();
+    button.setAttribute("aria-disabled", String(isSubmittingReservation || idScanBusy || hasUnrecognizedIdPhotos() || !bookingTermsAccepted() || paymentHoldEnded()));
   }
   if (hint) hint.hidden = bookingTermsAccepted();
   const placeholder = document.getElementById("paypalConsentPlaceholder");
-  if (placeholder) placeholder.hidden = paypalReady && bookingTermsAccepted();
+  if (placeholder) placeholder.hidden = paypalReady && bookingTermsAccepted() && !hasUnrecognizedIdPhotos();
   syncIdDiscountUI();
 }
 function setCheckoutBusy(value) {
@@ -1361,6 +1511,7 @@ function clearPendingPayPalReservation() {
 // Stores the draft signature so a changed booking cannot silently reuse an older reservation.
 async function createPayPalReservationIfNeeded() {
   if (idScanBusy) throw new Error("Please wait for ID recognition to finish.");
+  if (hasUnrecognizedIdPhotos()) throw new Error("Recognize or remove unfinished ID photos before payment.");
   if (!bookingTermsAccepted()) throw new Error("Please accept the booking terms and resort policies.");
   const user = JSON.parse(localStorage.getItem("user"));
 
@@ -1458,6 +1609,7 @@ async function createPayPalReservationIfNeeded() {
     createdAt: new Date().toISOString(),
   });
   onlineIdClaims = [];
+  clearIdFiles(false,false);
   renderDraftSummary();
   syncBookingConsent();
 

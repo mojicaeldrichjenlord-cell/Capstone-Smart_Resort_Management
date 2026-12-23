@@ -21,7 +21,7 @@ test("payment page loads scoped minimalist stylesheet and preserves PayPal SDK e
   assert.ok(html.indexOf("booking-payment-minimal.css") > html.indexOf("booking-payment.css"));
   assert.match(html, /<paypal-button\s+id="paypalButton"\s+type="pay"\s+hidden/);
   assert.match(html, /<option value="paypal" selected>PayPal<\/option>/);
-  assert.match(html, /booking-payment\.js\?v=20261223-rev01e/);
+  assert.match(html, /booking-payment\.js\?v=20261223-rev01f/);
 });
 
 test("all payment and transaction IDs used by existing JS remain exactly once", () => {
@@ -101,7 +101,7 @@ test("neutral styles are scoped; legacy QR code and JS stay untouched", () => {
   assert.match(script, /setupPaymentForm\(\)/);
 });
 
-test("UI-138 terms are unchecked and PayPal is gated without changing amounts",()=>{assert.match(html,/id="bookingTermsAccepted"/);assert.doesNotMatch(html,/id="bookingTermsAccepted"[^>]*\schecked/);assert.match(html,/id="bookingTermsDialog"/);assert.match(script,/if \(isSubmittingReservation \|\| !bookingTermsAccepted\(\)\)/);assert.match(script,/terms_version: BOOKING_TERMS_VERSION/);assert.match(script,/button.hidden = idScanBusy \|\| !paypalReady \|\| !bookingTermsAccepted\(\)/);});
+test("UI-138 terms are unchecked and PayPal is gated without changing amounts",()=>{assert.match(html,/id="bookingTermsAccepted"/);assert.doesNotMatch(html,/id="bookingTermsAccepted"[^>]*\schecked/);assert.match(html,/id="bookingTermsDialog"/);assert.match(script,/if \(isSubmittingReservation \|\| !bookingTermsAccepted\(\)\)/);assert.match(script,/terms_version: BOOKING_TERMS_VERSION/);assert.match(script,/button.hidden = idScanBusy \|\| hasUnrecognizedIdPhotos\(\) \|\| !paypalReady \|\| !bookingTermsAccepted\(\)/);});
 
 
 test("UI-137B only accommodation items scroll when the list exceeds its compact height", () => {
@@ -132,8 +132,8 @@ test("REV-01B both payment options are visible and only a full booking includes 
 test("REV-01B live UI calculation switches between 50% and full without double-counting entrance",()=>{
  const vm=require("node:vm");
  const nodes=new Map(), store=new Map();
- const node=id=>{if(!nodes.has(id))nodes.set(id,{value:"",textContent:"",innerHTML:"",disabled:false,checked:true,style:{},setAttribute(){}});return nodes.get(id);};
- const sandbox={document:{addEventListener(){},getElementById:node},sessionStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}};
+ const node=id=>{if(!nodes.has(id))nodes.set(id,{value:"",textContent:"",innerHTML:"",disabled:false,checked:true,style:{},setAttribute(){},appendChild(){}});return nodes.get(id);};
+ const sandbox={document:{addEventListener(){},getElementById:node,createElement(){return {setAttribute(){},addEventListener(){},appendChild(){}}}},sessionStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)}};
  vm.createContext(sandbox);vm.runInContext(script,sandbox);
  vm.runInContext(`
   bookingDraft={user_id:9,guest_count:2,entrance_type:"pool_beach",items:[{accommodation_id:1,slot_type:"night",check_in_date:"2026-12-28"}]};
@@ -174,8 +174,8 @@ test("REV-01D camera and file input choices remain optional and reuse secure ID 
  assert.match(html,/id="discountIdCameraPreview" autoplay playsinline muted/);
  assert.match(script,/navigator\.mediaDevices\.getUserMedia\(\{audio:false,video:/);
  assert.match(script,/track\.stop\(\)/);
- assert.match(script,/capturedIdFiles\.front \|\| document\.getElementById/);
- assert.match(script,/capturedIdFiles\.back \|\| document\.getElementById/);
+ assert.match(script,/form\.append\("front", draft\.front\)/);
+ assert.match(script,/form\.append\("back", draft\.back\)/);
  assert.match(script,/window\.addEventListener\("pagehide"/);
 });
 test("REV-01D camera canceled during permission request immediately stops late stream",async()=>{

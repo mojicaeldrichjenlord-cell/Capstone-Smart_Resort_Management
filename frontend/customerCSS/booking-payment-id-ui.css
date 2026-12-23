@@ -176,3 +176,20 @@ html[data-customer-theme="dark"] body.customer-payment-page {
   .customer-payment-page .discount-id-button { min-height:44px; }
   .customer-payment-page .discount-id-camera-close { width:44px; height:44px; flex-basis:44px; }
 }
+
+/* REV-01F: compact guest queue, shared photo editor, sequential recognition. */
+.customer-payment-page #onlineIdDiscountSection [hidden] { display:none !important; }
+.customer-payment-page .discount-id-queue-panel { display:grid; gap:7px; margin:0 0 10px; }
+.customer-payment-page .discount-id-queue-header { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.customer-payment-page .discount-id-queue-header strong { font-size:.83rem; color:var(--id-ink); }
+.customer-payment-page .discount-id-queue-header small { color:var(--id-muted); font-size:.73rem; }
+.customer-payment-page .discount-id-draft-list { display:grid; gap:5px; max-height:180px; overflow-y:auto; }
+.customer-payment-page .discount-id-draft-row { display:flex; align-items:center; gap:7px; min-width:0; }
+.customer-payment-page .discount-id-draft-select { flex:1; min-width:0; padding:8px 9px; border:1px solid var(--id-border); border-radius:8px; background:var(--id-panel); color:var(--id-ink); cursor:pointer; text-align:left; font:inherit; font-size:.78rem; }
+.customer-payment-page .discount-id-draft-select[aria-pressed="true"] { border-color:var(--id-action); background:var(--id-soft); color:var(--id-accent); font-weight:700; }
+.customer-payment-page .discount-id-draft-select:disabled { opacity:.68; cursor:not-allowed; }
+.customer-payment-page .discount-id-draft-select:focus-visible { outline:3px solid var(--customer-focus,#5eead4); outline-offset:-2px; }
+.customer-payment-page .discount-id-editor-heading { margin:0 0 7px; font-size:.82rem; font-weight:700; color:var(--id-ink); }
+.customer-payment-page .discount-id-no-charge { margin:0; padding:10px; background:var(--id-soft); border:1px solid var(--id-border); border-radius:8px; color:var(--id-accent); font-size:.8rem; line-height:1.5; }
+.customer-payment-page .discount-id-unrecognized-hint { margin:8px 0 0; }
+.customer-payment-page .discount-id-queue-panel .discount-id-add { border-style:dashed; color:var(--id-accent); font-weight:750; }

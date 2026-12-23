@@ -3,7 +3,7 @@ const test=require("node:test"),assert=require("node:assert/strict"),fs=require(
 const root=path.join(__dirname,"../../frontend");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 const html=read("customerHTML/booking-payment.html"),css=read("customerCSS/booking-payment-id-ui.css"),source=read("customerJS/booking-payment.js");
-function fixture(){
+function fixture(recognize){
  const nodes=new Map(),store=new Map(),requests=[],revoked=[],urls=[],tracks={stopped:0},stream={getTracks:()=>[{stop(){tracks.stopped++;}}]};
  function node(id){if(!nodes.has(id)){
    const item={id,style:{},hidden:false,disabled:false,checked:false,files:[],open:false,events:{},children:[],srcObject:null,attrs:{},value:"",
@@ -17,7 +17,7 @@ function fixture(){
    window:{addEventListener(){}},navigator:{mediaDevices:{getUserMedia:async()=>stream}},
    sessionStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},Event,File,Blob,FormData,
    URL:{createObjectURL(file){urls.push(file);return "blob:synthetic-"+urls.length},revokeObjectURL:url=>revoked.push(url)},
-   API_BASE:"http://localhost:5000/api",fetch:async(url,opts)=>{requests.push({url,opts});return {ok:true,text:async()=>JSON.stringify({claim_token:"synthetic-token",discount_type:"senior",expires_at:Date.now()+60000})};}};
+   API_BASE:"http://localhost:5000/api",fetch:async(url,opts)=>{requests.push({url,opts});if(recognize)return recognize(url,opts,requests.length);return {ok:true,text:async()=>JSON.stringify({claim_token:"synthetic-token",discount_type:"senior",expires_at:Date.now()+60000})};}};
  vm.createContext(sandbox);vm.runInContext(source,sandbox);
  vm.runInContext('checkoutInitializing=false; bookingDraft={user_id:9,guest_count:2,items:[]}; updateQrPlaceholder=()=>{};',sandbox);
  node("onlinePaymentType").value="full";
@@ -113,4 +113,127 @@ test("REV01E recognized claims require explicit signed recognition and allow ano
  assert.equal(node("discountIdEntry").hidden,true);assert.equal(node("addDiscountIdGuest").hidden,false);
  assert.equal(node("discountIdConsent").checked,false);assert.equal(node("bookingTermsAccepted").checked,false);
  node("addDiscountIdGuest").click();assert.equal(node("discountIdEntry").hidden,false);assert.equal(node("scanDiscountId").disabled,true);
+});
+
+function recognized(index,kind="senior"){
+ return {ok:true,status:200,text:async()=>JSON.stringify({claim_token:"synthetic-"+index,discount_type:kind,expires_at:Date.now()+60000})};
+}
+function rejected(status,message){
+ return {ok:false,status,text:async()=>JSON.stringify({message})};
+}
+function preparePair(run,n){
+ run(`setCapturedIdFile("front",new File(["synthetic-front-${n}"],"front-${n}.jpg",{type:"image/jpeg"}));setCapturedIdFile("back",new File(["synthetic-back-${n}"],"back-${n}.png",{type:"image/png"}));`);
+}
+test("REV01F six staged guest IDs, three Senior and three PWD, are recognized sequentially with prior claims",async()=>{
+ const {node,run,store,requests}=fixture((url,opts,n)=>recognized(n,n<=3?"pwd":"senior"));
+ store.set("customerToken","cus1.synthetic.signature");
+ run("bookingDraft.guest_count=6;setupIdCamera();syncBookingConsent()");
+ assert.equal(node("addDiscountIdGuest").hidden,false);
+ for(let i=1;i<=6;i++){
+   if(i>1)node("addDiscountIdGuest").click();
+   preparePair(run,i);
+ }
+ assert.equal(run("idGuestDrafts.length"),6);
+ assert.equal(node("addDiscountIdGuest").disabled,true);
+ assert.equal(requests.length,0);
+ run("selectIdGuestDraft(idGuestDrafts[0])");
+ assert.equal(run("capturedIdFiles.front.name"),"front-1.jpg");
+ assert.equal(run("capturedIdFiles.back.name"),"back-1.png");
+ assert.equal(node("scanDiscountId").disabled,true);
+ node("discountIdConsent").checked=true;
+ run("syncIdEntryReadiness()");
+ assert.equal(node("scanDiscountId").textContent,"Recognize 6 IDs");
+ assert.equal(node("scanDiscountId").disabled,false);
+ await run("scanOnlineEntranceId()");
+ assert.equal(requests.length,6);
+ for(let i=0;i<6;i++){
+   const opts=requests[i].opts;
+   assert.equal(opts.headers.Authorization,"Bearer cus1.synthetic.signature");
+   assert.equal(opts.body.get("front").name,`front-${i+1}.jpg`);
+   assert.equal(opts.body.get("back").name,`back-${i+1}.png`);
+   assert.equal(opts.body.get("consent"),"true");
+   assert.deepEqual(JSON.parse(opts.body.get("existing_claims")),Array.from({length:i},(_,j)=>"synthetic-"+(j+1)));
+ }
+ assert.equal(run('onlineIdClaims.filter(c=>c.kind==="pwd").length'),3);
+ assert.equal(run('onlineIdClaims.filter(c=>c.kind==="senior").length'),3);
+ assert.equal(run("getIdDiscountPreview(1800)"),360);
+ assert.equal(run("idGuestDrafts.length"),0);
+ assert.equal(run("capturedIdFiles.front"),null);
+ assert.equal(node("addDiscountIdGuest").disabled,true);
+ assert.equal(node("discountIdEntry").hidden,true);
+ assert.equal(node("bookingTermsAccepted").checked,false);
+});
+test("REV01F rejection keeps successful discounts, clears rejected image pair, and continues remaining guest IDs",async()=>{
+ const {node,run,store,requests}=fixture((url,opts,n)=>n===2?rejected(409,"Duplicate identity."):recognized(n));
+ store.set("customerToken","cus1.synthetic.signature");
+ run("bookingDraft.guest_count=3;setupIdCamera();syncBookingConsent()");
+ for(let i=1;i<=3;i++){if(i>1)node("addDiscountIdGuest").click();preparePair(run,i);}
+ node("discountIdConsent").checked=true;await run("scanOnlineEntranceId()");
+ assert.equal(requests.length,3);
+ assert.deepEqual(JSON.parse(requests[2].opts.body.get("existing_claims")),["synthetic-1"]);
+ assert.equal(run("onlineIdClaims.length"),2);
+ assert.equal(run("idGuestDrafts.length"),1);
+ assert.equal(run("capturedIdFiles.guest"),2);
+ assert.equal(run("capturedIdFiles.front"),null);
+ assert.equal(run("capturedIdFiles.rejected"),true);
+ assert.match(node("discountIdStatus").textContent,/2 recognized; 1 ID/);
+ assert.equal(node("scanDiscountId").disabled,true);
+ run("removeIdGuestDraft(capturedIdFiles)");
+ assert.equal(run("idGuestDrafts.length"),0);
+ assert.equal(run("onlineIdClaims.length"),2);
+});
+test("REV01F throttle pauses the batch without resending or discarding unprocessed pairs",async()=>{
+ const {node,run,store,requests}=fixture((url,opts,n)=>n===2?rejected(429,"Please wait a minute."):recognized(n));
+ store.set("customerToken","cus1.synthetic.signature");
+ run("bookingDraft.guest_count=3;setupIdCamera();syncBookingConsent()");
+ for(let i=1;i<=3;i++){if(i>1)node("addDiscountIdGuest").click();preparePair(run,i);}
+ node("discountIdConsent").checked=true;await run("scanOnlineEntranceId()");
+ assert.equal(requests.length,2);
+ assert.equal(run("onlineIdClaims.length"),1);assert.equal(run("idGuestDrafts.length"),2);
+ assert.equal(run("idGuestDrafts.every(readyIdDraft)"),true);
+ assert.equal(node("discountIdConsent").checked,false);
+ assert.match(node("discountIdStatus").textContent,/Please wait a minute/);
+ assert.equal(node("scanDiscountId").disabled,true);
+ node("discountIdConsent").checked=true;await run("scanOnlineEntranceId()");
+ assert.equal(requests.length,4);
+ assert.equal(requests[2].opts.body.get("front").name,"front-2.jpg");
+ assert.equal(requests[3].opts.body.get("front").name,"front-3.jpg");
+ assert.equal(run("onlineIdClaims.length"),3);
+});
+test("REV01F missing photo or consent prevents sending any ID, and unfinished photos prevent payment",async()=>{
+ const {node,run,store,requests}=fixture();
+ store.set("customerToken","cus1.synthetic.signature");
+ run("setupIdCamera();syncBookingConsent();paypalReady=true");
+ preparePair(run,1);node("addDiscountIdGuest").click();
+ node("discountIdConsent").checked=true;await run("scanOnlineEntranceId()");
+ assert.equal(requests.length,0);
+ assert.match(node("discountIdStatus").textContent,/both JPG\/PNG photos/);
+ node("bookingTermsAccepted").checked=true;run("syncBookingConsent()");
+ assert.equal(node("paypalButton").hidden,true);
+ await assert.rejects(run("createPayPalReservationIfNeeded()"),/Recognize or remove unfinished ID photos/);
+ run("removeIdGuestDraft(capturedIdFiles);removeIdGuestDraft(capturedIdFiles)");
+ node("bookingTermsAccepted").checked=true;run("syncBookingConsent()");
+ assert.equal(node("paypalButton").hidden,false);
+});
+test("REV01F no chargeable guests shows free-entrance explanation and prevents staging",()=>{
+ const {node,run}=fixture();
+ run("getChargeableIdGuests=()=>0;setupIdCamera();syncBookingConsent()");
+ assert.equal(node("discountIdNoCharge").hidden,false);
+ assert.equal(node("discountIdEntry").hidden,true);
+ assert.equal(node("addDiscountIdGuest").hidden,true);
+ node("addDiscountIdGuest").click();assert.equal(run("idGuestDrafts.length"),1);
+});
+test("REV01F navigation during recognition discards staged files and ignores delayed signed response",async()=>{
+ let reply;
+ const {node,run,store,requests}=fixture(()=>new Promise(resolve=>{reply=resolve;}));
+ store.set("customerToken","cus1.synthetic.signature");
+ run("setupIdCamera();syncBookingConsent()");preparePair(run,1);
+ node("discountIdConsent").checked=true;
+ const pending=run("scanOnlineEntranceId()");
+ assert.equal(requests.length,1);
+ run("clearIdFiles(false);onlineIdClaims=[]");
+ reply(recognized(1));await pending;
+ assert.equal(run("onlineIdClaims.length"),0);
+ assert.equal(run("idGuestDrafts.length"),0);
+ assert.equal(run("capturedIdFiles.front"),null);
 });
