@@ -508,6 +508,16 @@ function syncIdDiscountUI() {
   if(!locked && limit)renderIdGuestDrafts();
   syncIdEntryReadiness();
   const list = document.getElementById("recognizedDiscountIds");
+  const results=document.getElementById("recognizedDiscountSummary");
+  const count=document.getElementById("recognizedDiscountTotal");
+  const pwdCount=document.getElementById("recognizedPwdCount");
+  const seniorCount=document.getElementById("recognizedSeniorCount");
+  const pwd=onlineIdClaims.filter(claim=>claim.kind==="pwd").length;
+  const senior=onlineIdClaims.filter(claim=>claim.kind==="senior").length;
+  if(results)results.hidden=!full || locked || !onlineIdClaims.length;
+  if(count)count.textContent=String(pwd+senior);
+  if(pwdCount)pwdCount.textContent=String(pwd);
+  if(seniorCount)seniorCount.textContent=String(senior);
   if (!list) return;
   list.textContent = "";
   if (locked) {
@@ -515,20 +525,31 @@ function syncIdDiscountUI() {
     list.textContent = "Payment already created. Recognized ID discounts: " + (Number(pending?.onlineClaimCount) || 0);
     return;
   }
-  onlineIdClaims.forEach((claim, index) => {
+  if(!full)return;
+  const ordered=onlineIdClaims.map((claim,index)=>({claim,guest:claim.guest ?? index+1})).sort((a,b)=>a.guest-b.guest);
+  ordered.forEach(({claim,guest}) => {
     const row = document.createElement("div");
     row.className="discount-id-claim";
-    const label=document.createElement("span");
-    label.textContent=(claim.kind === "senior" ? "Senior citizen" : "PWD") + " ID " + (index + 1) + " recognized (20%)";
+    const label=document.createElement("div");
+    label.className="discount-id-claim-label";
+    const heading=document.createElement("strong");
+    heading.textContent="Guest "+guest;
+    const category=document.createElement("small");
+    category.textContent=(claim.kind==="senior"?"Senior Citizen":"PWD")+" ID recognized";
+    label.appendChild(heading);
+    label.appendChild(category);
+    const discount=document.createElement("span");
+    discount.className="discount-id-claim-badge";
+    discount.textContent="20% off";
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className="discount-id-remove";
     remove.textContent = "Remove";
-    remove.setAttribute("aria-label","Remove ID discount "+(index+1));
+    remove.setAttribute("aria-label","Remove ID discount for guest "+guest);
     remove.disabled = disabled;
     remove.addEventListener("click", () => {
-      if (idScanBusy || isSubmittingReservation || getPendingDraftPaymentType()) return;
-      onlineIdClaims.splice(index, 1);
+      if (idControlsDisabled() || !onlineIdClaims.includes(claim)) return;
+      onlineIdClaims=onlineIdClaims.filter(item=>item!==claim);
       // Remove only the signed claim; new photos are added explicitly with Add Guest ID.
       idStatus("");
       const terms = document.getElementById("bookingTermsAccepted");
@@ -537,6 +558,7 @@ function syncIdDiscountUI() {
       syncBookingConsent();
     });
     row.appendChild(label);
+    row.appendChild(discount);
     row.appendChild(remove);
     list.appendChild(row);
   });
@@ -600,7 +622,7 @@ async function scanOnlineEntranceId() {
           idStatus("Recognition paused. ID recognition is temporarily unavailable.","error");
           break;
         }
-        onlineIdClaims.push({token:data.claim_token,kind:data.discount_type,expiresAt:data.expires_at});
+        onlineIdClaims.push({token:data.claim_token,kind:data.discount_type,expiresAt:data.expires_at,guest:draft.guest});
         draft.front=null;draft.back=null;
         idGuestDrafts=idGuestDrafts.filter(item=>item!==draft);
         success++;

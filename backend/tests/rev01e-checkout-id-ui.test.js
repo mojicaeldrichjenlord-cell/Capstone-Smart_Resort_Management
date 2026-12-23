@@ -13,7 +13,7 @@ function fixture(recognize){
       showModal(){this.open=true},close(){this.open=false},play:async()=>{}};
    nodes.set(id,item);
  }return nodes.get(id);}
- const sandbox={document:{getElementById:node,addEventListener(){},createElement(tag){if(tag==="canvas")return {width:0,height:0,getContext:()=>({drawImage(){}}),toBlob(cb){cb(new Blob(["synthetic-only"],{type:"image/jpeg"}));}};return {tag,children:[],setAttribute(){},addEventListener(){},appendChild(v){this.children.push(v)}};}},
+ const sandbox={document:{getElementById:node,addEventListener(){},createElement(tag){if(tag==="canvas")return {width:0,height:0,getContext:()=>({drawImage(){}}),toBlob(cb){cb(new Blob(["synthetic-only"],{type:"image/jpeg"}));}};return {tag,children:[],attrs:{},events:{},setAttribute(k,v){this.attrs[k]=String(v)},addEventListener(k,fn){this.events[k]=fn},appendChild(v){this.children.push(v)}};}},
    window:{addEventListener(){}},navigator:{mediaDevices:{getUserMedia:async()=>stream}},
    sessionStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},Event,File,Blob,FormData,
    URL:{createObjectURL(file){urls.push(file);return "blob:synthetic-"+urls.length},revokeObjectURL:url=>revoked.push(url)},
@@ -330,4 +330,45 @@ test("REV01G preview error falls back safely and non-full checkout releases rema
  node("onlinePaymentType").value="downpayment";run("syncBookingConsent()");
  assert.equal(back.hidden,true);assert.equal(back.src,"");
  assert.deepEqual(revoked,["blob:synthetic-1","blob:synthetic-2"]);
+});
+
+test("REV01H recognized results use server categories and preserve guest slot numbers despite rejection, retry and removal",async()=>{
+ const {node,run,store,requests}=fixture((url,opts,n)=>n===2?rejected(409,"Duplicate identity.") : recognized(n,n===1?"pwd":"senior"));
+ store.set("customerToken","cus1.synthetic.signature");
+ run("bookingDraft.guest_count=3;setupIdCamera();syncBookingConsent()");
+ assert.equal(node("recognizedDiscountSummary").hidden,true);
+ for(let i=1;i<=3;i++){if(i>1)node("addDiscountIdGuest").click();preparePair(run,i);}
+ node("discountIdConsent").checked=true;await run("scanOnlineEntranceId()");
+ assert.equal(requests.length,3);
+ assert.equal(node("recognizedDiscountSummary").hidden,false);
+ assert.equal(node("recognizedPwdCount").textContent,"1");
+ assert.equal(node("recognizedSeniorCount").textContent,"1");
+ assert.equal(node("recognizedDiscountTotal").textContent,"2");
+ assert.equal(run("onlineIdClaims.map(c=>c.guest).join(',')"),"1,3");
+ let rows=node("recognizedDiscountIds").children.slice(-2);
+ assert.equal(rows[0].children[0].children[0].textContent,"Guest 1");
+ assert.equal(rows[0].children[0].children[1].textContent,"PWD ID recognized");
+ assert.equal(rows[1].children[0].children[0].textContent,"Guest 3");
+ assert.equal(rows[1].children[0].children[1].textContent,"Senior Citizen ID recognized");
+ assert.equal(rows[1].children[1].textContent,"20% off");
+ preparePair(run,2);node("discountIdConsent").checked=true;await run("scanOnlineEntranceId()");
+ assert.equal(node("recognizedDiscountTotal").textContent,"3");
+ assert.equal(node("recognizedSeniorCount").textContent,"2");
+ rows=node("recognizedDiscountIds").children.slice(-3);
+ assert.deepEqual(rows.map(row=>row.children[0].children[0].textContent),["Guest 1","Guest 2","Guest 3"]);
+ assert.equal(rows[1].children[2].attrs["aria-label"],"Remove ID discount for guest 2");
+ rows[1].children[2].events.click();
+ assert.equal(node("recognizedDiscountTotal").textContent,"2");
+ assert.equal(node("recognizedSeniorCount").textContent,"1");
+ assert.equal(run("onlineIdClaims.map(c=>c.guest).join(',')"),"1,3");
+ const tokens=run("onlineIdClaims.map(c=>c.token).join(',')");
+ assert.equal(tokens,"synthetic-1,synthetic-3");
+});
+test("REV01H pending checkout never invents category details from an aggregate claim count",()=>{
+ const {node,run,store}=fixture();
+ const sig=run('getPayPalDraftSignature("full")');
+ store.set("smartresort_paypal_pending_v1",JSON.stringify({bookingId:7,draftSignature:sig,onlineClaimCount:6}));
+ run("syncBookingConsent()");
+ assert.equal(node("recognizedDiscountSummary").hidden,true);
+ assert.match(node("recognizedDiscountIds").textContent,/Recognized ID discounts: 6/);
 });

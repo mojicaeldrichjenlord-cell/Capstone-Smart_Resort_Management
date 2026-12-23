@@ -137,7 +137,7 @@
   <link rel="stylesheet" href="../sharedCSS/consent.css?v=20261130-ui138b" />
   <link rel="stylesheet" href="../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06" />
   <link rel="stylesheet" href="../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e" />
-  <link rel="stylesheet" href="../customerCSS/booking-payment-id-ui.css?v=20261223-rev01g" />
+  <link rel="stylesheet" href="../customerCSS/booking-payment-id-ui.css?v=20261223-rev01h" />
 </head>
 
   <body class="customer-payment-page customer-manager-tone" data-customer-compact="booking-payment">
@@ -293,6 +293,16 @@
                         </div>
                         <div id="discountIdGuestDrafts" class="discount-id-draft-list" aria-label="Guest ID photo slots"></div>
                         <button type="button" id="addDiscountIdGuest" class="discount-id-button discount-id-add">+ Add Guest ID</button>
+                      </div>
+                      <div id="recognizedDiscountSummary" class="discount-id-result-summary" hidden>
+                        <div class="discount-id-result-heading">
+                          <strong>Recognized IDs</strong>
+                          <span><b id="recognizedDiscountTotal">0</b> eligible guests</span>
+                        </div>
+                        <div class="discount-id-result-counts">
+                          <span>PWD <b id="recognizedPwdCount">0</b></span>
+                          <span>Senior Citizen <b id="recognizedSeniorCount">0</b></span>
+                        </div>
                       </div>
                       <div id="recognizedDiscountIds" class="discount-id-claims" aria-live="polite"></div>
                       <div id="discountIdEntry" class="discount-id-entry">
@@ -536,7 +546,7 @@
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../sharedJS/consent.js?v=20261130-ui138"></script>
     <script src="../sharedJS/action-loading.js?v=20261130-ui134c"></script>
-  <script src="../customerJS/booking-payment.js?v=20261223-rev01g"></script>
+  <script src="../customerJS/booking-payment.js?v=20261223-rev01h"></script>
 
 
 
