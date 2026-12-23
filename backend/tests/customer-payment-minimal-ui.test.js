@@ -21,7 +21,7 @@ test("payment page loads scoped minimalist stylesheet and preserves PayPal SDK e
   assert.ok(html.indexOf("booking-payment-minimal.css") > html.indexOf("booking-payment.css"));
   assert.match(html, /<paypal-button\s+id="paypalButton"\s+type="pay"\s+hidden/);
   assert.match(html, /<option value="paypal" selected>PayPal<\/option>/);
-  assert.match(html, /booking-payment\.js\?v=20261222-rev01d/);
+  assert.match(html, /booking-payment\.js\?v=20261223-rev01e/);
 });
 
 test("all payment and transaction IDs used by existing JS remain exactly once", () => {
@@ -71,7 +71,7 @@ test("breakdown emphasizes pay-now, distinguishes onsite and retains estimates",
   assert.match(html, /Estimated total due at resort/);
   assert.match(html, /Down payment is based on the accommodation total only/);
   assert.match(html, /only an estimate for the first day/);
-  assert.match(css, /\.customer-payment-page \.payment-row:nth-child\(2\)/);
+  assert.match(css, /\.customer-payment-page \.payment-due-row/);
   assert.match(css, /--checkout-teal:\s*#0f766e/);
   assert.match(css, /--checkout-page:\s*#f8fafc/);
   assert.match(css, /--checkout-border:\s*#e2e8f0/);
@@ -106,7 +106,7 @@ test("UI-138 terms are unchecked and PayPal is gated without changing amounts",(
 
 test("UI-137B only accommodation items scroll when the list exceeds its compact height", () => {
   assert.match(html, /id="reservationSummaryList"[^>]*role="region"[^>]*aria-labelledby="accommodationSummaryHeading"[^>]*tabindex="0"/);
-  assert.match(html, /booking-payment-minimal\.css\?v=20261130-ui137b/);
+  assert.match(html, /booking-payment-minimal\.css\?v=20261223-rev01e/);
   const rule = css.match(/\.customer-payment-page \.booking-summary-details #reservationSummaryList\s*\{([^}]+)\}/)?.[1] || "";
   assert.match(rule, /max-height:\s*224px/);
   assert.match(rule, /overflow-y:\s*auto/);

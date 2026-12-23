@@ -21,7 +21,7 @@
     <link rel="stylesheet" href="../customerCSS/booking-payment.css" />
     <link rel="stylesheet" href="../sharedCSS/customer-navbar.css?v=20261120-ui30" />
     <!-- Stage Payment-18: presentation-only coastal minimalist overrides. -->
-    <link rel="stylesheet" href="../customerCSS/booking-payment-minimal.css?v=20261130-ui137b" />
+    <link rel="stylesheet" href="../customerCSS/booking-payment-minimal.css?v=20261223-rev01e" />
 
     <!-- ======================================================
        QR MODAL CSS
@@ -128,7 +128,7 @@
   <link rel="stylesheet" href="../customerCSS/customer-theme-tokens.css?v=20261121-dm01" />
   <link rel="stylesheet" href="../customerCSS/customer-theme-toggle.css?v=20261205-ui153" />
   <!-- DM-03: Soft Dark styling, screen-only and customer-only. Light Mode unaffected. -->
-  <link rel="stylesheet" href="../customerCSS/customer-dark-skin-dm03.css?v=20261121-dm03" />
+  <link rel="stylesheet" href="../customerCSS/customer-dark-skin-dm03.css?v=20261223-rev01e" />
   <!-- DM-04: Soft Dark polish, background icon removal and My Bookings fixes. -->
   <link rel="stylesheet" href="../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04" />
   <!-- DM-05: Compact signed-in Customer mobile menu, touch-friendly Theme row. -->
@@ -137,6 +137,7 @@
   <link rel="stylesheet" href="../sharedCSS/consent.css?v=20261130-ui138b" />
   <link rel="stylesheet" href="../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06" />
   <link rel="stylesheet" href="../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e" />
+  <link rel="stylesheet" href="../customerCSS/booking-payment-id-ui.css?v=20261223-rev01e" />
 </head>
 
   <body class="customer-payment-page customer-manager-tone" data-customer-compact="booking-payment">
@@ -203,15 +204,7 @@
                       <strong id="paymentAccommodationTotal">₱0.00</strong>
                     </div>
     
-                    <div class="payment-row">
-                      <span id="paymentDueLabel">Downpayment due now (50%)</span>
-                      <strong id="paymentDownpayment">₱0.00</strong>
-                    </div>
     
-                    <div class="payment-row">
-                      <span>Remaining balance at resort</span>
-                      <strong id="paymentRemaining">₱0.00</strong>
-                    </div>
     
                     <div class="payment-row">
                       <span id="paymentEntranceLabel">Estimated entrance fee (onsite)</span>
@@ -221,6 +214,14 @@
                     <div class="payment-row" id="paymentDiscountRow" hidden style="display:none;">
                       <span>Online entrance discount (20% per eligible guest)</span>
                       <strong id="paymentDiscountAmount">−₱0.00</strong>
+                    </div>
+                    <div class="payment-row payment-due-row">
+                      <span id="paymentDueLabel">Downpayment due now (50%)</span>
+                      <strong id="paymentDownpayment">₱0.00</strong>
+                    </div>
+                    <div class="payment-row" id="paymentRemainingRow">
+                      <span>Remaining balance at resort</span>
+                      <strong id="paymentRemaining">₱0.00</strong>
                     </div>
                     <div class="payment-row">
                       <span>Estimated total due at resort</span>
@@ -241,7 +242,7 @@
                PAYPAL-ONLY CUSTOMER PAYMENT
             ======================================================= -->
             <section class="section-box payment-checkout">
-              <h2>Pay with PayPal</h2>
+              <h2>Payment option</h2>
 
               <!--
                 Customer online bookings use PayPal only.
@@ -254,40 +255,66 @@
 
               <div class="payment-form-wrapper">
                 <div class="payment-form-grid">
-                  <div class="payment-form-group full-width">
-                    <label for="onlinePaymentType">Payment Option</label>
-                    <select id="onlinePaymentType" disabled style="width:100%;padding:10px;border:1px solid #9ca3af;border-radius:8px;background:inherit;color:inherit;">
+                  <fieldset class="payment-form-group full-width payment-option-group">
+                    <legend class="checkout-visually-hidden">Choose a payment option</legend>
+                    <!-- The existing select remains the authoritative payment state for checkout. -->
+                    <select id="onlinePaymentType" hidden aria-hidden="true" tabindex="-1" disabled>
                       <option value="downpayment" selected>50% — Accommodation downpayment</option>
                       <option value="full">100% — Accommodation and estimated entrance fee</option>
                     </select>
-                  </div>
-                  <fieldset id="onlineIdDiscountSection" class="payment-form-group full-width" hidden style="border:1px solid #9ca3af;border-radius:8px;padding:12px;min-width:0;">
-                    <legend>Optional 20% entrance discount</legend>
-                    <p>For eligible senior citizens and PWDs only. Upload or take clear, readable front and back JPG/PNG photos (up to 3 MB each). One discount per chargeable guest. ID recognition does not verify authenticity.</p>
-                    <label for="discountIdFront">Front of ID</label>
-                    <input type="file" id="discountIdFront" accept="image/jpeg,image/png">
-                    <button type="button" id="captureDiscountIdFront">Use Camera — Front</button>
-                    <small id="discountIdFrontCaptureStatus" aria-live="polite"></small>
-                    <label for="discountIdBack">Back of ID</label>
-                    <input type="file" id="discountIdBack" accept="image/jpeg,image/png">
-                    <button type="button" id="captureDiscountIdBack">Use Camera — Back</button>
-                    <small id="discountIdBackCaptureStatus" aria-live="polite"></small>
-                    <input type="file" id="discountIdNativeCamera" accept="image/*" capture="environment" hidden aria-hidden="true" tabindex="-1">
-                    <dialog id="discountIdCameraDialog" aria-labelledby="discountIdCameraTitle" style="max-width:min(92vw,520px);max-height:90vh;border:1px solid #9ca3af;border-radius:12px;padding:16px;">
-                      <h3 id="discountIdCameraTitle">Take ID photo</h3>
-                      <p>Keep all four corners and printed details in view. Avoid glare and blur.</p>
-                      <video id="discountIdCameraPreview" autoplay playsinline muted style="width:100%;max-height:56vh;background:#111;border-radius:8px;object-fit:contain;"></video>
-                      <p id="discountIdCameraStatus" role="status"></p>
-                      <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                        <button type="button" id="takeDiscountIdPhoto" disabled>Take Photo</button>
-                        <button type="button" id="closeDiscountIdCamera">Cancel</button>
+                    <div class="payment-option-cards">
+                      <label class="payment-option-card" for="paymentOptionDownpayment">
+                        <input type="radio" name="paymentOptionCard" id="paymentOptionDownpayment" value="downpayment" checked disabled>
+                        <span><strong>50% Downpayment</strong><small>Pay half of accommodation now. Settle the rest onsite.</small></span>
+                      </label>
+                      <label class="payment-option-card" for="paymentOptionFull">
+                        <input type="radio" name="paymentOptionCard" id="paymentOptionFull" value="full" disabled>
+                        <span><strong>100% Full payment</strong><small>Pay accommodation and estimated entrance now.</small></span>
+                      </label>
+                    </div>
+                  </fieldset>
+                  <fieldset id="onlineIdDiscountSection" class="payment-form-group full-width online-id-discount" hidden>
+                    <legend class="checkout-visually-hidden">Optional 20% entrance discount</legend>
+                    <button type="button" id="onlineIdDiscountToggle" class="discount-id-disclosure" aria-expanded="true" aria-controls="onlineIdDiscountBody">
+                      <span class="discount-id-disclosure-icon" aria-hidden="true">%</span>
+                      <span class="discount-id-disclosure-copy">
+                        <strong>20% entrance discount</strong>
+                        <small>Optional · Senior citizens and PWDs</small>
+                      </span>
+                      <span class="discount-id-disclosure-action" id="onlineIdDiscountToggleText">Hide <span aria-hidden="true">▴</span></span>
+                    </button>
+                    <div id="onlineIdDiscountBody" class="discount-id-body">
+                      <p class="discount-id-help">Add both sides of an eligible guest's ID. JPG/PNG · up to 3 MB each. One discount per chargeable guest.</p>
+                      <div id="recognizedDiscountIds" class="discount-id-claims" aria-live="polite"></div>
+                      <div id="discountIdEntry" class="discount-id-entry">
+                        <div class="discount-id-photo-grid">
+                          <div class="discount-id-photo-tile" id="discountIdFrontTile" data-ready="false">
+                            <div class="discount-id-tile-heading"><strong>Front of ID</strong><small id="discountIdFrontState">Required</small></div>
+                            <div class="discount-id-photo-status"><span class="discount-id-card-icon" aria-hidden="true"></span><small id="discountIdFrontCaptureStatus" aria-live="polite">No photo</small></div>
+                            <input type="file" id="discountIdFront" accept="image/jpeg,image/png" aria-label="Upload front of ID" hidden>
+                            <div class="discount-id-tile-actions">
+                              <button type="button" class="discount-id-button" id="uploadDiscountIdFront" aria-label="Upload front of ID">Upload</button>
+                              <button type="button" class="discount-id-button" id="captureDiscountIdFront" aria-label="Use camera for front of ID">Camera</button>
+                            </div>
+                          </div>
+                          <div class="discount-id-photo-tile" id="discountIdBackTile" data-ready="false">
+                            <div class="discount-id-tile-heading"><strong>Back of ID</strong><small id="discountIdBackState">Required</small></div>
+                            <div class="discount-id-photo-status"><span class="discount-id-card-icon" aria-hidden="true"></span><small id="discountIdBackCaptureStatus" aria-live="polite">No photo</small></div>
+                            <input type="file" id="discountIdBack" accept="image/jpeg,image/png" aria-label="Upload back of ID" hidden>
+                            <div class="discount-id-tile-actions">
+                              <button type="button" class="discount-id-button" id="uploadDiscountIdBack" aria-label="Upload back of ID">Upload</button>
+                              <button type="button" class="discount-id-button" id="captureDiscountIdBack" aria-label="Use camera for back of ID">Camera</button>
+                            </div>
+                          </div>
+                        </div>
+                        <label class="discount-id-consent"><input type="checkbox" id="discountIdConsent"> <span>I consent to processing these ID images for entrance discount recognition. Images are not retained.</span></label>
+                        <button type="button" id="scanDiscountId" class="discount-id-button discount-id-primary discount-id-recognize" disabled>Recognize ID</button>
                       </div>
-                    </dialog>
-                    <label style="font-weight:normal;"><input type="checkbox" id="discountIdConsent"> I consent to processing these ID images for entrance discount recognition. Images are not retained.</label>
-                    <button type="button" id="scanDiscountId">Recognize ID</button>
-                    <p id="discountIdStatus" role="status" aria-live="polite"></p>
-                    <div id="recognizedDiscountIds"></div>
-                    <p>You may continue without uploading an ID and request applicable adjustments at the Front Desk.</p>
+                      <button type="button" id="addDiscountIdGuest" class="discount-id-button discount-id-add" hidden>+ Add another eligible guest</button>
+                      <p id="discountIdStatus" class="discount-id-status" role="status" aria-live="polite"></p>
+                      <p class="discount-id-help discount-id-footer">ID recognition does not verify authenticity. You may continue without uploading an ID and request applicable adjustments at the Front Desk.</p>
+                    </div>
+                    <input type="file" id="discountIdNativeCamera" accept="image/*" capture="environment" hidden aria-hidden="true" tabindex="-1">
                   </fieldset>
                   <div class="payment-form-group full-width">
                     <label for="paymentReminderNote">
@@ -360,6 +387,29 @@
         </div>
       </div>
     </main>
+
+    <!-- Native top-layer dialog: camera is scoped to the checkout and never opens in a page corner. -->
+    <dialog id="discountIdCameraDialog" class="discount-id-camera-dialog" aria-labelledby="discountIdCameraTitle" aria-describedby="discountIdCameraInstructions">
+      <div class="discount-id-camera-header">
+        <div>
+          <h2 id="discountIdCameraTitle">Take ID photo</h2>
+          <p id="discountIdCameraInstructions">Keep all four corners and printed details in view. Avoid glare and blur.</p>
+        </div>
+        <button type="button" id="closeDiscountIdCamera" class="discount-id-camera-close" aria-label="Close camera">×</button>
+      </div>
+      <div class="discount-id-camera-frame">
+        <video id="discountIdCameraPreview" autoplay playsinline muted></video>
+        <img id="discountIdCapturedPreview" alt="Captured ID photo for review" hidden>
+        <div id="discountIdCameraGuide" class="discount-id-camera-guide" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      </div>
+      <p id="discountIdCameraStatus" class="discount-id-camera-status" role="status" aria-live="polite"></p>
+      <div class="discount-id-camera-actions">
+        <button type="button" id="cancelDiscountIdCamera" class="discount-id-button">Cancel</button>
+        <button type="button" id="retakeDiscountIdPhoto" class="discount-id-button" hidden>Retake</button>
+        <button type="button" id="takeDiscountIdPhoto" class="discount-id-button discount-id-primary" disabled>Take Photo</button>
+        <button type="button" id="useDiscountIdPhoto" class="discount-id-button discount-id-primary" hidden>Use Photo</button>
+      </div>
+    </dialog>
 
     <dialog id="bookingTermsDialog" class="consent-dialog resort-policy-reminder payment-policies" aria-labelledby="bookingTermsHeading">
               <h2 id="bookingTermsHeading">Booking Terms and Conditions &amp; Resort Policies</h2>
@@ -470,7 +520,7 @@
     <script src="../sharedJS/api-config.js?v=20261126-auth101"></script>
     <script src="../sharedJS/consent.js?v=20261130-ui138"></script>
     <script src="../sharedJS/action-loading.js?v=20261130-ui134c"></script>
-  <script src="../customerJS/booking-payment.js?v=20261222-rev01d"></script>
+  <script src="../customerJS/booking-payment.js?v=20261223-rev01e"></script>
 
 
 

@@ -477,12 +477,12 @@
   html[data-customer-theme="dark"] body.customer-manager-tone.customer-payment-page :is(
     .paypal-payment-copy, .paypal-payment-help, .paypal-sdk-status
   ) { color: var(--checkout-muted) !important; }
-  html[data-customer-theme="dark"] body.customer-manager-tone.customer-payment-page .payment-row:nth-child(2) {
+  html[data-customer-theme="dark"] body.customer-manager-tone.customer-payment-page .payment-due-row {
     background: var(--customer-teal-tint) !important;
     border-color: #387d62 !important;
   }
   html[data-customer-theme="dark"] body.customer-manager-tone.customer-payment-page :is(
-    .payment-row:nth-child(2) span, .payment-row:nth-child(2) strong,
+    .payment-due-row span, .payment-due-row strong,
     .paypal-amount-row strong, .paypal-kicker, .payment-step-label
   ) { color: #a7f3d0 !important; }
   html[data-customer-theme="dark"] body.customer-manager-tone.customer-payment-page :is(

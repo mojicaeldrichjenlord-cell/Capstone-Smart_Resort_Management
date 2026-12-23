@@ -73,31 +73,75 @@ let idCameraStream = null;
 let idCameraSide = null;
 let idCameraGeneration = 0;
 let nativeCameraSide = null;
+let idCameraShot = null;
+let idCameraShotUrl = null;
+let idEntryOpen = true;
+function getIdFile(side) {
+  return capturedIdFiles[side] || document.getElementById(side === "front" ? "discountIdFront" : "discountIdBack")?.files?.[0];
+}
+function validIdPhoto(file) {
+  return Boolean(file && ["image/jpeg","image/png"].includes(file.type) && file.size <= 3*1024*1024);
+}
 function idCaptureStatus(side,message) {
   const el = document.getElementById(side === "front" ? "discountIdFrontCaptureStatus" : "discountIdBackCaptureStatus");
-  if (el) el.textContent = message;
+  if (el) el.textContent = message || "No photo";
+  const ready = validIdPhoto(getIdFile(side));
+  const suffix = side === "front" ? "Front" : "Back";
+  const state = document.getElementById("discountId"+suffix+"State");
+  const tile = document.getElementById("discountId"+suffix+"Tile");
+  if (state) state.textContent = ready ? "Ready" : "Required";
+  tile?.setAttribute?.("data-ready", String(ready));
+  syncIdEntryReadiness();
+}
+function releaseIdCameraStream() {
+  if (idCameraStream) for (const track of idCameraStream.getTracks()) track.stop();
+  idCameraStream = null;
+  const video=document.getElementById("discountIdCameraPreview");
+  if (video) video.srcObject=null;
+}
+function setIdCameraReview(review) {
+  const video=document.getElementById("discountIdCameraPreview");
+  const preview=document.getElementById("discountIdCapturedPreview");
+  const guide=document.getElementById("discountIdCameraGuide");
+  if (video) video.hidden=review;
+  if (preview) preview.hidden=!review;
+  if (guide) guide.hidden=review;
+  for (const id of ["retakeDiscountIdPhoto","useDiscountIdPhoto"]) {
+    const button=document.getElementById(id);
+    if (button) button.hidden=!review;
+  }
+  for (const id of ["takeDiscountIdPhoto","cancelDiscountIdCamera"]) {
+    const button=document.getElementById(id);
+    if (button) button.hidden=review;
+  }
+}
+function clearIdCameraShot() {
+  if (idCameraShotUrl) URL.revokeObjectURL(idCameraShotUrl);
+  idCameraShotUrl=null;
+  idCameraShot=null;
+  const preview=document.getElementById("discountIdCapturedPreview");
+  preview?.removeAttribute?.("src");
+  setIdCameraReview(false);
 }
 function stopIdCamera(closeDialog=true) {
   idCameraGeneration++;
-  if (idCameraStream) for (const track of idCameraStream.getTracks()) track.stop();
-  idCameraStream = null;
+  releaseIdCameraStream();
+  clearIdCameraShot();
   idCameraSide = null;
-  const video=document.getElementById("discountIdCameraPreview");
-  if (video) video.srcObject=null;
   const take=document.getElementById("takeDiscountIdPhoto");
   if (take) take.disabled=true;
   const dialog=document.getElementById("discountIdCameraDialog");
   if(closeDialog && dialog?.open) dialog.close();
 }
 function setCapturedIdFile(side,file) {
-  if (!["front","back"].includes(side) || !file || !["image/jpeg","image/png"].includes(file.type) || file.size>3*1024*1024) {
-    idStatus("Use a clear JPG/PNG photo up to 3 MB. You can also upload a photo.");
+  if (!["front","back"].includes(side) || !validIdPhoto(file)) {
+    idStatus("Use a clear JPG/PNG photo up to 3 MB. You can also upload a photo.", "error");
     return false;
   }
   capturedIdFiles[side]=file;
   const input=document.getElementById(side==="front"?"discountIdFront":"discountIdBack");
   if(input)input.value="";
-  idCaptureStatus(side,"Photo captured. Ready for recognition.");
+  idCaptureStatus(side,"Photo captured");
   return true;
 }
 async function openIdCamera(side) {
@@ -115,6 +159,7 @@ async function openIdCamera(side) {
     return;
   }
   idCameraSide=side;
+  setIdCameraReview(false);
   const generation=idCameraGeneration;
   const title=document.getElementById("discountIdCameraTitle");
   if (title) title.textContent="Take photo — "+side+" of ID";
@@ -131,7 +176,7 @@ async function openIdCamera(side) {
   } catch (_) {
     if (generation!==idCameraGeneration) return;
     stopIdCamera();
-    idStatus("Camera unavailable or permission denied. Please allow camera access or upload the ID photo instead.");
+    idStatus("Camera unavailable or permission denied. Please allow camera access or upload the ID photo instead.", "error");
   }
 }
 function takeIdCameraPhoto() {
@@ -153,21 +198,78 @@ function takeIdCameraPhoto() {
   canvas.toBlob(blob=>{
     canvas.width=0;canvas.height=0;
     if(generation!==idCameraGeneration || side!==idCameraSide)return;
-    if(!blob || !setCapturedIdFile(side,new File([blob],"id-"+side+".jpg",{type:"image/jpeg"}))) {
+    const shot=blob ? new File([blob],"id-"+side+".jpg",{type:"image/jpeg"}) : null;
+    if(!validIdPhoto(shot)) {
       if(status)status.textContent="Photo could not be captured. Try again or upload a JPG/PNG.";
       if(take)take.disabled=false;return;
     }
-    stopIdCamera();idStatus("Photo captured. Scan when both sides are ready.");
+    // Keep the capture only in memory for review. Nothing is submitted until
+    // the guest chooses Use Photo and later explicitly requests recognition.
+    clearIdCameraShot();
+    idCameraShot=shot;
+    idCameraShotUrl=URL.createObjectURL(shot);
+    const preview=document.getElementById("discountIdCapturedPreview");
+    if(preview)preview.src=idCameraShotUrl;
+    releaseIdCameraStream();
+    setIdCameraReview(true);
+    const title=document.getElementById("discountIdCameraTitle");
+    if(title)title.textContent="Review photo — "+side+" of ID";
+    if(status)status.textContent="Is the ID clear and readable? Retake or use this photo.";
+    document.getElementById("useDiscountIdPhoto")?.focus?.();
   },"image/jpeg",0.9);
+}
+function useIdCameraPhoto() {
+  const side=idCameraSide;
+  if(!side || !idCameraShot || getOnlinePaymentType()!=="full" || getPendingDraftPaymentType() || isSubmittingReservation || idScanBusy)return;
+  if(setCapturedIdFile(side,idCameraShot)) {
+    stopIdCamera();
+    idStatus("Photo added. Recognize the ID when both sides and consent are ready.");
+  }
+}
+function retakeIdCameraPhoto() {
+  const side=idCameraSide;
+  if(side && !getPendingDraftPaymentType())void openIdCamera(side);
 }
 function setupIdCamera() {
   for(const side of ["front","back"]) {
     const suffix=side==="front"?"Front":"Back";
     document.getElementById("captureDiscountId"+suffix)?.addEventListener("click",()=>openIdCamera(side));
-    document.getElementById("discountId"+suffix)?.addEventListener("change",()=>{capturedIdFiles[side]=null;idCaptureStatus(side,"");});
+    document.getElementById("uploadDiscountId"+suffix)?.addEventListener("click",()=>{
+      const input=document.getElementById("discountId"+suffix);
+      if(input && !input.disabled)input.click();
+    });
+    document.getElementById("discountId"+suffix)?.addEventListener("change",e=>{
+      capturedIdFiles[side]=null;
+      const file=e.target.files?.[0];
+      if(file && !validIdPhoto(file)) {
+        e.target.value="";
+        idStatus("Use a clear JPG/PNG photo up to 3 MB.", "error");
+      } else if(file) {
+        idStatus("");
+      }
+      idCaptureStatus(side,validIdPhoto(getIdFile(side)) ? "Photo uploaded" : "");
+    });
   }
   document.getElementById("takeDiscountIdPhoto")?.addEventListener("click",takeIdCameraPhoto);
   document.getElementById("closeDiscountIdCamera")?.addEventListener("click",()=>stopIdCamera());
+  document.getElementById("cancelDiscountIdCamera")?.addEventListener("click",()=>stopIdCamera());
+  document.getElementById("retakeDiscountIdPhoto")?.addEventListener("click",retakeIdCameraPhoto);
+  document.getElementById("useDiscountIdPhoto")?.addEventListener("click",useIdCameraPhoto);
+  document.getElementById("discountIdConsent")?.addEventListener("change",syncIdEntryReadiness);
+  document.getElementById("onlineIdDiscountToggle")?.addEventListener("click",()=>{
+    const body=document.getElementById("onlineIdDiscountBody");
+    if(body)setIdDiscountExpanded(body.hidden);
+  });
+  document.getElementById("addDiscountIdGuest")?.addEventListener("click",()=>{
+    if(idControlsDisabled() || onlineIdClaims.length>=getChargeableIdGuests())return;
+    clearIdFiles();
+    const consent=document.getElementById("discountIdConsent");
+    if(consent)consent.checked=false;
+    idEntryOpen=true;
+    idStatus("");
+    syncIdDiscountUI();
+    document.getElementById("uploadDiscountIdFront")?.focus?.();
+  });
   const dialog=document.getElementById("discountIdCameraDialog");
   dialog?.addEventListener("cancel",e=>{e.preventDefault();stopIdCamera();});
   dialog?.addEventListener("close",()=>{if(!dialog.open)stopIdCamera(false);});
@@ -189,18 +291,41 @@ function getIdDiscountPreview(entranceFee) {
   const chargeable = getChargeableIdGuests();
   return chargeable ? Math.round(entranceFee / chargeable * Math.min(chargeable, onlineIdClaims.length) * .2 * 100) / 100 : 0;
 }
-function idStatus(message) {
+function idStatus(message,kind="info") {
   const el = document.getElementById("discountIdStatus");
-  if (el) el.textContent = message;
+  if (el) {
+    el.textContent = message;
+    el.setAttribute?.("data-status",kind);
+  }
 }
 function clearIdFiles() {
   capturedIdFiles={front:null,back:null};
   nativeCameraSide=null;
-  idCaptureStatus("front","");idCaptureStatus("back","");
   for (const id of ["discountIdFront","discountIdBack"]) {
     const input = document.getElementById(id);
     if (input) input.value = "";
   }
+  idCaptureStatus("front","");idCaptureStatus("back","");
+}
+function setIdDiscountExpanded(expanded) {
+  const body=document.getElementById("onlineIdDiscountBody");
+  const toggle=document.getElementById("onlineIdDiscountToggle");
+  const text=document.getElementById("onlineIdDiscountToggleText");
+  if(body)body.hidden=!expanded;
+  toggle?.setAttribute?.("aria-expanded",String(expanded));
+  if(text)text.textContent=expanded?"Hide ▴":"Apply ▾";
+}
+function idControlsDisabled() {
+  return getOnlinePaymentType()!=="full" || Boolean(getPendingDraftPaymentType()) || idScanBusy || checkoutInitializing || isSubmittingReservation;
+}
+function syncIdEntryReadiness() {
+  const scan=document.getElementById("scanDiscountId");
+  if(!scan)return;
+  const ready=validIdPhoto(getIdFile("front")) && validIdPhoto(getIdFile("back")) &&
+    document.getElementById("discountIdConsent")?.checked === true;
+  scan.disabled=idControlsDisabled() || !idEntryOpen || !ready || onlineIdClaims.length>=getChargeableIdGuests();
+  scan.textContent=idScanBusy?"Recognizing ID...":"Recognize ID";
+  scan.setAttribute?.("aria-busy",String(idScanBusy));
 }
 function syncIdDiscountUI() {
   const section = document.getElementById("onlineIdDiscountSection");
@@ -209,16 +334,17 @@ function syncIdDiscountUI() {
   section.hidden = !full;
   section.style.display = full ? "" : "none";
   const locked = Boolean(getPendingDraftPaymentType());
-  const disabled = !full || locked || idScanBusy || checkoutInitializing || isSubmittingReservation;
-  for (const id of ["discountIdFront","discountIdBack","discountIdConsent","scanDiscountId","captureDiscountIdFront","captureDiscountIdBack"]) {
+  const disabled = idControlsDisabled();
+  const roomForMore=onlineIdClaims.length<getChargeableIdGuests();
+  const entry=document.getElementById("discountIdEntry");
+  const add=document.getElementById("addDiscountIdGuest");
+  if(entry)entry.hidden=locked || !roomForMore || !idEntryOpen;
+  if(add){add.hidden=locked || !roomForMore || idEntryOpen;add.disabled=disabled;}
+  for (const id of ["discountIdFront","discountIdBack","discountIdConsent","captureDiscountIdFront","captureDiscountIdBack","uploadDiscountIdFront","uploadDiscountIdBack"]) {
     const input = document.getElementById(id);
-    if (input) input.disabled = disabled;
+    if (input) input.disabled = disabled || !roomForMore || !idEntryOpen;
   }
-  const scan = document.getElementById("scanDiscountId");
-  if (scan) {
-    scan.disabled = disabled || onlineIdClaims.length >= getChargeableIdGuests();
-    scan.textContent = idScanBusy ? "Recognizing ID..." : "Recognize ID";
-  }
+  syncIdEntryReadiness();
   const list = document.getElementById("recognizedDiscountIds");
   if (!list) return;
   list.textContent = "";
@@ -229,31 +355,38 @@ function syncIdDiscountUI() {
   }
   onlineIdClaims.forEach((claim, index) => {
     const row = document.createElement("div");
-    row.textContent = (claim.kind === "senior" ? "Senior citizen" : "PWD") + " ID " + (index + 1) + " recognized (20%) ";
+    row.className="discount-id-claim";
+    const label=document.createElement("span");
+    label.textContent=(claim.kind === "senior" ? "Senior citizen" : "PWD") + " ID " + (index + 1) + " recognized (20%)";
     const remove = document.createElement("button");
     remove.type = "button";
+    remove.className="discount-id-remove";
     remove.textContent = "Remove";
+    remove.setAttribute("aria-label","Remove ID discount "+(index+1));
     remove.disabled = disabled;
     remove.addEventListener("click", () => {
       if (idScanBusy || isSubmittingReservation || getPendingDraftPaymentType()) return;
       onlineIdClaims.splice(index, 1);
+      if(!onlineIdClaims.length)idEntryOpen=true;
+      idStatus("");
       const terms = document.getElementById("bookingTermsAccepted");
       if (terms) terms.checked = false;
       renderDraftSummary();
       syncBookingConsent();
     });
+    row.appendChild(label);
     row.appendChild(remove);
     list.appendChild(row);
   });
 }
 async function scanOnlineEntranceId() {
   if (idScanBusy || isSubmittingReservation || getPendingDraftPaymentType() || getOnlinePaymentType() !== "full") return;
-  if (onlineIdClaims.length >= getChargeableIdGuests()) return idStatus("All chargeable guests already have a claim.");
+  if (onlineIdClaims.length >= getChargeableIdGuests()) return idStatus("All chargeable guests already have a claim.", "error");
   const front = capturedIdFiles.front || document.getElementById("discountIdFront")?.files?.[0];
   const back = capturedIdFiles.back || document.getElementById("discountIdBack")?.files?.[0];
-  if (!document.getElementById("discountIdConsent")?.checked) return idStatus("Please consent to ID processing first.");
+  if (!document.getElementById("discountIdConsent")?.checked) return idStatus("Please consent to ID processing first.", "error");
   if (![front,back].every(f => f && ["image/jpeg","image/png"].includes(f.type) && f.size <= 3*1024*1024))
-    return idStatus("Please upload clear front and back JPG/PNG photos, up to 3 MB each.");
+    return idStatus("Please upload clear front and back JPG/PNG photos, up to 3 MB each.", "error");
   onlineIdClaims = onlineIdClaims.filter(c => c.expiresAt > Date.now());
   idScanBusy = true;
   syncBookingConsent();
@@ -275,11 +408,15 @@ async function scanOnlineEntranceId() {
     onlineIdClaims.push({token:data.claim_token,kind:data.discount_type,expiresAt:data.expires_at});
     const terms = document.getElementById("bookingTermsAccepted");
     if (terms) terms.checked = false;
-    idStatus("ID recognized. The 20% entrance discount has been included in your estimate.");
+    idEntryOpen=false;
+    idStatus("ID recognized. The 20% entrance discount has been included in your estimate.", "success");
   } catch (error) {
-    idStatus(error.message || "Please try clearer photos or continue without the online discount.");
+    idEntryOpen=true;
+    idStatus(error.message || "Please try clearer photos or continue without the online discount.", "error");
   } finally {
     clearIdFiles();
+    const consent=document.getElementById("discountIdConsent");
+    if(consent)consent.checked=false;
     idScanBusy = false;
     renderDraftSummary();
     syncBookingConsent();
@@ -300,6 +437,26 @@ function restorePendingPaymentType() {
   const type = getPendingDraftPaymentType();
   if (select && type) select.value = type;
 }
+function syncPaymentOptionCards() {
+  const select=document.getElementById("onlinePaymentType");
+  if(!select)return;
+  for(const [id,type] of [["paymentOptionDownpayment","downpayment"],["paymentOptionFull","full"]]) {
+    const radio=document.getElementById(id);
+    if(radio){radio.checked=select.value===type;radio.disabled=select.disabled;}
+  }
+}
+function setupPaymentOptionCards() {
+  const select=document.getElementById("onlinePaymentType");
+  if(!select)return;
+  for(const [id,type] of [["paymentOptionDownpayment","downpayment"],["paymentOptionFull","full"]]) {
+    document.getElementById(id)?.addEventListener("change",event=>{
+      if(!event.target.checked || select.disabled){syncPaymentOptionCards();return;}
+      select.value=type;
+      select.dispatchEvent(new Event("change",{bubbles:true}));
+    });
+  }
+  syncPaymentOptionCards();
+}
 function syncBookingConsent() {
   const terms = document.getElementById("bookingTermsAccepted");
   const button = document.getElementById("paypalButton");
@@ -309,6 +466,7 @@ function syncBookingConsent() {
   if(note)note.disabled=isSubmittingReservation || checkoutInitializing;
   const paymentType = document.getElementById("onlinePaymentType");
   if (paymentType) paymentType.disabled = isSubmittingReservation || checkoutInitializing || idScanBusy || Boolean(getPendingDraftPaymentType());
+  syncPaymentOptionCards();
   if (button) {
     button.hidden = idScanBusy || !paypalReady || !bookingTermsAccepted() || paymentHoldEnded();
     button.setAttribute("aria-disabled", String(isSubmittingReservation || !bookingTermsAccepted() || paymentHoldEnded()));
@@ -363,17 +521,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     restorePendingPaymentType();
     if (getOnlinePaymentType() !== "full") {
       onlineIdClaims = [];
+      idEntryOpen=true;
       stopIdCamera();
       clearIdFiles();
       idStatus("");
       const consent = document.getElementById("discountIdConsent");
       if (consent) consent.checked = false;
+    } else {
+      setIdDiscountExpanded(true);
     }
     const terms = document.getElementById("bookingTermsAccepted");
     if (terms) terms.checked = false;
     renderDraftSummary();
     syncBookingConsent();
   });
+  setupPaymentOptionCards();
   setupIdCamera();
   document.getElementById("scanDiscountId")?.addEventListener("click",scanOnlineEntranceId);
   setupPaymentForm();
@@ -651,14 +813,16 @@ function renderDraftSummary() {
 
       return `
         <div class="summary-item">
-          <strong>${escapeHtml(accommodation.name)}</strong><br />
-          Category: ${escapeHtml(accommodation.category_name)}<br />
-          Slot: ${escapeHtml(slot?.label || "-")} (${formatTimeDisplay(slot?.start)} - ${formatTimeDisplay(slot?.end)})<br />
-          Reservation Date: ${formatDateDisplay(item.check_in_date)}<br />
-          Check-out Date: ${formatDateDisplay(checkOutDate)} · ${formatTimeDisplay(slot?.end)}<br />
-          Stay Duration: ${escapeHtml(durationLabel)}<br />
-          Max Capacity: ${accommodation.max_capacity || 0} guest(s)<br />
-          Price: ₱${formatMoney(slotPrice)}${isLongStaySlot(slotType) ? ` × ${stayDuration} = ₱${formatMoney(itemTotal)}` : ""}
+          <div class="checkout-summary-item-head">
+            <strong>${escapeHtml(accommodation.name)}</strong>
+            <span class="checkout-summary-price">₱${formatMoney(itemTotal)}</span>
+          </div>
+          <div class="checkout-summary-meta">${escapeHtml(accommodation.category_name)} · ${escapeHtml(slot?.label || "-")}</div>
+          <div class="checkout-summary-dates">
+            <div><span>Check-in</span><strong>${formatDateDisplay(item.check_in_date)}</strong><span>${formatTimeDisplay(slot?.start)}</span></div>
+            <div><span>Check-out</span><strong>${formatDateDisplay(checkOutDate)}</strong><span>${formatTimeDisplay(slot?.end)}</span></div>
+          </div>
+          <div class="checkout-summary-meta">Stay Duration: ${escapeHtml(durationLabel)} · Max Capacity: ${accommodation.max_capacity || 0} guest(s)${isLongStaySlot(slotType) ? ` · ₱${formatMoney(slotPrice)} × ${stayDuration}` : ""}</div>
         </div>
       `;
     })
@@ -673,6 +837,8 @@ function renderDraftSummary() {
   const netEntranceFee = Math.max(0, entranceFee - discount);
   const discountRow = document.getElementById("paymentDiscountRow");
   if (discountRow) { discountRow.hidden = !isFull; discountRow.style.display = isFull ? "" : "none"; }
+  const remainingRow=document.getElementById("paymentRemainingRow");
+  if(remainingRow)remainingRow.hidden=isFull;
   const discountAmount = document.getElementById("paymentDiscountAmount");
   if (discountAmount) discountAmount.textContent = "−₱" + formatMoney(discount);
   const remaining = isFull ? 0 : accommodationTotal - downpayment;

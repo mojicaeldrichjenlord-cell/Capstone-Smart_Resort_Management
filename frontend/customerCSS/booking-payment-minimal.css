@@ -178,18 +178,18 @@
 }
 
 /* One clear focal amount: the 50% accommodation downpayment due now. */
-.customer-payment-page .payment-row:nth-child(2) {
+.customer-payment-page .payment-due-row {
   margin: 8px 0 4px;
   padding: 12px 14px;
   border: 1px solid #99f6e4;
   border-radius: 12px;
   background: var(--checkout-teal-tint);
 }
-.customer-payment-page .payment-row:nth-child(2) span {
+.customer-payment-page .payment-due-row span {
   color: #115e59;
   font-weight: 700;
 }
-.customer-payment-page .payment-row:nth-child(2) strong {
+.customer-payment-page .payment-due-row strong {
   color: var(--checkout-teal);
   font-size: clamp(1.1rem, 2vw, 1.37rem);
   font-weight: 800;
@@ -432,8 +432,8 @@
   .customer-payment-page .payment-row { gap: 9px; }
   .customer-payment-page .payment-row span,
   .customer-payment-page .payment-row strong { font-size: .82rem; }
-  .customer-payment-page .payment-row:nth-child(2) { padding: 14px 11px; }
-  .customer-payment-page .payment-row:nth-child(2) strong { font-size: 1.12rem; }
+  .customer-payment-page .payment-due-row { padding: 14px 11px; }
+  .customer-payment-page .payment-due-row strong { font-size: 1.12rem; }
   .customer-payment-page .payment-form-group textarea { font-size: 16px; }
   .customer-payment-page .paypal-amount-row { gap: 9px; }
   .customer-payment-page .paypal-amount-row strong { font-size: 1.07rem; }
@@ -450,7 +450,7 @@
 .customer-payment-page .booking-summary-grid { gap:14px; }
 .customer-payment-page .booking-summary-grid .payment-totals { padding-inline-start:14px; }
 .customer-payment-page .payment-row { padding:7px 0; gap:8px; }
-.customer-payment-page .payment-row:nth-child(2) { padding:10px; }
+.customer-payment-page .payment-due-row { padding:10px; }
 .customer-payment-page .payment-row:last-child { padding-top:9px; }
 .customer-payment-page .summary-item { line-height:1.5; }
 .customer-payment-page .payment-note { font-size:.8rem; line-height:1.45; }
@@ -524,5 +524,5 @@ html[data-customer-theme="dark"] .customer-payment-page .booking-summary-details
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 480px) {
-  .customer-payment-page .payment-row:nth-child(2) strong { font-size: 1.05rem; }
+  .customer-payment-page .payment-due-row strong { font-size: 1.05rem; }
 }
