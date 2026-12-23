@@ -1,6 +1,6 @@
 "use strict";
 const multer=require("multer");
-const {recognizeIdPair,MAX_ID_IMAGE_BYTES}=require("../../services/entranceIdOcr");
+const {recognizeIdPair,MAX_ID_IMAGE_BYTES,publicIdDiagnostic}=require("../../services/entranceIdOcr");
 const {secret,MAX_CLAIMS,readClaimList,issueClaim,assertDistinctClaims,claimError}=require("../../utils/entranceIdClaims");
 
 // Memory-only upload: authorization is run first by the booking router.
@@ -51,7 +51,7 @@ function createRecognitionHandler(recognizer=recognizeIdPair){
         claim_token:issued.token,discount_type:identity.kind,expires_at:issued.claim.exp*1000});
     }catch(error){
       const safe=Number.isInteger(error?.status)&&[400,401,409,429,503].includes(error.status);
-      return res.status(safe?error.status:503).json({message:safe?error.message:"ID recognition is temporarily unavailable. You may proceed without an online discount."});
+      return res.status(safe?error.status:503).json({message:safe?error.message:"ID recognition is temporarily unavailable. You may proceed without an online discount.",...(safe?publicIdDiagnostic(error):{})});
     }finally{wipeFiles(req);}
   };
 }

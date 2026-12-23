@@ -223,3 +223,7 @@ html[data-customer-theme="dark"] body.customer-payment-page {
 .customer-payment-page .discount-id-claim-label strong { font-size:.78rem; color:var(--id-ink); }
 .customer-payment-page .discount-id-claim-label small { font-size:.75rem; color:var(--id-accent); }
 .customer-payment-page .discount-id-claim-badge { font-size:.7rem; font-weight:750; white-space:nowrap; padding:4px 6px; border-radius:6px; border:1px solid var(--id-border); background:var(--id-panel); }
+
+/* REV-01I: show actionable scan errors beside the affected guest. */
+.customer-payment-page .discount-id-draft-row { flex-wrap:wrap; }
+.customer-payment-page .discount-id-draft-error { flex:0 0 100%; color:var(--id-error); font-size:.73rem; line-height:1.35; padding:0 4px 4px; overflow-wrap:anywhere; }

@@ -450,6 +450,12 @@ function renderIdGuestDrafts() {
     remove.setAttribute("aria-label","Remove unrecognized guest "+draft.guest);
     remove.addEventListener("click",()=>removeIdGuestDraft(draft));
     row.appendChild(edit);row.appendChild(remove);
+    if(draft.rejected && draft.rejectionMessage){
+      const detail=document.createElement("small");
+      detail.className="discount-id-draft-error";
+      detail.textContent=draft.rejectionMessage;
+      row.appendChild(detail);
+    }
     rows.appendChild(row);
   }
 }
@@ -578,7 +584,7 @@ async function scanOnlineEntranceId() {
   clearIdPhotoPreviews();
   resetIdProcessingConsent();
   syncBookingConsent();
-  let success=0,failed=0,paused=false;
+  let success=0,failed=0,paused=false,lastRejected="";
   try {
     const authorization=getSignedCheckoutAuthorization();
     // Use the existing signed, single-pair endpoint sequentially. Every request
@@ -606,11 +612,15 @@ async function scanOnlineEntranceId() {
           // Only a rejected photo pair is cleared. Rate limits, authentication or
           // provider failures pause the batch with unprocessed photos in memory.
           if(response.status===400 || response.status===409){
-            draft.front=null;draft.back=null;
+            const side=data?.photo_side;
+            const sideSpecific=["ID_IMAGE_INVALID","ID_PHOTO_UNREADABLE","ID_UNSUPPORTED_TYPE","ID_BACK_NOT_RECOGNIZED"].includes(data?.error_code);
+            if(sideSpecific && ["front","back"].includes(side))draft[side]=null;
+            else {draft.front=null;draft.back=null;}
             draft.rejected=true;
             draft.rejectionMessage=String(data?.message || "ID not recognized.").slice(0,240);
             failed++;
-            idStatus("Guest "+draft.guest+": "+(data?.message || "ID not recognized."),"error");
+            lastRejected="Guest "+draft.guest+": "+draft.rejectionMessage;
+            idStatus(lastRejected,"error");
             continue;
           }
           paused=true;
@@ -633,7 +643,7 @@ async function scanOnlineEntranceId() {
         break;
       }
     }
-    if(!paused)idStatus(failed?success+" recognized; "+failed+" ID(s) need new photos. Select the unfinished guest to retry or remove.":success+" ID(s) recognized. The 20% entrance discount has been included in your estimate.",failed?"error":"success");
+    if(!paused)idStatus(failed?(drafts.length===1?lastRejected:success+" recognized; "+failed+" ID(s) need new photos. "+lastRejected):success+" ID(s) recognized. The 20% entrance discount has been included in your estimate.",failed?"error":"success");
   }catch(error){
     if(generation===idScanGeneration)idStatus(error.message || "Recognition temporarily unavailable.","error");
   }finally{

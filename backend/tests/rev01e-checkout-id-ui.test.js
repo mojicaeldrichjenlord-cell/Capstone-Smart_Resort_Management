@@ -372,3 +372,31 @@ test("REV01H pending checkout never invents category details from an aggregate c
  assert.equal(node("recognizedDiscountSummary").hidden,true);
  assert.match(node("recognizedDiscountIds").textContent,/Recognized ID discounts: 6/);
 });
+
+test("REV01I targeted unreadable-photo error is visible and preserves the other side for retry",async()=>{
+ const {node,run,store,requests}=fixture((url,opts,n)=>n===1?{ok:false,status:400,text:async()=>JSON.stringify({message:"Back photo appears blurry or unreadable. Retake a clear photo.",error_code:"ID_PHOTO_UNREADABLE",photo_side:"back"})}:recognized(n,"pwd"));
+ store.set("customerToken","cus1.synthetic.signature");
+ run("setupIdCamera();syncBookingConsent()");preparePair(run,1);
+ node("discountIdConsent").checked=true;await run("scanOnlineEntranceId()");
+ assert.equal(run("capturedIdFiles.front.name"),"front-1.jpg");
+ assert.equal(run("capturedIdFiles.back"),null);
+ assert.equal(node("discountIdFrontPhotoPreview").hidden,false);
+ assert.equal(node("discountIdBackPhotoPreview").hidden,true);
+ assert.match(node("discountIdStatus").textContent,/Guest 1: Back photo appears blurry or unreadable/);
+ const row=node("discountIdGuestDrafts").children.at(-1);
+ assert.match(row.children[2].textContent,/Back photo appears blurry/);
+ assert.equal(node("scanDiscountId").disabled,true);
+ run('setCapturedIdFile("back",new File(["new"],"replacement-back.jpg",{type:"image/jpeg"}))');
+ node("discountIdConsent").checked=true;await run("scanOnlineEntranceId()");
+ assert.equal(requests[1].opts.body.get("front").name,"front-1.jpg");
+ assert.equal(requests[1].opts.body.get("back").name,"replacement-back.jpg");
+ assert.equal(run("onlineIdClaims.length"),1);
+});
+test("REV01I unavailable scanner preserves both photos and displays service error rather than wrong document",async()=>{
+ const {node,run,store}=fixture(()=>({ok:false,status:503,text:async()=>JSON.stringify({message:"ID recognition service is currently unavailable.",error_code:"ID_OCR_UNAVAILABLE"})}));
+ store.set("customerToken","cus1.synthetic.signature");run("setupIdCamera();syncBookingConsent()");preparePair(run,1);
+ node("discountIdConsent").checked=true;await run("scanOnlineEntranceId()");
+ assert.equal(run("idGuestDrafts.every(readyIdDraft)"),true);
+ assert.match(node("discountIdStatus").textContent,/service is currently unavailable/);
+ assert.equal(run("onlineIdClaims.length"),0);
+});
