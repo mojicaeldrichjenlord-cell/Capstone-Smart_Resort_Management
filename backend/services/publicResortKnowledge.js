@@ -119,7 +119,7 @@ function publicKnowledgeIntent(message,recentTurns=[]) {
   if (isUnderThreeEntranceInquiry(q)) topics.push({kind:"underThree"});
   const amount = /\b(?:magkano|how much|how many|rate|rates|price|prices|cost|fee|fees|bayad|presyo|charge|charges)\b/.test(q);
   const entrance = /\b(?:entrance|admission|entry fee|pasok|pagpasok)\b/.test(q);
-  const namedProperty = /\b(?:family room|single room|double room|function area|pavilion|cottage|kubo|accommodation|room)\b/.test(q);
+  const namedProperty = /\b(?:family room|single room|double room|function area|pavilion|cottage|nipa hut|pool shade|big shade|small shade|kubo|accommodation|room)\b/.test(q);
   const freeOrDiscount = /\b(?:free|libre|included|inclusion|kasama|discount|pwd|senior|kids|children|bata|birthday)\b/.test(q);
   const facility = /\b(?:pool|beach|swimming|dagat)\b/.test(q);
   // New bookings use the shared 20% entrance policy. Detect eligible groups in supported languages.
@@ -185,6 +185,8 @@ function publicKnowledgeIntent(message,recentTurns=[]) {
       !/\b(?:my|aking)\s+(?:payment|booking|reservation)\b/.test(q)) topics.push({kind:"confirmation"});
   if (/\b(?:entrance(?: fee)? (?:only|lang|lamang|na lang)|(?:only|just) (?:the )?entrance(?: fee)?|without (?:an? )?(?:booking|accommodation)|no accommodation)\b/.test(q)) topics.push({kind:"entranceOnly"});
   if (/\bparking\b/.test(q) && /\b(?:free|libre|bayad|fee|fees|charge|charges|magkano|how much)\b/.test(q)) topics.push({kind:"parking"});
+  if (topics.some(t=>t.kind==="parking") && entrance && /\b(?:free|libre)\b/.test(q) &&
+      !topics.some(t=>["entrance","entranceOnly","discount","idDiscount"].includes(t.kind))) topics.push({kind:"entranceCharge"});
   if (/\bcorkage\b/.test(q)) topics.push({kind:"corkage"});
   if (/\b(?:pet|pets|dog|dogs|cat|cats|aso|pusa)\b/.test(q) && /\b(?:allowed|allow|puwede|pwede|bring|dalhin|makapasok|pet friendly)\b/.test(q)) topics.push({kind:"pets"});
   if (!namedProperty && /\b(?:wi-fi|wifi|internet)\b/.test(q) && !/\b(?:speed|password|mbps|signal)\b/.test(q) && /\b(?:free|libre|meron|may|available|offer)\b/.test(q)) topics.push({kind:"wifi"});
@@ -268,7 +270,7 @@ function publicKnowledgeReply(intents, data, language) {
       case "downpayment":
       case "onlineOptions": {
         if(!has("public_online_downpayment_pct","public_online_full_payment_pct","public_onsite_balance_cash_only","public_paypal_capture_required")){out.push(unavailable);break;}
-        out.push(s("- **50% downpayment:** Pay half of accommodation via PayPal; remaining accommodation in cash and entrance onsite.\n- **100% full payment:** Pay full accommodation + estimated initial entrance via PayPal. Only onsite adjustments/other charges may remain.\n- Confirmation follows successful capture; final amount is shown on the payment page.","- **50% downpayment:** Kalahati ng accommodation via PayPal; remaining accommodation cash sa Front Desk at entrance onsite.\n- **100% full payment:** Buong accommodation + estimated initial entrance via PayPal. Onsite adjustments/other charges na lang kung meron.\n- Automatic confirmation kapag successful ang capture; final amount sa payment page."));break;
+        out.push(s("- **50% downpayment:** Pay 50% of the final accommodation price via PayPal; remaining 50% in cash at Front Desk and entrance fee onsite.\n- **100% full payment:** Pay full accommodation + estimated initial entrance via PayPal. Only onsite adjustments/other charges may remain.\n- Confirmation follows successful capture; final amount is shown on the payment page.","- **50% downpayment:** 50% ng final accommodation price via PayPal; remaining 50% cash sa Front Desk at entrance fee onsite.\n- **100% full payment:** Buong accommodation + estimated initial entrance via PayPal. Onsite adjustments/other charges na lang kung meron.\n- Automatic confirmation kapag successful ang capture; final amount sa payment page."));break;
       }
       case "idDiscount": {
         if(!has("public_entrance_discount_pct","public_online_full_payment_pct","public_online_id_discount_allowed")){out.push(unavailable);break;}
@@ -295,7 +297,8 @@ function publicKnowledgeReply(intents, data, language) {
         out.push(intro+(t.amountOnly?"":"\n"+lines.join("\n"))+"\n- "+rules);
         break;
       }
-      case "parking": add(["public_free_parking"],"Parking is free for all vehicle types.","Libre po ang parking para sa lahat ng sasakyan.");break;
+      case "parking": add(["public_free_parking"],"Parking is free for all vehicle types, including vans and buses.","Walang parking fee po para sa van, bus, o iba pang sasakyan.");break;
+      case "entranceCharge": add(["public_entrance_only_allowed","public_online_downpayment_pct","public_online_full_payment_pct"],"Entrance fees are separate from parking and accommodation. Complimentary entrance depends on the accommodation; chargeable guests have entrance fees. With 50% downpayment they are paid onsite; 100% online payment includes estimated initial entrance.","Separate po ang entrance fee sa parking at accommodation. Depende sa accommodation ang included free entrance; may entrance fee ang chargeable guests. Sa 50% downpayment, onsite ang entrance; kasama ang estimated initial entrance sa 100% online payment.");break;
       case "corkage": add(["public_no_corkage"],"There is no corkage fee for bringing your own food and drinks.","Wala pong corkage fee. Puwede pong magdala ng sariling food at drinks.");break;
       case "pets": add(["public_pets_allowed"],"Pets are not allowed at the resort.","Hindi po allowed ang pets sa resort.");break;
       case "wifi": add(["public_room_wifi_only"],"Free Wi-Fi is available in rooms only, not in cottages or public areas.","May free Wi-Fi po sa rooms lang, hindi sa cottages o public areas.");break;

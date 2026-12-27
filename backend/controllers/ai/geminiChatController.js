@@ -1216,7 +1216,16 @@ exports.chatWithGemini = async (req, res) => {
       normalizeLanguageStyle(scopeContext.language_style) || "taglish";
     // Fetch the public snapshot once, only for recognized public questions.
     const directPublicIntent = publicKnowledgeIntent(message,recentScopeTurns);
+    // A pricing/deposit question naming one accommodation must reach the
+    // exact catalog resolver, even when a second clause asks about deposits.
+    // A mixed room amenity + Wi-Fi question needs the room lookup as well.
+    const explicitNamedDeposit = /\b(?:down[\s-]?payment|deposit|paunang bayad)\b/i.test(message) &&
+      /\b(?:family\s+room\s+[ab]|double\s+room\s+\d+|single\s+room(?:\s+cottage|\s*\(pool\s*side\))?\s+[a-z0-9]+|(?:nipa\s+hut|pool\s+shade|big\s+shade|small\s+shade|cottage)\s+\d+)\b/i.test(message);
+    const mixedWifiAccommodation = matchVerifiedGuestAmenities(message)?.wifi &&
+      requestedAmenities(message.replace(/\b(?:free|libre|libreng|complimentary)\s+(?=wi[\s-]?fi\b)/gi,"")).length > 0 &&
+      !/\b(?:recommend|suggest|hanap|looking for|budget|available on|reserve|booking)\b/i.test(message);
     const publicPolicyEnabled = !isExplicitlyUnrelated(originalGuestMessage) &&
+      !explicitNamedDeposit && !mixedWifiAccommodation &&
       (["english","tagalog","taglish"].includes(clarificationLanguage)||directPublicIntent?.some(t=>["discount","policies","publishedPolicy"].includes(t.kind)));
     const publicClauses = splitGuestQuestions(message);
     const hasPublicIntent = publicPolicyEnabled &&
@@ -1968,6 +1977,11 @@ exports.chatWithGemini = async (req, res) => {
           if(matches.length===1) room=matches[0];
         }
         const filipino = ["tagalog","taglish"].includes(language);
+        let wifiFacts=Object.create(null);
+        try { wifiFacts=await readPublicKnowledge(db.promise()); } catch (_) {}
+        const wifiReply=policy=>Object.hasOwn(wifiFacts,"public_room_wifi_only")
+          ? verifiedGuestAmenitiesReply(policy,language)
+          : publicKnowledgeReply([{kind:"wifi"}],wifiFacts,language);
         if (room && !ambiguous) {
           const isRoom = /^rooms?$/i.test(String(room.category_name || "").trim());
           const isOther = /^(?:cottages?|function areas?)$/i.test(String(room.category_name || "").trim());
@@ -1982,7 +1996,7 @@ exports.chatWithGemini = async (req, res) => {
             : multiAmenityReply(room,mixedAmenityKinds,language);
           return sendSuccess({
             success:true,mode:"verified_accommodation_amenity",
-            reply:amenityText+" "+verifiedGuestAmenitiesReply(wifiPolicy,language),
+            reply:amenityText+" "+wifiReply(wifiPolicy),
             extracted_context:mergeContext(scopeContext,{room_id:room.id,room_name:room.room_name,language_style:language}),
             matched_rooms:[],catalog_recommendations:[],alternative_dates:[],booking_preview:null,recommendation_cards:[]
           });
@@ -1993,7 +2007,7 @@ exports.chatWithGemini = async (req, res) => {
         delete safeContext.room_name;
         return sendSuccess({
           success:true,mode:"accommodation_selection_needed",
-          reply:verifiedGuestAmenitiesReply(verifiedGuestPolicy,language)+" "+(filipino
+          reply:wifiReply(verifiedGuestPolicy)+" "+(filipino
             ? "Aling accommodation po ang tinutukoy ninyo para ma-check ko ang iba pang amenities?"
             : "Which accommodation do you mean so I can verify the other amenities?"),
           extracted_context:mergeContext(safeContext,{language_style:language}),

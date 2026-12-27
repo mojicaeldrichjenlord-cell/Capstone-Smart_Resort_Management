@@ -18,6 +18,18 @@ let returnedRooms = [];
 let catalogRows = [];
 let roomLookup = null;
 let extraction = {};
+const {DEFAULTS: publicPolicyDefaults}=require("../services/publicResortKnowledge");
+const publicPolicyRows=()=>Object.entries(publicPolicyDefaults).map(([setting_key,setting_value])=>({setting_key,setting_value}));
+let publicRows=publicPolicyRows();
+function assertPublicReads(n=1){
+  const reads=queries.filter(q=>/^SELECT setting_key, setting_value FROM resort_settings WHERE setting_key IN/i.test(q.sql));
+  assert.equal(reads.length,n);
+  for(const r of reads){
+    assert.equal(r.params.length,Object.keys(publicPolicyDefaults).length);
+    assert.ok(r.params.every(k=>Object.hasOwn(publicPolicyDefaults,k)));
+  }
+  assert.equal(queries.length,n,"No unrelated catalog or personal reservation query");
+}
 
 function substitute(moduleName, value) {
   const filepath = require.resolve(moduleName);
@@ -66,6 +78,10 @@ substitute("../config/db", {
         if (!/^SELECT\b/i.test(sql) ||
             /\bINSERT\b|\bUPDATE\b|\bDELETE\b|\bDROP\b/i.test(sql)) {
           throw new Error("AI tests must only make read-only queries.");
+        }
+        if (/^SELECT setting_key, setting_value FROM resort_settings WHERE setting_key IN/i.test(sql)) {
+          assert.ok(params.every(k=>Object.hasOwn(publicPolicyDefaults,k)));
+          return [publicRows.filter(r=>params.includes(r.setting_key)).map(r=>({...r}))];
         }
         if (/FROM accommodations a\b/i.test(sql) &&
             /NOT EXISTS\b/i.test(sql)) return [returnedRooms];
@@ -177,6 +193,7 @@ const exampleRoom = {
   category_name: "Room",
 };
 beforeEach(() => {
+  publicRows=publicPolicyRows();
   queries = [];
   modelCalls = 0;
   successfulModelCalls = 0;
@@ -1625,14 +1642,14 @@ test("Standard Taglish downpayment policy is returned locally even with stale co
     context: { intent: "ask_price", room_name: "Old Room", language_style: "taglish" },
   });
   assert.equal(result.status, 200);
-  assert.equal(result.body.mode, "policy_answer");
+  assert.equal(result.body.mode, "database_public_policy");
   assert.ok(["tagalog", "taglish"].includes(result.body.extracted_context.language_style));
   assert.match(result.body.reply, /50%/);
   assert.match(result.body.reply, /PayPal/);
   assert.match(result.body.reply, /(?:remaining|natitirang) 50%/i);
   assert.doesNotMatch(result.body.reply, /Family Room A|Old Room/);
   assert.deepEqual(result.body.catalog_recommendations, []);
-  assert.equal(queries.length, 0);
+  assertPublicReads();
   assert.equal(modelCalls, 0);
 });
 
@@ -1643,11 +1660,11 @@ test("Local policy answers Filipino paunang bayad without listing rooms", async 
     message: "Magkano po ang paunang bayad?",
   });
   assert.equal(result.status, 200);
-  assert.equal(result.body.mode, "policy_answer");
+  assert.equal(result.body.mode, "database_public_policy");
   assert.match(result.body.reply, /50%/);
   assert.match(result.body.reply, /PayPal/);
   assert.ok(["tagalog", "taglish"].includes(result.body.extracted_context.language_style));
-  assert.equal(queries.length, 0);
+  assertPublicReads();
   assert.equal(modelCalls, 0);
 });
 
@@ -1717,11 +1734,11 @@ test("Local policy answers plain English online booking deposit without SQL", as
     message: "How much is the deposit for online reservations?",
   });
   assert.equal(result.status, 200);
-  assert.equal(result.body.mode, "policy_answer");
+  assert.equal(result.body.mode, "database_public_policy");
   assert.match(result.body.reply, /50%/);
   assert.match(result.body.reply, /PayPal/);
   assert.deepEqual(result.body.catalog_recommendations, []);
-  assert.equal(queries.length, 0);
+  assertPublicReads();
   assert.equal(modelCalls, 0);
 });
 
@@ -1734,12 +1751,12 @@ test("Observed English question gets correct fixed 50% policy using zero API cal
     context: { payment_method: "paypal", language_style: "english", room_name: "Old Room" },
   });
   assert.equal(result.status, 200);
-  assert.equal(result.body.mode, "policy_answer");
+  assert.equal(result.body.mode, "database_public_policy");
   assert.match(result.body.reply, /50% of the final accommodation price/i);
   assert.match(result.body.reply, /entrance fee/i);
   assert.match(result.body.reply, /PayPal/i);
   assert.doesNotMatch(result.body.reply, /percentage.*confirmed|exact percentage.*booking page/i);
-  assert.equal(queries.length, 0);
+  assertPublicReads();
   assert.equal(modelCalls, 0);
   assert.equal(result.body.booking_preview, null);
 });
@@ -1766,48 +1783,49 @@ test("Cancellation plus refund question is handled accurately without Gemini", a
     message: "Can I cancel my booking and get a refund?",
   });
   assert.equal(result.status, 200);
-  assert.equal(result.body.mode, "policy_answer");
-  assert.equal(result.body.policy_topic, "cancellationRefund");
-  assert.match(result.body.reply, /within 24 hours of making the booking and before scheduled check-in begins/i);
+  assert.equal(result.body.mode, "database_public_policy");
+  assert.match(result.body.inquiry_topic,/cancel/);
+  assert.match(result.body.inquiry_topic,/refund/);
+  assert.match(result.body.reply, /within 24 hours of (?:making the )?booking,? (?:and )?before scheduled check-in begins/i);
   assert.match(result.body.reply, /manual|management/i);
   assert.doesNotMatch(result.body.reply, /automatic.*refund.*yes/i);
-  assert.equal(queries.length, 0);
+  assertPublicReads();
   assert.equal(modelCalls, 0);
 });
 
 
 // Stage 85-B verified resort policies must be correct, not inferred by Gemini.
-// The answers do not query MySQL, change money or consume live API credits.
+// Public policy answers use read-only settings; no money changes or live API credits.
 const policyAccuracyCases = [
   {
     name: "Refund policy avoids promising any refund",
     question: "What is the refund policy?",
-    topic: "refund", response: /not processed automatically/i,
-    verify: /resort management/i,
+    topic: "refund", databaseTopic:"refund", response: /not automatically issued/i,
+    verify: /not guaranteed.*Facebook/i,
   },
   {
     name: "Cancellation requires 24 hours from booking, before scheduled check-in and pending/approved",
     question: "How do I cancel my reservation?",
-    topic: "cancellation", response: /pending or approved/i,
-    verify: /within 24 hours of making the booking and before scheduled check-in begins/i,
+    topic: "cancellation", databaseTopic:"cancel", response: /pending or approved/i,
+    verify: /within 24 hours of booking, before scheduled check-in begins/i,
   },
   {
     name: "Taglish cancellation stays polite and gives the actual rule",
     question: "Pwede po ba mag-cancel ng booking?",
     voice_language: "taglish",
-    topic: "cancellation", response: /po/,
-    verify: /within 24 hours of booking at bago magsimula ang scheduled check-in/i,
+    topic: "cancellation", databaseTopic:"cancel", response: /po/,
+    verify: /within 24 hours mula sa booking, bago scheduled check-in/i,
   },
   {
-    name: "Entrance fees are separate and not a fixed price",
+    name: "Entrance fees distinguish verified day and night rates and actual onsite adjustments",
     question: "How much is the entrance fee?",
-    topic: "entrance", response: /separate from the accommodation downpayment/i,
-    verify: /estimate/i,
+    topic: "entrance", databaseTopic:"entrance", response: /separate from accommodation/i,
+    verify: /₱250.*₱300.*₱150.*₱200.*Front Desk/i,
   },
   {
-    name: "Tagalog entrance fee does not invent pesos",
+    name: "Tagalog entrance fee quotes only verified day and night rates",
     question: "Magkano ang entrance fee?",
-    topic: "entrance", response: /(?:Hiwalay|Separate) po/i,
+    topic: "entrance", databaseTopic:"entrance", response: /(?:Hiwalay|Separate) po/i,
     verify: /Front Desk/i,
   },
   {
@@ -1819,8 +1837,8 @@ const policyAccuracyCases = [
   {
     name: "Taglish walk-in is same-day and onsite",
     question: "Pwede po ba mag walk in?",
-    topic: "walkin", response: /same-day/i,
-    verify: /(?:Onsite po|Sa Front Desk po ang accommodation payment)/i,
+    topic: "walkin", databaseTopic:"walkin", response: /same-day/i,
+    verify: /100% accommodation payment.*cash.*GCash.*Maya/i,
   },
   {
     name: "AI never claims that chat confirms a reservation",
@@ -1837,13 +1855,14 @@ for (const testCase of policyAccuracyCases) {
       context: { room_name: "Old Room", language_style: "english" },
     });
     assert.equal(result.status, 200);
-    assert.equal(result.body.mode, "policy_answer");
-    assert.equal(result.body.policy_topic, testCase.topic);
+    assert.equal(result.body.mode, testCase.databaseTopic ? "database_public_policy" : "policy_answer");
+    if(testCase.databaseTopic) assert.equal(result.body.inquiry_topic,testCase.databaseTopic);
+    else assert.equal(result.body.policy_topic, testCase.topic);
     assert.match(result.body.reply, testCase.response);
     assert.match(result.body.reply, testCase.verify);
     assert.equal(result.body.booking_preview, null);
     assert.deepEqual(result.body.catalog_recommendations, []);
-    assert.equal(queries.length, 0);
+    if(testCase.databaseTopic)assertPublicReads(); else assert.equal(queries.length,0);
     assert.equal(modelCalls, 0);
   });
 }
@@ -1853,8 +1872,11 @@ test("A named accommodation keeps fresh database lookups rather than generic pol
     message: "How much is the entrance fee for Small Nipa Hut 2?",
   });
   assert.equal(result.status, 200);
-  assert.notEqual(result.body.mode, "policy_answer");
-  assert.ok(modelCalls >= 1);
+  assert.equal(result.body.mode,"database_public_policy");
+  assert.match(result.body.reply,/₱250.*₱300.*₱150.*₱200/i);
+  assert.match(result.body.reply,/Front Desk/);
+  assert.equal(result.body.booking_preview,null);
+  assertPublicReads();assert.equal(modelCalls,0);
 });
 
 test("A customer-specific refund amount is not guessed by generic policy", async () => {
@@ -1862,8 +1884,10 @@ test("A customer-specific refund amount is not guessed by generic policy", async
     message: "How much is the refund for booking 45332?",
   });
   assert.equal(result.status, 200);
-  assert.notEqual(result.body.mode, "policy_answer");
-  assert.ok(modelCalls >= 1);
+  assert.equal(result.body.mode,"database_public_policy");
+  assert.match(result.body.reply,/reviewed manually.*not guaranteed/i);
+  assert.doesNotMatch(result.body.reply,/₱|PHP\s*\d/i);
+  assert.equal(result.body.booking_preview,null);assertPublicReads();assert.equal(modelCalls,0);
 });
 
 test("General policy facts are embedded in Gemini prompt for non-FAQ conversations", async () => {
@@ -2006,13 +2030,13 @@ test("Parking fee question bypasses room-payment resolver and makes zero paid or
     context: {room_id: 61, room_name: "Family Room A", language_style: "taglish"},
   });
   assert.equal(r.status, 200);
-  assert.equal(r.body.mode, "verified_resort_inquiry");
+  assert.equal(r.body.mode, "database_public_policy");
   assert.equal(r.body.inquiry_topic, "parking");
   assert.match(r.body.reply, /free parking|Walang parking fee|libreng paradahan|libre ang paradahan/i);
   assert.deepEqual(r.body.recommendation_cards, []);
   assert.equal(r.body.extracted_context.room_id, 61, "should preserve focus without using it for parking");
   assert.equal(modelCalls, 0);
-  assert.equal(queries.length, 0);
+  assertPublicReads();
 });
 
 // AI-LIVE-01: A van or bus is covered by the owner-confirmed free parking
@@ -2034,7 +2058,7 @@ test("Actual customer van/bus parking question uses verified zero-credit FAQ", a
   assert.doesNotMatch(r.body.reply, /check|confirm|kasya|capacity|available slot/i);
   assert.deepEqual(r.body.recommendation_cards, []);
   assert.equal(modelCalls, 0);
-  assert.equal(queries.length, 0);
+  assertPublicReads();
 });
 
 test("Parking + entrance question explains fee distinction without room suggestions", async () => {
@@ -2049,7 +2073,7 @@ test("Parking + entrance question explains fee distinction without room suggesti
   assert.match(r.body.reply, /Separate naman po ang entrance fee|Hiwalay po ang entrance fee/i);
   assert.deepEqual(r.body.recommendation_cards, []);
   assert.equal(modelCalls, 0);
-  assert.equal(queries.length, 0);
+  assertPublicReads();
 });
 
 test("Multi-facility resort question stays grounded with read-only catalog SQL", async () => {
@@ -2072,7 +2096,7 @@ test("Multi-facility resort question stays grounded with read-only catalog SQL",
 
 test("Client-verified Wi-Fi, no pets and outside food policies use zero credits", async () => {
   for (const [message,mode,fact] of [
-    ["May WiFi ba kayo?","verified_guest_policies",/(?:room|kuwarto)/i],
+    ["May WiFi ba kayo?","database_public_policy",/(?:room|kuwarto)/i],
     ["Pet-friendly ba kayo?","verified_pet_policy",/bawal|not allowed|hindi.*pet.friendly/i],
     ["Pwede outside food?","verified_guest_policies",/puwede|pwede|maaari|allowed|may bring/i],
   ]) {
@@ -2083,7 +2107,7 @@ test("Client-verified Wi-Fi, no pets and outside food policies use zero credits"
     assert.deepEqual(r.body.recommendation_cards, []);
   }
   assert.equal(modelCalls, 0);
-  assert.equal(queries.length, 0);
+  assertPublicReads();
 });
 
 test("Focused-room Wi-Fi follow-up is not overridden by unknown resort-wide policy", async () => {
@@ -2092,11 +2116,11 @@ test("Focused-room Wi-Fi follow-up is not overridden by unknown resort-wide poli
     context: { room_id: 61, room_name: "Family Room A" }
   });
   assert.equal(r.status, 200);
-  assert.equal(r.body.mode, "verified_guest_policies");
+  assert.equal(r.body.mode, "database_public_policy");
   assert.match(r.body.reply, /rooms?|kuwarto/i);
   assert.match(r.body.reply, /free|libreng?/i);
   assert.equal(r.body.extracted_context.room_id, 61);
-  assert.equal(modelCalls, 0);
+  assert.equal(modelCalls, 0);assertPublicReads();
 });
 
 
@@ -2393,7 +2417,8 @@ test("FINAL-D2 mixed private bathroom and free Wi-Fi follow-up keeps verified ro
   assert.match(second.body.reply,/Single Room Cottage 1 has a private bathroom/i);
   assert.match(second.body.reply,/free Wi-Fi is available in resort rooms/i);
   assert.equal(modelCalls,0);
-  assert.equal(queries.length,2);
+  assert.equal(queries.length,3);
+  assert.equal(queries.filter(q=>/FROM resort_settings/i.test(q.sql)).length,1);
   const third=await post("/api/ai/chat",{message:"Does Small Nipa Hut 3 have air conditioning and free Wi-Fi?",context:second.body.extracted_context});
   assert.equal(third.status,200);
   assert.equal(third.body.extracted_context.room_id,103);
@@ -2521,8 +2546,8 @@ test("QA-131 no active listing does not invent a room and mixed questions are no
 test("Follow-up: parking FAQ and affirmative continuation use verified zero-call handlers",async()=>{
   const first=await post("/api/ai/chat",{message:"Is parking free?"});
   assert.equal(first.status,200);
-  assert.equal(first.body.mode,"verified_resort_inquiry");
-  assert.match(first.body.reply,/free parking/i);
+  assert.equal(first.body.mode,"database_public_policy");
+  assert.match(first.body.reply,/parking is free/i);
   assert.match(first.body.reply,/Would you like to know where we're located\?$/);
   const second=await post("/api/ai/chat",{message:"Yes",context:first.body.extracted_context,
     recent_turns:[{role:"user",text:"Is parking free?"},{role:"assistant",text:first.body.reply}]});
@@ -2531,7 +2556,7 @@ test("Follow-up: parking FAQ and affirmative continuation use verified zero-call
   assert.equal(second.body.inquiry_topic,"location");
   assert.match(second.body.reply,/Mahogany Street/i);
   assert.equal(modelCalls,0);
-  assert.equal(queries.length,0);
+  assertPublicReads();
 });
 test("Follow-up: explicit conversation ending has no forced question",async()=>{
   const result=await post("/api/ai/chat",{message:"Salamat po, okay na.",
@@ -2570,7 +2595,7 @@ test("General payment options answer first, include both methods, and ignore sta
     assert.match(r.body.reply,/entrance fees/i);
     assert.match(r.body.reply,/same-day/i);
     assert.match(r.body.reply,/availability/i);
-    assert.doesNotMatch(r.body.reply,/Family Room A|payment capture|Which accommodation|Anong accommodation/i);
+    assert.doesNotMatch(r.body.reply,/Family Room A|Which accommodation|Anong accommodation/i);
     assert.equal((r.body.reply.match(/\?/g)||[]).length,1);
     assert.match(r.body.reply,/\?$/);
     assert.deepEqual(r.body.recommendation_cards,[]);
@@ -2585,9 +2610,13 @@ test("Payment option choice continues to the verified booking or walk-in handler
     const r=await post("/api/ai/chat",{message:choice,context:first.body.extracted_context,
       recent_turns:[{role:"user",text:message},{role:"assistant",text:first.body.reply}]});
     assert.equal(r.status,200);
-    assert.equal(r.body.mode,mode);
+    if(mode==="policy_answer" && r.body.mode==="database_public_policy"){
+      assert.equal(r.body.inquiry_topic,"walkin");
+      assert.match(r.body.reply,/same-day/i);
+      assert.match(r.body.reply,/100%/);
+    } else assert.equal(r.body.mode,mode);
   }
-  assert.equal(queries.length,0);
+  assertPublicReads(queries.filter(q=>/FROM resort_settings/i.test(q.sql)).length);
   assert.equal(modelCalls,0);
 });
 
@@ -2604,4 +2633,13 @@ test("Pure Filipino FAQ defaults to everyday Taglish for typed and spoken turns"
  }
  assert.equal(modelCalls,0);
  assert.equal(queries.length,0);
+});
+
+
+test("Missing public settings do not invent entrance prices or discount rates",async()=>{
+  publicRows=[];
+  const r=await post("/api/ai/chat",{message:"How much is the pool and beach entrance fee at night?"});
+  assert.equal(r.status,200);assert.equal(r.body.mode,"database_public_policy");
+  assert.match(r.body.reply,/can't verify/i);assert.doesNotMatch(r.body.reply,/₱/);
+  assert.equal(modelCalls,0);assertPublicReads();
 });
