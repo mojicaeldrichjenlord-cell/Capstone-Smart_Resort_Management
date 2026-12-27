@@ -78,7 +78,7 @@ test("Batch B only unpaid online PayPal shows recovery; expiration changes actio
  assert.equal(canRecoverPayment(b0),true);assert.match(paymentHoldText(b0),/1:00/);
  assert.equal(paymentHoldEnded({...b0,holdDeadline:1000}),true);
  for(const patch of [{booking_source:"manual"},{payment_method:"cash"},{payment_status:"partially_paid",paid_amount:500},{status:"cancelled"},{is_checked_in:1}])assert.equal(canRecoverPayment({...b0,...patch}),false);
- const h=read("frontend/customerHTML/my-bookings.html");assert.match(h,/id="mbPaymentDialog"/);assert.match(h,/id="mbReceiptDialog"/);assert.match(h,/id="customerCancelDialog"/);
+ const h=read("frontend/customerHTML/my-bookings.html");assert.match(h,/id="mbPaymentDialog"/);assert.match(s,/href="booking-receipt\.html\?id=\$\{booking.id\}"/);assert.match(s,/class="btn-primary mb-release-receipt"/);assert.doesNotMatch(h,/id="mbReceiptDialog"/);assert.match(h,/id="customerCancelDialog"/);
  assert.match(s,/body:JSON.stringify\(\{action:"status"\}\)/);assert.match(s,/resume-payment\.html\?id=/);
 });
 test("Batch B recovery route shares signed reservation authorization, webhook verifies separately",()=>{

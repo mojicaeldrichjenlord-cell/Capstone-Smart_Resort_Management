@@ -2606,7 +2606,7 @@ test("General payment options answer first, include both methods, and ignore sta
 test("Payment option choice continues to the verified booking or walk-in handler",async()=>{
   const message="What are your payment options?";
   const first=await post("/api/ai/chat",{message});
-  for(const [choice,mode] of [["online","concierge_booking"],["walk-in","policy_answer"],["pag walk in","policy_answer"],["Facebook","verified_payment_options"]]){
+  for(const [choice,mode] of [["online","concierge_booking"],["walk-in","policy_answer"],["pag walk in","policy_answer"],["Facebook","database_public_policy"]]){
     const r=await post("/api/ai/chat",{message:choice,context:first.body.extracted_context,
       recent_turns:[{role:"user",text:message},{role:"assistant",text:first.body.reply}]});
     assert.equal(r.status,200);
@@ -2614,9 +2614,17 @@ test("Payment option choice continues to the verified booking or walk-in handler
       assert.equal(r.body.inquiry_topic,"walkin");
       assert.match(r.body.reply,/same-day/i);
       assert.match(r.body.reply,/100%/);
-    } else assert.equal(r.body.mode,mode);
+    } else {
+      assert.equal(r.body.mode,mode);
+      if(choice==="Facebook"){
+        assert.equal(r.body.inquiry_topic,"messenger");
+        assert.match(r.body.reply,/50%.*(?:full (?:accommodation )?payment).*GCash.*Maya/i);
+        assert.match(r.body.reply,/reference.*proof/i);
+        assert.match(r.body.reply,/cash.*Front Desk/i);
+      }
+    }
   }
-  assertPublicReads(queries.filter(q=>/FROM resort_settings/i.test(q.sql)).length);
+  assertPublicReads(3);
   assert.equal(modelCalls,0);
 });
 

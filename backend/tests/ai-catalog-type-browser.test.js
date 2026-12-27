@@ -21,8 +21,9 @@ test("All real types are represented, one representative per type, distinct type
 });
 test("Pricing guide uses fixed local asset, type browser keeps all cards and exact-unit booking links",()=>{
  const frontend=path.join(__dirname,"../../frontend"),js=fs.readFileSync(path.join(frontend,"js/ai-chat.js"),"utf8"),css=fs.readFileSync(path.join(frontend,"sharedCSS/ai-chat-airy.css"),"utf8");
- assert.ok(fs.existsSync(path.join(frontend,"images/arvic-price-guide.png")));
- assert.match(js,/shouldAttachAiPricingGuide\(message,data\)/);assert.match(js,/img\.src=prefix\+"images\/arvic-price-guide\.png"/);
+ assert.ok(fs.existsSync(path.join(frontend,"sharedHTML/pricing-guide.html")));
+ assert.match(js,/shouldAttachAiPricingGuide\(message,data\)/);assert.match(js,/frame\.src=prefix\+"sharedHTML\/pricing-guide\.html\?v=20261222-rev01d"/);
+ assert.match(fs.readFileSync(path.join(frontend,"sharedHTML/pricing-guide.html"),"utf8"),/Current entrance fees per chargeable guest/);
  assert.match(js,/dialog\.showModal/);assert.match(js,/type: "recommendations", cards/);
  assert.match(js,/valid\.slice\(0, typeBrowse \? 150 : 3\)/);assert.match(js,/aiBookingUrl\(room\.id,room\.booking_selection\)/);
  assert.match(css,/grid-auto-flow:column/);assert.match(css,/@media\(max-width:767px\)/);assert.match(css,/ai-type-browser .ai-recommendation-card\[hidden\]/);

@@ -13,7 +13,7 @@ test("Payment checkout uses resort calendar dates across browser timezones",()=>
  }
 });
 test("Payment summary displays end time and cache refresh",()=>{
- assert.ok(source.includes("Check-out Date: ${formatDateDisplay(checkOutDate)} · ${formatTimeDisplay(slot?.end)}"));
+ assert.ok(source.includes("<span>Check-out</span><strong>${formatDateDisplay(checkOutDate)}</strong><span>${formatTimeDisplay(slot?.end)}</span>"));
  const html=fs.readFileSync(path.join(__dirname,"../../frontend/customerHTML/booking-payment.html"),"utf8");
- assert.match(html,/booking-payment\.js\?v=20261209-checkout-fix1/);
+ assert.match(html,/booking-payment\.js\?v=20261227-free-entrance/);
 });

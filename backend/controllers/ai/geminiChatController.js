@@ -246,8 +246,10 @@ function detectLanguageFromMessage(message) {
        /\b(?:moy|inyo|inyong|ninyo|kamo|diha|pud|gyud|ba|ang|ka)\b/iu.test(text))) return "bisaya";
   // Clear English questions (including "May I...") must not inherit
   // the previous guest's Taglish preference.
-  if (/^(?:may\s+i\b|do\s+you\b|does\s+the\b|is\s+there\b|are\s+there\b|how\s+(?:much|many)\b|what\s+(?:is|are)\b)/i.test(text) &&
+  if (/^(?:may\s+i\b|do\s+you\b|does\s+the\b|is\s+(?:there|parking)\b|are\s+there\b|how\s+(?:much|many)\b|what\s+(?:is|are)\b)/i.test(text) &&
       !/\b(?:po|kayo|ba|bang|pwede|puwede|magkano|saan|yung|meron)\b/i.test(text)) return "english";
+  // Filipino question prefixes are strong signals even when resort terminology is English.
+  if (/^(?:magkano|paano|saan|kailan|ilan|anong)\b/i.test(text)) return "taglish";
   // A bare Filipino slot answer should use Filipino rather than default English.
   if (/^(?:umaga|gabi|day tour po|night po)$/.test(text)) return "tagalog";
 

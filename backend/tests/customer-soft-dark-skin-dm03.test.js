@@ -13,7 +13,7 @@ const pages=["index.html","rooms.html","booking.html","booking-payment.html",
 test("DM-03 original dark skin stays before DM-04 comfort polish on Customer pages only",()=>{
   for(const name of pages){
     const page=read("frontend/customerHTML/"+name);
-    const ref="customer-dark-skin-dm03.css?v=20261121-dm03";
+    const ref="customer-dark-skin-dm03.css?v="+(name==="booking-payment.html"?"20261223-rev01e":"20261121-dm03");
     assert.equal(page.split(ref).length-1,1,name);
     const head=page.slice(0,page.indexOf("</head>"));
     assert.ok(head.includes(ref),name);

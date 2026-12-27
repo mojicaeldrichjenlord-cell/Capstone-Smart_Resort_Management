@@ -40,7 +40,8 @@ test("DM-04 corrects every dynamic My Bookings white card without altering booki
     assert.ok(bookings.includes(className),className+" missing in generated card");
     assert.ok(polish.includes("."+className),className+" missing in dark CSS");
   }
-  assert.match(bookings,/data-status="\$\{escapeHtml\(status\)\}"/);
+  assert.match(bookings,/data-status="\$\{escapeHtml\(badgeStatus\)\}"/);
+  assert.match(bookings,/const badgeStatus=awaitingPayment\?"pending":status/);
   assert.match(polish,/\[data-status="approved"\]/);
   assert.match(polish,/\[data-status="cancelled"\]/);
   assert.match(polish,/var\(--customer-card/);
@@ -73,7 +74,7 @@ test("DM-04 polish loads before the mobile layer, never on public or staff pages
     assert.match(head,/customer-theme-toggle\.js\?v=20261130-ui141/);
     assert.match(head,/customer-theme-toggle\.css\?v=20261205-ui153/);
   }
-  assert.match(read("frontend/customerHTML/my-bookings.html"),/my-bookings\.js\?v=20261130-ui134d/);
+  assert.match(read("frontend/customerHTML/my-bookings.html"),/my-bookings\.js\?v=20261219-payment-review/);
   for(const other of [
     "frontend/customerHTML/landing.html",
     "frontend/managerHTML/managerDashboard.html",

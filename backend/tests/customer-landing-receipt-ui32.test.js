@@ -59,7 +59,7 @@ test("UI-32 mobile receipt title does not use a 340px vertical flex basis", () =
   const code = mobileBlock.match(/\.receipt-code-box\s*\{([^}]*)\}/)?.[1] || "";
   assert.match(code, /align-self:\s*stretch/);
   assert.match(code, /width:\s*100%/);
-  assert.match(receiptHtml, /booking-receipt\.css\?v=20261120-ui32/);
+  assert.match(receiptHtml, /booking-receipt\.css\?v=20261215-release-ui/);
 });
 
 test("UI-32 receipt changes remain presentation-only and preserve amount breakdown", () => {
@@ -78,31 +78,31 @@ test("UI-32 receipt changes remain presentation-only and preserve amount breakdo
 
 // UI-33: The public policy and actual secure checkout must describe the same
 // currently implemented payment flow. These tests never capture money.
-test("UI-33 landing policies describe PayPal-only online deposit and no proof upload", () => {
+test("UI-33 landing policies describe both PayPal-only payment options and no proof upload", () => {
   const section = landing.match(/<section id="policies"[\s\S]*?<\/section>/)?.[0] || "";
   assert.ok(section, "Landing policies section missing");
-  assert.match(section, /50% downpayment of the\s+accommodation price through PayPal/i);
-  assert.match(section, /Entrance fees are separate/i);
-  assert.match(section, /successful captured payment/i);
-  assert.match(section, /automatically records the downpayment and confirms the booking/i);
+  assert.match(section, /PayPal only: choose a 50% accommodation downpayment or 100% payment of accommodation and estimated initial entrance fees/i);
+  assert.match(section, /Entrance fees are payable onsite with the 50% option; the 100% option includes the estimated initial entrance fee/i);
+  assert.match(section, /successful payment capture/i);
+  assert.match(section, /Reservations are automatically confirmed after successful payment capture/i);
   assert.match(section, /No payment proof upload is required/i);
-  assert.match(section, /remaining accommodation balance, entrance fees/i);
+  assert.match(section, /remaining accommodation balance must be paid in cash at the Front Desk/i);
   assert.doesNotMatch(section, /GCash and Maya proof of payment|verified by the admin/i);
   for (const safetyPolicy of [
-    "Extra person fees may apply",
+    "extra guests",
     "damaged items",
-    "Additional charges may be added",
+    "other applicable charges assessed by authorized staff",
   ]) assert.ok(section.includes(safetyPolicy), "Missing unchanged policy: " + safetyPolicy);
 });
 
-test("UI-33 customer checkout and landing policy agree on PayPal capture and 50% accommodation only", () => {
+test("UI-33 customer checkout and landing policy agree on PayPal capture, 50% and 100% options", () => {
   const checkout = read("frontend/customerHTML/booking-payment.html");
-  assert.match(checkout, /<h2>Pay with PayPal<\/h2>/);
+  assert.match(checkout, /id="paypalConsentPlaceholder"[^>]*disabled>Pay with PayPal<\/button>/);
   assert.match(checkout, /<option value="paypal" selected>PayPal<\/option>/);
   assert.match(checkout, /50% accommodation\s+downpayment/i);
-  assert.match(checkout, /Entrance fees, the remaining accommodation\s+balance/i);
-  assert.match(checkout, /successful captured downpayment/i);
-  assert.match(checkout, /50% downpayment of the\s+accommodation price through PayPal/i);
+  assert.match(checkout, /Any remaining accommodation or entrance balance and other charges must be settled at the resort/i);
+  assert.match(checkout, /successful captured payment/i);
+  assert.match(checkout, /50% accommodation downpayment or 100% accommodation and estimated entrance payment through PayPal/i);
   assert.doesNotMatch(checkout, /GCash and Maya proof of payment must be verified/i);
 });
 
@@ -110,14 +110,14 @@ test("UI-33 customer checkout and landing policy agree on PayPal capture and 50%
 test("UI-130 every public navigation section uses a sticky-navbar scroll offset and fresh assets", () => {
   const css=read("frontend/customerCSS/landing.css");
   assert.match(css,/\.landing-section\[id\]\s*\{[^}]*scroll-margin-top:\s*calc\(var\(--landing-navbar-height,\s*82px\)\s*\+\s*12px\)/s);
-  assert.match(css,/@media \(max-width: 768px\)[\s\S]*?scroll-margin-top:\s*calc\(var\(--landing-navbar-height,\s*76px\)\s*\+\s*12px\)/);
+  assert.match(css,/@media \(max-width: 992px\)[\s\S]*?scroll-margin-top:\s*calc\(var\(--landing-navbar-height,\s*76px\)\s*\+\s*12px\)/);
   assert.match(css,/@media \(prefers-reduced-motion: reduce\)[\s\S]*?scroll-behavior:\s*auto/);
   for(const id of ["about","facilities","policies","location"]){
     assert.match(landing,new RegExp('href="#'+id+'"'));
     assert.match(landing,new RegExp('<section id="'+id+'" class="landing-section'));
   }
-  assert.match(landing,/landing\.css\?v=20261130-ui132b/);
-  assert.match(landing,/landing\.js\?v=20261127-ui130/);
+  assert.match(landing,/landing\.css\?v=20261222-rev06/);
+  assert.match(landing,/landing\.js\?v=20261222-rev06/);
 });
 
 test("UI-130 landing offset tracks actual navbar height on resize and layout changes",()=>{

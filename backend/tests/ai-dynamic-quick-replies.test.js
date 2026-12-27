@@ -24,6 +24,6 @@ test("Browser validates text chips, keeps ordinary send path and preserves draft
  assert.equal(data.length,1);assert.equal(data[0].message,"Day Tour");
  assert.match(source,/sendAiMessage\(\{source:"quick_reply",message:item\.message\}\)/);
  assert.match(source,/if \(!isAccommodationAction && !isQuickReply\) input\.value = ""/);
- assert.match(source,/document\.getElementById\("aiDynamicQuickReplies"\)\?\.remove\(\);\s*appendAiMessage\("user", message\)/);
+ assert.match(source,/document\.getElementById\("aiDynamicQuickReplies"\)\?\.remove\(\);\s*optimistic=appendAiMessage\("user", message,!signedChat\)/);
  assert.doesNotMatch(source,/addToChatHistory\(\{[^}]*quick_replies/);
 });

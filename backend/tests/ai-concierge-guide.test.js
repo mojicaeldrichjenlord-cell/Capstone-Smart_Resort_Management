@@ -22,7 +22,7 @@ test("Common online booking language triggers safe handoff", () => {
   ]) assert.equal(matchConciergeGuide(question), "booking", question);
   assert.equal(matchConciergeGuide("What is my booking status?"), null);
   assert.match(conciergeGuideReply("booking", "taglish"), /50%.*PayPal/i);
-  assert.match(conciergeGuideReply("booking", "english"), /no payment-proof upload/i);
+  assert.match(conciergeGuideReply("booking", "english"), /no payment[- ]proof upload/i);
 });
 test("Custom events refer guests to official staff, not invented rates", () => {
   assert.equal(matchConciergeGuide("May birthday package kayo?"), "special_event");
@@ -39,7 +39,7 @@ test("Entrance and corkage are handled as separate source-truth facts", () => {
   const reply = conciergeGuideReply("entrance_corkage", "taglish");
   assert.match(reply, /entrance fee/i);
   assert.match(reply, /walang corkage fee|wala pong corkage fee/i);
-  assert.match(reply, /Front Desk.*confirm/i);
+  assert.match(reply, /Front Desk.*(?:confirm|finalize).*onsite adjustments/i);
   assert.doesNotMatch(reply, /₱\d/);
 });
 test("Rates and capacity come only from supplied current catalog rows", () => {
