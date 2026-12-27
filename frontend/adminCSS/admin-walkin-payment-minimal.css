@@ -41,9 +41,10 @@
   text-underline-offset: 3px;
 }
 .manual-payment-page .payment-hero {
-  margin: 0 0 22px;
-  padding: 0;
+  margin: 0 0 18px;
+  padding: 8px 0 12px;
   border: 0;
+  border-bottom: 1px solid var(--manual-border);
   border-radius: 0;
   background: transparent;
   color: var(--manual-text);
@@ -67,7 +68,7 @@
 }
 .manual-payment-page .payment-hero .manual-payment-intro {
   margin: 0;
-  max-width: 680px;
+  max-width: 78ch;
   color: var(--manual-muted);
   font-size: .94rem;
   line-height: 1.6;
@@ -294,6 +295,10 @@
 }
 .manual-payment-page #paymentTotalDueRow span,
 .manual-payment-page #paymentTotalCollectedRow span { font-weight: 700; }
+
+.manual-payment-page :is(#paymentEntranceGrossRow,#paymentFreeEntranceRow)[hidden] { display: none !important; }
+.manual-payment-page .payment-row.payment-free-entrance-row :is(span,strong) { color: var(--manual-teal); font-weight: 700; }
+.manual-payment-page :is(#paymentEntranceGrossRow,#paymentFreeEntranceRow) strong { flex-shrink: 0; white-space: nowrap; }
 
 /* The dynamic "Amount to Pay Now" element is injected by the existing JS.
    Higher-specificity rules intentionally override its legacy style tag,

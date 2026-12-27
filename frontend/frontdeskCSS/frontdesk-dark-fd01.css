@@ -198,7 +198,7 @@
 
   /* Shared manual-payment screen: override its coastal-minimal light-only CSS. */
   html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone.manual-payment-page :is(
-    .payment-hero, .payment-card, .payment-grid > .section-box,
+    .payment-grid > .section-box,
     .payment-breakdown, .summary-item, .payment-row,
     .proof-preview, .payment-note:not(.success-note)
   ) {
@@ -215,8 +215,22 @@
     .payment-form-group label, .field-help, .summary-item span,
     .payment-row span, .manual-payment-intro
   ) { color: var(--fd-muted) !important; }
-  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone.manual-payment-page .payment-hero :is(h1,p) {
+  /* Flat, aligned checkout heading and transparent grid wrapper in both themes. */
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone.manual-payment-page :is(.payment-hero,.payment-card) {
+    background: transparent !important;
+    background-image: none !important;
+    border-color: var(--fd-line) !important;
+    box-shadow: none !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone.manual-payment-page .payment-hero h1 {
     color: var(--fd-text) !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone.manual-payment-page .payment-hero .manual-payment-intro {
+    color: var(--fd-muted) !important;
+  }
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone.manual-payment-page .payment-hero .manual-payment-eyebrow,
+  html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone.manual-payment-page .payment-breakdown .payment-row.payment-free-entrance-row :is(span,strong) {
+    color: #a5f3e5 !important;
   }
   html[data-frontdesk-theme="dark"] body.frontdesk-manager-tone.manual-payment-page :is(
     .payment-due-highlight, .payment-note.success-note

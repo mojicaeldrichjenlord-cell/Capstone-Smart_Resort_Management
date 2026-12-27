@@ -1320,6 +1320,23 @@ function updatePaymentDueHighlight({
   );
 }
 
+function renderManualEntranceBreakdown(totals) {
+  const { guestCount, totalFreeEntrancePax, chargeableGuests, entranceRate, hasCompleteEntranceBreakdown } = totals;
+  for (const id of ["paymentEntranceGrossRow", "paymentFreeEntranceRow"]) {
+    const row = document.getElementById(id);
+    if (row) row.hidden = !hasCompleteEntranceBreakdown;
+  }
+  const guests = count => `${count} ${count === 1 ? "guest" : "guests"}`;
+  setText("paymentEntranceLabel", hasCompleteEntranceBreakdown
+    ? `Estimated Entrance Fee · ${guests(chargeableGuests)} charged`
+    : "Estimated Entrance Fee");
+  if (!hasCompleteEntranceBreakdown) return;
+  setText("paymentEntranceGrossLabel", `Entrance fee (${guests(guestCount)} × ₱${formatMoney(entranceRate)})`);
+  setText("paymentEntranceGross", `₱${formatMoney(guestCount * entranceRate)}`);
+  setText("paymentFreeEntranceLabel", `Included free entrance (${guests(totalFreeEntrancePax)})`);
+  setText("paymentFreeEntranceAmount", `−₱${formatMoney(totalFreeEntrancePax * entranceRate)}`);
+}
+
 function updatePaymentBreakdown() {
   computedTotals = computeTotals();
   const isWalkIn = isWalkInManualReservation();
@@ -1354,6 +1371,7 @@ function updatePaymentBreakdown() {
   setText("paymentPaidAmount", `₱${formatMoney(paidAmount)}`);
   setText("paymentRemaining", `₱${formatMoney(remainingBalance)}`);
   setText("paymentEntranceFee", `₱${formatMoney(computedTotals.estimatedEntranceFee)}`);
+  renderManualEntranceBreakdown(computedTotals);
 
   const downpaymentRow = document.getElementById("paymentDownpaymentRow");
   const totalCollectedRow = document.getElementById("paymentTotalCollectedRow");
@@ -1366,7 +1384,6 @@ function updatePaymentBreakdown() {
   if (totalCollectedRow) totalCollectedRow.style.display = isWalkIn ? "flex" : "none";
 
   setText("paymentPaidLabel", "Accommodation Payment Selected");
-  setText("paymentEntranceLabel", "Estimated Entrance Fee");
   setText("paymentTotalDueLabel", isWalkIn
     ? "Amount Due Now" : "Est. to Collect at Arrival (Later)");
   setText("paymentFrontDeskReminder", `₱${formatMoney(
@@ -2301,6 +2318,14 @@ function computeTotals() {
     accommodationTotal,
     requiredDownpayment,
     estimatedEntranceFee,
+    guestCount,
+    totalFreeEntrancePax,
+    chargeableGuests,
+    entranceRate,
+    // Display only; existing payment and backend calculations stay unchanged.
+    hasCompleteEntranceBreakdown: items.length > 0 &&
+      items.every(item => Boolean(getAccommodationById(item.accommodation_id))) &&
+      [guestCount, totalFreeEntrancePax, chargeableGuests].every(n => Number.isSafeInteger(n) && n >= 0),
     paidAmount: 0,
     remainingBalance:
       accommodationTotal,
