@@ -1,0 +1,52 @@
+name: Final defense QA - offline regression
+on:
+  push:
+    branches: [revision/final-defense-20261222]
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+      - 'database/migrations/**'
+      - '.github/workflows/final-defense-regression.yml'
+permissions:
+  contents: read
+concurrency:
+  group: final-defense-qa
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Isolated ordinary regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t suites < <(find tests -maxdepth 1 -type f -name '*.test.js' ! -name '*.integration.test.js' | sort)
+          test "${#suites[@]}" -gt 0
+          echo "Real database integration tests are NOT run by this job."
+          sudo unshare --net -- bash -c '
+            set -e
+            ip link set lo up
+            user=$1; home=$2; path=$3; node=$4; shift 4
+            exec runuser -u "$user" -- env -i HOME="$home" PATH="$path" CI=true "$node" --test --test-reporter=spec "$@"
+          ' _ "$(id -un)" "$HOME" "$PATH" "$(command -v node)" "${suites[@]}" 2>&1 | tee "$RUNNER_TEMP/arvic-regression.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-defense-regression-log
+          path: ${{ runner.temp }}/arvic-regression.log
+          if-no-files-found: warn
+          retention-days: 7
