@@ -1,0 +1,81 @@
+name: Final defense QA - disposable MariaDB concurrency
+on:
+  push:
+    branches: [revision/final-defense-20261222]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/final-defense-db-integration.yml'
+permissions:
+  contents: read
+concurrency:
+  group: final-defense-disposable-db
+  cancel-in-progress: true
+jobs:
+  disposable-concurrency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run unchanged integration safety guards against fresh local MariaDB
+        shell: bash
+        run: |
+          set -euo pipefail
+          name=arvic-qa-mariadb
+          root_pass=$(openssl rand -hex 24)
+          test_pass=$(openssl rand -hex 24)
+          echo "::add-mask::$root_pass"
+          echo "::add-mask::$test_pass"
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+          # Pull before isolation; database has no network route, persistent
+          # volume, published port, application config or cloud credentials.
+          docker pull mariadb:10.11
+          docker run -d --rm --name "$name" --hostname "$name" --network none \
+            --tmpfs /var/lib/mysql:rw,nosuid,nodev,size=512m \
+            -e MARIADB_ROOT_PASSWORD="$root_pass" mariadb:10.11 \
+            --bind-address=127.0.0.1 --port=3308 --skip-name-resolve >/dev/null
+          ready=0
+          for _ in $(seq 1 90); do
+            if docker exec "$name" mariadb --protocol=TCP -h127.0.0.1 -P3308 -uroot --password="$root_pass" -e "SELECT 1" >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" -eq 1
+          # Restrict the generated account to test-prefixed schemas only.
+          docker exec -i "$name" mariadb -uroot --password="$root_pass" <<SQL
+          CREATE USER 'smartresort_lock_test'@'127.0.0.1' IDENTIFIED BY '$test_pass';
+          GRANT ALL PRIVILEGES ON \`smartresort\\_concurrency\\_%\`.* TO 'smartresort_lock_test'@'127.0.0.1';
+          SQL
+          pid=$(docker inspect -f '{{.State.Pid}}' "$name")
+          test "$pid" -gt 1
+          # Enter only the isolated network namespace; the Node process
+          # retains repository files but receives just the disposable config.
+          sudo nsenter -t "$pid" -n -- runuser -u "$(id -un)" -- env -i \
+            HOME="$HOME" PATH="$PATH" CI=true \
+            SMARTRESORT_ALLOW_LOCAL_MYSQL_TEST=LOCAL_DISPOSABLE_MYSQL_ONLY \
+            SMARTRESORT_TEST_MYSQL_HOST=127.0.0.1 \
+            SMARTRESORT_TEST_MYSQL_PORT=3308 \
+            SMARTRESORT_TEST_MYSQL_USER=smartresort_lock_test \
+            SMARTRESORT_TEST_MYSQL_PASSWORD="$test_pass" \
+            SMARTRESORT_TEST_EXPECTED_HOSTNAME="$name" \
+            "$(command -v node)" --test --test-reporter=spec tests/frontdesk-mysql-concurrency.integration.test.js \
+            2>&1 | tee "$RUNNER_TEMP/arvic-db-concurrency.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-defense-db-concurrency-log
+          path: ${{ runner.temp }}/arvic-db-concurrency.log
+          retention-days: 7

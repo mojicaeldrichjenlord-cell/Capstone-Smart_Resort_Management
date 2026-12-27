@@ -34,6 +34,6 @@ test("UI-145 accessible legends, retained print data, fixed chart scope and vali
  const p=read("adminJS/admin-reports-presentation.js"),css=read("adminCSS/admin-donuts-ui145.css");
  assert.match(p,/updateDonutLegend\(id,chart,rows,format\)/);assert.match(p,/row.value\/total\*100/);assert.match(p,/createPrintSection\(title, rows, format, chart\?\.rev04Unavailable\)/);
  assert.match(css,/@media print[\s\S]*report-donut-legend/);assert.match(css,/data-admin-theme="dark"/);
- assert.match(html,/not the percentage of available slots occupied/);assert.match(read("adminHTML/admin.html"),/unpaid records excluded/);
+ assert.match(html,/Counts reservation items by slot type, not occupancy\. Cancelled and rejected bookings are excluded\./);assert.match(read("adminHTML/admin.html"),/unpaid records excluded/);
  for(const s of [js,p,read("adminJS/admin.js")])assert.doesNotThrow(()=>new vm.Script(s));
 });
