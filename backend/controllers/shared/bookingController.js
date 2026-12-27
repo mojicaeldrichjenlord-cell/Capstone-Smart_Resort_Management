@@ -3306,9 +3306,12 @@ exports.addAccommodationToReservation = async (req, res) => {
         check_in_time,
         check_out_date,
         check_out_time,
-        item_price
+        item_price,
+        receipt_catalog_name,
+        receipt_catalog_amenities,
+        receipt_catalog_description
       )
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `,
       [
         reservationId,
@@ -3321,6 +3324,9 @@ exports.addAccommodationToReservation = async (req, res) => {
         newItem.check_out_date,
         newItem.check_out_time,
         newItem.item_price,
+        String(accommodation.name || "Accommodation").slice(0,255),
+        String(accommodation.amenities || ""),
+        String(accommodation.description || ""),
       ],
     );
 

@@ -84,7 +84,7 @@ async function setup() {
     "id INT PRIMARY KEY, name VARCHAR(80) NOT NULL) ENGINE=InnoDB",
     "CREATE TABLE accommodations (" +
     "id INT PRIMARY KEY, category_id INT NOT NULL, name VARCHAR(80) NOT NULL," +
-    "description TEXT NULL, max_capacity INT DEFAULT 10," +
+    "description TEXT NULL, amenities TEXT NULL, max_capacity INT DEFAULT 10," +
     "free_entrance_pax INT DEFAULT 0, image VARCHAR(250) NULL," +
     "map_label VARCHAR(100) NULL, status VARCHAR(40) NOT NULL," +
     "day_price DECIMAL(12,2) NOT NULL, overnight_price DECIMAL(12,2) NOT NULL," +
@@ -106,6 +106,7 @@ async function setup() {
     "check_in_date DATE NOT NULL, check_in_time TIME NOT NULL," +
     "check_out_date DATE NOT NULL, check_out_time TIME NOT NULL," +
     "item_price DECIMAL(12,2) NOT NULL," +
+      "receipt_catalog_name VARCHAR(255) NULL, receipt_catalog_amenities TEXT NULL, receipt_catalog_description TEXT NULL," +
     "INDEX idx_acc (accommodation_id)," +
     "FOREIGN KEY (reservation_id) REFERENCES reservations(id)," +
     "FOREIGN KEY (accommodation_id) REFERENCES accommodations(id)) ENGINE=InnoDB"
@@ -117,6 +118,7 @@ async function setup() {
     "(id,category_id,name,status,day_price,overnight_price,extended_price) VALUES " +
     "(7,1,'Test Room 7','available',300,350,600)," +
     "(8,1,'Test Room 8','available',300,350,600)");
+  await pool.query("UPDATE accommodations SET amenities=?, description=? WHERE id=7", ["Fixture amenity", "Fixture description"]);
   for (const id of [17, 18, 19, 20, 21, 22]) {
     await pool.query("INSERT INTO reservations " +
       "(id,reservation_code,reservation_status,payment_status,is_checked_in," +
@@ -194,6 +196,16 @@ test("Real InnoDB: two concurrent requests for SAME room have only one winner", 
   assert.deepEqual(rows.map((r)=>Number(r.paid_amount)), [500,500]);
   assert.deepEqual(rows.map((r)=>Number(r.remaining_balance)).sort((a,b)=>a-b),
     [500,800]);
+  // The winning add-on must preserve the listing as booked. A later catalog
+  // edit affects neither the recorded price nor the historical receipt.
+  const [[snapshot]]=await pool.query("SELECT receipt_catalog_name,receipt_catalog_amenities,receipt_catalog_description,item_price FROM reservation_items WHERE accommodation_id=7 AND check_in_date='2099-03-01'");
+  assert.equal(snapshot.receipt_catalog_name,"Test Room 7");
+  assert.equal(snapshot.receipt_catalog_amenities,"Fixture amenity");
+  assert.equal(snapshot.receipt_catalog_description,"Fixture description");
+  assert.equal(Number(snapshot.item_price),300);
+  await pool.query("UPDATE accommodations SET amenities=? WHERE id=7",["Edited fixture amenity"]);
+  const [[afterEdit]]=await pool.query("SELECT receipt_catalog_amenities FROM reservation_items WHERE accommodation_id=7 AND check_in_date='2099-03-01'");
+  assert.equal(afterEdit.receipt_catalog_amenities,"Fixture amenity");
 });
 
 test("Real InnoDB: different rooms accept two concurrent reservations", async () => {
