@@ -15,11 +15,11 @@ test("UI-77 six overview cards preserve every existing metric ID once",()=>{
   for(const id of ["totalBookings","approvedCount","guestsInside","guestsInsideNote","onlineToday","walkinToday","partiallyPaidCount","paidCount","todayRevenue","reservationsToday"]) {
     assert.equal((overview.match(new RegExp('id="'+id+'"',"g"))||[]).length,1,id);
   }
-  assert.match(overview,/Today's Collections \(Estimate\)/);
-  assert.match(overview,/may include earlier payments/);
-  assert.match(overview,/Not actual daily revenue/);
+  assert.match(overview,/Today's Booking Collections \(Estimate\)/);
+  assert.match(overview,/Current gross recorded balances of bookings created today, excluding demo/);
+  assert.match(overview,/Not actual daily cash/);
   assert.match(html,/admin-overview-ui77\.css\?v=20261124-ui77/);
-  assert.match(html,/admin\.js\?v=20261205-ui156b2/);
+  assert.match(html,/admin\.js\?v=20261222-rev04/);
 });
 function harness(){
   const nodes = new Map();

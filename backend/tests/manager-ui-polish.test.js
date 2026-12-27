@@ -146,7 +146,7 @@ async function createReservationUI(failReview = false) {
     check_in_date: "2026-10-20", check_in_time: "07:00:00",
     check_out_date: "2026-10-20", check_out_time: "17:00:00",
     payment_status: "pending", status: "pending", is_checked_in: false,
-    booking_source: "online",
+    booking_source: "manual", payment_method: "cash", can_review: true,
   }];
   const requests = [];
   let ready;
@@ -178,7 +178,7 @@ async function createReservationUI(failReview = false) {
           return { status: 409, ok: false,
             json: async () => ({ success: false, message: "Reservation changed during review." }) };
         }
-        reservations[0].status = "approved";
+        reservations[0].status = "approved"; reservations[0].can_review = false;
         return { status: 200, ok: true,
           json: async () => ({ success: true, status: "approved" }) };
       }

@@ -44,17 +44,18 @@ test("Most-booked accommodation displays whole-number count ticks", () => {
     },
     MINIMAL_PALETTE: ["#00a"],
     REPORT_COLORS: { text: "#000" },
-    getAccommodationName: booking => booking.room_name,
+    
     getBarChartOptions: () => ({ plugins: { legend: { display: false } } }),
     getGridStyle: () => ({}),
     getTickStyle: () => ({}),
   };
   vm.runInNewContext(
+    extract("function isDemandBooking(booking) {", "// SECTION 23:") + "\n" +
     extract("function renderPopularRoomsChart(bookings) {", "// SECTION 14:") +
       "\nthis.render = renderPopularRoomsChart;",
     context
   );
-  context.render([{ room_name: "Family Room A" }]);
+  context.render([{ status:"approved",items:[{accommodation_name:"Family Room A"}] },{status:"cancelled",items:[{accommodation_name:"Family Room A"}]}]);
   assert.equal(captured.data.datasets[0].data[0], 1);
   assert.equal(captured.options.scales.x.ticks.precision, 0);
   assert.equal(captured.options.scales.x.ticks.stepSize, 1);

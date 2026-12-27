@@ -17,7 +17,7 @@ test("Admin grouped cards preserve online/manual labels and financial estimate I
   assert.match(html, /id="onlineToday"/);
   assert.match(html, /id="walkinToday"/);
   assert.match(html, /id="todayRevenue"/);
-  assert.match(html, /Today's Collections \(Estimate\)/);
+  assert.match(html, /Today's Booking Collections \(Estimate\)/);
   assert.match(html, /admin-reports\.html/);
 });
 

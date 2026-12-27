@@ -5,7 +5,9 @@ const path = require("node:path");
 const root = path.join(__dirname,"../../frontend");
 const read = p => fs.readFileSync(path.join(root,p),"utf8");
 const cssPath = "frontdeskCSS/frontdesk-compact-ui143c.css";
-const baseline = {
+// Approved Dec 15–27 UI, payment, report and housekeeping changes.
+// Keep the complete exact ordered dependencies and all original + new IDs.
+const baseline={
   "frontdeskHTML/frontdeskReservations.html": {
     "ids": [
       "activeCount",
@@ -26,9 +28,10 @@ const baseline = {
       "../sharedJS/customer-booking-note-ui90.js?v=20261125-ui90",
       "../sharedJS/frontdesk-cancellation-rev01.js?v=20261210-rev01",
       "../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f",
-      "../frontdeskJS/frontdeskReservations.js?v=20261130-ui134f",
+      "../frontdeskJS/frontdeskReservations.js?v=20261215-release-ui",
       "../frontdeskJS/frontdeskReservationReceiptActions.js",
-      "../sharedJS/logout-confirm.js?v=20261126-auth98"
+      "../sharedJS/logout-confirm.js?v=20261126-auth98",
+      "../adminJS/admin-mobile-nav.js"
     ]
   },
   "frontdeskHTML/frontdeskPayments.html": {
@@ -56,8 +59,9 @@ const baseline = {
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/action-confirm.js?v=20261130-ui140b2",
       "../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f",
-      "../frontdeskJS/frontdeskPayments.js?v=20261130-ui134f",
-      "../sharedJS/logout-confirm.js?v=20261126-auth98"
+      "../frontdeskJS/frontdeskPayments.js?v=20261215-release-ui",
+      "../sharedJS/logout-confirm.js?v=20261126-auth98",
+      "../adminJS/admin-mobile-nav.js"
     ]
   },
   "frontdeskHTML/frontdeskGuests.html": {
@@ -82,6 +86,8 @@ const baseline = {
       "additionalChargesUnpaidText",
       "additionalCustomName",
       "additionalCustomNameWrap",
+      "additionalEntranceClaimDetails",
+      "additionalEntranceClaimSection",
       "additionalExtraGuestDueText",
       "arrivalFilter",
       "bookedGuestCountText",
@@ -132,6 +138,7 @@ const baseline = {
       "extendStayModal",
       "extendStayPreview",
       "extendStayReservationText",
+      "extraBedCapacityText",
       "extraBedCountInput",
       "extraBedModal",
       "extraBedOverpaidRow",
@@ -154,6 +161,7 @@ const baseline = {
       "insideCount",
       "logoutBtn",
       "needsPaymentCount",
+      "onlineEntranceClaimNotice",
       "paidExtraGuestChargeText",
       "readyTodayCount",
       "reconcileEntranceOverpaymentBtn",
@@ -178,18 +186,19 @@ const baseline = {
       "../sharedJS/frontdesk-cancellation-rev01.js?v=20261210-rev01",
       "../sharedJS/action-confirm.js?v=20261130-ui140b2",
       "../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f",
-      "../frontdeskJS/frontdeskGuests.js?v=20261206-guest-rate",
-      "../frontdeskJS/frontdeskStay.js?v=20261130-ui140b3-qa151a",
+      "../frontdeskJS/frontdeskGuests.js?v=20261222-rev01c",
+      "../frontdeskJS/frontdeskStay.js?v=20261216-batch-d",
       "../frontdeskJS/frontdeskAddSlotAvailability.js",
-      "../frontdeskJS/frontdeskAccommodationBalance.js?v=20261130-ui140b3",
+      "../frontdeskJS/frontdeskAccommodationBalance.js?v=20261216-batch-d",
       "../frontdeskJS/frontdeskCheckout.js?v=20261130-ui140b2",
       "../frontdeskJS/frontdeskEntranceCollection.js?v=20261130-ui134f",
-      "../frontdeskJS/frontdeskExtraBed.js?v=20261130-ui134f",
+      "../frontdeskJS/frontdeskExtraBed.js?v=20261216-batch-d",
       "../frontdeskJS/frontdeskAdditionalCharges.js?v=20261130-ui134f",
       "../frontdeskJS/frontdeskUnpaidCharges.js?v=20261130-ui134f",
       "../frontdeskJS/frontdeskGuestActionsUI.js",
       "../frontdeskJS/frontdeskOperationTabs.js?v=20261206-guest-rate",
-      "../sharedJS/logout-confirm.js?v=20261126-auth98"
+      "../sharedJS/logout-confirm.js?v=20261126-auth98",
+      "../adminJS/admin-mobile-nav.js"
     ]
   },
   "adminHTML/admin-walkin.html": {
@@ -225,7 +234,7 @@ const baseline = {
       "../sharedJS/toast.js",
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/guest-name-validation.js?v=20261124-auth71",
-      "../sharedJS/manualReservationRoleNav.js",
+      "../sharedJS/manualReservationRoleNav.js?v=20261223-nav",
       "../sharedJS/manual-schedule-guard.js",
       "../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f",
       "../adminJS/admin-walkin.js?v=20261130-ui134f-ui149g",
@@ -249,8 +258,14 @@ const baseline = {
       "paymentDownpaymentLabel",
       "paymentDownpaymentRow",
       "paymentEntranceFee",
+      "paymentEntranceGross",
+      "paymentEntranceGrossLabel",
+      "paymentEntranceGrossRow",
       "paymentEntranceLabel",
       "paymentEntranceRow",
+      "paymentFreeEntranceAmount",
+      "paymentFreeEntranceLabel",
+      "paymentFreeEntranceRow",
       "paymentFrontDeskReminder",
       "paymentMethod",
       "paymentMethodHelp",
@@ -282,10 +297,10 @@ const baseline = {
       "../sharedJS/frontdesk-theme-toggle.js?v=20261205-ui153",
       "../sharedJS/toast.js",
       "../sharedJS/api-config.js?v=20261126-auth101",
-      "../sharedJS/manualReservationRoleNav.js",
+      "../sharedJS/manualReservationRoleNav.js?v=20261223-nav",
       "../sharedJS/manual-schedule-guard.js",
       "../sharedJS/frontdesk-action-loading-ui134f.js?v=20261130-ui134f",
-      "../adminJS/admin-walkin-payment.js?v=20261130-fdredirect",
+      "../adminJS/admin-walkin-payment.js?v=20261227-free-entrance",
       "../adminJS/admin-mobile-nav.js",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ]

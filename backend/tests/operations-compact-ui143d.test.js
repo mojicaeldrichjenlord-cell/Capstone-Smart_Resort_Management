@@ -4,6 +4,8 @@ const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const root=path.join(__dirname,"../../frontend");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
 const css=read("sharedCSS/operations-compact-ui143d.css"), js=read("sharedJS/operations-theme-ui143d.js");
+// Approved Dec 15–27 UI, payment, report and housekeeping changes.
+// Keep the complete exact ordered dependencies and all original + new IDs.
 const baseline={
   "managerHTML/managerDashboard.html": {
     "role": "manager",
@@ -35,7 +37,8 @@ const baseline={
       "../sharedCSS/global.css",
       "../managerCSS/managerDashboard.css?v=20261121-mgr47",
       "../sharedCSS/logout-confirm.css",
-      "../sharedCSS/action-loading.css?v=20261130-ui134c"
+      "../sharedCSS/action-loading.css?v=20261130-ui134c",
+      "../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152a"
     ]
   },
   "managerHTML/managerReservations.html": {
@@ -55,7 +58,7 @@ const baseline={
       "../sharedJS/frontdesk-cancellation-rev01.js?v=20261210-rev01",
       "../sharedJS/action-confirm.js?v=20261130-ui140b3",
       "../sharedJS/manager-loading-ui134g.js?v=20261130-ui134g",
-      "../managerJS/managerReservations.js?v=20261130-ui134g",
+      "../managerJS/managerReservations.js?v=20261219-payment-review",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ],
     "links": [
@@ -64,7 +67,9 @@ const baseline={
       "../sharedCSS/logout-confirm.css",
       "../sharedCSS/action-confirm.css?v=20261130-ui140b3",
       "../sharedCSS/customer-booking-note-ui90.css?v=20261125-ui90",
-      "../sharedCSS/action-loading.css?v=20261130-ui134c"
+      "../sharedCSS/action-loading.css?v=20261130-ui134c",
+      "../sharedCSS/frontdesk-cancellation-rev01.css?v=20261210-rev01",
+      "../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152"
     ]
   },
   "managerHTML/managerAccommodations.html": {
@@ -101,7 +106,8 @@ const baseline={
       "../managerCSS/managerDashboard.css?v=20261121-mgr47",
       "../sharedCSS/logout-confirm.css",
       "../sharedCSS/action-confirm.css?v=20261130-ui140b3",
-      "../sharedCSS/action-loading.css?v=20261130-ui134c"
+      "../sharedCSS/action-loading.css?v=20261130-ui134c",
+      "../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152"
     ]
   },
   "managerHTML/managerReports.html": {
@@ -110,11 +116,18 @@ const baseline={
       "logoutBtn",
       "mainContent",
       "managerAccommodationReport",
+      "managerGuestChart",
+      "managerGuestDetails",
       "managerPerformanceHeading",
       "managerReportFilters",
       "managerReportStatus",
+      "managerSourceChart",
+      "managerSourceDetails",
+      "managerStatusChart",
+      "managerStatusDetails",
       "managerSummaryHeading",
       "managerTrend",
+      "managerTrendDetails",
       "managerTrendHeading",
       "reportClosed",
       "reportCompleted",
@@ -123,19 +136,39 @@ const baseline={
       "reportPendingApproved",
       "reportSources",
       "reportTo",
-      "reportTotal"
+      "reportTotal",
+      "rev04AvailableTotal",
+      "rev04CleaningChart",
+      "rev04CleaningDetails",
+      "rev04CleaningTotal",
+      "rev04ConversationChart",
+      "rev04ConversationDetails",
+      "rev04ConversationTotal",
+      "rev04MessageChart",
+      "rev04MessageDetails",
+      "rev04Operations",
+      "rev04OpsTitle",
+      "rev04PriorityChart",
+      "rev04PriorityDetails",
+      "rev04StaffChart",
+      "rev04StaffDetails",
+      "rev04StaffReplies",
+      "rev04UrgentTotal"
     ],
     "scripts": [
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/manager-loading-ui134g.js?v=20261130-ui134g",
-      "../managerJS/managerReports.js?v=20261130-ui134g",
+      "../sharedJS/revision-report-analytics.js?v=20261222-rev04",
+      "../managerJS/managerReports.js?v=20261222-rev04",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ],
     "links": [
       "../sharedCSS/global.css",
       "../managerCSS/managerDashboard.css?v=20261121-mgr47",
       "../sharedCSS/logout-confirm.css",
-      "../sharedCSS/action-loading.css?v=20261130-ui134c"
+      "../sharedCSS/action-loading.css?v=20261130-ui134c",
+      "../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152b",
+      "../sharedCSS/revision-report-analytics.css?v=20261222-rev04"
     ]
   },
   "managerHTML/managerHousekeeping.html": {
@@ -171,6 +204,11 @@ const baseline={
       "hkProofMessage",
       "hkProofTitle",
       "hkProofVerifyBtn",
+      "hkStaffHeading",
+      "hkStaffRoster",
+      "hkStaffSection",
+      "hkStaffSummary",
+      "hkTaskPriority",
       "hkTasksSection",
       "hkTodayLabel",
       "hkTodayTab",
@@ -181,7 +219,7 @@ const baseline={
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/action-confirm.js?v=20261130-ui140b3",
       "../sharedJS/manager-loading-ui134g.js?v=20261130-ui134g",
-      "../managerJS/managerHousekeeping.js?v=20261216-batch-c",
+      "../managerJS/managerHousekeeping.js?v=20261222-rev05",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ],
     "links": [
@@ -190,7 +228,9 @@ const baseline={
       "../managerCSS/managerHousekeeping-review.css?v=20261216-batch-c",
       "../sharedCSS/logout-confirm.css",
       "../sharedCSS/action-confirm.css?v=20261130-ui140b3",
-      "../sharedCSS/action-loading.css?v=20261130-ui134c"
+      "../sharedCSS/action-loading.css?v=20261130-ui134c",
+      "../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152",
+      "../sharedCSS/housekeeping-priority-rev05.css?v=20261222-rev05"
     ]
   },
   "housekeepingHTML/housekeepingDashboard.html": {
@@ -203,6 +243,7 @@ const baseline={
       "hkCompleted",
       "hkDate",
       "hkDepartures",
+      "hkMyAvailability",
       "hkRefreshTasks",
       "hkScheduleBody",
       "hkScheduleFilters",
@@ -231,7 +272,7 @@ const baseline={
       "../sharedJS/housekeeping-loading-ui134h.js?v=20261130-ui134h",
       "../housekeepingJS/housekeepingDashboard.js?v=20261130-ui134h",
       "../sharedJS/action-confirm.js?v=20261130-ui140b3",
-      "../housekeepingJS/housekeepingTasks.js?v=20261216-batch-c",
+      "../housekeepingJS/housekeepingTasks.js?v=20261222-rev05",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ],
     "links": [
@@ -240,7 +281,9 @@ const baseline={
       "../housekeepingCSS/housekeepingProof.css?v=20261130-ui147-compact20261206",
       "../sharedCSS/logout-confirm.css",
       "../sharedCSS/action-confirm.css?v=20261130-ui140b3",
-      "../sharedCSS/action-loading.css?v=20261130-ui134c"
+      "../sharedCSS/action-loading.css?v=20261130-ui134c",
+      "../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152",
+      "../sharedCSS/housekeeping-priority-rev05.css?v=20261222-rev05"
     ]
   }
 };
@@ -249,7 +292,7 @@ test("UI-143D six role pages retain every original ID, script and stylesheet in 
   const html=read(page);
   assert.deepEqual([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]).sort(),b.ids,page);
   assert.deepEqual([...html.matchAll(/<script\b[^>]*src="([^"]+)"/g)].map(m=>m[1]).filter(x=>!x.includes("operations-theme-ui143d")),b.scripts,page);
-  assert.deepEqual([...html.matchAll(/<link\b[^>]*href="([^"]+)"/g)].map(m=>m[1]).filter(x=>!x.includes("operations-compact-ui143d")),[...b.links,...(page.includes("managerReservations")?["../sharedCSS/frontdesk-cancellation-rev01.css?v=20261210-rev01"]:[]),"../sharedCSS/dashboard-compact-ui152.css?v=20261205-"+(page.includes("managerDashboard")?"ui152a":page.includes("managerReports")?"ui152b":"ui152")],page);
+  assert.deepEqual([...html.matchAll(/<link\b[^>]*href="([^"]+)"/g)].map(m=>m[1]).filter(x=>!x.includes("operations-compact-ui143d")),b.links,page);
   assert.match(html,new RegExp('data-ops-ui143d="'+b.role+'"'));
   assert.match(html,new RegExp('data-ops-role="'+b.role+'"'));
   assert.equal(html.match(/operations-theme-ui143d\.js\?v=20261205-ui153/g)?.length,1);
@@ -257,7 +300,12 @@ test("UI-143D six role pages retain every original ID, script and stylesheet in 
   assert.ok(html.includes("operations-compact-ui143d.css?v=20261205-ui153"+(b.role==="housekeeping"?"a":"")+'"'));
   assert.ok(html.lastIndexOf("operations-compact-ui143d.css")<html.indexOf("</head>"));
   assert.ok(html.lastIndexOf("operations-compact-ui143d.css")<html.lastIndexOf("dashboard-compact-ui152.css"));
-  assert.ok(html.lastIndexOf("dashboard-compact-ui152.css")>html.lastIndexOf('rel="stylesheet"'));
+  const finalStyles=b.links.filter(x=>x.includes(".css"));
+  const dashboardIndex=finalStyles.findIndex(x=>x.includes("dashboard-compact-ui152.css"));
+  assert.ok(dashboardIndex>=0,page);
+  const expectedTail=page.includes("managerReports")?["../sharedCSS/revision-report-analytics.css?v=20261222-rev04"]:
+    /managerHousekeeping|housekeepingDashboard/.test(page)?["../sharedCSS/housekeeping-priority-rev05.css?v=20261222-rev05"]:[];
+  assert.deepEqual(finalStyles.slice(dashboardIndex+1),expectedTail,page);
  }
  for(const page of ["adminHTML/admin.html","frontdeskHTML/frontdeskGuests.html","customerHTML/index.html"])
   assert.doesNotMatch(read(page),/operations-(?:theme|compact)-ui143d/);

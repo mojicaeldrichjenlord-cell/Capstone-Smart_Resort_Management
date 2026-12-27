@@ -2624,7 +2624,7 @@ test("Payment option choice continues to the verified booking or walk-in handler
       }
     }
   }
-  assertPublicReads(3);
+  assertPublicReads(1);
   assert.equal(modelCalls,0);
 });
 

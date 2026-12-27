@@ -14,7 +14,7 @@ test("theme switching redraws existing charts and preserves actual data and call
   const buttons=["overview","accommodation","activity","collections"].map(reportSection=>({dataset:{reportSection},setAttribute(){},addEventListener(){}}));
   const document={documentElement:{getAttribute:()=>dark?"dark":"light"},body:{classList:{contains:()=>true}},getElementById:()=>null,querySelectorAll:()=>buttons};
   const window={ArvicReportPresentation:{update(){}}};
-  vm.runInNewContext(js,{document,window,requestAnimationFrame:f=>f(),MutationObserver:class{constructor(f){observer=f}observe(){}}});
+  vm.runInNewContext(js,{document,window,location:{hash:""},requestAnimationFrame:f=>f(),MutationObserver:class{constructor(f){observer=f}observe(){}}});
   const callback=()=>1, data=[2,3], chart={config:{type:"line",options:{scales:{x:{grid:{display:false},ticks:{precision:0}}},plugins:{tooltip:{callbacks:{label:callback}}}}},data:{datasets:[{data}]},update(mode){assert.equal(mode,"none");this.calls=(this.calls||0)+1;}};
   window.ArvicReportPresentation.update([], {guestVolumeTrendChart:chart});
   assert.equal(chart.config.options.scales.x.ticks.color,"#52657b");

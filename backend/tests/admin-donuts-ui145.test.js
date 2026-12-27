@@ -5,14 +5,15 @@ const js=read("adminJS/admin-reports.js"),html=read("adminHTML/admin-reports.htm
 const ids=["bookingStatusChart","bookingSourceChart","salesByCategoryChart","slotUsageChart","monthlyCancellationChart"];
 function extract(name){const i=js.indexOf("function "+name+"("),j=js.indexOf("// SECTION",i);assert.ok(i>=0&&j>i);return js.slice(i,j);}
 test("UI-145 report categorical charts use real existing counts and collection estimates, trends stay bar/line",()=>{
- const ctx={document:{getElementById:()=>({})},Chart:class{constructor(c,config){ctx.last=config;}destroy(){}},getDoughnutChartOptions:kind=>({kind}),reportDonutCenter:{},REPORT_COLORS:{blue:"b",green:"g",gray:"s",purple:"p",tealSoft:"t"},STATUS_COLORS:{approved:"g",completed:"b",cancelled:"s",no_show:"p"},MINIMAL_PALETTE:["a","b","c","d"],getAccommodationCategory:b=>b.category,calculateCollectedRevenueForReport:b=>b.amount};
+ const ctx={document:{getElementById:()=>({})},Chart:class{constructor(c,config){ctx.last=config;}destroy(){}},getDoughnutChartOptions:kind=>({kind}),reportDonutCenter:{},REPORT_COLORS:{blue:"b",green:"g",gray:"s",purple:"p",tealSoft:"t"},STATUS_COLORS:{approved:"g",completed:"b",cancelled:"s",no_show:"p"},MINIMAL_PALETTE:["a","b","c","d"],revisionAnalytics:{finance:{snapshot:{categories:[{label:"Rooms",amount:1500},{label:"Cottages",amount:500}]}}}};
  for(const id of ids)ctx[id]=null;
  vm.createContext(ctx);
+ vm.runInContext(js.slice(js.indexOf("function isDemandBooking("),js.indexOf("// SECTION 23:")),ctx);
  const cases=[
- ["renderBookingStatusChart",[{status:"approved"},{status:"completed"},{status:"cancelled"},{status:"no_show"},{status:"pending"}],[1,1,1,1],"count"],
- ["renderBookingSourceChart",[{booking_source:"online"},{booking_source:"manual"},{booking_source:"manual"}],[1,2],"count"],
- ["renderSalesByCategoryChart",[{category:"Rooms",amount:1200},{category:"Rooms",amount:300},{category:"Cottages",amount:500}],[1500,500],"money"],
- ["renderSlotUsageChart",[{slot_type:"day"},{slot_type:"night"},{slot_type:"extended"},{slot_type:"other"}],[1,1,1,1],"count"],
+ ["renderBookingStatusChart",[{status:"approved"},{status:"completed"},{status:"cancelled"},{status:"no_show"},{status:"pending"},{status:"rejected"},{status:"unexpected"}],[1,1,1,1,1,1,1],"count"],
+ ["renderBookingSourceChart",[{booking_source:"online"},{booking_source:"manual"},{booking_source:"manual"},{booking_source:"unknown"}],[1,2,1],"count"],
+ ["renderSalesByCategoryChart",[{category:"Ignored client data",amount:9999}],[1500,500],"money"],
+ ["renderSlotUsageChart",[{status:"approved",items:[{slot_type:"day"},{slot_type:"night"},{slot_type:"day_extended"},{slot_type:"night_extended"},{slot_label:"Day Tour (23 Hours)"},{slot_type:"other"}]},{status:"cancelled",items:[{slot_type:"day"}]},{status:"rejected",items:[{slot_type:"night"}]}],[1,1,3,1],"count"],
  ["renderMonthlyCancellationChart",[{status:"approved"},{status:"completed"},{status:"cancelled"},{status:"no_show"},{status:"pending"}],[2,1,1],"count"]
  ];
  for(const [name,input,values,kind] of cases){vm.runInContext(extract(name),ctx);ctx[name](input);assert.equal(ctx.last.type,"doughnut");assert.deepEqual(Array.from(ctx.last.data.datasets[0].data),values);assert.equal(ctx.last.options.kind,kind);assert.equal(ctx.last.plugins[0],ctx.reportDonutCenter);}
@@ -31,7 +32,7 @@ test("UI-145 shared donut totals, percentages, exact peso values and reduced mot
 test("UI-145 accessible legends, retained print data, fixed chart scope and valid scripts",()=>{
  for(const id of ids){assert.match(html,new RegExp('id="'+id+'Legend"'));assert.match(html,new RegExp('id="'+id+'" role="img"'));}
  const p=read("adminJS/admin-reports-presentation.js"),css=read("adminCSS/admin-donuts-ui145.css");
- assert.match(p,/updateDonutLegend\(id,chart,rows,format\)/);assert.match(p,/row.value\/total\*100/);assert.match(p,/createPrintSection\(title, rows, format\)/);
+ assert.match(p,/updateDonutLegend\(id,chart,rows,format\)/);assert.match(p,/row.value\/total\*100/);assert.match(p,/createPrintSection\(title, rows, format, chart\?\.rev04Unavailable\)/);
  assert.match(css,/@media print[\s\S]*report-donut-legend/);assert.match(css,/data-admin-theme="dark"/);
  assert.match(html,/not the percentage of available slots occupied/);assert.match(read("adminHTML/admin.html"),/unpaid records excluded/);
  for(const s of [js,p,read("adminJS/admin.js")])assert.doesNotThrow(()=>new vm.Script(s));

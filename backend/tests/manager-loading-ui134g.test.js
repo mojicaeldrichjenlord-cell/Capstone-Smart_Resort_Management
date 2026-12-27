@@ -15,6 +15,6 @@ test("UI-134G all five Manager pages preserve scoped requests and load shared sp
 test("UI-134G inventory edit and housekeeping proof cannot be dismissed during writes; migration-blocked controls remain restricted",()=>{
  const i=read("managerJS/managerAccommodations.js"),h=read("managerJS/managerHousekeeping.js");
  assert.match(i,/if\(saving\)event.preventDefault/);assert.match(i,/controls:\[\.\.\.Array.from\(form.elements\)/);
- assert.match(h,/if\(busy&&force!==true\)return/);assert.match(h,/closeProof\(true\)/);assert.match(h,/returnButton.disabled = proofSetupRequired/);
+ assert.match(h,/if\(busy&&force!==true\)return/);assert.match(h,/closeProof\(true\)/);assert.match(h,/returnButton\.disabled=proofSetupRequired\|\|!ownerAvailable/);
  assert.doesNotMatch(h,/control.disabled = next/);assert.match(h,/proofMessage.removeAttribute\("aria-busy"\)/);
 });

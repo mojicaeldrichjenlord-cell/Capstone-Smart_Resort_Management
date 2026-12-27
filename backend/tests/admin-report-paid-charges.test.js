@@ -36,12 +36,11 @@ const project = path.resolve(__dirname, "../..");
 const script = fs.readFileSync(path.join(project, "frontend/adminJS/admin-reports.js"), "utf8");
 const html = fs.readFileSync(path.join(project, "frontend/adminHTML/admin-reports.html"), "utf8");
 const routes = fs.readFileSync(path.join(project, "backend/routes/bookingRoutes.js"), "utf8");
-const start = script.indexOf("function isDateWithinActiveRange(value) {");
+const start = script.indexOf("function isExtraBedPaid(booking) {");
 const end = script.indexOf("// ============================================================", start);
 assert.ok(start >= 0 && end > start);
 const scope = { activeStartDate: "2026-10-01", activeEndDate: "2026-10-17" };
 vm.runInNewContext(script.slice(start,end) +
-  "\nthis.base = calculateCollectedRevenueForReport;" +
   "\nthis.charges = summarizePaidAdditionalCharges;", scope);
 const booking = { id:10, created_at:"2026-10-02 09:00:00",
   checked_in_at:"2026-10-03 07:00:00", paid_amount:3500,
@@ -65,12 +64,14 @@ test("Only paid charges are read, using bounded inclusive date range", async () 
   assert.equal(response.status,200);
   assert.equal(response.payload.charges.length,3);
   assert.equal(fakeCalls.length,2);
-  assert.match(fakeCalls[0].sql,/COALESCE\(is_paid,0\) = 1/);
-  assert.match(fakeCalls[0].sql,/paid_at >= \? AND paid_at < \?/);
-  assert.deepEqual(fakeCalls[0].params,["2026-10-01","2026-10-18"]);
+  assert.match(fakeCalls[0].sql,/COALESCE\(bc\.is_paid,0\) = 1/);
+  assert.match(fakeCalls[0].sql,/bc\.paid_at >= TIMESTAMPADD[\s\S]*bc\.paid_at < TIMESTAMPADD/);
+  assert.match(fakeCalls[0].sql,/COALESCE\(r.online_demo_capture,0\)=0/);
+  assert.match(fakeCalls[0].sql,/LOCATE\('\[PAYPAL DEMO\]'/);
+  assert.deepEqual(fakeCalls[0].params,["2026-09-30 16:00:00","2026-10-17 16:00:00"]);
   assert.match(fakeCalls[1].sql,/FROM entrance_fee_reconciliations/);
-  assert.match(fakeCalls[1].sql,/created_at >= \? AND created_at < \?/);
-  assert.deepEqual(fakeCalls[1].params,["2026-10-01","2026-10-18"]);
+  assert.match(fakeCalls[1].sql,/created_at >= TIMESTAMPADD[\s\S]*created_at < TIMESTAMPADD/);
+  assert.deepEqual(fakeCalls[1].params,["2026-09-30 16:00:00","2026-10-17 16:00:00"]);
   assert.deepEqual(response.payload.entrance_reconciliations,
     { refunds: 0, corrections: 0 });
   assert.doesNotMatch(JSON.stringify(response.payload),/email|guest_name|contact_no/);
@@ -78,17 +79,17 @@ test("Only paid charges are read, using bounded inclusive date range", async () 
 test("The report endpoint is signed Admin-only", () => {
   assert.match(routes,/"\/admin-report\/paid-charges", requireAdminAuth, getAdminReportPaidCharges/);
 });
-test("October receipt reconciles to ₱5850 after extra-bed overlap", () => {
-  const base=scope.base(booking);
+test("October receipt charge overlap is reported separately, not added to the snapshot", () => {
   const adj=scope.charges([booking],chargeRows);
-  assert.equal(base,4550);
   assert.equal(adj.totalPaid,1500);
   assert.equal(adj.alreadyCountedBed,200);
-  assert.equal(base+adj.totalPaid-adj.alreadyCountedBed,5850);
 });
-test("Extra-bed not in legacy window is NOT deducted", () => {
+test("Legacy paid bed is included based on booking cohort, not its historical payment date", () => {
   const adj=scope.charges([{...booking, extra_bed_paid_at:"2026-09-28"}],chargeRows);
-  assert.equal(adj.alreadyCountedBed,0);
+  assert.equal(adj.alreadyCountedBed,200);
+  assert.equal(scope.charges([{...booking,extra_bed_paid:0}],chargeRows).alreadyCountedBed,0);
+  assert.equal(scope.charges([{...booking,online_demo_capture:1}],chargeRows).alreadyCountedBed,0);
+  assert.equal(scope.charges([{...booking,note:"[PAYPAL DEMO]"}],chargeRows).alreadyCountedBed,0);
 });
 test("Paid charges may occur even when booking is outside reservation list", () => {
   const adj=scope.charges([],chargeRows);
@@ -98,10 +99,11 @@ test("Paid charges may occur even when booking is outside reservation list", () 
 test("The report makes all financial sources visible as estimates", () => {
   assert.match(html,/Booking Collections Estimate/);
   assert.match(html,/Paid additional charges/i);
-  assert.match(html,/Extra bed already counted/i);
-  assert.match(html,/Refunds, payment corrections,[\s\S]*?not included in these displayed totals/);
+  assert.match(html,/Extra bed overlap in estimate/i);
+  assert.match(html,/manual booking refunds and corrections are not automatically deducted/);
   assert.doesNotMatch(html,/id="adjustedCollectionsEstimate"/);
   assert.match(html,/not audited net revenue/);
+  assert.match(html,/not additive with PayPal or paid charges/);
 });
 
 
@@ -130,7 +132,8 @@ test("Separate displayed estimates preserve base and paid-charge overlap; dated 
   assert.ok(statsStart >= 0 && statsEnd > statsStart);
   const view = {
     activeStartDate: "2026-10-01", activeEndDate: "2026-10-17",
-    paidChargeRows: chargeRows, paidChargesLoaded: true,
+    paidChargeRows: chargeRows, paidChargesLoaded: true, bookingsLoaded:true,
+    revisionAnalytics:{finance:{snapshot:{amount:4550}}},window:{ArvicRevisionReports:{draw(){}}},
     entranceReconciliationTotals: { refunds: 150, corrections: 25 },
     setText(id, value) { output[id] = value; },
     formatMoney(value) { return Number(value).toFixed(2); },
@@ -141,13 +144,15 @@ test("Separate displayed estimates preserve base and paid-charge overlap; dated 
   assert.equal(output.totalRevenueAmount, "₱4550.00");
   assert.equal(output.paidBookingChargesAmount, "₱1500.00");
   assert.equal(output.paidBedOverlapAmount, "₱200.00");
-  assert.equal(scope.base(booking)+scope.charges([booking],chargeRows).totalPaid-
-    scope.charges([booking],chargeRows).alreadyCountedBed-
-    view.entranceReconciliationTotals.refunds-view.entranceReconciliationTotals.corrections,5675);
   for(const id of ["entranceRefundAmount","entranceCorrectionAmount","adjustedCollectionsEstimate"]){
     assert.equal(output[id],undefined);
     assert.ok(!html.includes('id="'+id+'"'));
   }
+  view.bookingsLoaded=false;view.render([]);
+  assert.equal(output.paidBedOverlapAmount,"Unavailable");
+  view.bookingsLoaded=true;view.revisionAnalytics=null;view.render([booking]);
+  assert.equal(output.totalRevenueAmount,"Unavailable");
+  assert.equal(output.paidBedOverlapAmount,"Unavailable");
   view.paidChargesLoaded=false;
   view.render([booking]);
   assert.equal(output.paidBookingChargesAmount,"Unavailable");
@@ -157,7 +162,8 @@ test("Separate displayed estimates preserve base and paid-charge overlap; dated 
 
 test("Without verified refund totals the UI must not show net collections", () => {
   assert.match(html,/not audited net revenue/);
-  assert.match(html,/Refunds, payment corrections,[\s\S]*?not included in these displayed totals/);
+  assert.match(html,/not additive with PayPal or paid charges/);
+  assert.match(html,/manual booking refunds and corrections are not automatically deducted/);
   assert.doesNotMatch(script,/setText\("adjustedCollectionsEstimate"/);
   assert.match(script,/setText\("paidBookingChargesAmount", "Unavailable"\)/);
 });

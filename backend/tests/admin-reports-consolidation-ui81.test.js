@@ -18,8 +18,8 @@ test("DEV-FINAL-02 four summary cards retain all nine existing metric nodes",()=
 });
 test("UI-81 seven outer panels preserve nine charts and print slots",()=>{
   const grid=html.match(/<section class="chart-grid">([\s\S]*?)<!-- Print uses/)[1];
-  assert.equal((grid.match(/class="chart-box"/g)||[]).length,5);
-  assert.equal((grid.match(/class="report-chart-group"/g)||[]).length,2);
+  assert.equal((grid.match(/class="chart-box(?: rev04-report-target)?"/g)||[]).length,5);
+  assert.equal((grid.match(/class="report-chart-group(?: rev04-report-target)?"/g)||[]).length,2);
   const ids=[...grid.matchAll(/<canvas id="([^"]+)"/g)].map(m=>m[1]);
   assert.equal(ids.length,9);
   assert.equal(new Set(ids).size,9);

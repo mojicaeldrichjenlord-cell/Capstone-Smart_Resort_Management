@@ -2,6 +2,8 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const root=path.join(__dirname,"../../frontend");
 const read=p=>fs.readFileSync(path.join(root,p),"utf8");
+// Approved Dec 15–27 UI, payment, report and housekeeping changes.
+// Keep the complete exact ordered dependencies and all original + new IDs.
 const baseline={
   "index": {
     "ids": [
@@ -22,8 +24,8 @@ const baseline={
       "../sharedJS/toast.js",
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../customerJS/index.js",
-      "../js/ai-chat.js?v=20261209-ai-qa28",
-      "../js/ai-voice.js?v=20261209-ai-qa28",
+      "../js/ai-chat.js?v=20261222-rev02",
+      "../js/ai-voice.js?v=20261219-translated-voice",
       "../js/ai-chat-polish.js?v=20261126-ui96",
       "../sharedJS/customer-scroll-nav.js?v=20261120-ui30",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
@@ -47,7 +49,9 @@ const baseline={
       "../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04",
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
       "../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06",
-      "../sharedCSS/ai-concierge-dm07.css?v=20261121-dm08"
+      "../sharedCSS/ai-concierge-dm07.css?v=20261121-dm08",
+      "../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e",
+      "../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152"
     ]
   },
   "rooms": {
@@ -83,8 +87,8 @@ const baseline={
       "../customerJS/rooms.js?v=20261130-ui134d",
       "../sharedJS/accommodation-images.js?v=20261130-ui134b",
       "../customerJS/rooms-image-mobile-fix.js?v=20261130-ui134b",
-      "../js/ai-chat.js?v=20261209-ai-qa28",
-      "../js/ai-voice.js?v=20261209-ai-qa28",
+      "../js/ai-chat.js?v=20261222-rev02",
+      "../js/ai-voice.js?v=20261219-translated-voice",
       "../js/ai-chat-polish.js?v=20261126-ui96",
       "../sharedJS/customer-scroll-nav.js?v=20261120-ui30",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
@@ -112,7 +116,8 @@ const baseline={
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
       "../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06",
       "../sharedCSS/ai-concierge-dm07.css?v=20261121-dm08",
-      "../customerCSS/catalog-ui95.css?v=20261126-ui97"
+      "../customerCSS/catalog-ui95.css?v=20261126-ui97",
+      "../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e"
     ]
   },
   "accommodation-details": {
@@ -147,8 +152,8 @@ const baseline={
       "../customerJS/rooms.js?v=20261130-ui134d",
       "../sharedJS/accommodation-images.js?v=20261130-ui134b",
       "../customerJS/rooms-image-mobile-fix.js?v=20261130-ui134b",
-      "../js/ai-chat.js?v=20261209-ai-qa28",
-      "../js/ai-voice.js?v=20261209-ai-qa28",
+      "../js/ai-chat.js?v=20261222-rev02",
+      "../js/ai-voice.js?v=20261219-translated-voice",
       "../js/ai-chat-polish.js?v=20261126-ui96",
       "../sharedJS/customer-scroll-nav.js?v=20261120-ui30",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
@@ -176,7 +181,8 @@ const baseline={
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
       "../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06",
       "../sharedCSS/ai-concierge-dm07.css?v=20261121-dm08",
-      "../customerCSS/catalog-ui95.css?v=20261126-ui97"
+      "../customerCSS/catalog-ui95.css?v=20261126-ui97",
+      "../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e"
     ]
   },
   "booking": {
@@ -217,8 +223,8 @@ const baseline={
       "../sharedJS/action-loading.js?v=20261130-ui134a",
       "../customerJS/booking.js?v=20261202-ui149f.2",
       "../js/ai-chat-widget.js?v=20261116-chatv2",
-      "../js/ai-chat.js?v=20261209-ai-qa28",
-      "../js/ai-voice.js?v=20261209-ai-qa28",
+      "../js/ai-chat.js?v=20261222-rev02",
+      "../js/ai-voice.js?v=20261219-translated-voice",
       "../js/ai-chat-polish.js?v=20261126-ui96",
       "../sharedJS/customer-scroll-nav.js?v=20261120-ui30",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
@@ -244,38 +250,105 @@ const baseline={
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
       "../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06",
       "../sharedCSS/ai-concierge-dm07.css?v=20261121-dm08",
-      "../sharedCSS/reservation-preview.css?v=20261124-ui76"
+      "../sharedCSS/reservation-preview.css?v=20261124-ui76",
+      "../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e",
+      "../customerCSS/booking-layout-ui149f.css?v=20261202-ui149f.3.1"
     ]
   },
   "booking-payment": {
     "ids": [
       "accommodationSummaryHeading",
+      "activeDiscountIdGuest",
+      "addDiscountIdGuest",
       "bookingConsentHint",
       "bookingSummaryHeading",
       "bookingTermsAccepted",
       "bookingTermsDialog",
       "bookingTermsHeading",
+      "cancelDiscountIdCamera",
       "cancelTransactionModal",
+      "captureDiscountIdBack",
+      "captureDiscountIdFront",
+      "closeDiscountIdCamera",
       "confirmCancelTransactionBtn",
       "continueBookingBtn",
+      "discountIdBack",
+      "discountIdBackCaptureStatus",
+      "discountIdBackPhotoPreview",
+      "discountIdBackState",
+      "discountIdBackTile",
+      "discountIdBatchActions",
+      "discountIdCameraDialog",
+      "discountIdCameraGuide",
+      "discountIdCameraInstructions",
+      "discountIdCameraPreview",
+      "discountIdCameraStatus",
+      "discountIdCameraTitle",
+      "discountIdCapturedPreview",
+      "discountIdConsent",
+      "discountIdEntry",
+      "discountIdFront",
+      "discountIdFrontCaptureStatus",
+      "discountIdFrontPhotoPreview",
+      "discountIdFrontState",
+      "discountIdFrontTile",
+      "discountIdGuestCount",
+      "discountIdGuestDrafts",
+      "discountIdGuestEditor",
+      "discountIdNativeCamera",
+      "discountIdNoCharge",
+      "discountIdQueuePanel",
+      "discountIdStatus",
+      "discountIdUnrecognizedHint",
+      "discountIdUploadHelp",
       "menuToggle",
       "mobileNav",
+      "onlineIdDiscountBody",
+      "onlineIdDiscountSection",
+      "onlineIdDiscountToggle",
+      "onlineIdDiscountToggleText",
+      "onlinePaymentType",
       "paymentAccommodationTotal",
+      "paymentDiscountAmount",
+      "paymentDiscountRow",
       "paymentDownpayment",
+      "paymentDueLabel",
       "paymentEntranceFee",
+      "paymentEntranceGross",
+      "paymentEntranceGrossLabel",
+      "paymentEntranceGrossRow",
+      "paymentEntranceLabel",
+      "paymentFreeEntranceAmount",
+      "paymentFreeEntranceLabel",
+      "paymentFreeEntranceRow",
       "paymentFrontDeskReminder",
       "paymentMessage",
       "paymentMethod",
+      "paymentOptionDownpayment",
+      "paymentOptionFull",
       "paymentPageIntro",
       "paymentRemaining",
+      "paymentRemainingRow",
       "paymentReminderNote",
       "paypalButton",
       "paypalConsentPlaceholder",
       "paypalDownpaymentAmount",
+      "paypalPaymentCopy",
       "paypalPaymentSection",
       "paypalSdkStatus",
       "policyPaymentStatusText",
-      "reservationSummaryList"
+      "recognizedDiscountIds",
+      "recognizedDiscountSummary",
+      "recognizedDiscountTotal",
+      "recognizedPwdCount",
+      "recognizedSeniorCount",
+      "reservationSummaryList",
+      "retakeDiscountIdPhoto",
+      "scanDiscountId",
+      "takeDiscountIdPhoto",
+      "uploadDiscountIdBack",
+      "uploadDiscountIdFront",
+      "useDiscountIdPhoto"
     ],
     "scripts": [
       "../sharedJS/customer-theme-toggle.js?v=20261130-ui141",
@@ -283,7 +356,7 @@ const baseline={
       "../sharedJS/api-config.js?v=20261126-auth101",
       "../sharedJS/consent.js?v=20261130-ui138",
       "../sharedJS/action-loading.js?v=20261130-ui134c",
-      "../customerJS/booking-payment.js?v=20261209-checkout-fix1",
+      "../customerJS/booking-payment.js?v=20261227-free-entrance",
       "../sharedJS/customer-scroll-nav.js?v=20261120-ui30",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
     ],
@@ -293,30 +366,33 @@ const baseline={
       "../css/style.css",
       "../customerCSS/booking-payment.css",
       "../sharedCSS/customer-navbar.css?v=20261120-ui30",
-      "../customerCSS/booking-payment-minimal.css?v=20261130-ui137b",
+      "../customerCSS/booking-payment-minimal.css?v=20261223-rev01e",
       "../sharedCSS/logout-confirm.css",
       "../customerCSS/customer-manager-tone.css?v=20261119-ui22",
       "../customerCSS/customer-theme-tokens.css?v=20261121-dm01",
       "../customerCSS/customer-theme-toggle.css?v=20261205-ui153",
-      "../customerCSS/customer-dark-skin-dm03.css?v=20261121-dm03",
+      "../customerCSS/customer-dark-skin-dm03.css?v=20261223-rev01e",
       "../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04",
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
       "../sharedCSS/consent.css?v=20261130-ui138b",
-      "../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06"
+      "../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06",
+      "../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e",
+      "../customerCSS/booking-payment-id-ui.css?v=20261227-free-entrance"
     ]
   },
   "booking-receipt": {
     "ids": [
       "menuToggle",
       "mobileNav",
+      "printReceiptBtn",
       "receiptBox"
     ],
     "scripts": [
       "../sharedJS/customer-theme-toggle.js?v=20261130-ui141",
       "../sharedJS/toast.js",
-      "../sharedJS/api-config.js",
+      "../sharedJS/api-config.js?v=20261217-email-links",
       "../sharedJS/action-loading.js?v=20261130-ui134c",
-      "../customerJS/booking-receipt.js?v=20261130-ui134d",
+      "../customerJS/booking-receipt.js?v=20261222-rev03",
       "../sharedJS/customer-scroll-nav.js?v=20261120-ui30",
       "../sharedJS/logout-confirm.js"
     ],
@@ -324,7 +400,7 @@ const baseline={
       "../sharedCSS/global.css",
       "../sharedCSS/action-loading.css?v=20261130-ui134c",
       "../css/style.css",
-      "../customerCSS/booking-receipt.css?v=20261120-ui32",
+      "../customerCSS/booking-receipt.css?v=20261215-release-ui",
       "../sharedCSS/customer-navbar.css?v=20261120-ui30",
       "../sharedCSS/logout-confirm.css",
       "../customerCSS/customer-manager-tone.css?v=20261119-ui22",
@@ -333,7 +409,8 @@ const baseline={
       "../customerCSS/customer-dark-skin-dm03.css?v=20261121-dm03",
       "../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04",
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
-      "../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06"
+      "../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06",
+      "../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e"
     ]
   },
   "my-bookings": {
@@ -344,6 +421,15 @@ const baseline={
       "customerCancelTitle",
       "customerCancelWarning",
       "keepCustomerBooking",
+      "mbPaymentAck",
+      "mbPaymentAckRow",
+      "mbPaymentCheck",
+      "mbPaymentClose",
+      "mbPaymentContinue",
+      "mbPaymentDialog",
+      "mbPaymentFeedback",
+      "mbPaymentReference",
+      "mbPaymentTitle",
       "menuToggle",
       "mobileNav",
       "myBookingsContainer"
@@ -351,12 +437,13 @@ const baseline={
     "scripts": [
       "../sharedJS/customer-theme-toggle.js?v=20261130-ui141",
       "../sharedJS/toast.js",
-      "../sharedJS/api-config.js?v=20261126-auth101",
+      "../sharedJS/api-config.js?v=20261217-email-links",
       "../sharedJS/action-loading.js?v=20261130-ui134c",
-      "../customerJS/my-bookings.js?v=20261130-ui134d",
+      "../sharedJS/accommodation-images.js?v=20261130-ui134b",
+      "../customerJS/my-bookings.js?v=20261219-payment-review",
       "../js/ai-chat-widget.js?v=20261116-chatv2",
-      "../js/ai-chat.js?v=20261209-ai-qa28",
-      "../js/ai-voice.js?v=20261209-ai-qa28",
+      "../js/ai-chat.js?v=20261222-rev02",
+      "../js/ai-voice.js?v=20261219-translated-voice",
       "../js/ai-chat-polish.js?v=20261126-ui96",
       "../sharedJS/customer-scroll-nav.js?v=20261120-ui30",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
@@ -365,6 +452,7 @@ const baseline={
       "../favicon.svg",
       "../sharedCSS/global.css",
       "../sharedCSS/action-loading.css?v=20261130-ui134c",
+      "../sharedCSS/accommodation-image-loading.css?v=20261130-ui134b",
       "../sharedCSS/action-confirm.css?v=20261130-ui140",
       "../css/style.css",
       "../customerCSS/my-bookings.css",
@@ -382,7 +470,9 @@ const baseline={
       "../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04",
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
       "../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06",
-      "../sharedCSS/ai-concierge-dm07.css?v=20261121-dm08"
+      "../sharedCSS/ai-concierge-dm07.css?v=20261121-dm08",
+      "../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e",
+      "../customerCSS/my-bookings-release-ui.css?v=20261218-direct-receipt"
     ]
   },
   "resort-map": {
@@ -418,8 +508,8 @@ const baseline={
       "../sharedJS/accommodation-images.js?v=20261130-ui134b",
       "../customerJS/resort-map.js?v=20261130-ui134d-qa149b",
       "../js/ai-chat-widget.js?v=20261116-chatv2",
-      "../js/ai-chat.js?v=20261209-ai-qa28",
-      "../js/ai-voice.js?v=20261209-ai-qa28",
+      "../js/ai-chat.js?v=20261222-rev02",
+      "../js/ai-voice.js?v=20261219-translated-voice",
       "../js/ai-chat-polish.js?v=20261126-ui96",
       "../sharedJS/customer-scroll-nav.js?v=20261120-ui30",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
@@ -445,7 +535,8 @@ const baseline={
       "../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04",
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
       "../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06",
-      "../sharedCSS/ai-concierge-dm07.css?v=20261121-dm08"
+      "../sharedCSS/ai-concierge-dm07.css?v=20261121-dm08",
+      "../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e"
     ]
   },
   "profile": {
@@ -473,8 +564,8 @@ const baseline={
       "../sharedJS/action-loading.js?v=20261130-ui134c",
       "../customerJS/profile.js?v=20261130-ui134d",
       "../js/ai-chat-widget.js?v=20261116-chatv2",
-      "../js/ai-chat.js?v=20261209-ai-qa28",
-      "../js/ai-voice.js?v=20261209-ai-qa28",
+      "../js/ai-chat.js?v=20261222-rev02",
+      "../js/ai-voice.js?v=20261219-translated-voice",
       "../js/ai-chat-polish.js?v=20261126-ui96",
       "../sharedJS/customer-scroll-nav.js?v=20261120-ui30",
       "../sharedJS/logout-confirm.js?v=20261126-auth98"
@@ -499,7 +590,8 @@ const baseline={
       "../customerCSS/customer-comfort-polish-dm04.css?v=20261121-dm04",
       "../customerCSS/customer-mobile-nav-dm05.css?v=20261130-ui141",
       "../customerCSS/customer-ai-dark-polish-dm06.css?v=20261121-dm06",
-      "../sharedCSS/ai-concierge-dm07.css?v=20261121-dm08"
+      "../sharedCSS/ai-concierge-dm07.css?v=20261121-dm08",
+      "../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e"
     ]
   },
   "landing": {
@@ -527,12 +619,14 @@ const baseline={
       "landingMenuToggle",
       "landingNavLinks",
       "location",
-      "policies"
+      "policies",
+      "resort-gallery",
+      "resortGalleryHeading"
     ],
     "scripts": [
       "../sharedJS/api-config.js?v=20261126-auth106",
-      "../customerJS/landing.js?v=20261127-ui130",
-      "../js/ai-chat.js?v=20261209-ai-qa28",
+      "../customerJS/landing.js?v=20261222-rev06",
+      "../js/ai-chat.js?v=20261222-rev02",
       "../js/ai-chat-polish.js?v=20261126-ui96"
     ],
     "links": [
@@ -540,7 +634,7 @@ const baseline={
       "../favicon.svg",
       "https://arvicseasideresort.com/",
       "../sharedCSS/global.css",
-      "../customerCSS/landing.css?v=20261130-ui132b",
+      "../customerCSS/landing.css?v=20261222-rev06",
       "../customerCSS/customer-manager-tone.css?v=20261119-ui22",
       "../sharedCSS/ai-recommendations.css",
       "../sharedCSS/ai-chat-layout.css?v=20261126-ui96",
@@ -556,8 +650,13 @@ test("UI-143E all nine signed-in customer pages preserve IDs and original script
    assert.deepEqual([...html.matchAll(/\bid="([^"]+)"/g)].map(m=>m[1]).sort(),b.ids,n);
    assert.deepEqual([...html.matchAll(/<script\b[^>]*src="([^"]+)"/g)].map(m=>m[1]),b.scripts,n);
    const links=[...html.matchAll(/<link\b[^>]*href="([^"]+)"/g)].map(m=>m[1]);
-   if(n==="landing"){assert.deepEqual(links,b.links);assert.doesNotMatch(html,/data-customer-compact/);}
-   else{assert.deepEqual(links,[...b.links,"../customerCSS/customer-compact-ui143e.css?v=20261130-ui143e",...(n==="booking"?["../customerCSS/booking-layout-ui149f.css?v=20261202-ui149f.3.1"]:[]),...(n==="index"?["../sharedCSS/dashboard-compact-ui152.css?v=20261205-ui152"]:[])],n);assert.match(html,new RegExp('data-customer-compact="'+n+'"'));}
+   assert.deepEqual(links,b.links,n);
+   if(n==="landing"){assert.doesNotMatch(html,/data-customer-compact/);}
+   else{
+     assert.match(html,new RegExp('data-customer-compact="'+n+'"'));
+     assert.equal(links.filter(l=>l.includes("customer-compact-ui143e.css")).length,1);
+     assert.ok(links.findIndex(l=>l.includes("customer-compact-ui143e.css"))>links.findIndex(l=>l.includes("customer-ai-dark-polish-dm06.css")),n);
+   }
  }
  const home=read("customerHTML/index.html");assert.doesNotMatch(home,/Relaxing visual theme|Mobile-friendly layout/);
  assert.doesNotMatch(home,/home-shortcuts-ui143e/);for(const target of ["rooms","resort-map","my-bookings","profile"]) assert.match(home,new RegExp('href="'+target+'\\.html"'));

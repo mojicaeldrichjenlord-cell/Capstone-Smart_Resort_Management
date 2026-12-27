@@ -68,7 +68,7 @@ test("Theme does not remove Admin operational and financial controls", () => {
   assert.match(admin, /Reservations Today/);
   assert.match(admin, /id="onlineToday"/);
   assert.match(admin, /id="walkinToday"/);
-  assert.match(admin, /Today's Collections \(Estimate\)/);
+  assert.match(admin, /Today's Booking Collections \(Estimate\)/);
   assert.match(admin, /id="todayRevenue"/);
   assert.match(admin, /id="totalBookings"/);
   assert.match(reports, /Booking Collections Estimate/i);

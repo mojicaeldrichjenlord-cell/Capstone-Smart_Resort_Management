@@ -452,7 +452,7 @@ function updateStats(bookings) {
   if (paidChargesLoaded) {
     const summary = summarizePaidAdditionalCharges(bookings, paidChargeRows);
     setText("paidBookingChargesAmount", `₱${formatMoney(summary.totalPaid)}`);
-    setText("paidBedOverlapAmount", moneyCollected == null ? "Unavailable" : `₱${formatMoney(summary.alreadyCountedBed)}`);
+    setText("paidBedOverlapAmount", moneyCollected == null || !bookingsLoaded ? "Unavailable" : `₱${formatMoney(summary.alreadyCountedBed)}`);
     const byType = new Map();
     for (const row of paidChargeRows) byType.set(row.charge_name, (byType.get(row.charge_name)||0) + Number(row.amount||0));
     window.ArvicRevisionReports?.draw("rev04ChargesChart", [...byType], value => `₱${formatMoney(value)}`);
@@ -731,19 +731,16 @@ function renderSlotUsageChart(bookings) {
 
   bookings.filter(isDemandBooking).forEach(booking => {
     for (const item of booking.items || []) {
-    const label = String(item.slot_label || item.slot_type || "").toLowerCase();
-
-    if (label.includes("day")) {
+    // Prefer the stable slot type; a display label may contain both
+    // "Day" or "Night" and "Extended". Extended must win over either.
+    const label = String(item.slot_type || item.slot_label || "").toLowerCase();
+    if (label.includes("extended") || label.includes("hour") ||
+        /(?:^|[^0-9])(?:22|23)(?:[^0-9]|$)/.test(label)) {
+      slotCounts["22/23 Hours"] += 1;
+    } else if (label.includes("day")) {
       slotCounts["Day Tour"] += 1;
     } else if (label.includes("overnight") || label.includes("night")) {
       slotCounts.Overnight += 1;
-    } else if (
-      label.includes("22") ||
-      label.includes("23") ||
-      label.includes("extended") ||
-      label.includes("hour")
-    ) {
-      slotCounts["22/23 Hours"] += 1;
     } else {
       slotCounts.Other += 1;
     }
@@ -1295,7 +1292,7 @@ function summarizePaidAdditionalCharges(bookings, rows) {
   let alreadyCountedBed = 0;
   for (const [id, amount] of bedsById) {
     const booking = byId.get(id);
-    if (!booking || !isExtraBedPaid(booking) || String(booking.note||"").includes("[PAYPAL DEMO]")) continue;
+    if (!booking || !isExtraBedPaid(booking) || Number(booking.online_demo_capture)===1 || String(booking.note||"").includes("[PAYPAL DEMO]")) continue;
     alreadyCountedBed += Math.min(amount, Math.max(0, Number(booking.extra_bed_fee || 0)));
   }
   return { totalPaid, alreadyCountedBed };

@@ -156,8 +156,8 @@ test("print layout uses text tables, not large charts; financial caveat stays vi
   assert.match(css, /\.reports-minimal-page \.print-data-table/);
   assert.match(css, /\.reports-minimal-page \.revenue-report-disclaimer/);
   assert.match(presenterJs, /getChartRows\(chart\)/);
-  assert.match(presenterJs, /createPrintSection\(title, rows, format\)/);
-  assert.match(chartsJs, /calculateCollectedRevenueForReport/);
+  assert.match(presenterJs, /createPrintSection\(title, rows, format, chart\?\.rev04Unavailable\)/);
+  assert.match(chartsJs, /revisionAnalytics\?\.finance\?\.snapshot\?\.amount/);assert.doesNotMatch(chartsJs,/calculateCollectedRevenueForReport/);
   assert.match(chartsJs, /summarizePaidAdditionalCharges/);
 });
 

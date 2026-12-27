@@ -11,7 +11,9 @@ const pages=["frontdeskHTML/frontdeskGuests.html","frontdeskHTML/frontdeskDashbo
 test("dark contrast stylesheet loaded last, with a cache-busting URL on all four pages",()=>{
  for(const page of pages){
    const h=read(page).split("</head>")[0],links=[...h.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="([^"]+)"/g)].map(m=>m[1]);
-   assert.equal(links.at(-1),"../sharedCSS/final-defense-dark-contrast.css?v=20261217-final-contrast");
+   const contrastLink="../sharedCSS/final-defense-dark-contrast.css?v=20261217-final-contrast";
+   const index=links.indexOf(contrastLink);assert.ok(index>=0,page);
+   assert.deepEqual(links.slice(index+1),page.startsWith("frontdeskHTML/")?["../adminCSS/admin-mobile-nav.css"]:[],page);
    assert.equal(links.filter(link=>link.includes("final-defense-dark-contrast.css")).length,1);
  }
 });
