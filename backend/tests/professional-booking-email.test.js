@@ -2,8 +2,8 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const read=p=>fs.readFileSync(path.join(__dirname,"../..",p),"utf8");
 const {buildReservationEmail}=require("../utils/reservationEmailTemplate");
-const row={id:12,reservation_code:"DEMO-12",first_name:'Name <&>',last_name:"Guest",guest_count:8,accommodation_total:4000,capture_amount:2000,remaining_balance:2000};
-const items=[{accommodation_name:"Room & Cottage",check_in_date:"2026-12-18",check_in_time:"07:00:00",check_out_date:"2026-12-19",check_out_time:"05:00:00"},{accommodation_name:"Family Room A",check_in_date:"2026-12-18",check_in_time:"07:00:00",check_out_date:"2026-12-19",check_out_time:"05:00:00"}];
+const row={id:12,reservation_code:"DEMO-12",first_name:'Name <&>',last_name:"Guest",guest_count:8,accommodation_total:4000,required_downpayment:2000,paid_amount:2000,capture_amount:2000,capture_id:"QA-CAPTURE-12",remaining_balance:2000,estimated_entrance_fee:600,online_payment_type:"downpayment",online_accommodation_amount:0,online_entrance_amount:0,online_discount_amount:0,online_demo_capture:0,demo_audited:0};
+const items=[{accommodation_name:"Room & Cottage",item_price:2000,catalog_snapshot:1,check_in_date:"2026-12-18",check_in_time:"07:00:00",check_out_date:"2026-12-19",check_out_time:"05:00:00"},{accommodation_name:"Family Room A",item_price:2000,catalog_snapshot:1,check_in_date:"2026-12-18",check_in_time:"07:00:00",check_out_date:"2026-12-19",check_out_time:"05:00:00"}];
 const prod="https://arvicseasideresort.com",local="http://127.0.0.1:5500/frontend";
 const links=html=>[...html.matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
 for(const kind of ["confirmation","checkin_reminder","cancellation"]){
@@ -35,8 +35,8 @@ for(const kind of ["confirmation","checkin_reminder","cancellation"]){
     assert.doesNotMatch(html,/booking-receipt|Remaining accommodation balance/);assert.match(html,/not a refund receipt/);
    }else{
     assert.ok(!hrefs.some(x=>x.includes("booking-receipt.html")));
-    const filename=(isTest?"TEST_":"")+"Arvic_Reservation_Receipt_DEMO-12.docx";
-    assert.ok(html.includes(filename));assert.ok(email.textContent.includes(filename));assert.match(html,/Microsoft Word, WPS Office/);
+    const filename=(isTest?"TEST_":"")+"Arvic_Reservation_Receipt_DEMO-12.pdf";
+    assert.ok(html.includes(filename));assert.ok(email.textContent.includes(filename));assert.match(html,/thermal-style PDF to view, save or print/);assert.doesNotMatch(email.textContent,/\.docx|Microsoft Word|WPS Office/);
     assert.doesNotMatch(html,/View \/ Print Receipt/);
     assert.match(html,/Family Room A/);assert.match(html,/PHP 2,000.00/);assert.match(html,/Entrance fees are separate/);
    }

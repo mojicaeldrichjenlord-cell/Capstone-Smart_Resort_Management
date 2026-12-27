@@ -20,7 +20,7 @@ function tab(localStorage,sessionStorage=storage(),pathname="/authHTML/login.htm
   const document={documentElement:{style:{}},addEventListener(){},getElementById(){return null;}};
   vm.runInNewContext(source,{window,document,location,localStorage,sessionStorage,
     navigator:{locks:{request:(_name,_options,fn)=>Promise.resolve().then(fn)}},
-    setTimeout,clearTimeout,atob:s=>Buffer.from(s,"base64").toString("binary")});
+    setTimeout,clearTimeout,URLSearchParams,atob:s=>Buffer.from(s,"base64").toString("binary")});
   return {api:window.ArvicAccountSession,sessionStorage,events,redirects};
 }
 const customer={id:12,role:"customer",email:"customer@example.test"};

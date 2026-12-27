@@ -17,7 +17,7 @@ function fixture(pathname,{signed=false,empty=false}={}){
  const location={hostname:"localhost",pathname,replace:p=>redirects.push(p),reload:()=>redirects.push("reload")};
  const document={documentElement:{style},addEventListener:(...args)=>listeners.push(args)};
  const window={location,crypto:webcrypto,addEventListener(){},BroadcastChannel:class{addEventListener(){} postMessage(){}}};
- vm.runInNewContext(source,{window,location,document,localStorage,sessionStorage,navigator:{},atob:v=>Buffer.from(v,"base64").toString("binary"),setTimeout:fn=>{timers.push(fn);return timers.length},clearTimeout(){}});
+ vm.runInNewContext(source,{window,location,document,localStorage,sessionStorage,navigator:{},URLSearchParams,atob:v=>Buffer.from(v,"base64").toString("binary"),setTimeout:fn=>{timers.push(fn);return timers.length},clearTimeout(){}});
  return {style,redirects,timers,listeners,api:window.ArvicAccountSession,localStorage,sessionStorage};
 }
 for(const route of ["/authHTML/login.html","/authHTML/register.html","/customerHTML/landing.html","/"]){
