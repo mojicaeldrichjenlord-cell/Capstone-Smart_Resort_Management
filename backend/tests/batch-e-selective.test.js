@@ -4,9 +4,9 @@ const read=p=>fs.readFileSync(path.join(__dirname,"../..",p),"utf8");
 const template=require("../utils/reservationEmailTemplate");
 const source=read("backend/services/reservationEmailService.js");
 const baseEnv={BOOKING_EMAIL_ENABLED:"true",BOOKING_EMAIL_MODE:"test",BOOKING_EMAIL_ACTIVATE_AT_UTC:"2026-12-16T10:00:00Z",BREVO_API_KEY:"test-key",EMAIL_FROM:"sender@example.test",DB_NAME:"arvic_restore_test_20261020",BOOKING_EMAIL_TEST_RECIPIENT:"owner@example.test",BOOKING_EMAIL_TEST_SITE_URL:"http://127.0.0.1:5500/frontend"};
-const row={id:12,reservation_code:"QA-12",first_name:"<Sample>",last_name:"Guest",guest_count:5,accommodation_total:3000,capture_amount:1500,remaining_balance:1500,email:"OWNER@example.test"};
-const items=[{accommodation_name:"Room & Cottage",check_in_date:"2026-12-18",check_in_time:"07:00:00",check_out_date:"2026-12-19",check_out_time:"05:00:00"}];
-function service(env={},axiosPost){const module={exports:{}};const errors=[];vm.runInNewContext(source,{module,exports:module.exports,process:{env},console:{error:(...args)=>errors.push(args)},setInterval:()=>{throw Error("Unexpected timer")},require:n=>{if(n==="../config/db")return {promise(){throw Error("Unexpected real DB access")}};if(n==="axios")return {post:axiosPost||(()=>{throw Error("Unexpected HTTP")})};if(n.includes("reservationEmailTemplate"))return template;throw Error(n);}});return {...module.exports,errors};}
+const row={id:12,reservation_code:"QA-12",first_name:"<Sample>",last_name:"Guest",guest_count:5,accommodation_total:3000,required_downpayment:1500,paid_amount:1500,capture_amount:1500,capture_id:"QA-CAPTURE-12",remaining_balance:1500,estimated_entrance_fee:750,online_payment_type:"downpayment",online_accommodation_amount:0,online_entrance_amount:0,online_discount_amount:0,online_demo_capture:0,demo_audited:0,email:"OWNER@example.test"};
+const items=[{accommodation_name:"Room & Cottage",item_price:3000,catalog_snapshot:1,check_in_date:"2026-12-18",check_in_time:"07:00:00",check_out_date:"2026-12-19",check_out_time:"05:00:00"}];
+function service(env={},axiosPost){const module={exports:{}};const errors=[];vm.runInNewContext(source,{module,exports:module.exports,process:{env},console:{error:(...args)=>errors.push(args)},setInterval:()=>{throw Error("Unexpected timer")},require:n=>{if(n==="../config/db")return {promise(){throw Error("Unexpected real DB access")}};if(n==="axios")return {post:axiosPost||(()=>{throw Error("Unexpected HTTP")})};if(n.includes("reservationEmailTemplate"))return template;if(n.includes("reservationEmailReceiptPdf"))return require("../utils/reservationEmailReceiptPdf");throw Error(n);}});return {...module.exports,errors};}
 test("E default disabled without touching DB, HTTP, or timer",async()=>{const svc=service();assert.equal(svc.readConfig({}),null);assert.equal((await svc.runBookingEmailCycle()).disabled,true);assert.equal(svc.startBookingEmailWorker(),undefined);});
 test("E enable requires explicit environment, activation, verified sender and safe local recipient/site",()=>{
  const svc=service();const cfg=svc.readConfig(baseEnv);assert.equal(cfg.testRecipient,"owner@example.test");assert.equal(cfg.siteUrl,baseEnv.BOOKING_EMAIL_TEST_SITE_URL);
@@ -18,10 +18,10 @@ test("E production mode requires deliberate release approval and no test recipie
  const p={...e,BOOKING_EMAIL_RELEASE_APPROVED:"true"};assert.equal(svc.readConfig(p).siteUrl,"https://arvicseasideresort.com");assert.throws(()=>svc.readConfig({...p,BOOKING_EMAIL_TEST_RECIPIENT:"owner@example.test"}),/test recipient/);
 });
 test("E confirmation template includes escaped name, schedule, payment, receipt, cash and separate entrance",()=>{
- const e=template.buildReservationEmail("confirmation",row,items);assert.match(e.subject,/Booking confirmed/);assert.match(e.htmlContent,/&lt;Sample&gt; Guest/);assert.match(e.htmlContent,/Room &amp; Cottage/);assert.match(e.htmlContent,/2026-12-18 7:00 AM/);assert.match(e.htmlContent,/2026-12-19 5:00 AM/);assert.match(e.htmlContent,/PHP 1,500.00/);assert.match(e.htmlContent,/cash at Front Desk/);assert.match(e.htmlContent,/Entrance fees are separate/);assert.match(e.htmlContent,/https:\/\/arvicseasideresort.com\/customerHTML\/booking-receipt.html\?id=12/);assert.match(e.textContent,/login required/);assert.doesNotMatch(e.htmlContent,/<Sample>/);
+ const e=template.buildReservationEmail("confirmation",row,items);assert.match(e.subject,/Booking confirmed/);assert.match(e.htmlContent,/&lt;Sample&gt; Guest/);assert.match(e.htmlContent,/Room &amp; Cottage/);assert.match(e.htmlContent,/2026-12-18 7:00 AM/);assert.match(e.htmlContent,/2026-12-19 5:00 AM/);assert.match(e.htmlContent,/PHP 1,500.00/);assert.match(e.htmlContent,/cash at Front Desk/);assert.match(e.htmlContent,/Entrance fees are separate/);assert.match(e.htmlContent,/https:\/\/arvicseasideresort.com\/customerHTML\/my-bookings\.html/);assert.match(e.textContent,/login required/);assert.doesNotMatch(e.htmlContent,/<Sample>/);
 });
 test("E reminder and local TEST banner, no production links in QA email",()=>{
- const e=template.buildReservationEmail("checkin_reminder",row,items,{isTest:true,siteUrl:baseEnv.BOOKING_EMAIL_TEST_SITE_URL});assert.match(e.subject,/^\[TEST\] Check-in tomorrow/);assert.match(e.htmlContent,/QA only/);assert.match(e.htmlContent,/http:\/\/127.0.0.1:5500\/frontend\/customerHTML\/booking-receipt.html/);assert.ok([...e.htmlContent.matchAll(/href="([^"]+)"/g)].every(m=>m[1].startsWith(baseEnv.BOOKING_EMAIL_TEST_SITE_URL)));assert.throws(()=>template.buildReservationEmail("confirmation",row,items,{isTest:true,siteUrl:"https://arvicseasideresort.com"}));assert.match(template.buildReservationEmail("confirmation",row,items,{siteUrl:"https://wrong.test"}).htmlContent,/https:\/\/arvicseasideresort.com/);
+ const e=template.buildReservationEmail("checkin_reminder",row,items,{isTest:true,siteUrl:baseEnv.BOOKING_EMAIL_TEST_SITE_URL});assert.match(e.subject,/^\[TEST\] Check-in tomorrow/);assert.match(e.htmlContent,/QA only/);assert.match(e.htmlContent,/http:\/\/127.0.0.1:5500\/frontend\/customerHTML\/my-bookings\.html/);assert.ok([...e.htmlContent.matchAll(/href="([^"]+)"/g)].every(m=>m[1].startsWith(baseEnv.BOOKING_EMAIL_TEST_SITE_URL)));assert.throws(()=>template.buildReservationEmail("confirmation",row,items,{isTest:true,siteUrl:"https://arvicseasideresort.com"}));assert.match(template.buildReservationEmail("confirmation",row,items,{siteUrl:"https://wrong.test"}).htmlContent,/https:\/\/arvicseasideresort.com/);
 });
 test("E invalid booking values, missing schedule, invalid time, invalid kind fail closed",()=>{
  for(const r of [{...row,id:0},{...row,id:"abc"},{...row,guest_count:0},{...row,capture_amount:-1},{...row,remaining_balance:null},{...row,reservation_code:""}])assert.throws(()=>template.buildReservationEmail("confirmation",r,items));
@@ -39,8 +39,8 @@ function fixture(opts={}){
   if(sql.startsWith("INSERT INTO reservation_email_notifications")){jobs.push({id:jobs.length+1,reservation_id:p[0],kind:p[1],status:"pending"});return [{affectedRows:1}];}
   if(sql.startsWith("SELECT id,reservation_id,kind"))return [jobs.filter(j=>j.status==="pending").map(j=>({...j}))];
   if(sql.startsWith("UPDATE")&&sql.includes("SET status='sending'")){const j=jobs.find(j=>j.id===p[0]);if(!j||j.status!=="pending"||opts.lostClaim)return [{affectedRows:0}];j.status="sending";return [{affectedRows:1}];}
-  if(sql.startsWith("SELECT r.id,r.reservation_code"))return [opts.ineligible?[]:[{...row,email:opts.otherRecipient?"other@example.test":row.email}]];
-  if(sql.startsWith("SELECT a.name AS accommodation_name"))return [opts.invalidItems?[]:items];
+  if(sql.startsWith("SELECT r.id,"))return [opts.ineligible?[]:[{...row,email:opts.otherRecipient?"other@example.test":row.email}]];
+  if(sql.startsWith("SELECT COALESCE(ri.receipt_catalog_name"))return [opts.invalidItems?[]:items];
   if(sql.startsWith("UPDATE")&&sql.includes("provider_message_id")){const j=jobs.find(j=>j.id===p[4]);if(j?.status==="sending"){j.status=p[0];j.result=p[1];j.messageId=p[2];}return [{affectedRows:1}];}
   throw Error("Unexpected query "+sql);
  }};
@@ -66,11 +66,11 @@ test("E only worker that wins conditional claim may send",async()=>{
 test("E provider failure/ambiguous ACK never auto-retries; invalid template stays in review",async()=>{
  for(const opts of [{providerFailure:true},{missingAck:true},{invalidItems:true}]){const f=fixture({...opts,discover:["confirmation"]});await f.run();await f.run();assert.equal(f.jobs[0].status,"review");assert.equal(f.messages.length,opts.invalidItems?0:1);}
 });
-test("E uses existing Brevo API sender and payload; no attachment or access token",async()=>{
+test("E uses existing Brevo API sender and PDF attachment; no access token",async()=>{
  let sent;const svc=service(baseEnv,async(url,data,options)=>{sent={url,data,options};return {data:{messageId:"ack"}}});
  const cfg=svc.readConfig(baseEnv);const q=fixture();q.jobs.push({id:1,reservation_id:12,kind:"confirmation",status:"pending"});
  await svc.processJob(q.pool,cfg,q.jobs[0]);
- assert.equal(sent.url,"https://api.brevo.com/v3/smtp/email");assert.equal(sent.data.to[0].email,"owner@example.test");assert.equal(sent.data.sender.email,baseEnv.EMAIL_FROM);assert.equal(sent.options.headers["api-key"],"test-key");assert.equal(sent.data.attachment,undefined);assert.doesNotMatch(sent.data.htmlContent,/customerToken|Bearer/);assert.equal(q.jobs[0].status,"sent");
+ assert.equal(sent.url,"https://api.brevo.com/v3/smtp/email");assert.equal(sent.data.to[0].email,"owner@example.test");assert.equal(sent.data.sender.email,baseEnv.EMAIL_FROM);assert.equal(sent.options.headers["api-key"],"test-key");assert.equal(sent.data.attachment.length,1);assert.match(sent.data.attachment[0].name,/\.pdf$/);assert.ok(Buffer.from(sent.data.attachment[0].content,"base64").toString("ascii").startsWith("%PDF-1.4"));assert.doesNotMatch(sent.data.htmlContent,/customerToken|Bearer/);assert.equal(q.jobs[0].status,"sent");
 });
 const migration=read("backend/scripts/migrate-reservation-emails.js");
 const col=(name,type,nullable,definition=type,extra="",key_type="")=>({name,type,nullable,definition,extra,key_type});
@@ -117,7 +117,7 @@ test("E cancellation discovers only explicit post-activation cancellations for a
   assert.doesNotMatch(c.sql,/payment_transactions|capture_amount|arrival_at/);assert.ok(c.p.includes(f.config.activation));
  }
  assert.ok(selects.filter(c=>c.sql.includes("NOT EXISTS")).every(c=>c.p.includes("owner@example.test")&&c.p.at(-1)==="cancellation"));
- assert.ok(!f.calls.some(c=>c.sql.startsWith("SELECT a.name AS accommodation_name")));
+ assert.ok(!f.calls.some(c=>c.sql.startsWith("SELECT COALESCE(ri.receipt_catalog_name")));
 });
 test("E cancellation after claim rechecks recipient, cancelled state and activation; no email to another user",async()=>{
  for(const patch of [{ineligible:true},{otherRecipient:true}]){

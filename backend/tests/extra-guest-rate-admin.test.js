@@ -89,6 +89,11 @@ test("Signed Front Desk guest adjustment accepts a validated per-reservation rat
           entrance_fee_paid: 0, entrance_fee_collected: 0,
         }]];
       }
+      if (sql.includes("FROM reservation_items ri JOIN accommodations")) {
+        assert.match(sql,/TIMESTAMP\(ri.check_in_date,ri.check_in_time\) <= DATE_ADD/);
+        assert.match(sql,/TIMESTAMP\(ri.check_out_date,ri.check_out_time\) > DATE_ADD/);
+        return [[{accommodation_id:22,max_capacity:10}]];
+      }
       if (sql.includes("FROM booking_charges") && sql.includes("FOR UPDATE")) {
         return [[]];
       }

@@ -21,7 +21,7 @@ test("payment page loads scoped minimalist stylesheet and preserves PayPal SDK e
   assert.ok(html.indexOf("booking-payment-minimal.css") > html.indexOf("booking-payment.css"));
   assert.match(html, /<paypal-button\s+id="paypalButton"\s+type="pay"\s+hidden/);
   assert.match(html, /<option value="paypal" selected>PayPal<\/option>/);
-  assert.match(html, /booking-payment\.js\?v=20261223-rev01i/);
+  assert.match(html, /booking-payment\.js\?v=20261227-free-entrance/);
 });
 
 test("all payment and transaction IDs used by existing JS remain exactly once", () => {
@@ -150,7 +150,10 @@ test("REV-01B live UI calculation switches between 50% and full without double-c
  assert.equal(node("paymentDownpayment").textContent,"₱1,300.00");
  assert.equal(node("paymentRemaining").textContent,"₱0.00");
  assert.equal(node("paymentFrontDeskReminder").textContent,"₱0.00");
- assert.match(node("paymentEntranceLabel").textContent,/before discount/);
+ assert.match(node("paymentEntranceLabel").textContent,/before ID discount.*1 chargeable guest/);
+ assert.equal(node("paymentEntranceGross").textContent,"₱600.00");
+ assert.equal(node("paymentFreeEntranceAmount").textContent,"−₱300.00");
+ assert.match(node("paymentFreeEntranceLabel").textContent,/1 guest/);
  vm.runInContext('onlineIdClaims=[{kind:"senior",token:"synthetic",expiresAt:Date.now()+60000}]; renderDraftSummary()',sandbox);
  assert.equal(node("paymentDownpayment").textContent,"₱1,240.00");
  assert.equal(node("paymentDiscountAmount").textContent,"−₱60.00");

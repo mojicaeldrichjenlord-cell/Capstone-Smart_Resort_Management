@@ -289,9 +289,9 @@ function paymentEstimateReply(message, context, room, language = "taglish") {
   if (verified && asksFullVsPartialPayment(message)) {
     const line = {
       english: "No, you don't need to pay the full amount upfront. For " + name +
-        ", the estimated deposit is " + half + " (50% of the listed " + rate +
-        " one-slot rate). Pay through PayPal on the booking page; the remaining " +
-        half + " and separate entrance fees are paid at the resort. The booking is confirmed after successful PayPal capture. Check the final amount and available slot before paying.",
+        ", estimated 50% is " + half + " (of the listed " + rate +
+        " one-slot rate). Pay via PayPal; the " +
+        half + " balance is cash at Front Desk; separate entrance fees are onsite. Confirmation follows successful PayPal capture. Check the final amount and available slot.",
       taglish: "Hindi po kailangang full payment agad. For " + name +
         ", estimated " + half + " muna (50% ng listed " + rate +
         " standard rate) via PayPal sa booking page. Yung remaining " +

@@ -9,7 +9,7 @@ const paymentOptions=Object.freeze({
   "mandarin": "仅通过 PayPal 支付，可选择住宿费用的50%订金或100%全额付款（住宿加预估首次入场费）。选择50%时，余款在前台付现金，入场费现场缴纳；选择100%时，仅需结算可能的现场调整或额外费用。成功扣款后自动确认，无需上传付款凭证。"
 });
 const fullNote=Object.freeze({
-  "english": "The 100% online option pays full accommodation plus estimated initial entrance via PayPal; the remaining balance and separate entrance arrangements above apply only to the 50% downpayment option.",
+  "english": "With 100% instead, PayPal covers accommodation and estimated initial entrance; only onsite adjustments may remain.",
   "taglish": "May 100% online option din po: buong accommodation + estimated initial entrance via PayPal. Yung remaining balance at entrance na onsite ay para sa 50% downpayment option lamang.",
   "tagalog": "May 100% online payment din po: buong accommodation at tinatayang unang entrance fee via PayPal. Para lamang sa 50% option ang natitirang accommodation balance at entrance na onsite.",
   "bisaya": "Pwede usab ang 100% online payment (accommodation ug estimated initial entrance) pinaagi sa PayPal. Ang nahibiling balance ug entrance onsite para ra sa 50% downpayment option.",

@@ -2,6 +2,7 @@
 const test=require("node:test"),assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm"),crypto=require("node:crypto");
 const read=p=>fs.readFileSync(path.join(__dirname,"../..",p),"utf8");
 const schema=require("../utils/housekeepingSchema");
+const workload=require("../utils/housekeepingWorkload");
 const source=read("backend/controllers/housekeeping/housekeepingTasksController.js");
 const proofSource=read("backend/controllers/housekeeping/housekeepingProofController.js");
 const checkoutSource=read("backend/controllers/frontdesk/frontdeskCheckoutController.js");
@@ -22,12 +23,16 @@ function fixture({cols=goodCols,index=true,occupied=false}={}){
   if(sql.includes("information_schema.COLUMNS"))return [cols];
   if(sql.includes("information_schema.STATISTICS"))return [index?[{INDEX_NAME:"uq_housekeeping_active_accommodation"}]:[]];
   if(sql.startsWith("SELECT a.id AS accommodation_id"))return [[{accommodation_id:66,accommodation:"Family Room A",category:"Rooms",listing_status:"available",occupied:occupied?1:0,active_task_id:task&&task.status!=="verified_ready"?task.id:null,active_task_date:task?.task_date,last_checkout_utc:checkout,last_verified_cleaning_utc:cleaning,checkout_reservation_code:checkout?"R-123":null,checkout_manila:checkout?"2026-12-16 14:00:00":null},{accommodation_id:67,accommodation:"Nipa Hut",category:"Cottages",listing_status:"unavailable",occupied:0}]];
-  if(sql.startsWith("SELECT id, fullname"))return [[{id:2,fullname:"Staff 2"},{id:3,fullname:"Staff 3"}]];
+  if(sql.startsWith("SELECT id FROM users WHERE id=?")){assert.match(sql,/FOR UPDATE$/);return [staff(p[0])?[{id:p[0]}]:[]];}
+  if(sql.startsWith("SELECT id,status FROM housekeeping_tasks")){assert.match(sql,/FOR UPDATE$/);return [records().filter(t=>t.assigned_to===p[0]&&["needs_cleaning","in_progress"].includes(t.status)).map(t=>({id:t.id,status:t.status}))];}
+  if(sql.startsWith("SELECT assigned_to FROM housekeeping_tasks"))return [task&&task.id===p[0]&&task.status==="cleaned"&&task.version===p[1]?[{assigned_to:task.assigned_to}]:[]];
+  if(sql.startsWith("SELECT COALESCE(SUM("))return [[{assigned_count:records().filter(t=>t.assigned_to===p[0]&&t.status==="needs_cleaning").length,cleaning_count:records().filter(t=>t.assigned_to===p[0]&&t.status==="in_progress").length,pending_review_count:records().filter(t=>t.assigned_to===p[0]&&t.status==="cleaned").length}]];
+  if(sql.startsWith("SELECT u.id,u.fullname,"))return [[{id:2,fullname:"Staff 2"},{id:3,fullname:"Staff 3"}]];
   if(sql.startsWith("INSERT INTO housekeeping_tasks")){
-   if(p[3]!==66||!staff(p[2])||p[0]!==day||p[4]!==day)return [{affectedRows:0}];
+   if(p[4]!==66||!staff(p[3])||p[0]!==day||p[5]!==day)return [{affectedRows:0}];
    if(task&&task.status!=="verified_ready"){const e=Error("Duplicate");e.code="ER_DUP_ENTRY";throw e;}
    if(task)history.push({...task});
-   task={id:history.length+10,reservation_item_id:null,accommodation_id:66,accommodation_name:"Family Room A",reservation_code:null,task_date:p[0],status:"needs_cleaning",assigned_to:p[2],assigned_name:"Staff "+p[2],version:0,verified_by:null};proof=null;
+   task={id:history.length+10,reservation_item_id:null,accommodation_id:66,accommodation_name:"Family Room A",reservation_code:null,task_date:p[0],status:"needs_cleaning",assigned_to:p[3],assigned_name:"Staff "+p[3],priority:p[2],version:0,verified_by:null};proof=null;
    return [{affectedRows:1,insertId:task.id}];
   }
   if(sql.startsWith("SELECT ht.id, ht.reservation_item_id")){
@@ -65,15 +70,22 @@ function fixture({cols=goodCols,index=true,occupied=false}={}){
    task.status="verified_ready";task.verified_by=p[0];task.verified_day=day;task.version++;return [{affectedRows:1}];
   }
   if(sql.startsWith("UPDATE housekeeping_tasks ht SET ht.status='in_progress'")){
-   if(!task||task.status!=="cleaned"||task.id!==p[0]||task.version!==p[1]||proof)return [{affectedRows:0}];
+   if(!task||task.status!=="cleaned"||task.id!==p[0]||task.version!==p[1]||task.assigned_to!==p[2]||proof)return [{affectedRows:0}];
    task.status="in_progress";task.version++;return [{affectedRows:1}];
   }
   throw Error("Unexpected SQL "+sql);
  };
- const db={promise:()=>({query})};
+ const db={promise:()=>({query,async getConnection(){let started=false,locked=null;return {
+   async beginTransaction(){started=true;},async query(sql,p=[]){assert.ok(started);
+    if(sql.startsWith("SELECT id FROM users WHERE id=?"))locked=p[0];
+    else assert.ok(locked!==null,"staff row must be locked first");
+    if(sql.startsWith("SELECT id,status"))assert.equal(p[0],locked);
+    return query(sql,p);
+   },async commit(){assert.ok(started);started=false;},async rollback(){started=false;},release(){assert.equal(started,false);}
+  };}})};
  function load(src){
   const exports={};const module={exports};const multer=()=>({single:()=>()=>{}});multer.memoryStorage=()=>({});
-  vm.runInNewContext(src,{exports,module,Buffer,console:{error(){}},require:n=>n==="node:crypto"?crypto:n==="multer"?multer:n.endsWith("housekeepingSchema")?schema:db});return module.exports;
+  vm.runInNewContext(src,{exports,module,Buffer,console:{error(){}},require:n=>n==="node:crypto"?crypto:n==="multer"?multer:n.endsWith("housekeepingSchema")?schema:n.endsWith("housekeepingWorkload")?workload:db});return module.exports;
  }
  const control={...load(source),...load(proofSource)};
  async function call(name,{id=task?.id||10,body={},query={},manager=1,staff=2,file}={}){
@@ -97,7 +109,8 @@ test("Batch C generated unique key preflight verifies expected expression, nulla
 });
 test("Batch C can assign routine accommodation independent of a reservation and active task uniqueness",async()=>{
  const f=fixture();assert.equal((await create(f)).code,201);assert.equal(f.getTask().reservation_item_id,null);
- assert.equal((await create(f)).code,409);
+ const duplicate=await create(f,{...newTask,assigned_to:3});assert.equal(duplicate.code,409);assert.equal(duplicate.body.code,"TASK_ALREADY_EXISTS");
+ const busy=await create(f,{...newTask,accommodation_id:67});assert.equal(busy.code,409);assert.equal(busy.body.code,"STAFF_BUSY");
  assert.match(f.queries.find(q=>q.sql.startsWith("INSERT INTO housekeeping_tasks")).sql,/SELECT NULL,a.id/);
 });
 test("Batch C same-day only and strict new payload",async()=>{
