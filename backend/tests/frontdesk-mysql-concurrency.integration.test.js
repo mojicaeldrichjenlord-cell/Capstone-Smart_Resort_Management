@@ -209,12 +209,23 @@ test("Real InnoDB: two concurrent requests for SAME room have only one winner", 
 });
 
 test("Real InnoDB: different rooms accept two concurrent reservations", async () => {
-  const results = await Promise.all([
-    add(19, 7, "2099-03-05"), add(20, 8, "2099-03-05")
-  ]);
-  assert.deepEqual(results.map((r) => r.status), [201,201]);
-  assert.equal(await itemCount(7, "2099-03-05"), 1);
-  assert.equal(await itemCount(8, "2099-03-05"), 1);
+  for (const date of ["2099-03-05", "2099-03-09", "2099-03-11"]) {
+    const results = await Promise.all([
+      add(19, 7, date), add(20, 8, date)
+    ]);
+    assert.deepEqual(results.map((r) => r.status), [201,201]);
+    assert.equal(await itemCount(7, date), 1);
+    assert.equal(await itemCount(8, date), 1);
+  }
+  const [rows] = await pool.query(
+    "SELECT accommodation_total, paid_amount, remaining_balance FROM " +
+    "reservations WHERE id IN (19,20)");
+  assert.equal(rows.length, 2);
+  for (const row of rows) {
+    assert.equal(Number(row.accommodation_total), 1900);
+    assert.equal(Number(row.paid_amount), 500);
+    assert.equal(Number(row.remaining_balance), 1400);
+  }
 });
 
 test("Real InnoDB: day and night of same room can both book", async () => {

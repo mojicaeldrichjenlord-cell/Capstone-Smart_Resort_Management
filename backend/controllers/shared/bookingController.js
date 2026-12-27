@@ -3141,7 +3141,27 @@ exports.checkItemAvailability = async (req, res) => {
 // BACKEND/API HANDLER: Add accommodation to reservation
 // Purpose: Handles the add accommodation to reservation part of this file.
 // ============================================================
+const ADD_ON_DEADLOCK_RETRY = Symbol("ADD_ON_DEADLOCK_RETRY");
+
 exports.addAccommodationToReservation = async (req, res) => {
+  // InnoDB can deadlock on overlapping index gaps even for different rooms.
+  // Retry only a transaction that the server has rolled back, not a failed
+  // connection or ambiguous commit. Each attempt re-checks all eligibility,
+  // conflicts and balances using a fresh transaction.
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const result = await addAccommodationAttempt(req, res);
+    if (result !== ADD_ON_DEADLOCK_RETRY) return result;
+    if (attempt < maxAttempts) {
+      await new Promise((resolve) => setTimeout(resolve, 15 * attempt));
+    }
+  }
+  return res.status(409).json({
+    message: "Another reservation update is in progress. Please refresh and try again.",
+  });
+};
+
+async function addAccommodationAttempt(req, res) {
   const connection = await db.promise().getConnection();
 
   try {
@@ -3413,6 +3433,9 @@ exports.addAccommodationToReservation = async (req, res) => {
   } catch (error) {
     await connection.rollback();
 
+    if (error.code === "ER_LOCK_DEADLOCK") {
+      return ADD_ON_DEADLOCK_RETRY;
+    }
     console.error("addAccommodationToReservation error:", error);
 
     return res.status(error.status || 500).json({
@@ -3422,7 +3445,7 @@ exports.addAccommodationToReservation = async (req, res) => {
   } finally {
     connection.release();
   }
-};
+}
 
 // ============================================================
 // BACKEND/API HANDLER: Extend reservation item
