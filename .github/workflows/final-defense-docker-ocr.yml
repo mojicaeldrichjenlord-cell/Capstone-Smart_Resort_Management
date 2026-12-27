@@ -1,0 +1,76 @@
+name: Final defense QA - Docker production runtime and OCR
+on:
+  push:
+    branches: [revision/final-defense-20261222]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/final-defense-docker-ocr.yml'
+permissions:
+  contents: read
+concurrency:
+  group: final-defense-docker-ocr
+  cancel-in-progress: true
+jobs:
+  runtime-ocr:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare fictional test images
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --no-cache-dir Pillow==11.3.0
+          python backend/tests/fixtures/generate-docker-ocr-fixtures.py "$RUNNER_TEMP/arvic-ocr-fixtures"
+      - name: Build the exact production Dockerfile
+        run: docker build --platform linux/amd64 -t arvic-qa-backend:local backend
+      - name: Verify actual Tesseract and six guest IDs on isolated runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m \
+            --memory 512m --cpus 0.5 --pids-limit 128 \
+            --mount "type=bind,source=$RUNNER_TEMP/arvic-ocr-fixtures,target=/qa-fixtures,readonly" \
+            --mount "type=bind,source=$GITHUB_WORKSPACE/backend/tests/docker-ocr.integration.test.js,target=/app/tests/docker-ocr.integration.test.js,readonly" \
+            -e ARVIC_ALLOW_LOCAL_OCR_TEST=SYNTHETIC_LOCAL_OCR_ONLY -e ARVIC_OCR_TEST_FIXTURES=/qa-fixtures \
+            arvic-qa-backend:local sh -ec '
+              test "$(id -u)" != 0
+              test ! -e /app/.env
+              test ! -e /app/.git
+              tesseract --version
+              tesseract --list-langs | grep -Fx eng
+              node --test --test-reporter=spec /app/tests/docker-ocr.integration.test.js
+            ' 2>&1 | tee "$RUNNER_TEMP/arvic-docker-ocr.log"
+      - name: Verify unchanged server entrypoint and root route without external network
+        shell: bash
+        run: |
+          set -euo pipefail
+          name=arvic-qa-runtime
+          trap 'docker logs "$name" >> "$RUNNER_TEMP/arvic-docker-ocr.log" 2>&1 || true; docker rm -f "$name" >/dev/null 2>&1 || true' EXIT
+          # Not a database or provider test. Only an isolated process and local HTTP.
+          docker run -d --name "$name" --network none --memory 512m --cpus 0.5 \
+            -e DB_HOST=127.0.0.1 -e DB_PORT=1 -e DB_USER=qa_inert -e DB_NAME=qa_inert \
+            -e DB_PASSWORD=qa_inert -e DB_SSL=false -e GEMINI_API_KEY=qa_inert \
+            -e BOOKING_EMAIL_ENABLED=false -e PAYMENT_HOLD_WORKER_ENABLED=false \
+            arvic-qa-backend:local
+          ready=0
+          for _ in $(seq 1 30); do
+            if docker exec "$name" node -e 'fetch("http://127.0.0.1:10000/").then(async r=>{if(!r.ok||!(await r.text()).includes("Smart Resort Booking System API is running."))process.exitCode=1;}).catch(()=>{process.exitCode=1;});' >/dev/null 2>&1; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" -eq 1
+          echo "PASS: production CMD imports routes and binds the API root on PORT 10000" | tee -a "$RUNNER_TEMP/arvic-docker-ocr.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-defense-docker-ocr-log
+          path: ${{ runner.temp }}/arvic-docker-ocr.log
+          if-no-files-found: warn
+          retention-days: 7

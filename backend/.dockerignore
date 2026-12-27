@@ -1,0 +1,31 @@
+# Deny all context files unless they are explicitly needed by the runtime.
+**
+!package.json
+!package-lock.json
+!server.js
+!config/
+!config/**
+!controllers/
+!controllers/**
+!middleware/
+!middleware/**
+!routes/
+!routes/**
+!services/
+!services/**
+!utils/
+!utils/**
+# Exclude secrets and data even if they appear inside an allowed directory.
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.crt
+**/*.sql
+**/*.dump
+**/*.log
+**/node_modules
+**/uploads
+**/.git
