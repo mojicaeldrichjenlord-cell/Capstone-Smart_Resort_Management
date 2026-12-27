@@ -49,6 +49,11 @@ html[data-customer-theme="dark"] body.customer-payment-page {
 .customer-payment-page .payment-breakdown .payment-row > span { flex:1 1 auto; }
 .customer-payment-page .payment-breakdown .payment-row > strong { flex:0 0 auto; }
 
+.customer-payment-page :is(#paymentEntranceGrossRow,#paymentFreeEntranceRow)[hidden] { display:none !important; }
+.customer-payment-page .payment-breakdown .payment-free-entrance-row > :is(span,strong) { color:var(--id-accent); }
+.customer-payment-page .payment-breakdown #paymentEntranceGrossRow > strong,
+.customer-payment-page .payment-breakdown #paymentFreeEntranceRow > strong { white-space:nowrap; }
+
 /* Radio cards are synchronized with the original select and the pending-payment lock. */
 .customer-payment-page .payment-option-group { border:0; min-width:0; margin:0; padding:0; }
 .customer-payment-page .payment-option-cards { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; min-width:0; }

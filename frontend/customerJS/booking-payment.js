@@ -1064,9 +1064,12 @@ function renderDraftSummary() {
     .join("");
 
   const isFull = getOnlinePaymentType() === "full";
-  const pendingFull = isFull && getPendingDraftPaymentType() === "full" ? readPendingPayPalReservation() : null;
-  if (pendingFull && Number.isFinite(pendingFull.accommodationTotal)) accommodationTotal = pendingFull.accommodationTotal;
-  const entranceFee = pendingFull && Number.isFinite(pendingFull.estimatedEntranceFee) ? pendingFull.estimatedEntranceFee : getEstimatedEntranceFee();
+  const pending = getPendingDraftPaymentType() === getOnlinePaymentType() ? readPendingPayPalReservation() : null;
+  if (pending && Number.isFinite(pending.accommodationTotal)) accommodationTotal = pending.accommodationTotal;
+  const entranceFee = pending && Number.isFinite(pending.estimatedEntranceFee) ? pending.estimatedEntranceFee : getEstimatedEntranceFee();
+  // For a held reservation, use its server-confirmed snapshot, not edited catalog prices.
+  const entranceBreakdown = getEntranceBreakdown(pending, entranceFee);
+  renderEntranceBreakdown(entranceBreakdown, isFull);
   const downpayment = accommodationTotal * 0.5;
   const discount = isFull ? getIdDiscountPreview(entranceFee) : 0;
   const netEntranceFee = Math.max(0, entranceFee - discount);
@@ -1082,8 +1085,7 @@ function renderDraftSummary() {
   currentCheckoutAmount = isFull ? accommodationTotal + netEntranceFee : downpayment;
   const dueLabel = document.getElementById("paymentDueLabel");
   if (dueLabel) dueLabel.textContent = isFull ? "Full payment due now (100%)" : "Downpayment due now (50%)";
-  const entranceLabel = document.getElementById("paymentEntranceLabel");
-  if (entranceLabel) entranceLabel.textContent = isFull ? "Estimated entrance fee before discount" : "Estimated entrance fee (onsite)";
+
   const copy = document.getElementById("paypalPaymentCopy");
   if (copy) copy.textContent = isFull
     ? "Pay the full accommodation price and estimated initial entrance fee now. Actual guest adjustments and additional charges are finalized onsite."
@@ -1119,8 +1121,8 @@ function renderDraftSummary() {
 // SECTION 8: Entrance fee estimate
 // ============================================================
 
-function getEstimatedEntranceFee() {
-  if (!bookingDraft) return 0;
+function getDraftEntranceBreakdown() {
+  if (!bookingDraft) return null;
 
   const guestCount = Number(bookingDraft.guest_count || 0);
   const entranceType = bookingDraft.entrance_type || "pool_beach";
@@ -1142,7 +1144,48 @@ function getEstimatedEntranceFee() {
         ? 300
         : 250;
 
-  return chargeableGuests * rate;
+  return { guestCount, freeGuests: totalFreeEntrancePax, chargeableGuests, rate,
+    entranceFee: chargeableGuests * rate };
+}
+
+function getEstimatedEntranceFee() {
+  return getDraftEntranceBreakdown()?.entranceFee ?? 0;
+}
+
+function getEntranceBreakdown(pending, entranceFee) {
+  if (!pending) {
+    const items = Array.isArray(bookingDraft?.items) ? bookingDraft.items : [];
+    // Do not present a fabricated free-entrance count for a missing catalog item.
+    if (!items.length || items.some(item => !getAccommodationById(item.accommodation_id))) return null;
+    return getDraftEntranceBreakdown();
+  }
+  const { totalFreeEntrancePax: freeGuests, chargeableEntranceGuests: chargeableGuests, entranceRate: rate } = pending;
+  const guestCount = Number(bookingDraft?.guest_count || 0);
+  // Old pending checkouts have no snapshot. Their saved entrance total remains
+  // visible, but avoid inventing a deduction after catalog changes.
+  if (![freeGuests, chargeableGuests, guestCount].every(n => Number.isSafeInteger(n) && n >= 0) ||
+      !Number.isFinite(rate) || rate <= 0 || freeGuests + chargeableGuests !== guestCount ||
+      Math.abs(chargeableGuests * rate - entranceFee) > 0.005) return null;
+  return { guestCount, freeGuests, chargeableGuests, rate, entranceFee };
+}
+
+function renderEntranceBreakdown(quote, isFull) {
+  for (const id of ["paymentEntranceGrossRow", "paymentFreeEntranceRow"]) {
+    const row = document.getElementById(id);
+    if (row) row.hidden = !quote;
+  }
+  const label = document.getElementById("paymentEntranceLabel");
+  if (label) {
+    const count = quote ? ` · ${quote.chargeableGuests} chargeable guest(s)` : "";
+    label.textContent = (isFull ? "Estimated entrance fee before ID discount" : "Estimated entrance fee (onsite)") + count;
+  }
+  if (!quote) return;
+  const { guestCount, freeGuests, rate } = quote;
+  document.getElementById("paymentEntranceGrossLabel").textContent =
+    `Entrance fee (${guestCount} guest(s) × ₱${formatMoney(rate)})`;
+  document.getElementById("paymentEntranceGross").textContent = `₱${formatMoney(guestCount * rate)}`;
+  document.getElementById("paymentFreeEntranceLabel").textContent = `Included free entrance (${freeGuests} guest(s))`;
+  document.getElementById("paymentFreeEntranceAmount").textContent = `−₱${formatMoney(freeGuests * rate)}`;
 }
 
 function getTotalFreeEntrancePax(items, guestCount) {
@@ -1689,6 +1732,9 @@ async function createPayPalReservationIfNeeded() {
     paymentType: getOnlinePaymentType(),
     accommodationTotal: Number(data.accommodationTotal),
     estimatedEntranceFee: Number(data.estimatedEntranceFee),
+    totalFreeEntrancePax: data.totalFreeEntrancePax,
+    chargeableEntranceGuests: data.chargeableEntranceGuests,
+    entranceRate: data.entranceRate,
     onlineDiscountAmount: Number(data.onlineDiscountAmount || 0),
     onlineClaimCount: Number(data.onlineClaimCount || 0),
     createdAt: new Date().toISOString(),

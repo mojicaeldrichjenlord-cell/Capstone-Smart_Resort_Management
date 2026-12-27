@@ -400,3 +400,74 @@ test("REV01I unavailable scanner preserves both photos and displays service erro
  assert.match(node("discountIdStatus").textContent,/service is currently unavailable/);
  assert.equal(run("onlineIdClaims.length"),0);
 });
+
+
+// REV01J: complimentary entrance is deducted once, before any eligible ID discount.
+function freeEntranceFixture(guestCount=20, freePax=8, slotType="day_tour", entranceType="pool_beach") {
+  const f=fixture();
+  f.run(`availableAccommodations=[{id:1,name:"Family Room B",category_name:"Room",max_capacity:20,free_entrance_pax:${freePax},day_price:8000,overnight_price:8000,extended_price:12000}];
+    bookingDraft={user_id:9,guest_count:${guestCount},entrance_type:${JSON.stringify(entranceType)},items:[{accommodation_id:1,slot_type:${JSON.stringify(slotType)},check_in_date:"2026-12-29"}]};`);
+  return f;
+}
+test("REV01J shows the included entrance deduction in both modes and preserves the server payment rule",()=>{
+  const {node,run}=freeEntranceFixture();
+  for(const id of ["paymentEntranceGrossRow","paymentFreeEntranceRow","paymentEntranceGross","paymentFreeEntranceAmount"]) assert.equal(html.split('id="'+id+'"').length-1,1,id);
+  node("onlinePaymentType").value="downpayment";run("renderDraftSummary()");
+  assert.equal(node("paymentFreeEntranceRow").hidden,false);
+  assert.equal(node("paymentEntranceGross").textContent,"₱5,000.00");
+  assert.equal(node("paymentFreeEntranceLabel").textContent,"Included free entrance (8 guest(s))");
+  assert.equal(node("paymentFreeEntranceAmount").textContent,"−₱2,000.00");
+  assert.match(node("paymentEntranceLabel").textContent,/12 chargeable/);
+  assert.equal(node("paymentEntranceFee").textContent,"₱3,000.00");
+  assert.equal(node("paymentDownpayment").textContent,"₱4,000.00");
+  assert.equal(node("paymentFrontDeskReminder").textContent,"₱7,000.00");
+  assert.equal(node("paymentDiscountRow").hidden,true);
+  node("onlinePaymentType").value="full";run("renderDraftSummary()");
+  assert.equal(node("paymentFreeEntranceRow").hidden,false);
+  assert.equal(node("paymentDownpayment").textContent,"₱11,000.00");
+  assert.equal(node("paymentFrontDeskReminder").textContent,"₱0.00");
+  run("onlineIdClaims=Array.from({length:6},(_,i)=>({token:String(i)}));renderDraftSummary()");
+  assert.equal(node("paymentDiscountAmount").textContent,"−₱300.00");
+  assert.equal(node("paymentDownpayment").textContent,"₱10,700.00");
+  assert.equal(node("paypalDownpaymentAmount").textContent,"₱10,700.00");
+});
+test("REV01J the visible amounts match server pricing for all four rate families",()=>{
+  const {calculateEntranceQuote}=require("../utils/entrancePricing");
+  for(const entranceType of ["pool_beach","beach_only"]) for(const slotType of ["day_tour","day_extended","night","night_extended"]){
+    const {run}=freeEntranceFixture(10,3,slotType,entranceType);
+    const q=calculateEntranceQuote({entranceType,hasOvernight:slotType.startsWith("night"),guestCount:10,includedFreeEntrancePax:3,eligibleGuestCount:2});
+    assert.equal(run("getEstimatedEntranceFee()"),q.grossEntranceFee);
+    assert.equal(run("getDraftEntranceBreakdown().rate"),q.adult);
+    assert.equal(run("getChargeableIdGuests()"),q.chargeableGuests);
+    run("onlineIdClaims=[{token:'a'},{token:'b'}]");
+    assert.equal(run("getIdDiscountPreview(getEstimatedEntranceFee())"),q.discountAmount);
+  }
+});
+test("REV01J free entrance is capped at actual guests; multiple accommodation allowances are combined",()=>{
+  const {node,run}=freeEntranceFixture(3,8);
+  run("renderDraftSummary()");
+  assert.equal(node("paymentFreeEntranceAmount").textContent,"−₱750.00");
+  assert.equal(node("paymentEntranceFee").textContent,"₱0.00");
+  assert.equal(node("paymentDownpayment").textContent,"₱8,000.00");
+  assert.equal(run("getChargeableIdGuests()"),0);
+  run("bookingDraft.guest_count=12; availableAccommodations.push({id:2,free_entrance_pax:2}); bookingDraft.items.push({accommodation_id:2,slot_type:'day_tour'});");
+  assert.equal(run("getDraftEntranceBreakdown().freeGuests"),10);
+  assert.equal(run("getEstimatedEntranceFee()"),500);
+});
+test("REV01J held checkout uses the original server snapshot rather than changed catalog allowances",()=>{
+  for(const paymentType of ["full","downpayment"]){
+    const {node,run,store}=freeEntranceFixture();
+    node("onlinePaymentType").value=paymentType;
+    const sig=run(`getPayPalDraftSignature(${JSON.stringify(paymentType)})`);
+    store.set("smartresort_paypal_pending_v1",JSON.stringify({bookingId:7,draftSignature:sig,accommodationTotal:8000,estimatedEntranceFee:3000,totalFreeEntrancePax:8,chargeableEntranceGuests:12,entranceRate:250,onlineDiscountAmount:paymentType==="full"?300:0}));
+    run("availableAccommodations[0].free_entrance_pax=0;availableAccommodations[0].day_price=9000;renderDraftSummary()");
+    assert.equal(node("paymentFreeEntranceAmount").textContent,"−₱2,000.00");
+    assert.equal(node("paymentEntranceFee").textContent,"₱3,000.00");
+    assert.equal(node("paymentDownpayment").textContent,paymentType==="full"?"₱10,700.00":"₱4,000.00");
+    assert.equal(node("paymentFrontDeskReminder").textContent,paymentType==="full"?"₱0.00":"₱7,000.00");
+    store.set("smartresort_paypal_pending_v1",JSON.stringify({bookingId:7,draftSignature:sig,accommodationTotal:8000,estimatedEntranceFee:3000,onlineDiscountAmount:0}));
+    run("renderDraftSummary()");
+    assert.equal(node("paymentFreeEntranceRow").hidden,true);
+    assert.equal(node("paymentEntranceFee").textContent,"₱3,000.00");
+  }
+});
