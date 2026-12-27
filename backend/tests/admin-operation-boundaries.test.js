@@ -60,8 +60,20 @@ const fakeDb = {
         }
         throw new Error(`Unexpected database operation in isolated test: ${sql}`);
       },
-      getConnection() {
-        throw new Error("Financial transaction must not run in these Admin tests.");
+      async getConnection() {
+        // Status-only transactions now lock the reservation before checking
+        // payment safety. No real DB or financial write is permitted.
+        let started=false, finished=false;
+        return {
+          async beginTransaction(){assert.equal(started,false);started=true;},
+          async query(sql,params){assert.ok(started&&!finished);
+            if (/FROM reservations\b/i.test(sql)&&/^\s*SELECT/i.test(sql)) assert.match(sql,/FOR UPDATE/);
+            return fakeDb.promise().query(sql,params);
+          },
+          async commit(){assert.ok(started&&!finished);finished=true;},
+          async rollback(){assert.ok(started&&!finished);finished=true;},
+          release(){assert.ok(finished);}
+        };
       },
     };
   },
@@ -113,7 +125,7 @@ beforeEach(() => {
     [101, "pending", 0], [102, "approved", 1], [103, "completed", 0],
     [104, "cancelled", 0], [105, "rejected", 0], [106, "approved", 0],
   ].map(([id, reservation_status, is_checked_in]) => [id, {
-    id, reservation_status, is_checked_in,
+    id, reservation_status, is_checked_in, booking_source:"manual", payment_method:"cash",
     accommodation_total: 1000, required_downpayment: 500,
     paid_amount: 500, remaining_balance: 500, payment_status: "partially_paid",
     entrance_fee_collected: 250, entrance_fee_paid: 1,

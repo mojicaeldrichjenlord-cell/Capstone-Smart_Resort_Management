@@ -40,10 +40,30 @@ const fakeDb = {
           const account = accounts.get(Number(params[0]));
           return [account ? [{ ...account }] : []];
         }
-        if (/SELECT id, fullname FROM users WHERE LOWER\(role\)/i.test(sql)) {
+        if (/SELECT id FROM users WHERE id=\?/i.test(sql)) {
+          assert.match(sql,/FOR UPDATE$/);
+          const account=accounts.get(Number(params[0]));
+          return [account && account.role==="housekeeping" && account.account_status==="active" && account.is_verified===1 ? [{id:account.id}] : []];
+        }
+        if (/SELECT id,status FROM housekeeping_tasks WHERE assigned_to=\?/i.test(sql)) {
+          assert.match(sql,/FOR UPDATE$/);
+          return [task && task.assigned_to===Number(params[0]) && ["needs_cleaning","in_progress"].includes(task.status) ? [{id:task.id,status:task.status}] : []];
+        }
+        if (/SELECT assigned_to FROM housekeeping_tasks WHERE id=\?/i.test(sql)) {
+          return [task && task.id===params[0] && task.status==="cleaned" && task.version===params[1] ? [{assigned_to:task.assigned_to}] : []];
+        }
+        const counts=id=>({
+          assigned_count:task?.assigned_to===id&&task?.status==="needs_cleaning"?1:0,
+          cleaning_count:task?.assigned_to===id&&task?.status==="in_progress"?1:0,
+          pending_review_count:task?.assigned_to===id&&task?.status==="cleaned"?1:0,
+        });
+        if (/SELECT COALESCE\(SUM\(/i.test(sql) && /FROM housekeeping_tasks ht WHERE ht.assigned_to=\?/i.test(sql)) {
+          return [[counts(Number(params[0]))]];
+        }
+        if (/SELECT u.id,u.fullname,/i.test(sql)) {
           return [[...accounts.values()].filter(a =>
             a.role === "housekeeping" && a.account_status === "active" &&
-            a.is_verified === 1).map(a => ({ id: a.id, fullname: a.fullname }))];
+            a.is_verified === 1).map(a => ({ id: a.id, fullname: a.fullname,...counts(a.id) }))];
         }
         if (/FROM information_schema.COLUMNS/.test(sql))return [flexibleSchema?[{name:"active_accommodation_id",extra:"STORED GENERATED",expr:"case when status <> 'verified_ready' then accommodation_id else NULL end",nullable:"YES"},{name:"reservation_item_id",nullable:"YES"}]:[]];
         if (/FROM information_schema.STATISTICS/.test(sql)) {
@@ -54,7 +74,9 @@ const fakeDb = {
           return [[{accommodation_id:66,accommodation:"Test Room A",category:"Rooms",listing_status:"available",occupied:occupied?1:0,active_task_id:task&&task.status!=="verified_ready"?task.id:null,active_task_date:task?.task_date,last_checkout_utc:lastCheckout,last_verified_cleaning_utc:lastVerifiedCleaning,checkout_reservation_code:lastCheckout?"DEC-14-002":null,checkout_manila:lastCheckout?"2026-12-14 14:30:00":null},...(secondRoom?[secondRoom]:[])]];
         }
         if (/INSERT INTO housekeeping_tasks/i.test(sql)) {
-          const [day,managerId,staffId,accommodationId] = params;
+          const [day,managerId,priority,staffId,accommodationId,guardDay] = params;
+          assert.equal(day,guardDay);
+          assert.ok(["normal","urgent"].includes(priority));
           const person = accounts.get(staffId);
           if (task && task.status!=="verified_ready") {
             const e = new Error("Duplicate active cleaning task");
@@ -65,7 +87,7 @@ const fakeDb = {
           task = {
             id: 45, reservation_item_id:null, accommodation_id:66,
             accommodation_name:"Test Room A",reservation_code:"",
-            task_date:day,status:"needs_cleaning",version:0,
+            task_date:day,status:"needs_cleaning",version:0,priority,
             assigned_to:staffId,assigned_name:person.fullname,
             verified_by:null,started_at:null,cleaned_at:null,verified_at:null,
           };
@@ -158,13 +180,32 @@ const fakeDb = {
           return [{affectedRows:1}];
         }
         if (/UPDATE housekeeping_tasks ht SET ht.status='in_progress'/i.test(sql)) {
-          const [id,version] = params;
+          const [id,version,assigned] = params;
           if (!task || proof || task.id !== id || task.version !== version ||
-              task.status !== "cleaned") return [{affectedRows:0}];
+              task.status !== "cleaned" || task.assigned_to!==assigned) return [{affectedRows:0}];
           task.status = "in_progress"; task.cleaned_at = null;
           task.version++; return [{affectedRows:1}];
         }
         throw new Error("Unexpected mocked SQL: " + sql);
+      },
+      // Real controller now serializes staff assignment/start by locking the
+      // active staff row before reading the workload. Preserve all SQL tests.
+      async getConnection(){
+        let started=false,locked=null;
+        return {
+          async beginTransaction(){assert.equal(started,false);started=true;},
+          async query(statement,params=[]){
+            assert.ok(started);
+            const sql=String(statement).replace(/\s+/g," ").trim();
+            if(sql.startsWith("SELECT id FROM users WHERE id=?"))locked=params[0];
+            else assert.ok(locked!==null,"staff row must be locked before workload reads or writes");
+            if(sql.startsWith("SELECT id,status"))assert.equal(params[0],locked);
+            return fakeDb.promise().query(statement,params);
+          },
+          async commit(){assert.ok(started);started=false;},
+          async rollback(){assert.ok(started);started=false;},
+          release(){assert.equal(started,false);},
+        };
       },
     };
   }
@@ -308,9 +349,12 @@ test("No completed reservation is needed for routine cleaning", async () => {
 });
 test("Duplicate active cleaning task for same accommodation is rejected", async () => {
   await createAndCheck();
-  const r = await create();
+  const r = await create({accommodation_id:66,assigned_to:3,task_date:currentDay});
   assert.equal(r.code,409);
   assert.equal(r.data.code,"TASK_ALREADY_EXISTS");
+  const busy=await create({accommodation_id:67,assigned_to:2,task_date:currentDay});
+  assert.equal(busy.code,409);
+  assert.equal(busy.data.code,"STAFF_BUSY");
 });
 test("FDA-07 partial migration without unique active index blocks task creation", async () => {
   uniqueActiveIndex=false;

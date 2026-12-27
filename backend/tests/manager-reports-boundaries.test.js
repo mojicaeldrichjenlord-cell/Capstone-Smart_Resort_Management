@@ -21,9 +21,9 @@ const fakeDb = {
         }
         // MySQL ONLY_FULL_GROUP_BY requires SELECT grouping expressions to match.
         // SELECT DATE_FORMAT(...) with GROUP BY DATE(created_at) fails on Aiven.
-        if (/SELECT DATE_FORMAT\(created_at/i.test(query) &&
+        if (/SELECT DATE_FORMAT\(DATE_ADD\(created_at, INTERVAL 8 HOUR\)/i.test(query) &&
             (/GROUP BY DATE\(created_at\)/i.test(query) ||
-             !/GROUP BY DATE_FORMAT\(created_at, '%Y-%m-%d'\)/i.test(query))) {
+             !/GROUP BY DATE_FORMAT\(DATE_ADD\(created_at, INTERVAL 8 HOUR\), '%Y-%m-%d'\)/i.test(query))) {
           throw new Error("ER_WRONG_FIELD_WITH_GROUP: ONLY_FULL_GROUP_BY trend mismatch");
         }
         if (/FROM users WHERE id = \?/i.test(query)) {
@@ -42,7 +42,7 @@ const fakeDb = {
             contact_no: "PRIVATE_PHONE",
           }]];
         }
-        if (/GROUP BY DATE_FORMAT\(created_at, '%Y-%m-%d'\)/i.test(query)) {
+        if (/GROUP BY DATE_FORMAT\(DATE_ADD\(created_at, INTERVAL 8 HOUR\), '%Y-%m-%d'\)/i.test(query)) {
           return [[
             { date: "2026-10-01", reservations: 2, booked_guests: 8 },
             { date: "2026-10-02", reservations: 4, booked_guests: 14 },
@@ -157,7 +157,7 @@ test("Reservation creation period uses inclusive end date without financial SQL"
     from: "2026-10-01", to: "2026-10-31", days: 31,
   });
   for (const record of reads()) {
-    assert.deepEqual(record.params, ["2026-10-01", "2026-11-01"]);
+    assert.deepEqual(record.params, ["2026-09-30 16:00:00", "2026-10-31 16:00:00"]);
     assert.match(record.sql, />= \? AND .+ < \?/);
   }
   const metric = reads()[0].sql;
@@ -209,7 +209,7 @@ for (const [label, suffix, expectedStatus] of [
 test("Valid inclusive one-day report executes all read-only aggregates", async () => {
   const result = await get("/reports?from=2026-10-13&to=2026-10-13");
   assert.equal(result.status, 200);
-  assert.deepEqual(reads()[0].params, ["2026-10-13", "2026-10-14"]);
+  assert.deepEqual(reads()[0].params, ["2026-10-12 16:00:00", "2026-10-13 16:00:00"]);
   assert.equal(result.body.period.days, 1);
 });
 test("Manager reports rejects missing token without DB query", async () => {
@@ -287,11 +287,11 @@ test("Manager daily trend query is compatible with MySQL ONLY_FULL_GROUP_BY", as
   const result = await sample();
   assert.equal(result.status, 200);
   const trend = reads().find(record =>
-    /SELECT DATE_FORMAT\(created_at, '%Y-%m-%d'\) AS date/.test(record.sql));
+    /SELECT DATE_FORMAT\(DATE_ADD\(created_at, INTERVAL 8 HOUR\), '%Y-%m-%d'\) AS date/.test(record.sql));
   assert.ok(trend, "Daily trend report SQL must be executed");
-  assert.match(trend.sql, /GROUP BY DATE_FORMAT\(created_at, '%Y-%m-%d'\)/);
-  assert.match(trend.sql, /ORDER BY DATE_FORMAT\(created_at, '%Y-%m-%d'\) ASC/);
+  assert.match(trend.sql, /GROUP BY DATE_FORMAT\(DATE_ADD\(created_at, INTERVAL 8 HOUR\), '%Y-%m-%d'\)/);
+  assert.match(trend.sql, /ORDER BY DATE_FORMAT\(DATE_ADD\(created_at, INTERVAL 8 HOUR\), '%Y-%m-%d'\) ASC/);
   assert.doesNotMatch(trend.sql, /GROUP BY DATE\(created_at\)/);
-  assert.deepEqual(trend.params, ["2026-10-01", "2026-11-01"]);
+  assert.deepEqual(trend.params, ["2026-09-30 16:00:00", "2026-10-31 16:00:00"]);
   assert.equal(result.body.trends[0].date, "2026-10-01");
 });

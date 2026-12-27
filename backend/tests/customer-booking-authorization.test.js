@@ -73,7 +73,10 @@ const fakeDb = {
           },
           async rollback() {},
           async commit() {
-            throw new Error("Authorization probes must never commit.");
+            // Only the successful ownership/cutoff case may commit its one
+            // guarded cancellation UPDATE. Unauthorized requests never write.
+            assert.equal(writes.length,1);
+            assert.match(writes[0].sql,/WHERE id = \? AND user_id = \?/);
           },
           release() {}
         };
