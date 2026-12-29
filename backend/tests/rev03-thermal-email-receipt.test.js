@@ -164,3 +164,36 @@ test("Demo original booking prices lead email and thermal PDF; the real PHP 1 ca
   assert.ok(pdf.includes(details.expected));assert.ok(pdf.includes("PHP 1.00"));assert.ok(attached.name.endsWith(".pdf"));
  }
 });
+
+test("Both designated accounts receive original-price demo confirmation and thermal PDF, with actual capture separately labeled",async()=>{
+ const extra={demoUserId:40,demoUserIds:[11]},options={...opts,...extra};
+ for(const user_id of [40,11]){
+  const row={...demo,user_id};
+  const e=buildReservationEmail("confirmation",row,items,options);
+  assert.match(e.subject,/\[DEMO\]/);assert.match(e.textContent,/Original booking payment due: PHP 4,200.00/);
+  assert.match(e.textContent,/Actual PayPal demo capture: PHP 1.00/);
+  const a=await buildReservationReceiptAttachment(row,items,options);
+  const pdf=Buffer.from(a.content,"base64").toString("ascii");
+  assert.match(pdf,/CAPSTONE DEMO ONLY/);assert.match(pdf,/PHP 4,200.00/);assert.match(pdf,/PHP 1.00/);
+ }
+ assert.throws(()=>buildReceiptDetails({...demo,user_id:12},items,extra),/UNAUTHORIZED_DEMO_RECEIPT/);
+ assert.throws(()=>buildReceiptDetails({...demo,user_id:11,capture_amount:2},items,extra),/UNAUTHORIZED_DEMO_RECEIPT/);
+ assert.equal(buildReceiptDetails({...base,user_id:11},items,extra).expected,"PHP 4,200.00");
+});
+test("Additional demo account email query requires both exact designation and post-activation reservation",async()=>{
+ const {processJob}=worker(),f=fakePool({...demo,user_id:11});
+ const c={...config,demoUserId:40,demoActivation:"2026-12-29 04:29:28",demoAdditionalUserIds:[11],demoAdditionalActivation:"2026-12-29 05:00:00"};
+ await processJob(f.pool,c,f.job,async(_c,_r,t)=>{assert.match(t.subject,/\[DEMO\]/);assert.ok(t.attachment[0].name.endsWith(".pdf"));return "qa-new-demo";});
+ assert.match(f.statements[1].sql,/r.user_id IN \(\?\) AND v.capture_amount=1.00 AND r.booking_terms_accepted_at>=CAST\(\? AS DATETIME\)/);
+ assert.deepEqual(f.statements[1].params,[40,c.demoActivation,11,c.demoAdditionalActivation,c.demoActivation,77,c.activation]);
+ assert.equal(f.updates[0][0],"sent");
+});
+
+test("Email approval scope binds an independent booking activation for each additional account",async()=>{
+ const {processJob}=worker(),f=fakePool({...demo,user_id:17});
+ const c={...config,demoUserId:40,demoActivation:"2026-12-29 04:29:28",demoAdditionalUserIds:[11,17],demoAdditionalActivations:{11:"2026-12-29 05:00:00",17:"2027-01-15 02:00:00"}};
+ await processJob(f.pool,c,f.job,async(_c,_r,t)=>{assert.match(t.subject,/\[DEMO\]/);return "qa-new-demo";});
+ assert.equal((f.statements[1].sql.match(/r.booking_terms_accepted_at>=CAST\(\? AS DATETIME\)/g)||[]).length,2);
+ assert.deepEqual(f.statements[1].params,[40,c.demoActivation,11,c.demoAdditionalActivations[11],c.demoActivation,17,c.demoAdditionalActivations[17],c.demoActivation,77,c.activation]);
+ assert.equal(f.updates[0][0],"sent");
+});

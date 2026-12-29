@@ -54,7 +54,7 @@ test("all payment pages load the shared retry first and approved checkout cannot
 });
 function emailFixture(){
  const source=read("backend/services/reservationEmailService.js"),module={exports:{}};
- const context={module,require:()=>({}),process:{env:{}},console,Date,setInterval};
+ const context={module,require:name=>name==="../utils/paypalDemoAccounts"?require(name):({}),process:{env:{}},console,Date,setInterval};
  vm.runInNewContext(source,context);
  return {context,config:module.exports.readConfig};
 }
@@ -72,4 +72,14 @@ test("separate demo cutoff applies to confirmation and reminders, preserves real
   assert.deepEqual(Array.from(s.params),[9,"2026-12-29 04:30:00"]);assert.match(s.eligible,/ABS\(v.capture_amount-/);
  }
  const cancelled=context.scope("cancellation",c);assert.deepEqual(Array.from(cancelled.params),[]);assert.match(cancelled.eligible,/COALESCE\(r.online_demo_capture,0\)=0/);assert.doesNotMatch(cancelled.eligible,/v.paid_at/);
+});
+test("Production multi-account demo email config keeps existing cutoff and validates additional account activation",()=>{
+ const {config}=emailFixture();
+ const both={...env,BOOKING_EMAIL_INCLUDE_DEMO:"true",BOOKING_EMAIL_DEMO_ACTIVATE_AT_UTC:"2026-12-29T04:30:00Z",PAYPAL_DEMO_USER_IDS:"9,11",PAYPAL_DEMO_ADDITIONAL_ACTIVATE_AT_UTC:"2026-12-29T05:00:00Z"};
+ const c=config(both);
+ assert.equal(c.demoUserId,9);assert.deepEqual(Array.from(c.demoAdditionalUserIds),[11]);
+ assert.equal(c.demoActivation,"2026-12-29 04:30:00");assert.equal(c.demoAdditionalActivation,"2026-12-29 05:00:00");
+ assert.throws(()=>config({...both,PAYPAL_DEMO_ADDITIONAL_ACTIVATE_AT_UTC:""}),/ACTIVATE_AT_UTC/);
+ assert.throws(()=>config({...both,PAYPAL_DEMO_USER_IDS:"9,*"}),/PAYPAL_DEMO_USER_IDS/);
+ assert.deepEqual(Array.from(config({...both,BOOKING_EMAIL_INCLUDE_DEMO:"false"}).demoAdditionalUserIds),[]);
 });

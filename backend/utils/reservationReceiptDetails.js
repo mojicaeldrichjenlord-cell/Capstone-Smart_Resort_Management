@@ -31,7 +31,7 @@ const POLICY="Present your reservation reference upon arrival. Reservation dates
 const ONSITE="The remaining accommodation balance is payable in cash at Front Desk. Entrance fees are separate from the downpayment; applicable discounts and guest adjustments are finalized onsite.";
 const FULL_ONSITE="Initial estimated entrance is included in full payment. Additional entrance on succeeding days, guest count changes and other onsite charges are assessed separately by Front Desk. Any remaining accommodation balance is payable in cash.";
 const DEMO_NOTICE="CAPSTONE DEMO ONLY - The actual PayPal capture was PHP 1.00. Original booking prices are shown; workflow credit is simulated for the demonstration. This is not proof that the full reservation amount was collected.";
-function buildReceiptDetails(row,items,{demoUserId=null}={}){
+function buildReceiptDetails(row,items,{demoUserId=null,demoUserIds=[]}={}){
  if(!Number.isSafeInteger(Number(row?.id))||Number(row.id)<=0)throw Error("INVALID_RECEIPT_DETAILS");
  const code=clean(row.reservation_code,100);
  if(!code||!Array.isArray(items)||!items.length||items.length>200)throw Error("INVALID_RECEIPT_DETAILS");
@@ -50,7 +50,8 @@ function buildReceiptDetails(row,items,{demoUserId=null}={}){
     (full&&(Number(row.entrance_fee_paid)!==1||cents(row.entrance_fee_collected,"entrance_collected")<netEntrance))||
     (!full&&(Number(row.online_entrance_amount||0)!==0||Number(row.online_discount_amount||0)!==0)))throw Error("INVALID_PAYMENT_ALLOCATION");
  if(demo){
-  if(!Number.isSafeInteger(demoUserId)||demoUserId<=0||Number(row.user_id)!==demoUserId||Number(row.demo_audited)!==1||capture!==100)throw Error("UNAUTHORIZED_DEMO_RECEIPT");
+  const allowed=[demoUserId,...(Array.isArray(demoUserIds)?demoUserIds:[])].filter(id=>Number.isSafeInteger(id)&&id>0);
+  if(!allowed.includes(Number(row.user_id))||Number(row.demo_audited)!==1||capture!==100)throw Error("UNAUTHORIZED_DEMO_RECEIPT");
  } else if(Number(row.demo_audited)===1||capture!==expected)throw Error("CAPTURE_AMOUNT_MISMATCH");
  const transaction=clean(row.capture_id,128);
  if(!transaction)throw Error("INVALID_CAPTURE_REFERENCE");
@@ -87,4 +88,5 @@ function buildReceiptDetails(row,items,{demoUserId=null}={}){
  };
 }
 module.exports={buildReceiptDetails,money,schedule,ONSITE,FULL_ONSITE,POLICY,DEMO_NOTICE};
+
 

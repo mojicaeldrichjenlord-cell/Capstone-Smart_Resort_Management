@@ -56,7 +56,7 @@ function bookingLinkNotice(url){
  // provider-side URL rewriting. Email clients may make the address clickable.
  return notice("My Bookings",`<p style="margin:5px 0 9px;">${esc(bookingLinkInstruction)}</p><p style="margin:0;color:#0e6e73;font-size:15px;font-weight:bold;text-decoration:underline;line-height:1.5;overflow-wrap:anywhere;word-break:break-all;"><span>${esc(url)}</span></p><p style="margin:9px 0 0;font-size:12px;line-height:1.5;">${esc(copyInstruction)}</p>`);
 }
-function buildReservationEmail(kind,row,items,{siteUrl=SITE,isTest=false,demoUserId=null}={}){
+function buildReservationEmail(kind,row,items,{siteUrl=SITE,isTest=false,demoUserId=null,demoUserIds=[]}={}){
  if(!Number.isSafeInteger(Number(row?.id))||Number(row.id)<=0)throw Error("INVALID_RECEIPT_DETAILS");
  const {site,myBookings}=bookingEmailLinks({siteUrl,isTest});
  const testNotice=isTest?"TEST BOOKING — For local QA only. Not a live reservation.":"";
@@ -74,7 +74,7 @@ function buildReservationEmail(kind,row,items,{siteUrl=SITE,isTest=false,demoUse
   return {subject,htmlContent,textContent};
  }
  if(!["confirmation","checkin_reminder"].includes(kind))throw Error("INVALID_NOTIFICATION");
- const data=buildReceiptDetails(row,items,{demoUserId});
+ const data=buildReceiptDetails(row,items,{demoUserId,demoUserIds});
  const {schedules}=data;
  const filename=receiptFilename(row,isTest);
  const isConfirmation=kind==="confirmation";
@@ -98,4 +98,5 @@ function buildReservationEmail(kind,row,items,{siteUrl=SITE,isTest=false,demoUse
  return {subject,htmlContent,textContent};
 }
 module.exports={bookingEmailLinks,buildReservationEmail,buildReceiptDetails,receiptFilename,RESORT,ADDRESS,CONTACT,ONSITE,POLICY};
+
 
