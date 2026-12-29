@@ -54,17 +54,54 @@ function isSafelyDeclinedTransaction(row){
 function isSafelyUnpaidTransaction(row){return isSafelyVoidedTransaction(row)||isSafelyDeclinedTransaction(row);}
 function canReleaseHold(row,transactions){return isUnpaidHold(row)&&Number(row.payment_hold_due)===1&&Number(row.hold_start_valid)===1&&Array.isArray(transactions)&&transactions.every(isSafelyUnpaidTransaction);}
 function isExpiredHistory(row){return isNewPolicy(row)&&String(row.status||row.reservation_status)==="cancelled"&&Number(row.paid_amount)===0&&String(row.note||"").endsWith(EXPIRATION_MARKER);}
+// Only a merchant-captured, fresh CREATED order may be abandoned locally.
+// Never infer a void, decline or refund from a missing/ambiguous provider response.
+function isVerifiedUnapprovedOrder(row,transaction,order){
+ const unit=Array.isArray(order?.purchase_units)&&order.purchase_units.length===1?order.purchase_units[0]:null;
+ const amount=Number(transaction.amount),providerAmount=Number(unit?.amount?.value);
+ const payments=unit?.payments;
+ const noProviderPayments=payments==null||(typeof payments==="object"&&!Array.isArray(payments)&&
+   Object.entries(payments).every(([key,values])=>["captures","authorizations","refunds"].includes(key)&&Array.isArray(values)&&values.length===0));
+ return row.reservation_status==="pending"&&typeof row.reservation_code==="string"&&row.reservation_code.length>0&&
+   transaction.provider==="paypal"&&transaction.payment_purpose==="reservation_payment"&&transaction.status==="pending"&&
+   transaction.paypal_order_status==="CREATED"&&/^[A-Za-z0-9_-]{1,128}$/.test(String(transaction.paypal_order_id||""))&&
+   !String(transaction.paypal_capture_id||"").trim()&&!String(transaction.paypal_capture_status||"").trim()&&!transaction.paid_at&&
+   order?.id===transaction.paypal_order_id&&order.intent==="CAPTURE"&&order.status==="CREATED"&&
+   unit?.reference_id===row.reservation_code&&transaction.currency==="PHP"&&unit?.amount?.currency_code==="PHP"&&
+   transaction.amount!=null&&String(transaction.amount).trim()!==""&&unit?.amount?.value!=null&&String(unit.amount.value).trim()!==""&&
+   Number.isFinite(amount)&&amount>0&&Number.isFinite(providerAmount)&&Math.abs(providerAmount-amount)<0.001&&noProviderPayments;
+}
+function verificationConflict(){
+ const error=Error("An existing PayPal payment needs verification before cancellation. Check My Bookings or contact Front Desk.");error.status=409;return error;
+}
 // Call only after acquiring the reservation row lock in the caller's transaction.
-async function assertCancellationPaymentSafe(row,connection){
+// The customer-only opt-in shares the row lock with PayPal order creation,
+// browser capture and webhook capture. After the cancellation commits, the
+// terminal reservation state rejects later approvals/capture attempts.
+async function assertCancellationPaymentSafe(row,connection,{allowCreatedCheckout=false,getOrder}={}){
  if(String(row.booking_source||"").toLowerCase()!=="online"||String(row.payment_method||"").toLowerCase()!=="paypal")return;
  const status=String(row.payment_status||"").toLowerCase();
  if(["paid","partially_paid"].includes(status)&&Number(row.paid_amount)>0)return;
  if(!["pending","unpaid"].includes(status)||row.paid_amount==null||Number(row.paid_amount)!==0){
   const error=Error("Payment records require verification before cancellation.");error.status=409;throw error;
  }
- const [transactions]=await connection.query("SELECT provider,status,paypal_order_id,paypal_order_status,paypal_capture_id,paypal_capture_status,paid_at FROM payment_transactions WHERE reservation_id=? FOR UPDATE",[row.id]);
- if(!transactions.every(isSafelyUnpaidTransaction)){
-  const error=Error("An existing PayPal payment needs verification before cancellation. Check My Bookings or contact Front Desk.");error.status=409;throw error;
- }
+ const [transactions]=await connection.query("SELECT provider,status,paypal_order_id,paypal_order_status,paypal_capture_id,paypal_capture_status,paid_at,amount,currency,payment_purpose FROM payment_transactions WHERE reservation_id=? FOR UPDATE",[row.id]);
+ const unresolved=transactions.filter(t=>!isSafelyUnpaidTransaction(t));
+ if(!unresolved.length)return;
+ // One unresolved CREATED order only. Do not relax staff or automatic expiry
+ // rules or allow canceling a paid/approved/unverified checkout.
+ if(!allowCreatedCheckout||row.reservation_status!=="pending"||Number(row.is_checked_in||0)!==0||
+   row.checked_in_at||unresolved.length!==1)throw verificationConflict();
+ const t=unresolved[0];
+ // Avoid network calls for any stored evidence of payment or unknown orders.
+ if(t.provider!=="paypal"||t.payment_purpose!=="reservation_payment"||t.status!=="pending"||
+    t.paypal_order_status!=="CREATED"||! /^[A-Za-z0-9_-]{1,128}$/.test(String(t.paypal_order_id||""))||
+    String(t.paypal_capture_id||"").trim()||String(t.paypal_capture_status||"").trim()||t.paid_at)throw verificationConflict();
+ let order;
+ try{order=await (getOrder||require("../services/paypalService").getPayPalOrder)(t.paypal_order_id);}
+ catch(_){throw verificationConflict();}
+ if(!isVerifiedUnapprovedOrder(row,t,order))throw verificationConflict();
+ return {verifiedCreatedCheckout:true};
 }
 module.exports={assertCancellationPaymentSafe,PAYMENT_HOLD_TERMS_VERSION,PAYMENT_HOLD_TERMS_VERSIONS,HOLD_MINUTES,EXPIRATION_MARKER,holdDueSql,holdSecondsSql,isNewPolicy,isUnpaidHold,isSafelyVoidedTransaction,isSafelyDeclinedTransaction,isSafelyUnpaidTransaction,canReleaseHold,isExpiredHistory};
+

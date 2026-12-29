@@ -1908,7 +1908,7 @@ exports.cancelBooking = async (req, res) => {
     connection=await db.promise().getConnection();
     await connection.beginTransaction();started=true;
     const [rows] = await connection.query(
-      "SELECT r.id, r.booking_source, r.payment_method, r.payment_status, r.paid_amount, r.reservation_status, COALESCE(r.is_checked_in, 0) AS is_checked_in, r.checked_in_at, " +
+      "SELECT r.id, r.reservation_code, r.booking_source, r.payment_method, r.payment_status, r.paid_amount, r.reservation_status, COALESCE(r.is_checked_in, 0) AS is_checked_in, r.checked_in_at, " +
       "(" + cancellationSecondsSql("r") + ") AS cancellation_seconds_remaining " +
       "FROM reservations r WHERE r.id = ? AND r.user_id = ? LIMIT 1 FOR UPDATE",
       [reservationId, customerId],
@@ -1937,9 +1937,11 @@ exports.cancelBooking = async (req, res) => {
 
     // Atomic guard: concurrent check-in/status changes cannot be overwritten.
     // Financial fields remain unchanged.
-    await assertCancellationPaymentSafe(reservation,connection);
+    const paymentCheck=await assertCancellationPaymentSafe(reservation,connection,{allowCreatedCheckout:true});
+    const verifiedUnpaid=paymentCheck?.verifiedCreatedCheckout===true;
     const [result] = await connection.query(
-      "UPDATE reservations SET reservation_status = 'cancelled', explicit_cancelled_at_utc = UTC_TIMESTAMP() " +
+      "UPDATE reservations SET reservation_status = 'cancelled', explicit_cancelled_at_utc = UTC_TIMESTAMP() "+
+      (verifiedUnpaid?", payment_status = 'unpaid', note = CONCAT_WS(' | ', NULLIF(note,''),'[SYSTEM] Customer cancelled unapproved PayPal checkout after verification.') ":" ") +
       "WHERE id = ? AND user_id = ? AND COALESCE(is_checked_in, 0) = 0 " +
       "AND checked_in_at IS NULL AND reservation_status = ? " +
       "AND (" + cancellationSecondsSql("reservations") + ") > 0",
@@ -1951,6 +1953,7 @@ exports.cancelBooking = async (req, res) => {
       });
     }
     await connection.commit();started=false;
+    if(verifiedUnpaid)return res.status(200).json({message:"Reservation cancelled successfully. No PayPal payment was captured for this checkout."});
     return res.status(200).json({ message: "Reservation cancelled successfully. For refund requests, contact the resort through its official Facebook page or call 0956-912-5625 / 0967-817-0662." });
   } catch (error) {
     if(error.status===409)return res.status(409).json({message:error.message});
@@ -3771,4 +3774,5 @@ exports.requestBookingModification = async (req, res) => {
     message: "No Reschedule Policy: Reservation dates and time slots cannot be changed after booking. If eligible, cancel and make a new reservation subject to availability and the cancellation and refund policies.",
   });
 };
+
 
