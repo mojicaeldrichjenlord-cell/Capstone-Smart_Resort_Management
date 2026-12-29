@@ -223,3 +223,55 @@ test("Compact test payment confirmation and reminder preserve actual capture and
   }
  }
 });
+
+test("Demo cancellation is separately opt-in and uses only verified designated captures after the new cutoff",async()=>{
+ const {processJob}=worker();
+ const baseConfig={...config,demoUserId:40,demoActivation:"2026-12-29 04:29:28",demoAdditionalUserIds:[11],demoAdditionalActivations:{11:"2026-12-29 05:00:00"}};
+ const disabled=fakePool(null,"cancellation");
+ await processJob(disabled.pool,baseConfig,disabled.job,()=>assert.fail("inactive scope"));
+ assert.doesNotMatch(disabled.statements[1].sql,/payment_transactions|capture_amount/);
+ assert.equal(disabled.updates[0][0],"skipped");
+ const c={...baseConfig,demoCancellationActivation:"2026-12-29 11:00:00"};
+ for(const user_id of [40,11]){
+  const f=fakePool({...demo,user_id},"cancellation");
+  await processJob(f.pool,c,f.job,async(_c,_r,t)=>{
+   assert.equal(t.attachment,undefined);assert.match(t.textContent,/not a refund receipt/);
+   return "qa-demo-cancellation";
+  });
+  const q=f.statements[1];
+  assert.match(q.sql,/LEFT JOIN \(SELECT p.reservation_id/);
+  assert.match(q.sql,/HAVING COUNT\(\*\)=1/);
+  assert.match(q.sql,/r.explicit_cancelled_at_utc>=CAST\(\? AS DATETIME\)/);
+  assert.match(q.sql,/r.user_id=\? AND v.capture_amount=1.00/);
+  assert.match(q.sql,/r.user_id IN \(\?\) AND v.capture_amount=1.00 AND r.booking_terms_accepted_at>=CAST\(\? AS DATETIME\)/);
+  assert.match(q.sql,/COALESCE\(r.online_demo_capture,0\)=0 AND COALESCE\(r.note,''\) NOT LIKE/);
+  assert.deepEqual(q.params,[c.demoCancellationActivation,40,c.demoActivation,11,c.demoAdditionalActivations[11],c.demoActivation,77,c.activation]);
+  assert.equal(f.updates[0][0],"sent");
+ }
+});
+test("Demo cancellation activation is optional, validated UTC and never implied by confirmation activation",()=>{
+ const {readConfig}=worker();
+ const env={BOOKING_EMAIL_ENABLED:"true",BOOKING_EMAIL_ACTIVATE_AT_UTC:"2026-12-22T00:00:00Z",BREVO_API_KEY:"QA",BOOKING_EMAIL_FROM:"qa@example.invalid",DB_NAME:"arvic_test",BOOKING_EMAIL_MODE:"test",BOOKING_EMAIL_TEST_RECIPIENT:"qa@example.invalid",BOOKING_EMAIL_TEST_SITE_URL:"http://localhost:5500",BOOKING_EMAIL_INCLUDE_DEMO:"true",PAYPAL_DEMO_MODE:"true",PAYPAL_DEMO_USER_ID:"9",PAYPAL_DEMO_AMOUNT:"1",BOOKING_EMAIL_DEMO_ACTIVATE_AT_UTC:"2026-12-29T04:29:28Z"};
+ assert.equal(readConfig(env).demoCancellationActivation,null);
+ assert.throws(()=>readConfig({...env,BOOKING_EMAIL_DEMO_CANCELLATION_ACTIVATE_AT_UTC:"2026-12-29"}),/explicit UTC timestamp/);
+ assert.equal(readConfig({...env,BOOKING_EMAIL_DEMO_CANCELLATION_ACTIVATE_AT_UTC:"2026-12-29T11:00:00Z"}).demoCancellationActivation,"2026-12-29 11:00:00");
+ assert.equal(readConfig({...env,BOOKING_EMAIL_INCLUDE_DEMO:"false",BOOKING_EMAIL_DEMO_CANCELLATION_ACTIVATE_AT_UTC:"2026-12-29T11:00:00Z"}).demoCancellationActivation,null);
+});
+test("Demo reminders retain both designated accounts and tomorrow-only approved booking scope",async()=>{
+ const {processJob}=worker();
+ const c={...config,demoUserId:40,demoActivation:"2026-12-29 04:29:28",demoAdditionalUserIds:[11],demoAdditionalActivations:{11:"2026-12-29 05:00:00"},demoCancellationActivation:"2026-12-29 11:00:00"};
+ for(const user_id of [40,11]){
+  const f=fakePool({...demo,user_id},"checkin_reminder");
+  await processJob(f.pool,c,f.job,async(_c,_r,t)=>{
+   assert.match(t.subject,/\[TEST PAYMENT\] Check-in tomorrow/);assert.ok(t.attachment[0].name.endsWith(".pdf"));return "qa-reminder";
+  });
+  const q=f.statements[1];
+  assert.match(q.sql,/r.reservation_status='approved'/);
+  assert.match(q.sql,/d.arrival_date=DATE_ADD\(DATE\(DATE_ADD\(UTC_TIMESTAMP\(\),INTERVAL 8 HOUR\)\),INTERVAL 1 DAY\)/);
+  assert.match(q.sql,/d.arrival_at>DATE_ADD\(UTC_TIMESTAMP\(\),INTERVAL 8 HOUR\)/);
+  assert.match(q.sql,/r.user_id=\? AND v.capture_amount=1.00/);
+  assert.match(q.sql,/r.user_id IN \(\?\) AND v.capture_amount=1.00/);
+  assert.deepEqual(q.params,[40,c.demoActivation,11,c.demoAdditionalActivations[11],c.demoActivation,77,c.activation]);
+  assert.equal(f.updates[0][0],"sent");
+ }
+});

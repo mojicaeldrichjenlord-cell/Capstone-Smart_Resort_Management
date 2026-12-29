@@ -19,11 +19,10 @@ const from=" FROM reservations r JOIN users u ON u.id=r.user_id "+verifiedJoin+d
 // Explicit cancellations are recorded atomically by the three cancellation handlers.
 // Automatic payment-hold expiry never sets this timestamp. No old records are backfilled.
 const cancellationFrom=" FROM reservations r JOIN users u ON u.id=r.user_id ";
-const cancellationEligible=" r.booking_source='online' AND r.reservation_status='cancelled' AND r.explicit_cancelled_at_utc IS NOT NULL AND COALESCE(r.is_checked_in,0)=0 AND r.checked_in_at IS NULL AND u.is_verified=1 AND u.account_status='active' AND LOWER(u.role)='customer' AND NULLIF(TRIM(u.email),'') IS NOT NULL AND COALESCE(r.note,'') NOT LIKE '%[PAYPAL DEMO]%' ";
-function scope(kind,config){
- if(kind==="cancellation")return {from:cancellationFrom,eligible:cancellationEligible+" AND COALESCE(r.online_demo_capture,0)=0 ",params:[]};
+const cancellationEligible=" r.booking_source='online' AND r.reservation_status='cancelled' AND r.explicit_cancelled_at_utc IS NOT NULL AND COALESCE(r.is_checked_in,0)=0 AND r.checked_in_at IS NULL AND u.is_verified=1 AND u.account_status='active' AND LOWER(u.role)='customer' AND NULLIF(TRIM(u.email),'') IS NOT NULL ";
+function demoPaymentScope(config){
  // Only audited, verified PHP 1 captures for explicitly designated accounts.
- const clauses=[realPayment],params=[];
+ const clauses=[],params=[];
  const demo=Number.isSafeInteger(config.demoUserId)&&config.demoUserId>0;
  const paidCutoff=config.demoActivation?" AND "+paidUtc+">=CAST(? AS DATETIME)":"";
  if(demo){
@@ -38,7 +37,23 @@ function scope(kind,config){
   clauses.push("("+predicate+" AND r.booking_terms_accepted_at>=CAST(? AS DATETIME)"+paidCutoff+")");
   params.push(id,cutoff,...(config.demoActivation?[config.demoActivation]:[]));
  }
- return {from,eligible:baseEligible+" AND ("+clauses.join(" OR ")+") ",params};
+ return {clauses,params};
+}
+function scope(kind,config){
+ const demo=demoPaymentScope(config);
+ if(kind==="cancellation"){
+  // Ordinary cancellations (including unpaid bookings) retain their existing
+  // status-only rules. Demo cancellations are separately activated and use
+  // the same verified provider capture and account cutoffs as reminders.
+  if(!config.demoCancellationActivation||!demo.clauses.length)
+   return {from:cancellationFrom,eligible:cancellationEligible+" AND "+noDemo+" ",params:[]};
+  return {
+   from:cancellationFrom+verifiedJoin.replace(/^ JOIN /," LEFT JOIN "),
+   eligible:cancellationEligible+" AND (("+noDemo+") OR (r.explicit_cancelled_at_utc>=CAST(? AS DATETIME) AND ("+demo.clauses.join(" OR ")+"))) ",
+   params:[config.demoCancellationActivation,...demo.params]
+  };
+ }
+ return {from,eligible:baseEligible+" AND ("+[realPayment,...demo.clauses].join(" OR ")+") ",params:demo.params};
 }
 const paidUtc="TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,NOW(),UTC_TIMESTAMP()),v.paid_at)";
 const tomorrow="DATE_ADD(DATE(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR)),INTERVAL 1 DAY)";
@@ -63,7 +78,7 @@ function readConfig(env=process.env){
   siteUrl=local.replace(/\/$/,"");
  }
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sender))throw Error("BOOKING_EMAIL_FROM (or existing EMAIL_FROM/EMAIL_USER) must be the verified Brevo sender address");
- let demoUserId=null,demoActivation=null,demoAdditionalUserIds=[],demoAdditionalActivation=null,demoAdditionalActivations={};
+ let demoUserId=null,demoActivation=null,demoCancellationActivation=null,demoAdditionalUserIds=[],demoAdditionalActivation=null,demoAdditionalActivations={};
  if(env.BOOKING_EMAIL_INCLUDE_DEMO==="true"){
   const policy=readDemoAccountPolicy(env),id=policy.primaryId,amount=Number(env.PAYPAL_DEMO_AMOUNT||1);
   if(!policy.enabled||!Number.isSafeInteger(id)||id<=0||amount!==1)throw Error("Demo receipt email requires enabled PayPal demo mode, designated account and PHP 1.00 demo amount");
@@ -73,12 +88,20 @@ function readConfig(env=process.env){
    if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(cutoff)||!Number.isFinite(date.getTime())||date.toISOString().slice(0,19)+"Z"!==cutoff)throw Error("Demo receipt email requires BOOKING_EMAIL_DEMO_ACTIVATE_AT_UTC as an explicit UTC timestamp");
    demoActivation=cutoff.slice(0,19).replace("T"," ");
   }
+  // New test-cancellation messages only. Leave unset to keep the previous
+  // exclusion; never reuse the historical confirmation activation cutoff.
+  const cancelledFrom=String(env.BOOKING_EMAIL_DEMO_CANCELLATION_ACTIVATE_AT_UTC||"");
+  if(cancelledFrom){
+   const date=new Date(cancelledFrom);
+   if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(cancelledFrom)||!Number.isFinite(date.getTime())||date.toISOString().slice(0,19)+"Z"!==cancelledFrom)throw Error("Demo cancellation email requires BOOKING_EMAIL_DEMO_CANCELLATION_ACTIVATE_AT_UTC as an explicit UTC timestamp");
+   demoCancellationActivation=cancelledFrom.slice(0,19).replace("T"," ");
+  }
   demoUserId=id;
   demoAdditionalUserIds=policy.additionalIds;
   demoAdditionalActivation=policy.additionalActivation;
   demoAdditionalActivations=policy.additionalActivations;
  }
- return {activation:raw.slice(0,19).replace("T"," "),apiKey,sender,dbName,mode,siteUrl,testRecipient:testDb?testRecipient:null,demoUserId,demoActivation,demoAdditionalUserIds,demoAdditionalActivation,demoAdditionalActivations,senderName:env.BOOKING_EMAIL_FROM_NAME||env.EMAIL_FROM_NAME||"Arvic Seaside Beach Resort and Hotel"};
+ return {activation:raw.slice(0,19).replace("T"," "),apiKey,sender,dbName,mode,siteUrl,testRecipient:testDb?testRecipient:null,demoUserId,demoActivation,demoCancellationActivation,demoAdditionalUserIds,demoAdditionalActivation,demoAdditionalActivations,senderName:env.BOOKING_EMAIL_FROM_NAME||env.EMAIL_FROM_NAME||"Arvic Seaside Beach Resort and Hotel"};
 }
 function notificationCutoff(config,kind){
  if(kind==="cancellation")return {sql:"r.explicit_cancelled_at_utc>=CAST(? AS DATETIME) AND r.explicit_cancelled_at_utc<=UTC_TIMESTAMP()",params:[config.activation]};
