@@ -45,3 +45,14 @@ test("Real controller uses PHP 1 for eligible downpayment/full checkout, but old
   assert.equal(getPayPalChargeAmount({amount},row(11,undefined,"manual")),amount);
  }
 });
+
+test("Future additional accounts must have their own activation cutoffs, and older demo accounts keep their original eligibility",()=>{
+ const expanded={...env,PAYPAL_DEMO_USER_IDS:"40,11,17",PAYPAL_DEMO_ACTIVATE_AT_UTC_11:"2026-12-29T05:00:00Z",PAYPAL_DEMO_ACTIVATE_AT_UTC_17:"2027-01-15T02:00:00Z"};
+ const p=readDemoAccountPolicy(expanded);
+ assert.equal(isDemoReservation(row(11,"2026-12-29 05:00:00"),p),true);
+ assert.equal(isDemoReservation(row(17,"2027-01-15 01:59:59"),p),false);
+ assert.equal(isDemoReservation(row(17,"2027-01-15 02:00:00"),p),true);
+ assert.equal(isDemoReservation(row(18,"2027-01-15 02:00:00"),p),false);
+ assert.throws(()=>readDemoAccountPolicy({...expanded,PAYPAL_DEMO_ACTIVATE_AT_UTC_17:undefined}),/PAYPAL_DEMO_ACTIVATE_AT_UTC_17/);
+ assert.throws(()=>readDemoAccountPolicy({...env,PAYPAL_DEMO_USER_IDS:"40,11,17"}),/ACTIVATE_AT_UTC/);
+});

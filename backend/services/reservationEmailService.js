@@ -30,11 +30,13 @@ function scope(kind,config){
   clauses.push("("+explicitDemo+paidCutoff+")");
   params.push(config.demoUserId,...(config.demoActivation?[config.demoActivation]:[]));
  }
- const additional=demo&&config.demoAdditionalActivation&&Array.isArray(config.demoAdditionalUserIds)?config.demoAdditionalUserIds.filter(id=>positiveId(id)===id):[];
- if(additional.length){
-  const predicate=explicitDemo.replace("r.user_id=?","r.user_id IN ("+additional.map(()=>"?").join(",")+")");
+ const additional=demo&&Array.isArray(config.demoAdditionalUserIds)?config.demoAdditionalUserIds.filter(id=>positiveId(id)===id):[];
+ for(const id of additional){
+  const cutoff=config.demoAdditionalActivations?.[id]??(additional.length===1?config.demoAdditionalActivation:null);
+  if(!cutoff)continue;
+  const predicate=explicitDemo.replace("r.user_id=?","r.user_id IN (?)");
   clauses.push("("+predicate+" AND r.booking_terms_accepted_at>=CAST(? AS DATETIME)"+paidCutoff+")");
-  params.push(...additional,config.demoAdditionalActivation,...(config.demoActivation?[config.demoActivation]:[]));
+  params.push(id,cutoff,...(config.demoActivation?[config.demoActivation]:[]));
  }
  return {from,eligible:baseEligible+" AND ("+clauses.join(" OR ")+") ",params};
 }
@@ -61,7 +63,7 @@ function readConfig(env=process.env){
   siteUrl=local.replace(/\/$/,"");
  }
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sender))throw Error("BOOKING_EMAIL_FROM (or existing EMAIL_FROM/EMAIL_USER) must be the verified Brevo sender address");
- let demoUserId=null,demoActivation=null,demoAdditionalUserIds=[],demoAdditionalActivation=null;
+ let demoUserId=null,demoActivation=null,demoAdditionalUserIds=[],demoAdditionalActivation=null,demoAdditionalActivations={};
  if(env.BOOKING_EMAIL_INCLUDE_DEMO==="true"){
   const policy=readDemoAccountPolicy(env),id=policy.primaryId,amount=Number(env.PAYPAL_DEMO_AMOUNT||1);
   if(!policy.enabled||!Number.isSafeInteger(id)||id<=0||amount!==1)throw Error("Demo receipt email requires enabled PayPal demo mode, designated account and PHP 1.00 demo amount");
@@ -74,8 +76,9 @@ function readConfig(env=process.env){
   demoUserId=id;
   demoAdditionalUserIds=policy.additionalIds;
   demoAdditionalActivation=policy.additionalActivation;
+  demoAdditionalActivations=policy.additionalActivations;
  }
- return {activation:raw.slice(0,19).replace("T"," "),apiKey,sender,dbName,mode,siteUrl,testRecipient:testDb?testRecipient:null,demoUserId,demoActivation,demoAdditionalUserIds,demoAdditionalActivation,senderName:env.BOOKING_EMAIL_FROM_NAME||env.EMAIL_FROM_NAME||"Arvic Seaside Beach Resort and Hotel"};
+ return {activation:raw.slice(0,19).replace("T"," "),apiKey,sender,dbName,mode,siteUrl,testRecipient:testDb?testRecipient:null,demoUserId,demoActivation,demoAdditionalUserIds,demoAdditionalActivation,demoAdditionalActivations,senderName:env.BOOKING_EMAIL_FROM_NAME||env.EMAIL_FROM_NAME||"Arvic Seaside Beach Resort and Hotel"};
 }
 function notificationCutoff(config,kind){
  if(kind==="cancellation")return {sql:"r.explicit_cancelled_at_utc>=CAST(? AS DATETIME) AND r.explicit_cancelled_at_utc<=UTC_TIMESTAMP()",params:[config.activation]};

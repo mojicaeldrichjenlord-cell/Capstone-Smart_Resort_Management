@@ -188,3 +188,12 @@ test("Additional demo account email query requires both exact designation and po
  assert.deepEqual(f.statements[1].params,[40,c.demoActivation,11,c.demoAdditionalActivation,c.demoActivation,77,c.activation]);
  assert.equal(f.updates[0][0],"sent");
 });
+
+test("Email approval scope binds an independent booking activation for each additional account",async()=>{
+ const {processJob}=worker(),f=fakePool({...demo,user_id:17});
+ const c={...config,demoUserId:40,demoActivation:"2026-12-29 04:29:28",demoAdditionalUserIds:[11,17],demoAdditionalActivations:{11:"2026-12-29 05:00:00",17:"2027-01-15 02:00:00"}};
+ await processJob(f.pool,c,f.job,async(_c,_r,t)=>{assert.match(t.subject,/\[DEMO\]/);return "qa-new-demo";});
+ assert.equal((f.statements[1].sql.match(/r.booking_terms_accepted_at>=CAST\(\? AS DATETIME\)/g)||[]).length,2);
+ assert.deepEqual(f.statements[1].params,[40,c.demoActivation,11,c.demoAdditionalActivations[11],c.demoActivation,17,c.demoAdditionalActivations[17],c.demoActivation,77,c.activation]);
+ assert.equal(f.updates[0][0],"sent");
+});

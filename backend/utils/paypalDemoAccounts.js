@@ -26,15 +26,24 @@ function reservationUtc(value) {
 function readDemoAccountPolicy(env=process.env) {
  const enabled=["1","true","yes","on"].includes(String(env.PAYPAL_DEMO_MODE||"").trim().toLowerCase());
  const primaryId=positiveId(env.PAYPAL_DEMO_USER_ID);
- if(!enabled)return {enabled,primaryId,additionalIds:[],additionalActivation:null};
- if(env.PAYPAL_DEMO_USER_IDS==null)return {enabled,primaryId,additionalIds:[],additionalActivation:null};
+ if(!enabled)return {enabled,primaryId,additionalIds:[],additionalActivation:null,additionalActivations:{}};
+ if(env.PAYPAL_DEMO_USER_IDS==null)return {enabled,primaryId,additionalIds:[],additionalActivation:null,additionalActivations:{}};
  const raw=String(env.PAYPAL_DEMO_USER_IDS).split(",");
  const ids=raw.map(positiveId);
  if(raw.length>25||ids.includes(null)||!primaryId||!ids.includes(primaryId))throw Error("Invalid PAYPAL_DEMO_USER_IDS: include the legacy account and only positive integer IDs");
  const additionalIds=[...new Set(ids)].filter(id=>id!==primaryId);
- const additionalActivation=additionalIds.length?explicitUtc(env.PAYPAL_DEMO_ADDITIONAL_ACTIVATE_AT_UTC):null;
- if(additionalIds.length&&!additionalActivation)throw Error("PAYPAL_DEMO_ADDITIONAL_ACTIVATE_AT_UTC must be an explicit UTC timestamp");
- return {enabled,primaryId,additionalIds,additionalActivation};
+ const additionalActivations={};
+ for(const id of additionalIds){
+  const key="PAYPAL_DEMO_ACTIVATE_AT_UTC_"+id;
+  // The initial single-additional-account rollout supports the old shared key.
+  // Multiple additional accounts must always have individual cutoffs.
+  const value=env[key]??(additionalIds.length===1?env.PAYPAL_DEMO_ADDITIONAL_ACTIVATE_AT_UTC:undefined);
+  const cutoff=explicitUtc(value);
+  if(!cutoff)throw Error(key+" must be an explicit UTC timestamp");
+  additionalActivations[id]=cutoff;
+ }
+ const additionalActivation=additionalIds.length===1?additionalActivations[additionalIds[0]]:null;
+ return {enabled,primaryId,additionalIds,additionalActivation,additionalActivations};
 }
 function isDemoReservation(reservation,policy) {
  if(!policy.enabled||String(reservation?.booking_source||"").trim().toLowerCase()!=="online")return false;
@@ -42,6 +51,7 @@ function isDemoReservation(reservation,policy) {
  if(id===null)return false;
  if(id===policy.primaryId)return true;
  const accepted=reservationUtc(reservation.booking_terms_accepted_at);
- return policy.additionalIds.includes(id)&&!!accepted&&!!policy.additionalActivation&&accepted>=policy.additionalActivation;
+ const cutoff=policy.additionalActivations[id];
+ return policy.additionalIds.includes(id)&&!!accepted&&!!cutoff&&accepted>=cutoff;
 }
 module.exports={readDemoAccountPolicy,isDemoReservation,positiveId};
