@@ -752,8 +752,10 @@ function setupPaymentRecoveryDialog(){
   paymentRecoveryBusy=true;go.disabled=close.disabled=check.disabled=true;ack.disabled=true;feedback.textContent="Checking the existing PayPal payment…";d.setAttribute("aria-busy","true");
   try{
    const started=Date.now();
-   const response=await fetch(API_BASE+"/paypal/reservations/"+id+"/recover",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({action:"status"})});
-   const data=await response.json();
+   const {response,data}=await window.ArvicPayPalRetry.retryBusy(
+    ()=>fetch(API_BASE+"/paypal/reservations/"+id+"/recover",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({action:"status"})}),
+    {onBusy:()=>{feedback.textContent="Verifying your existing PayPal payment… Please wait. Do not pay again.";}}
+   );
    if(!response.ok||!data.success)throw Error(data.message||"Unable to verify payment. Do not pay again.");
    feedback.textContent=data.message||"Payment status checked.";
    if(data.paymentHoldSecondsRemaining!=null&&Number.isFinite(Number(data.paymentHoldSecondsRemaining)))b.holdDeadline=started+Math.max(0,Number(data.paymentHoldSecondsRemaining))*1000;
@@ -766,3 +768,4 @@ function setupPaymentRecoveryDialog(){
   finally{paymentRecoveryBusy=false;close.disabled=check.disabled=ack.disabled=false;go.disabled=!ack.checked||paymentRecoveryConfirmed;d.removeAttribute("aria-busy");refreshPaymentHoldTimers();}
  });
 }
+

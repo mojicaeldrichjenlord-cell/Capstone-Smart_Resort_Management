@@ -40,6 +40,7 @@ let availableAccommodations = [];
 let currentDownpaymentAmount = 0;
 let currentCheckoutAmount = 0;
 let isSubmittingReservation = false;
+let paypalApprovalObserved = false;
 
 let paypalSdkInstance = null;
 let paypalPaymentSession = null;
@@ -1813,27 +1814,24 @@ async function capturePayPalOrderForCheckout(orderId) {
 
   setPayPalStatus("PayPal approved. Capturing your payment...", "info", true);
 
-  const response = await fetch(
-    `${API_BASE}/paypal/reservations/${pending.bookingId}/capture`,
-    {
+  const endpoint = `${API_BASE}/paypal/reservations/${pending.bookingId}/capture`;
+  const body = JSON.stringify({orderId});
+  const authorization = getSignedCheckoutAuthorization();
+  const {response,data} = await window.ArvicPayPalRetry.retryBusy(
+    () => fetch(endpoint, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        Authorization: getSignedCheckoutAuthorization(),
-      },
-      body: JSON.stringify({
-        orderId,
-      }),
+      cache: "no-store",
+      headers: {"Content-Type":"application/json", Accept:"application/json", Authorization:authorization},
+      body,
+    }),
+    {
+      parse:safeReadJson,
+      onBusy:()=>setPayPalStatus("Verifying your existing PayPal payment… Please wait. Do not pay again.", "info", true),
     },
   );
-
-  const data = await safeReadJson(response);
-
   if (!response.ok || !data?.success) {
-    throw new Error(data?.message || "PayPal capture failed.");
+    throw new Error(data?.message || "PayPal payment could not yet be verified.");
   }
-
   return data;
 }
 
@@ -1879,6 +1877,8 @@ async function preparePayPalCheckout() {
     paypalPaymentSession =
       paypalSdkInstance.createPayPalOneTimePaymentSession({
         async onApprove(data) {
+          if (paypalApprovalObserved) return;
+          paypalApprovalObserved = true;
           try {
             setCheckoutBusy(true);
 
@@ -1904,23 +1904,20 @@ async function preparePayPalCheckout() {
               redirectToMyBookings();
             }, 900);
           } catch (error) {
-            setCheckoutBusy(false);
-            console.error("PayPal onApprove capture error:", error);
-
+            // Approval occurred; the browser cannot conclude that no money was
+            // captured. Keep checkout disabled and preserve the pending booking.
+            console.error("PayPal onApprove verification pending:", error?.name || "Error");
             setPayPalStatus(
-              error.message ||
-                "PayPal approved the checkout, but the backend could not finalize the payment.",
-              "error",
+              "PayPal payment verification is not yet complete. Do not pay again. Review the existing reservation in My Bookings.",
+              "info",
+              true,
             );
-
-            showMessage(
-              error.message || "Unable to finalize PayPal payment.",
-              "error",
-            );
+            setTimeout(() => redirectToMyBookings(), 1800);
           }
         },
 
         onCancel() {
+          if (paypalApprovalObserved) return;
           setCheckoutBusy(false);
 
           setPayPalStatus(
@@ -1935,6 +1932,7 @@ async function preparePayPalCheckout() {
         },
 
         onError(error) {
+          if (paypalApprovalObserved) return;
           setCheckoutBusy(false);
           console.error("PayPal payment session error:", error);
 
@@ -1984,6 +1982,7 @@ async function preparePayPalCheckout() {
             createPayPalOrderForCheckout(),
           );
         } catch (error) {
+          if (paypalApprovalObserved) return;
           setCheckoutBusy(false);
           console.error("PayPal checkout start error:", error);
 
@@ -2386,3 +2385,4 @@ function escapeHtml(value) {
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#039;");
 }
+

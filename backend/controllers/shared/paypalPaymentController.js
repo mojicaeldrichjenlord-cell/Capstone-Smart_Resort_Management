@@ -589,7 +589,7 @@ function lockedPaymentOperation(operation) {
     const id = Number(req.params.reservationId);
     if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({success:false,message:"Invalid reservation ID."});
     if (activePayPalReservations.has(id) || activePayPalReservations.size >= 3) {
-      return res.status(409).json({success:false,message:"A payment operation is already processing or checkout is busy. Review the existing payment before trying again."});
+      return res.status(409).json({success:false,code:"PAYMENT_OPERATION_BUSY",message:"Your existing payment is being verified. Do not pay again. Check Payment Status in My Bookings."});
     }
     activePayPalReservations.add(id);
     let connection, started = false;
@@ -1727,3 +1727,4 @@ exports.startPaymentHoldWorker=function(){
   holdSweepTimer.unref?.();
   void sweepPaymentHolds();
 };
+

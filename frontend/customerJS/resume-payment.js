@@ -18,8 +18,12 @@ document.addEventListener("DOMContentLoaded",()=>{
   status.setAttribute("aria-busy",String(busy));
  }
  async function call(path,body){
-  const response=await fetch(path,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body)});
-  const data=await response.json();
+  const request=()=>fetch(path,{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify(body)});
+  // Only capture/recovery use the bounded busy retry. Order creation is never retried.
+  const result=path===base+"/capture"||path===base+"/recover"
+   ?await window.ArvicPayPalRetry.retryBusy(request,{onBusy:()=>{status.textContent="Verifying your existing PayPal payment… Please wait. Do not pay again.";}})
+   :await (async()=>{const response=await request();return {response,data:await response.json()};})();
+  const {response,data}=result;
   if(!response.ok||!data.success)throw Error(data.message||"Unable to verify payment. Do not pay again.");
   return data;
  }
@@ -89,3 +93,4 @@ document.addEventListener("DOMContentLoaded",()=>{
  });
  refresh("status");
 });
+

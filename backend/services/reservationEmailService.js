@@ -12,7 +12,7 @@ const expectedCapture="(CASE WHEN "+fullIntent+" THEN r.online_accommodation_amo
 const expectedAccommodation="(CASE WHEN "+fullIntent+" THEN r.online_accommodation_amount ELSE r.required_downpayment END)";
 const noDemo="COALESCE(r.online_demo_capture,0)=0 AND COALESCE(r.note,'') NOT LIKE '%[PAYPAL DEMO]%'";
 const realPayment="("+noDemo+" AND ABS(v.capture_amount-"+expectedCapture+")<0.01)";
-const explicitDemo="(r.online_demo_capture=1 AND COALESCE(r.note,'') LIKE '%[PAYPAL DEMO]%' AND r.user_id=? AND v.capture_amount=1.00)";
+const explicitDemo="r.online_demo_capture=1 AND COALESCE(r.note,'') LIKE '%[PAYPAL DEMO]%' AND r.user_id=? AND v.capture_amount=1.00";
 const baseEligible=" r.booking_source='online' AND r.reservation_status='approved' AND r.payment_method='paypal' AND r.payment_status IN ('partially_paid','paid') AND COALESCE(r.is_checked_in,0)=0 AND r.checked_in_at IS NULL AND u.is_verified=1 AND u.account_status='active' AND LOWER(u.role)='customer' AND NULLIF(TRIM(u.email),'') IS NOT NULL AND v.capture_amount>0 AND "+expectedCapture+">0 AND r.paid_amount>="+expectedAccommodation+" AND (NOT ("+fullIntent+") OR (r.entrance_fee_paid=1 AND r.entrance_fee_collected>=r.online_entrance_amount)) AND d.arrival_at>DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR) ";
 const from=" FROM reservations r JOIN users u ON u.id=r.user_id "+verifiedJoin+dateJoin;
 // Explicit cancellations are recorded atomically by the three cancellation handlers.
@@ -24,7 +24,9 @@ function scope(kind,config){
  // Demo notifications are separately opt-in, never inferred from a small capture.
  // Only the configured account and the existing verified capture may qualify.
  const demo=Number.isSafeInteger(config.demoUserId)&&config.demoUserId>0;
- return {from,eligible:baseEligible+" AND ("+realPayment+(demo?" OR "+explicitDemo:"")+") ",params:demo?[config.demoUserId]:[]};
+ // A separate cutoff prevents historical demo emails without changing real-payment eligibility.
+ const demoCutoff=demo&&config.demoActivation;
+ return {from,eligible:baseEligible+" AND ("+realPayment+(demo?" OR ("+explicitDemo+(demoCutoff?" AND "+paidUtc+">=CAST(? AS DATETIME)":"")+")":"")+") ",params:demo?[config.demoUserId,...(demoCutoff?[config.demoActivation]:[])]:[]};
 }
 const paidUtc="TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,NOW(),UTC_TIMESTAMP()),v.paid_at)";
 const tomorrow="DATE_ADD(DATE(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR)),INTERVAL 1 DAY)";
@@ -49,14 +51,20 @@ function readConfig(env=process.env){
   siteUrl=local.replace(/\/$/,"");
  }
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sender))throw Error("BOOKING_EMAIL_FROM (or existing EMAIL_FROM/EMAIL_USER) must be the verified Brevo sender address");
- let demoUserId=null;
+ let demoUserId=null,demoActivation=null;
  if(env.BOOKING_EMAIL_INCLUDE_DEMO==="true"){
   const id=Number(env.PAYPAL_DEMO_USER_ID),amount=Number(env.PAYPAL_DEMO_AMOUNT||1);
   if(!["1","true","yes","on"].includes(String(env.PAYPAL_DEMO_MODE||"").trim().toLowerCase())||
      !Number.isSafeInteger(id)||id<=0||amount!==1)throw Error("Demo receipt email requires enabled PayPal demo mode, designated account and PHP 1.00 demo amount");
+  const cutoff=String(env.BOOKING_EMAIL_DEMO_ACTIVATE_AT_UTC||"");
+  const date=new Date(cutoff);
+  if(mode==="production"||cutoff){
+   if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(cutoff)||!Number.isFinite(date.getTime())||date.toISOString().slice(0,19)+"Z"!==cutoff)throw Error("Demo receipt email requires BOOKING_EMAIL_DEMO_ACTIVATE_AT_UTC as an explicit UTC timestamp");
+   demoActivation=cutoff.slice(0,19).replace("T"," ");
+  }
   demoUserId=id;
  }
- return {activation:raw.slice(0,19).replace("T"," "),apiKey,sender,dbName,mode,siteUrl,testRecipient:testDb?testRecipient:null,demoUserId,senderName:env.BOOKING_EMAIL_FROM_NAME||env.EMAIL_FROM_NAME||"Arvic Seaside Beach Resort and Hotel"};
+ return {activation:raw.slice(0,19).replace("T"," "),apiKey,sender,dbName,mode,siteUrl,testRecipient:testDb?testRecipient:null,demoUserId,demoActivation,senderName:env.BOOKING_EMAIL_FROM_NAME||env.EMAIL_FROM_NAME||"Arvic Seaside Beach Resort and Hotel"};
 }
 function notificationCutoff(config,kind){
  if(kind==="cancellation")return {sql:"r.explicit_cancelled_at_utc>=CAST(? AS DATETIME) AND r.explicit_cancelled_at_utc<=UTC_TIMESTAMP()",params:[config.activation]};
@@ -143,3 +151,4 @@ function startBookingEmailWorker(){
  tick();const timer=setInterval(tick,60000);timer.unref?.();return timer;
 }
 module.exports={readConfig,runBookingEmailCycle,startBookingEmailWorker,processJob};
+
