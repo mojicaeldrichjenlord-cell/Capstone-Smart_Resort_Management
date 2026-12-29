@@ -60,9 +60,9 @@ test("REV03 receipt template shows PDF, not Word; full and 50% language is consi
  assert.match(b.textContent,/50% accommodation downpayment/);assert.match(b.textContent,/Remaining accommodation balance: PHP 1,750.00/);
  for(const e of [a,b]){assert.match(e.htmlContent,/Arvic_Reservation_Receipt_ARVIC-QA-0077.pdf/);assert.ok(!/\.docx|Microsoft Word|WPS Office/.test(e.textContent));assert.match(e.textContent,/localhost:5500\/customerHTML\/my-bookings.html/);}
 });
-test("REV03 demo email clearly marked in subject, HTML and plain text",()=>{
- const e=buildReservationEmail("confirmation",demo,items,{...opts,demoUserId:9});assert.match(e.subject,/\[DEMO\]/);assert.match(e.htmlContent,/Capstone demonstration only/);
- assert.match(e.textContent,/Actual PayPal demo capture: PHP 1.00/);assert.match(e.textContent,/Simulated booking credit: PHP 4,200.00/);
+test("REV03 compact test-payment email clearly identifies actual capture, with no oversized demo notice",()=>{
+ const e=buildReservationEmail("confirmation",demo,items,{...opts,demoUserId:9});assert.match(e.subject,/\[TEST PAYMENT\]/);assert.doesNotMatch(e.htmlContent,/Capstone demonstration only/);assert.match(e.htmlContent,/Test reservation confirmation/);
+ assert.match(e.textContent,/Actual PayPal payment received \(test\): PHP 1.00/);assert.match(e.textContent,/The PHP 4,200.00 booking credit is simulated, not collected/);
 });
 test("REV03 HTML escapes customer and catalog data; PDF escapes literal syntax",()=>{
  const row={...base,first_name:"<script>test&(x)\\Y</script>"};const item={...items[0],amenities:"<img src=x> (text) \\ name"};
@@ -117,7 +117,7 @@ test("REV03 worker claims once, verifies full intent and attaches PDF to verifie
 });
 test("REV03 opt-in demo worker query is parameterized to only designated user, confirmed capture",async()=>{
  const {processJob}=worker(),f=fakePool(demo);let called=false;
- await processJob(f.pool,{...config,demoUserId:9},f.job,async(_c,_r,t)=>{called=true;assert.match(t.subject,/\[DEMO\]/);assert.match(t.textContent,/Actual PayPal demo capture: PHP 1.00/);return "qa-demo-id";});
+ await processJob(f.pool,{...config,demoUserId:9},f.job,async(_c,_r,t)=>{called=true;assert.match(t.subject,/\[TEST PAYMENT\]/);assert.match(t.textContent,/Actual PayPal payment received \(test\): PHP 1.00/);return "qa-demo-id";});
  assert.ok(called);assert.match(f.statements[1].sql,/r.user_id=\? AND v.capture_amount=1.00/);assert.deepEqual(f.statements[1].params,[9,77,config.activation]);assert.equal(f.updates[0][0],"sent");
 });
 test("REV03 worker does not deliver to wrong test recipient or duplicate claim",async()=>{
@@ -156,7 +156,7 @@ test("Demo original booking prices lead email and thermal PDF; the real PHP 1 ca
   assert.equal(get(details,"Simulated booking credit").strong,true);
   assert.equal(get(details,"Actual PayPal demo capture").strong,false);
   const e=buildReservationEmail("confirmation",row,items,{...opts,demoUserId:9});
-  assert.match(e.subject,/\[DEMO\]/);assert.ok(e.htmlContent.indexOf(details.expected)<e.htmlContent.indexOf("PHP 1.00"));
+  assert.match(e.subject,/\[TEST PAYMENT\]/);assert.ok(e.htmlContent.indexOf(details.expected)<e.htmlContent.indexOf("PHP 1.00"));
   assert.match(e.textContent,/Payment method: PayPal/);assert.match(e.textContent,/Time slot: Day 22 Hours/);
   assert.match(e.textContent,/Reservation dates and time slots cannot be rescheduled/);
   const attached=await buildReservationReceiptAttachment(row,items,{...opts,demoUserId:9}),pdf=Buffer.from(attached.content,"base64").toString("ascii");
@@ -170,8 +170,8 @@ test("Both designated accounts receive original-price demo confirmation and ther
  for(const user_id of [40,11]){
   const row={...demo,user_id};
   const e=buildReservationEmail("confirmation",row,items,options);
-  assert.match(e.subject,/\[DEMO\]/);assert.match(e.textContent,/Original booking payment due: PHP 4,200.00/);
-  assert.match(e.textContent,/Actual PayPal demo capture: PHP 1.00/);
+  assert.match(e.subject,/\[TEST PAYMENT\]/);assert.match(e.textContent,/Initial full payment due: PHP 4,200.00/);
+  assert.match(e.textContent,/Actual PayPal payment received \(test\): PHP 1.00/);
   const a=await buildReservationReceiptAttachment(row,items,options);
   const pdf=Buffer.from(a.content,"base64").toString("ascii");
   assert.match(pdf,/CAPSTONE DEMO ONLY/);assert.match(pdf,/PHP 4,200.00/);assert.match(pdf,/PHP 1.00/);
@@ -183,7 +183,7 @@ test("Both designated accounts receive original-price demo confirmation and ther
 test("Additional demo account email query requires both exact designation and post-activation reservation",async()=>{
  const {processJob}=worker(),f=fakePool({...demo,user_id:11});
  const c={...config,demoUserId:40,demoActivation:"2026-12-29 04:29:28",demoAdditionalUserIds:[11],demoAdditionalActivation:"2026-12-29 05:00:00"};
- await processJob(f.pool,c,f.job,async(_c,_r,t)=>{assert.match(t.subject,/\[DEMO\]/);assert.ok(t.attachment[0].name.endsWith(".pdf"));return "qa-new-demo";});
+ await processJob(f.pool,c,f.job,async(_c,_r,t)=>{assert.match(t.subject,/\[TEST PAYMENT\]/);assert.ok(t.attachment[0].name.endsWith(".pdf"));return "qa-new-demo";});
  assert.match(f.statements[1].sql,/r.user_id IN \(\?\) AND v.capture_amount=1.00 AND r.booking_terms_accepted_at>=CAST\(\? AS DATETIME\)/);
  assert.deepEqual(f.statements[1].params,[40,c.demoActivation,11,c.demoAdditionalActivation,c.demoActivation,77,c.activation]);
  assert.equal(f.updates[0][0],"sent");
@@ -192,8 +192,34 @@ test("Additional demo account email query requires both exact designation and po
 test("Email approval scope binds an independent booking activation for each additional account",async()=>{
  const {processJob}=worker(),f=fakePool({...demo,user_id:17});
  const c={...config,demoUserId:40,demoActivation:"2026-12-29 04:29:28",demoAdditionalUserIds:[11,17],demoAdditionalActivations:{11:"2026-12-29 05:00:00",17:"2027-01-15 02:00:00"}};
- await processJob(f.pool,c,f.job,async(_c,_r,t)=>{assert.match(t.subject,/\[DEMO\]/);return "qa-new-demo";});
+ await processJob(f.pool,c,f.job,async(_c,_r,t)=>{assert.match(t.subject,/\[TEST PAYMENT\]/);return "qa-new-demo";});
  assert.equal((f.statements[1].sql.match(/r.booking_terms_accepted_at>=CAST\(\? AS DATETIME\)/g)||[]).length,2);
  assert.deepEqual(f.statements[1].params,[40,c.demoActivation,11,c.demoAdditionalActivations[11],c.demoActivation,17,c.demoAdditionalActivations[17],c.demoActivation,77,c.activation]);
  assert.equal(f.updates[0][0],"sent");
+});
+
+test("Compact test payment confirmation and reminder preserve actual capture and explicit non-collected credit for both payment plans",()=>{
+ for(const row of [demo,{...down,online_demo_capture:1,demo_audited:1,capture_amount:1}]){
+  for(const kind of ["confirmation","checkin_reminder"]){
+   const e=buildReservationEmail(kind,row,items,{demoUserId:9});
+   const due=row.online_payment_type==="full"?"PHP 4,200.00":"PHP 1,750.00";
+   assert.match(e.subject,/\[TEST PAYMENT\]/);
+   assert.doesNotMatch(e.htmlContent,/Capstone demonstration only|Demo booking confirmed|Simulated booking credit/);
+   assert.match(e.htmlContent,/Actual PayPal payment received \(test\)/);
+   assert.match(e.textContent,/Actual PayPal payment received \(test\): PHP 1.00/);
+   for(const copy of [e.htmlContent,e.textContent]){
+    assert.ok(copy.includes("only PHP 1.00 was collected"));
+    assert.ok(copy.includes("The "+due+" booking credit is simulated, not collected"));
+    assert.ok(copy.includes("Remaining accommodation balance (test calculation)"));
+   }
+  }
+ }
+ for(const row of [base,down]){
+  for(const kind of ["confirmation","checkin_reminder"]){
+   const e=buildReservationEmail(kind,row,items,{});
+   assert.doesNotMatch(e.subject,/TEST PAYMENT/);
+   assert.doesNotMatch(e.htmlContent,/Test transaction|test calculation|Capstone demonstration only/);
+   assert.match(e.textContent,/Verified PayPal capture: PHP/);
+  }
+ }
 });
