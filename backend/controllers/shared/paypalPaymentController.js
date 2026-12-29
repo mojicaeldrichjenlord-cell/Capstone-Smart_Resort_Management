@@ -20,6 +20,7 @@
 // ============================================================
 
 const db = require("../../config/db");
+const {readDemoAccountPolicy,isDemoReservation}=require("../../utils/paypalDemoAccounts");
 const {EXPIRATION_MARKER,holdDueSql,holdSecondsSql,isNewPolicy,isUnpaidHold,isSafelyVoidedTransaction,isSafelyDeclinedTransaction,isSafelyUnpaidTransaction,canReleaseHold,isExpiredHistory}=require("../../utils/reservationPaymentHold");
 
 const {
@@ -50,9 +51,7 @@ const PAYPAL_DEMO_AMOUNT =
       ) / 100
     : 1;
 
-const PAYPAL_DEMO_USER_ID = Number(
-  process.env.PAYPAL_DEMO_USER_ID || 0,
-);
+const demoAccountPolicy = readDemoAccountPolicy(process.env);
 
 function toMoney(value) {
   const number = Number(value || 0);
@@ -64,21 +63,7 @@ function normalizeStatus(value) {
 }
 
 function isPayPalDemoReservation(reservation) {
-  if (!PAYPAL_DEMO_MODE) {
-    return false;
-  }
-
-  if (
-    !Number.isInteger(PAYPAL_DEMO_USER_ID) ||
-    PAYPAL_DEMO_USER_ID <= 0
-  ) {
-    return false;
-  }
-
-  return (
-    normalizeStatus(reservation?.booking_source) === "online" &&
-    Number(reservation?.user_id || 0) === PAYPAL_DEMO_USER_ID
-  );
+  return isDemoReservation(reservation,demoAccountPolicy);
 }
 
 function getPayPalChargeAmount(
@@ -538,8 +523,7 @@ exports.getPayPalClientConfig = async (req, res) => {
       ? PAYPAL_DEMO_AMOUNT.toFixed(2)
       : null,
     demoAccountConfigured:
-      Number.isInteger(PAYPAL_DEMO_USER_ID) &&
-      PAYPAL_DEMO_USER_ID > 0,
+      demoAccountPolicy.primaryId !== null,
   });
 };
 
@@ -1727,4 +1711,5 @@ exports.startPaymentHoldWorker=function(){
   holdSweepTimer.unref?.();
   void sweepPaymentHolds();
 };
+
 

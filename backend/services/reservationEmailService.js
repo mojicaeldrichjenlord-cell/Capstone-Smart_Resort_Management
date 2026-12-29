@@ -1,5 +1,6 @@
 "use strict";
 const db=require("../config/db");
+const {readDemoAccountPolicy,positiveId}=require("../utils/paypalDemoAccounts");
 const axios=require("axios");
 const {buildReservationEmail}=require("../utils/reservationEmailTemplate");
 const {buildReservationReceiptAttachment}=require("../utils/reservationEmailReceiptPdf");
@@ -21,12 +22,21 @@ const cancellationFrom=" FROM reservations r JOIN users u ON u.id=r.user_id ";
 const cancellationEligible=" r.booking_source='online' AND r.reservation_status='cancelled' AND r.explicit_cancelled_at_utc IS NOT NULL AND COALESCE(r.is_checked_in,0)=0 AND r.checked_in_at IS NULL AND u.is_verified=1 AND u.account_status='active' AND LOWER(u.role)='customer' AND NULLIF(TRIM(u.email),'') IS NOT NULL AND COALESCE(r.note,'') NOT LIKE '%[PAYPAL DEMO]%' ";
 function scope(kind,config){
  if(kind==="cancellation")return {from:cancellationFrom,eligible:cancellationEligible+" AND COALESCE(r.online_demo_capture,0)=0 ",params:[]};
- // Demo notifications are separately opt-in, never inferred from a small capture.
- // Only the configured account and the existing verified capture may qualify.
+ // Only audited, verified PHP 1 captures for explicitly designated accounts.
+ const clauses=[realPayment],params=[];
  const demo=Number.isSafeInteger(config.demoUserId)&&config.demoUserId>0;
- // A separate cutoff prevents historical demo emails without changing real-payment eligibility.
- const demoCutoff=demo&&config.demoActivation;
- return {from,eligible:baseEligible+" AND ("+realPayment+(demo?" OR ("+explicitDemo+(demoCutoff?" AND "+paidUtc+">=CAST(? AS DATETIME)":"")+")":"")+") ",params:demo?[config.demoUserId,...(demoCutoff?[config.demoActivation]:[])]:[]};
+ const paidCutoff=config.demoActivation?" AND "+paidUtc+">=CAST(? AS DATETIME)":"";
+ if(demo){
+  clauses.push("("+explicitDemo+paidCutoff+")");
+  params.push(config.demoUserId,...(config.demoActivation?[config.demoActivation]:[]));
+ }
+ const additional=demo&&config.demoAdditionalActivation&&Array.isArray(config.demoAdditionalUserIds)?config.demoAdditionalUserIds.filter(id=>positiveId(id)===id):[];
+ if(additional.length){
+  const predicate=explicitDemo.replace("r.user_id=?","r.user_id IN ("+additional.map(()=>"?").join(",")+")");
+  clauses.push("("+predicate+" AND r.booking_terms_accepted_at>=CAST(? AS DATETIME)"+paidCutoff+")");
+  params.push(...additional,config.demoAdditionalActivation,...(config.demoActivation?[config.demoActivation]:[]));
+ }
+ return {from,eligible:baseEligible+" AND ("+clauses.join(" OR ")+") ",params};
 }
 const paidUtc="TIMESTAMPADD(SECOND,TIMESTAMPDIFF(SECOND,NOW(),UTC_TIMESTAMP()),v.paid_at)";
 const tomorrow="DATE_ADD(DATE(DATE_ADD(UTC_TIMESTAMP(),INTERVAL 8 HOUR)),INTERVAL 1 DAY)";
@@ -51,11 +61,10 @@ function readConfig(env=process.env){
   siteUrl=local.replace(/\/$/,"");
  }
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(sender))throw Error("BOOKING_EMAIL_FROM (or existing EMAIL_FROM/EMAIL_USER) must be the verified Brevo sender address");
- let demoUserId=null,demoActivation=null;
+ let demoUserId=null,demoActivation=null,demoAdditionalUserIds=[],demoAdditionalActivation=null;
  if(env.BOOKING_EMAIL_INCLUDE_DEMO==="true"){
-  const id=Number(env.PAYPAL_DEMO_USER_ID),amount=Number(env.PAYPAL_DEMO_AMOUNT||1);
-  if(!["1","true","yes","on"].includes(String(env.PAYPAL_DEMO_MODE||"").trim().toLowerCase())||
-     !Number.isSafeInteger(id)||id<=0||amount!==1)throw Error("Demo receipt email requires enabled PayPal demo mode, designated account and PHP 1.00 demo amount");
+  const policy=readDemoAccountPolicy(env),id=policy.primaryId,amount=Number(env.PAYPAL_DEMO_AMOUNT||1);
+  if(!policy.enabled||!Number.isSafeInteger(id)||id<=0||amount!==1)throw Error("Demo receipt email requires enabled PayPal demo mode, designated account and PHP 1.00 demo amount");
   const cutoff=String(env.BOOKING_EMAIL_DEMO_ACTIVATE_AT_UTC||"");
   const date=new Date(cutoff);
   if(mode==="production"||cutoff){
@@ -63,8 +72,10 @@ function readConfig(env=process.env){
    demoActivation=cutoff.slice(0,19).replace("T"," ");
   }
   demoUserId=id;
+  demoAdditionalUserIds=policy.additionalIds;
+  demoAdditionalActivation=policy.additionalActivation;
  }
- return {activation:raw.slice(0,19).replace("T"," "),apiKey,sender,dbName,mode,siteUrl,testRecipient:testDb?testRecipient:null,demoUserId,demoActivation,senderName:env.BOOKING_EMAIL_FROM_NAME||env.EMAIL_FROM_NAME||"Arvic Seaside Beach Resort and Hotel"};
+ return {activation:raw.slice(0,19).replace("T"," "),apiKey,sender,dbName,mode,siteUrl,testRecipient:testDb?testRecipient:null,demoUserId,demoActivation,demoAdditionalUserIds,demoAdditionalActivation,senderName:env.BOOKING_EMAIL_FROM_NAME||env.EMAIL_FROM_NAME||"Arvic Seaside Beach Resort and Hotel"};
 }
 function notificationCutoff(config,kind){
  if(kind==="cancellation")return {sql:"r.explicit_cancelled_at_utc>=CAST(? AS DATETIME) AND r.explicit_cancelled_at_utc<=UTC_TIMESTAMP()",params:[config.activation]};
@@ -103,7 +114,7 @@ async function processJob(pool,config,job,deliver=sendBrevo){
    await finish(pool,job.id,"skipped","NOT_ELIGIBLE");return;
   }
   const [items]=job.kind==="cancellation"?[[]]:await pool.query("SELECT COALESCE(ri.receipt_catalog_name,a.name) AS accommodation_name,CASE WHEN ri.receipt_catalog_name IS NULL THEN a.amenities ELSE ri.receipt_catalog_amenities END AS amenities,CASE WHEN ri.receipt_catalog_name IS NULL THEN a.description ELSE ri.receipt_catalog_description END AS description,(ri.receipt_catalog_name IS NOT NULL) AS catalog_snapshot,ri.item_price,ri.slot_label,DATE_FORMAT(ri.check_in_date,'%Y-%m-%d') AS check_in_date,TIME_FORMAT(ri.check_in_time,'%H:%i:%s') AS check_in_time,DATE_FORMAT(ri.check_out_date,'%Y-%m-%d') AS check_out_date,TIME_FORMAT(ri.check_out_time,'%H:%i:%s') AS check_out_time FROM reservation_items ri LEFT JOIN accommodations a ON a.id=ri.accommodation_id WHERE ri.reservation_id=? ORDER BY ri.check_in_date,ri.check_in_time,ri.id",[row.id]);
-  const options={siteUrl:config.siteUrl,isTest:config.mode==="test",demoUserId:config.demoUserId??null};
+  const options={siteUrl:config.siteUrl,isTest:config.mode==="test",demoUserId:config.demoUserId??null,demoUserIds:config.demoAdditionalUserIds??[]};
   const template=buildReservationEmail(job.kind,row,items,options);
   // A PDF is sent only to the already verified recipient, only for
   // captured-payment confirmation/reminder jobs. Cancellation is not a receipt.
@@ -151,4 +162,5 @@ function startBookingEmailWorker(){
  tick();const timer=setInterval(tick,60000);timer.unref?.();return timer;
 }
 module.exports={readConfig,runBookingEmailCycle,startBookingEmailWorker,processJob};
+
 
