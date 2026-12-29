@@ -27,7 +27,7 @@ function catalogText(value){
  }
  return clean(value);
 }
-const POLICY="Present your reservation reference upon arrival. Cancellation is allowed within 24 hours of booking and before scheduled check-in begins, provided you have not checked in. After the window closes, online cancellation is no longer allowed. Refunds are not automatic or guaranteed; eligible requests require manual review.";
+const POLICY="Present your reservation reference upon arrival. Reservation dates and time slots cannot be rescheduled. Cancellation is allowed within 24 hours of booking and before scheduled check-in begins, provided you have not checked in. After the window closes, online cancellation is no longer allowed. Refunds are not automatic or guaranteed; eligible requests require manual review.";
 const ONSITE="The remaining accommodation balance is payable in cash at Front Desk. Entrance fees are separate from the downpayment; applicable discounts and guest adjustments are finalized onsite.";
 const FULL_ONSITE="Initial estimated entrance is included in full payment. Additional entrance on succeeding days, guest count changes and other onsite charges are assessed separately by Front Desk. Any remaining accommodation balance is payable in cash.";
 const DEMO_NOTICE="CAPSTONE DEMO ONLY - The actual PayPal capture was PHP 1.00. Original booking prices are shown; workflow credit is simulated for the demonstration. This is not proof that the full reservation amount was collected.";
@@ -64,15 +64,15 @@ function buildReceiptDetails(row,items,{demoUserId=null}={}){
  }));
  const total=fmt(originalAccommodation),paid=fmt(capture);
  const paymentRows=[
-  {label:"Accommodation total",amount:total},
+  {label:"Accommodation total",amount:total,...(demo?{strong:true}:{})},
   ...(full?[
     {label:"Initial entrance before discount",amount:fmt(entranceGross)},
     {label:"20% eligible entrance discount",amount:fmt(discount),subtract:true},
     {label:"Initial entrance after discount",amount:fmt(netEntrance)}
   ]:[]),
-  {label:demo?"Original booking payment due":full?"Initial full payment due":"50% accommodation downpayment due",amount:fmt(expected)},
-  ...(demo?[{label:"Simulated booking credit",amount:fmt(expected)}]:[]),
-  {label:demo?"Actual PayPal demo capture":"Verified PayPal capture",amount:paid,strong:true},
+  {label:demo?"Original booking payment due":full?"Initial full payment due":"50% accommodation downpayment due",amount:fmt(expected),...(demo?{strong:true}:{})},
+  ...(demo?[{label:"Simulated booking credit",amount:fmt(expected),strong:true}]:[]),
+  {label:demo?"Actual PayPal demo capture":"Verified PayPal capture",amount:paid,strong:!demo},
   ...(originalAccommodation!==currentTotal?[{label:"Current accommodation total",amount:fmt(currentTotal)}]:[]),
   {label:"Remaining accommodation balance"+(demo?" (simulated)":""),amount:fmt(balance),strong:true},
   ...(!full?[{label:"Estimated entrance (onsite)",amount:fmt(entranceGross)}]:[])
@@ -87,3 +87,4 @@ function buildReceiptDetails(row,items,{demoUserId=null}={}){
  };
 }
 module.exports={buildReceiptDetails,money,schedule,ONSITE,FULL_ONSITE,POLICY,DEMO_NOTICE};
+

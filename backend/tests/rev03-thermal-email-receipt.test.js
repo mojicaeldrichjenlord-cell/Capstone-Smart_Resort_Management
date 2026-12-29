@@ -146,3 +146,21 @@ test("REV03 source keeps existing PayPal actual capture unchanged and adds only 
  assert.match(ui,/Actual verified PayPal capture/);assert.match(ui,/Simulated Accommodation Credit/);
  assert.ok(booking.indexOf("booking.demo_capture_amount = null")>booking.indexOf("Number(booking.user_id) !== Number(receiptViewer.id)"));
 });
+
+
+test("Demo original booking prices lead email and thermal PDF; the real PHP 1 capture remains truthful",async()=>{
+ for(const row of [demo,{...down,online_demo_capture:1,demo_audited:1,capture_amount:1}]){
+  const details=buildReceiptDetails(row,items,{demoUserId:9});
+  assert.equal(get(details,"Accommodation total").strong,true);
+  assert.equal(get(details,"Original booking payment due").strong,true);
+  assert.equal(get(details,"Simulated booking credit").strong,true);
+  assert.equal(get(details,"Actual PayPal demo capture").strong,false);
+  const e=buildReservationEmail("confirmation",row,items,{...opts,demoUserId:9});
+  assert.match(e.subject,/\[DEMO\]/);assert.ok(e.htmlContent.indexOf(details.expected)<e.htmlContent.indexOf("PHP 1.00"));
+  assert.match(e.textContent,/Payment method: PayPal/);assert.match(e.textContent,/Time slot: Day 22 Hours/);
+  assert.match(e.textContent,/Reservation dates and time slots cannot be rescheduled/);
+  const attached=await buildReservationReceiptAttachment(row,items,{...opts,demoUserId:9}),pdf=Buffer.from(attached.content,"base64").toString("ascii");
+  assert.match(pdf,/\/MediaBox \[0 0 226\.77/);assert.match(pdf,/CAPSTONE DEMO ONLY/);
+  assert.ok(pdf.includes(details.expected));assert.ok(pdf.includes("PHP 1.00"));assert.ok(attached.name.endsWith(".pdf"));
+ }
+});
