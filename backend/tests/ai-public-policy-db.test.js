@@ -116,12 +116,12 @@ test("New database-backed 20% entrance policy matches shared checkout rules",asy
  const d=await readPublicKnowledge({query:async()=>[rows]});assert.match(publicKnowledgeReply(publicKnowledgeIntent("¿Cuánto cuesta la entrada para niños?"),d,"spanish"),/20% de descuento/);assert.match(publicKnowledgeReply(publicKnowledgeIntent("儿童门票多少钱？"),d,"mandarin"),/20% 入场折扣/);
  assert.equal(publicKnowledgeIntent("How deep is the kiddie pool?"),null);
 });
-test("General resort policy questions return all 12 published headings in order as bullets",async()=>{
+test("General resort policy questions return all 14 published headings in order as bullets",async()=>{
  const fs=require("node:fs"),path=require("node:path");
  const landing=fs.readFileSync(path.join(__dirname,"../../frontend/customerHTML/landing.html"),"utf8");
  const section=landing.match(/<section id="policies"[\s\S]*?<\/section>/)[0];
  const headings=[...section.matchAll(/<li><strong>([^<]+):<\/strong>/g)].map(m=>m[1]);
- assert.equal(headings.length,12);
+ assert.equal(headings.length,14);
  for(const q of ["ano mga policies ng resort?","policy","ano policies ng site?","resort policies","what are all the resort policies?","ano ang mga patakaran ng resort?","ano ano yung policy nyo","list all resort policies","what should I know before booking?"]){
    assert.deepEqual(publicKnowledgeIntent(normalizeGuestInput(q)),[{kind:"policies"}],q);
    for(const language of ["taglish","english"]){
@@ -129,13 +129,13 @@ test("General resort policy questions return all 12 published headings in order 
      assert.deepEqual(lines.map(line=>line.match(/^- \*\*(.+?):\*\*/)[1]),headings,q);
      assert.ok(r.length<=2000,"Public Blessica must be able to read the full list aloud");
      for(const expected of [/2 calendar days/,/22-.*23-hour/,/5 days/,/combined capacity/,/PayPal only: 50%.*100%/,/30 minutes/,/24 hours/,/My Bookings/,/0956-912-5625/,/₱100/,/GCash.*Maya/,/checkout/])assert.match(r,expected,q);
-     assert.match(r,/20%/);assert.match(r,/100%/);assert.doesNotMatch(r,/birthday promo|free entrance.*below 3 ft|smoking|vaping/);
+     assert.match(r,/20%/);assert.match(r,/100%/);assert.match(r,/entrance-only/);assert.match(r,/PDF receipt/);assert.match(r,/check-in reminder/);assert.doesNotMatch(r,/birthday promo|free entrance.*below 3 ft|smoking|vaping/);
    }
  }
 });
 
 test("Specific published-policy headings stay focused and non-resort or personal requests do not trigger the overview",async()=>{
- for(const [q,id,title] of [["guest capacity policy","capacity","Guest Capacity"],["online payment policy","onlinePayment","Online Payment"],["onsite payment","onsite","Onsite Payment"],["additional charges","charges","Additional Charges"],["walk-in and messenger reservations","walkinMessenger","Walk-in and Messenger Reservations"]]){
+ for(const [q,id,title] of [["guest capacity policy","capacity","Guest Capacity"],["online payment policy","onlinePayment","Online Payment"],["onsite payment","onsite","Onsite Payment"],["additional charges","charges","Additional Charges"],["entrance admission","entranceAdmission","Entrance Admission"],["email notifications","notifications","Email Notifications"],["walk-in and messenger reservations","walkinMessenger","Walk-in and Messenger Reservations"]]){
    assert.deepEqual(publicKnowledgeIntent(q),[{kind:"publishedPolicy",id}]);
    const r=await reply(q,"english");assert.ok(r.startsWith("- **"+title+":**"));assert.equal(r.split("\n").length,1);
  }
@@ -147,7 +147,7 @@ test("Specific published-policy headings stay focused and non-resort or personal
 test("Missing or changed policy settings fail closed without suppressing other verified policies",async()=>{
  const stale=rows.map(row=>row.setting_key==="public_advance_booking_days"?{...row,setting_value:"1"}:row).filter(row=>row.setting_key!=="public_payment_hold_minutes");
  const r=await reply("resort policies","english",stale);
- assert.equal(r.split("\n").filter(line=>line.startsWith("- ")).length,12);
+ assert.equal(r.split("\n").filter(line=>line.startsWith("- ")).length,14);
  assert.match(r,/\*\*Advance Booking:\*\* I can't verify/);
  assert.match(r,/\*\*Payment Hold:\*\* I can't verify/);
  assert.doesNotMatch(r,/\b1 calendar days|2 calendar days|30 minutes/);
@@ -187,7 +187,7 @@ test("Shared chatbot renderer displays the complete policy list as actual HTML l
  vm.createContext(sandbox);
  vm.runInContext(escape+js.slice(start,end),sandbox);
  const html=sandbox.formatAiReply(await reply("resort policies"));
- assert.equal((html.match(/<li\b/g)||[]).length,12);
+ assert.equal((html.match(/<li\b/g)||[]).length,14);
  assert.equal((html.match(/<ul\b/g)||[]).length,1);
  assert.match(html,/<strong>Advance Booking:<\/strong>/);
  assert.match(html,/<a href="tel:09569125625">/);
@@ -222,4 +222,36 @@ test("Booking and chatbot share corrected pricing guide, with current 20% values
  assert.doesNotMatch(guide,/opens at 9 AM|closes at 3 AM/);
  assert.match(fs.readFileSync(path.join(root,"customerHTML/booking.html"),"utf8"),/sharedHTML\/pricing-guide\.html/);
  assert.match(fs.readFileSync(path.join(root,"js/ai-chat.js"),"utf8"),/sharedHTML\/pricing-guide\.html/);
+});
+
+test("Customer-facing booking policies disclose admission, ID recognition, cash balance and notifications without changing consent version",()=>{
+ const fs=require("node:fs"),path=require("node:path");
+ const read=p=>fs.readFileSync(path.join(__dirname,"../..",p),"utf8");
+ const terms=read("frontend/customerHTML/booking-payment.html");
+ const dialog=terms.slice(terms.indexOf('<dialog id="bookingTermsDialog"'),terms.indexOf('</dialog>',terms.indexOf('<dialog id="bookingTermsDialog"')));
+ for(const re of [/entrance-only admission is not allowed/i,/20% off entrance fees only/i,/3–10 years and 3–4 ft/i,/100% online payment/i,/front and back Senior Citizen or PWD ID photos/i,/cannot verify authenticity/i,/one discount per person/i,/remaining accommodation balance in cash only/i,/downloadable and printable PDF receipt/i,/explicit cancellation notification/i,/day before arrival/i,/delivery may be delayed/i])assert.match(dialog,re);
+ const version=require("../utils/termsConsent").BOOKING_TERMS_VERSION;
+ assert.ok(dialog.includes("Version: "+version));
+ assert.ok(read("frontend/customerJS/booking-payment.js").includes('const BOOKING_TERMS_VERSION = "'+version+'"'));
+ assert.match(read("frontend/customerHTML/landing.html"),/Entrance Admission:/);
+ assert.match(read("frontend/customerHTML/index.html"),/landing\.html#policies/);
+ assert.match(read("frontend/sharedHTML/pricing-guide.html"),/entrance-only admission is not allowed/i);
+ assert.match(read("backend/utils/reservationReceiptDetails.js"),/Unresolved PayPal payments must be verified before cancellation/);
+});
+test("Notification and entrance questions use verified public answers, not personal delivery claims",async()=>{
+ for(const language of ["english","taglish"]){
+  const n=await reply("Do you send a booking confirmation email?",language);
+  assert.match(n,/PDF receipt/);assert.match(n,/check-in reminder day before/);assert.match(n,/My Bookings/);
+  assert.doesNotMatch(n,/your email was sent|we sent your email/i);
+  assert.match(await reply("entrance admission",language),/entrance-only/);
+ }
+});
+test("Every localized cancellation fallback requires unresolved PayPal verification",()=>{
+ const {getPolicyReply}=require("../controllers/ai/resortPolicyKnowledge");
+ for(const locale of ["english","tagalog","taglish","spanish","mandarin"])
+  for(const kind of ["cancellation","cancellationRefund"])assert.match(getPolicyReply(kind,locale),/PayPal/);
+ const fs=require("node:fs"),vm=require("node:vm"),path=require("node:path");
+ const ctx={window:{location:{hostname:"localhost"}},document:{addEventListener(){}}};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,"../../frontend/js/ai-chat.js"),"utf8"),ctx);
+ for(const [fn,q] of [["getEnglishFallbackReply","can I cancel?"],["getTagalogFallbackReply","paano magkansela?"],["getTaglishFallbackReply","pwede mag-cancel?"]])assert.match(ctx[fn](q,{}).reply,/unresolved PayPal|unresolved na PayPal/i);
 });

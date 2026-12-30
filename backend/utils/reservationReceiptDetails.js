@@ -27,7 +27,7 @@ function catalogText(value){
  }
  return clean(value);
 }
-const POLICY="Present your reservation reference upon arrival. Reservation dates and time slots cannot be rescheduled. Cancellation is allowed within 24 hours of booking and before scheduled check-in begins, provided you have not checked in. After the window closes, online cancellation is no longer allowed. Refunds are not automatic or guaranteed; eligible requests require manual review.";
+const POLICY="Present your reservation reference upon arrival. Reservation dates and time slots cannot be rescheduled. Cancellation is allowed within 24 hours of booking and before scheduled check-in begins, provided you have not checked in. After the window closes, online cancellation is no longer allowed. Unresolved PayPal payments must be verified before cancellation. Refunds are not automatic or guaranteed; eligible requests require manual review.";
 const ONSITE="The remaining accommodation balance is payable in cash at Front Desk. Entrance fees are separate from the downpayment; applicable discounts and guest adjustments are finalized onsite.";
 const FULL_ONSITE="Initial estimated entrance is included in full payment. Additional entrance on succeeding days, guest count changes and other onsite charges are assessed separately by Front Desk. Any remaining accommodation balance is payable in cash.";
 const DEMO_NOTICE="CAPSTONE DEMO ONLY - The actual PayPal capture was PHP 1.00. Original booking prices are shown; workflow credit is simulated for the demonstration. This is not proof that the full reservation amount was collected.";

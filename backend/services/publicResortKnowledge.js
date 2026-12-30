@@ -112,10 +112,14 @@ function publicKnowledgeIntent(message,recentTurns=[]) {
   const heading=q.replace(/[?!.]+$/g,"").replace(/\bpo\b/g," ").replace(/\s+/g," ").trim()
     .replace(/^(?:(?:what (?:is|are)|ano|anong|tell me about|explain)\s+)(?:(?:the|ang|yung|mga)\s+)*/i,"")
     .replace(/\s+(?:policy|rules|nyo|niyo|ninyo)$/i,"");
-  const headings={"advance booking":"advance","stay schedule":"schedule","guest capacity":"capacity","online payment":"onlinePayment","entrance discount":"discount","id discount":"discount","30-minute payment hold":"hold","30 minute payment hold":"hold","no reschedule":"reschedule","24-hour cancellation":"cancel","24 hour cancellation":"cancel","refund":"refund","onsite payment":"onsite","on-site payment":"onsite","walk-in and messenger reservations":"walkinMessenger","walk in and messenger reservations":"walkinMessenger","additional charges":"charges"};
+  const headings={"advance booking":"advance","entrance admission":"entranceAdmission","entrance-only admission":"entranceAdmission","email notifications":"notifications","email notification":"notifications","booking emails":"notifications","booking email":"notifications","check-in reminder":"notifications","check in reminder":"notifications","stay schedule":"schedule","guest capacity":"capacity","online payment":"onlinePayment","entrance discount":"discount","id discount":"discount","30-minute payment hold":"hold","30 minute payment hold":"hold","no reschedule":"reschedule","24-hour cancellation":"cancel","24 hour cancellation":"cancel","refund":"refund","onsite payment":"onsite","on-site payment":"onsite","walk-in and messenger reservations":"walkinMessenger","walk in and messenger reservations":"walkinMessenger","additional charges":"charges"};
   // Existing explicit refund questions still use their original route.
   if(Object.hasOwn(headings,heading)&&heading!=="refund")return [{kind:"publishedPolicy",id:headings[heading]}];
   const topics = [];
+  // Public notification workflow, never a claim about an individual email's delivery.
+  if (/\b(?:email notifications?|booking emails?|confirmation emails?|cancellation emails?|check[ -]?in reminder)\b/i.test(q) &&
+      /\b(?:booking|reservation|confirmation|cancel(?:lation|led)?|check[ -]?in|notification)\b/i.test(q))
+    topics.push({kind:"publishedPolicy",id:"notifications"});
   if (isUnderThreeEntranceInquiry(q)) topics.push({kind:"underThree"});
   const amount = /\b(?:magkano|how much|how many|rate|rates|price|prices|cost|fee|fees|bayad|presyo|charge|charges)\b/.test(q);
   const entrance = /\b(?:entrance|admission|entry fee|pasok|pagpasok)\b/.test(q);
@@ -203,28 +207,32 @@ function publishedPoliciesReply(data,language,only) {
   const entries=[
     ["advance","Advance Booking",["public_advance_booking_days"],
       ()=>s(`Online: at least ${data.public_advance_booking_days} calendar days ahead (PH time), subject to availability.`,`Online: at least ${data.public_advance_booking_days} calendar days ahead (PH time), subject sa availability.`)],
+    ["entranceAdmission","Entrance Admission",["public_entrance_only_allowed"],
+      ()=>s("Accommodation required; no entrance-only visits.","Accommodation required; no entrance-only.")],
     ["schedule","Stay Schedule",["public_fixed_schedule","public_extended_max_days"],
-      ()=>s(`Fixed Day Tour/Night slots; extended 22- or 23-hour slots up to ${data.public_extended_max_days} days by category.`,`Fixed Day Tour/Night slots; extended 22- o 23-hour slots hanggang ${data.public_extended_max_days} days by category.`)],
+      ()=>s(`Fixed Day Tour/Night; 22- or 23-hour stays up to ${data.public_extended_max_days} days by category.`,`Fixed Day Tour/Night; 22- o 23-hour stays hanggang ${data.public_extended_max_days} days by category.`)],
     ["capacity","Guest Capacity",["public_combined_capacity_limit"],
-      ()=>s("Online guests must fit combined capacity; Front Desk assesses onsite adjustments/charges.","Online guests: combined capacity limit; Front Desk assesses onsite adjustments/charges.")],
+      ()=>s("Online: combined capacity limit; onsite changes at Front Desk.","Online: combined capacity limit; onsite changes at Front Desk.")],
     ["onlinePayment","Online Payment",["public_online_downpayment_pct","public_online_full_payment_pct","public_paypal_capture_required"],
-      ()=>s("PayPal only: 50% accommodation downpayment OR 100% accommodation + estimated initial entrance. Confirmed after capture; no payment proof upload.","PayPal only: 50% accommodation downpayment O 100% accommodation + estimated initial entrance. Confirmed after capture; no payment proof upload.")],
+      ()=>s("PayPal only: 50% accommodation downpayment OR 100% accommodation + estimated initial entrance. Capture confirms; no proof upload.","PayPal only: 50% accommodation downpayment O 100% accommodation + estimated initial entrance. Capture confirms; no proof upload.")],
     ["discount","Entrance Discount",["public_entrance_discount_pct","public_online_id_discount_allowed","public_online_full_payment_pct","public_child_min_age","public_child_max_age","public_child_min_height_ft","public_child_max_height_ft"],
-      ()=>s("20% entrance only per eligible chargeable guest after complimentary entrance: Senior/PWD, kids 3–10 yrs and 3–4 ft. 100% online: optional Senior/PWD front/back ID upload/camera; no authenticity verification. Manual/child: Front Desk. No stacking.","20% entrance lang kada eligible chargeable guest after complimentary entrance: Senior/PWD, bata 3–10 yrs at 3–4 ft. 100% online: optional Senior/PWD front/back ID upload/camera; hindi verified ang authenticity. Manual/bata: Front Desk. Bawal doble.")],
+      ()=>s("20% off chargeable entrance after complimentary pax: Senior/PWD, kids 3–10 yrs and 3–4 ft. 100% online: optional Senior/PWD front/back ID upload/camera; not authenticity verification. One/person; manual/child: Front Desk.","20% off chargeable entrance after complimentary pax: Senior/PWD, bata 3–10 yrs at 3–4 ft. 100% online: optional Senior/PWD front/back ID upload/camera; hindi verified ang authenticity. One/person; manual/bata: Front Desk.")],
     ["hold","30-Minute Payment Hold",["public_payment_hold_minutes"],
-      ()=>s(`Held for ${data.public_payment_hold_minutes} minutes from creation. Pay before expiry. Check My Bookings before retry; unpaid holds release only when no unresolved payment.`,`Held for ${data.public_payment_hold_minutes} minutes mula creation. Pay before expiry. Check My Bookings bago retry; unpaid hold releases kung walang unresolved payment.`)],
+      ()=>s(`Hold: ${data.public_payment_hold_minutes} minutes from creation. Pay before expiry; check My Bookings before retry. Release unpaid only if no unresolved payment.`,`Hold: ${data.public_payment_hold_minutes} minutes mula creation. Pay before expiry; check My Bookings bago retry. Release unpaid only if no unresolved payment.`)],
     ["reschedule","No Reschedule Policy",["public_no_reschedule","public_manual_refund"],
-      ()=>s("No date/slot changes. Eligible cancellation/rebooking subject to availability; no automatic refund/transfer.","Bawal date/slot changes. Eligible cancellation/rebooking subject sa availability; walang automatic refund/transfer.")],
+      ()=>s("No date/slot changes. Eligible cancel/rebook if available; no automatic refund/transfer.","Bawal date/slot changes. Eligible cancel/rebook if available; no automatic refund/transfer.")],
     ["cancel","24-Hour Cancellation Policy",["public_cancellation_hours"],
-      ()=>s(`Cancel eligible bookings via My Bookings within ${data.public_cancellation_hours} hours of booking, before scheduled check-in and if not checked in. Verify unresolved payments.`,`Eligible cancellation sa My Bookings within ${data.public_cancellation_hours} hours mula booking, bago scheduled check-in at kung hindi pa checked in. Verify unresolved payments.`)],
+      ()=>s(`Eligible cancellation via My Bookings within ${data.public_cancellation_hours} hours of booking, before check-in starts and if not checked in. Verify unresolved PayPal payments.`,`Eligible cancellation sa My Bookings within ${data.public_cancellation_hours} hours mula booking, bago scheduled check-in at if not checked in. Verify unresolved PayPal payments.`)],
+    ["notifications","Email Notifications",["public_paypal_capture_required"],
+      ()=>s("Eligible online: confirmation + printable PDF receipt, explicit cancellation email, check-in reminder day before. Check spam/My Bookings.","Eligible online: confirmation + printable PDF receipt, explicit cancellation email, check-in reminder day before. Check spam/My Bookings.")],
     ["refund","Refund Policy",["public_manual_refund"],
-      ()=>s("Manual review; not automatic or guaranteed. Official Facebook page or call 0956-912-5625 / 0967-817-0662.","Manual review; hindi automatic o guaranteed. Official Facebook page o call 0956-912-5625 / 0967-817-0662.")],
+      ()=>s("Manual; not automatic/guaranteed. Official Facebook or call 0956-912-5625 / 0967-817-0662.","Manual; hindi automatic/guaranteed. Official Facebook o call 0956-912-5625 / 0967-817-0662.")],
     ["onsite","Onsite Payment",["public_onsite_balance_cash_only","public_succeeding_day_entrance_fee"],
-      ()=>s(`Remaining accommodation: cash only at Front Desk. 50%: entrance onsite; 100%: initial entrance estimate included. Onsite adjustments; later pool/beach days may cost ₱${data.public_succeeding_day_entrance_fee}/guest/day.`,`Remaining accommodation: cash only sa Front Desk. 50%: entrance onsite; 100%: initial entrance estimate included. Onsite adjustments; later pool/beach days may cost ₱${data.public_succeeding_day_entrance_fee}/guest/day.`)],
+      ()=>s(`Accommodation balance: cash only at Front Desk. 50%: entrance onsite; 100%: initial entrance estimate included. Later pool/beach may cost ₱${data.public_succeeding_day_entrance_fee}/guest/day.`,`Accommodation balance: cash only sa Front Desk. 50%: entrance onsite; 100%: initial entrance estimate included. Later pool/beach may cost ₱${data.public_succeeding_day_entrance_fee}/guest/day.`)],
     ["walkinMessenger","Walk-in and Messenger Reservations",["public_walkin_same_day_only","public_walkin_full_payment_pct","public_walkin_cash_wallet_allowed","public_messenger_initial_dp_pct","public_messenger_full_payment_allowed","public_wallet_reference_proof_required","public_onsite_balance_cash_only"],
-      ()=>s(`Same-day walk-ins (availability): full cash/GCash/Maya. Staff Messenger: GCash/Maya ${data.public_messenger_initial_dp_pct}% downpayment or full payment; wallet reference/proof required.`,`Same-day walk-in (availability): full cash/GCash/Maya. Staff Messenger: GCash/Maya ${data.public_messenger_initial_dp_pct}% downpayment o full payment; wallet reference/proof required.`)],
+      ()=>s(`Same-day walk-in if available: full cash/GCash/Maya. Staff Messenger: GCash/Maya ${data.public_messenger_initial_dp_pct}% downpayment or full payment; wallet reference/proof required.`,`Same-day walk-in if available: full cash/GCash/Maya. Staff Messenger: GCash/Maya ${data.public_messenger_initial_dp_pct}% downpayment o full payment; wallet reference/proof required.`)],
     ["charges","Additional Charges",["public_damage_responsibility","public_combined_capacity_limit","public_onsite_balance_cash_only"],
-      ()=>s("Staff assesses damage, missing items, stained sheets/towels, extra guests, other charges. Settle balances/fees before checkout.","Staff assesses damage, missing items, stained sheets/towels, extra guests, other charges. Settle balances/fees bago checkout.")],
+      ()=>s("Staff assesses damage, missing/stained items, extra guests/charges. Settle before checkout.","Staff assesses damage, missing/stained items, extra guests/charges. Settle bago checkout.")],
   ];
   const lines=entries.filter(e=>!only||e[0]===only).map(([,title,keys,body])=>{
     const verified=keys.every(key=>Object.hasOwn(data,key));
